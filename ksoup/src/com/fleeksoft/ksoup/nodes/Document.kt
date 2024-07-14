@@ -426,9 +426,13 @@ public class Document(private val namespace: String, private val location: Strin
          * @return the document's output settings, for chaining
          */
         public fun charset(charset: String): OutputSettings {
-            if (Platform.current != PlatformType.JVM && (charset.lowercase() == "ascii" || charset.lowercase() == "us-ascii")) {
-                // FIXME: ascii not supported on some targest fallback to ISO-8859-1
-                charset(Charset.forName("ISO-8859-1"))
+            // FIXME: ascii not supported on some targest fallback to ISO-8859-1
+            if (charset.lowercase() == "ascii" || charset.lowercase() == "us-ascii") {
+                runCatching {
+                    charset(Charset.forName(charset))
+                }.onFailure {
+                    charset(Charset.forName("ISO-8859-1"))
+                }
             } else {
                 charset(Charset.forName(charset))
             }
