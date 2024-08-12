@@ -427,12 +427,12 @@ public class Document(private val namespace: String, private val location: Strin
             // FIXME: ascii not supported on some targest fallback to ISO-8859-1
             if (charset.lowercase() == "ascii" || charset.lowercase() == "us-ascii") {
                 runCatching {
-                    charset(Charset.forName(charset))
+                    charset(Charsets.forName(charset))
                 }.onFailure {
-                    charset(Charset.forName("ISO-8859-1"))
+                    charset(Charsets.forName("ISO-8859-1"))
                 }
             } else {
-                charset(Charset.forName(charset))
+                charset(Charsets.forName(charset))
             }
             return this
         }

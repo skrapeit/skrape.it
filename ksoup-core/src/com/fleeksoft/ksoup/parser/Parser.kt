@@ -51,17 +51,10 @@ public class Parser {
     }
 
     public fun parseInput(
-        htmlBytes: ByteArray,
+        input: String,
         baseUri: String,
     ): Document {
-        return parseInput(htmlBytes.toStreamCharReader(), baseUri)
-    }
-
-    public fun parseInput(
-        html: String,
-        baseUri: String,
-    ): Document {
-        return parseInput(html.toStreamCharReader(), baseUri)
+        return treeBuilder.parse(input.toStreamCharReader(), baseUri, this)
     }
 
     public fun parseInput(
@@ -72,11 +65,11 @@ public class Parser {
     }
 
     public fun parseFragmentInput(
-        fragment: String,
+        inputFragment: String,
         context: Element?,
         baseUri: String,
     ): List<Node> {
-        return treeBuilder.parseFragment(fragment.toStreamCharReader(), context, baseUri, this)
+        return treeBuilder.parseFragment(inputFragment.toStreamCharReader(), context, baseUri, this)
     }
     // gets & sets
 
@@ -178,12 +171,12 @@ public class Parser {
          * @return parsed Document
          */
         public fun parse(
-            html: String,
+            charReader: StreamCharReader,
             baseUri: String,
         ): Document {
             val treeBuilder: TreeBuilder = HtmlTreeBuilder()
             return treeBuilder.parse(
-                html.toStreamCharReader(),
+                charReader,
                 baseUri,
                 Parser(treeBuilder),
             )
@@ -256,16 +249,16 @@ public class Parser {
 
         /**
          * Utility method to unescape HTML entities from a string
-         * @param string HTML escaped string
+         * @param html HTML escaped string
          * @param inAttribute if the string is to be escaped in strict mode (as attributes are)
          * @return an unescaped string
          */
         public fun unescapeEntities(
-            string: String,
+            html: String,
             inAttribute: Boolean,
         ): String {
             val parser: Parser = htmlParser()
-            parser.treeBuilder.initialiseParse(string.toStreamCharReader(), "", parser)
+            parser.treeBuilder.initialiseParse(html.toStreamCharReader(), "", parser)
             val tokeniser = Tokeniser(parser.treeBuilder)
             return tokeniser.unescapeEntities(inAttribute)
         }

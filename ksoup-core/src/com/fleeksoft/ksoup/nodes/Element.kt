@@ -4,7 +4,6 @@ import com.fleeksoft.ksoup.helper.ChangeNotifyingArrayList
 import com.fleeksoft.ksoup.helper.Validate
 import com.fleeksoft.ksoup.internal.Normalizer.normalize
 import com.fleeksoft.ksoup.internal.StringUtil
-import com.fleeksoft.ksoup.jsSupportedRegex
 import com.fleeksoft.ksoup.nodes.TextNode.Companion.lastCharIsWhitespace
 import com.fleeksoft.ksoup.parser.ParseSettings
 import com.fleeksoft.ksoup.parser.Parser
@@ -13,6 +12,7 @@ import com.fleeksoft.ksoup.parser.TokenQueue.Companion.escapeCssIdentifier
 import com.fleeksoft.ksoup.ported.AtomicBoolean
 import com.fleeksoft.ksoup.ported.Consumer
 import com.fleeksoft.ksoup.ported.exception.PatternSyntaxException
+import com.fleeksoft.ksoup.ported.jsSupportedRegex
 import com.fleeksoft.ksoup.select.*
 import kotlin.js.JsName
 import kotlin.jvm.JvmOverloads

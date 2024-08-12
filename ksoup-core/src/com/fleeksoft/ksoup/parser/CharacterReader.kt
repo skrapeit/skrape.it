@@ -1,12 +1,12 @@
 package com.fleeksoft.ksoup.parser
 
-import com.fleeksoft.ksoup.ported.exception.UncheckedIOException
-import com.fleeksoft.ksoup.ported.stream.StreamCharReader
 import com.fleeksoft.ksoup.ported.buildString
+import com.fleeksoft.ksoup.ported.exception.IOException
+import com.fleeksoft.ksoup.ported.exception.UncheckedIOException
 import com.fleeksoft.ksoup.ported.io.Charset
 import com.fleeksoft.ksoup.ported.io.Charsets
+import com.fleeksoft.ksoup.ported.stream.StreamCharReader
 import com.fleeksoft.ksoup.ported.toStreamCharReader
-import com.fleeksoft.ksoup.ported.exception.IOException
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -29,17 +29,13 @@ public class CharacterReader {
     private var newlinePositions: ArrayList<Int>? = null
     private var lineNumberOffset = 1 // line numbers start at 1; += newlinePosition[indexof(pos)]
 
-    public constructor(input: String, charset: Charset = Charsets.UTF8) : this(
-        charReader = input.toStreamCharReader(),
-        charset = charset,
-        input.length,
-    )
-
-    public constructor(charReader: StreamCharReader, charset: Charset = Charsets.UTF8, sz: Int = maxBufferLen) {
+    public constructor(charReader: StreamCharReader, sz: Int = maxBufferLen) {
         this.charReader = charReader
         charBuf = CharArray(min(sz, maxBufferLen))
         bufferUp()
     }
+
+    public constructor(html: String) : this(html.toStreamCharReader(), html.length)
 
     public fun isClosed(): Boolean = close
 

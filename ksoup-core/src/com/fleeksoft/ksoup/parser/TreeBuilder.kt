@@ -39,7 +39,7 @@ public abstract class TreeBuilder {
     fun getStack() = _stack!!
 
     public open fun initialiseParse(
-        input: StreamCharReader,
+        charReader: StreamCharReader,
         baseUri: String,
         parser: Parser,
     ) {
@@ -48,7 +48,7 @@ public abstract class TreeBuilder {
         doc.parser(parser)
         this.parser = parser
         settings = parser.settings()
-        reader = CharacterReader(input)
+        reader = CharacterReader(charReader)
         trackSourceRange = parser.isTrackPosition
         reader.trackNewlines(
             parser.isTrackErrors() || trackSourceRange,
@@ -71,8 +71,8 @@ public abstract class TreeBuilder {
         seenTags = null
     }
 
-    public fun parse(input: StreamCharReader, baseUri: String, parser: Parser): Document {
-        initialiseParse(input, baseUri, parser)
+    public fun parse(charReader: StreamCharReader, baseUri: String, parser: Parser): Document {
+        initialiseParse(charReader, baseUri, parser)
         runParser()
         return doc
     }
@@ -202,8 +202,8 @@ public abstract class TreeBuilder {
         if ((_stack?.size ?: 0) == 0) return false
         val current: Element = currentElement()
         return (
-            current.normalName() == normalName && current.tag().namespace() == NamespaceHtml
-            )
+                current.normalName() == normalName && current.tag().namespace() == NamespaceHtml
+                )
     }
 
     /**
@@ -219,8 +219,8 @@ public abstract class TreeBuilder {
         if ((_stack?.size ?: 0) == 0) return false
         val current: Element = currentElement()
         return (
-            current.normalName() == normalName && current.tag().namespace() == namespace
-            )
+                current.normalName() == normalName && current.tag().namespace() == namespace
+                )
     }
 
     /**
