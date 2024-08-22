@@ -13,7 +13,7 @@ import com.fleeksoft.ksoup.ported.Character
 import com.fleeksoft.ksoup.ported.ThreadLocal
 import com.fleeksoft.ksoup.ported.exception.IOException
 import com.fleeksoft.ksoup.ported.exception.SerializationException
-import com.fleeksoft.ksoup.ported.io.Charset
+import com.fleeksoft.ksoup.io.Charset
 import de.cketti.codepoints.deluxe.CodePoint
 import de.cketti.codepoints.deluxe.codePointAt
 

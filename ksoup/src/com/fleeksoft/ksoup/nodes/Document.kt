@@ -6,7 +6,7 @@ import com.fleeksoft.ksoup.parser.ParseSettings
 import com.fleeksoft.ksoup.parser.Parser
 import com.fleeksoft.ksoup.parser.Tag
 import com.fleeksoft.ksoup.ported.KCloneable
-import com.fleeksoft.ksoup.ported.io.Charset
+import com.fleeksoft.ksoup.io.Charset
 import com.fleeksoft.ksoup.ported.io.Charsets
 import com.fleeksoft.ksoup.select.Elements
 import com.fleeksoft.ksoup.select.Evaluator
