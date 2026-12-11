@@ -1,9 +1,13 @@
 plugins {
-    id("kotlin-library-convention")
+    id("kotlin-multiplatform-library-convention")
 }
 
-dependencies {
-    api(projects.htmlParser)
-    api(projects.dsl)
-    api(projects.fetcher.baseFetcher)
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            api(projects.htmlParser)
+            api(projects.dsl)
+            api(projects.fetcher.baseFetcher)
+        }
+    }
 }

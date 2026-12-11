@@ -2,24 +2,28 @@ import dev.detekt.gradle.Detekt
 
 plugins {
     id("version-management-convention")
-    id("kotlin-library-convention")
+    id("kotlin-multiplatform-library-convention")
 }
 
-val bundledModules = listOf(
-    projects.assertions,
-    projects.fetcher.asyncFetcher,
-    projects.fetcher.baseFetcher,
-    projects.fetcher.browserFetcher,
-    projects.fetcher.httpFetcher,
-    projects.dsl,
-    projects.htmlParser,
-)
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            api(projects.assertions)
+            api(projects.fetcher.asyncFetcher)
+            api(projects.fetcher.baseFetcher)
+            api(projects.dsl)
+            api(projects.htmlParser)
+        }
+    }
+}
 
 dependencies {
-    bundledModules.forEach {
-        api(it)
-        dokka(it)
-    }
+    dokka(projects.assertions)
+    dokka(projects.dsl)
+    dokka(projects.fetcher.asyncFetcher)
+    dokka(projects.fetcher.baseFetcher)
+    dokka(projects.fetcher.browserFetcher)
+    dokka(projects.htmlParser)
     dokka(projects.ktorExtension)
     dokka(projects.mockMvcExtension)
 }

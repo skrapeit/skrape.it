@@ -13,11 +13,11 @@ dokka = "2.2.0"
 htmlunit = "2.63.0"
 javaxServlet = "4.0.1"
 jetbrainsAnnotations = "23.0.0"
-jsoup = "1.13.1"
 junit = "5.8.2"
+ksoup = "0.2.6"
 kotlin = "2.4.21"
-kotlinxCoroutines = "1.6.1"
-ktor = "3.0.0-beta-1"
+kotlinxCoroutines = "1.11.0"
+ktor = "3.6.2"
 log4jOverSlf4j = "2.0.7"
 logback = "1.3.11"
 mavenPublishPlugin = "0.34.0"
@@ -35,10 +35,12 @@ wireMock = "2.28.0"
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
+androidKmpLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 mavenPublishPlugin = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublishPlugin" }
 testLogger = { id = "com.adarshr.test-logger", version.ref = "testLogger" }
 versionCatalogUpdate = { id = "nl.littlerobots.version-catalog-update", version.ref = "versionCatalogUpdate" }
@@ -62,18 +64,14 @@ google-material = { module = "com.google.android.material:material", version.ref
 htmlunit-android = { module = "net.sourceforge.htmlunit:htmlunit-android", version.ref = "htmlunit" }
 javax-servlet-api = { module = "javax.servlet:javax.servlet-api", version.ref = "javaxServlet" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrainsAnnotations" }
-jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
-kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
-kotlinx-coroutines-jdk8 = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-jdk8", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
-ktor-client-apache = { module = "io.ktor:ktor-client-apache", version.ref = "ktor" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
-ktor-server-freemarker = { module = "io.ktor:ktor-server-freemarker", version.ref = "ktor" }
-ktor-server-netty = { module = "io.ktor:ktor-server-netty", version.ref = "ktor" }
-ktor-server-resources = { module = "io.ktor:ktor-server-resources", version.ref = "ktor" }
+ktor-client-engine-defaults = { module = "io.ktor:ktor-client-engine-defaults", version.ref = "ktor" }
+ktor-http = { module = "io.ktor:ktor-http", version.ref = "ktor" }
 ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
 log4j-over-slf4j = { module = "org.slf4j:log4j-over-slf4j", version.ref = "log4jOverSlf4j" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }

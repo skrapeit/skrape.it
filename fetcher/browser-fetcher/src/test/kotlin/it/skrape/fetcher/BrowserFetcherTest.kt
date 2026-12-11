@@ -2,6 +2,7 @@ package it.skrape.fetcher
 
 import Testcontainer
 import com.gargoylesoftware.htmlunit.util.NameValuePair
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
@@ -28,7 +29,7 @@ class BrowserFetcherTest {
     private val baseRequest by lazy { Request(url = wiremock.httpUrl) }
 
     @Test
-    fun `can render from string`() {
+    fun `can render from string`() = runBlocking<Unit> {
         val renderedHtml = BrowserFetcher.render(getMarkupFromFile("es6.html"))
 
         expectThat(renderedHtml).contains(
@@ -43,7 +44,7 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `will fetch localhost 8080 with defaults if no params`() {
+    fun `will fetch localhost 8080 with defaults if no params`() = runBlocking<Unit> {
         wiremock.setupStub()
 
         val fetched = BrowserFetcher.fetch(baseRequest)
@@ -55,12 +56,12 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `can fetch url and use HTTP verb GET by default`() {
+    fun `can fetch url and use HTTP verb GET by default`() = runBlocking<Unit> {
         wiremock.setupStub(path = "/example")
 
         val request = baseRequest.copy(
-            url = "${wiremock.httpsUrl}/example",
-            sslRelaxed = true,
+            url = "${wiremock.httpUrl}/example",
+
         )
 
         val fetched = BrowserFetcher.fetch(request)
@@ -72,7 +73,7 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `will not throw exception on non existing url`() {
+    fun `will not throw exception on non existing url`() = runBlocking<Unit> {
         val request = baseRequest.copy(url = "${wiremock.httpUrl}/not-existing")
 
         val fetched = BrowserFetcher.fetch(request)
@@ -81,7 +82,7 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `will not follow redirects if configured`() {
+    fun `will not follow redirects if configured`() = runBlocking<Unit> {
         wiremock.setupRedirect()
         val request = baseRequest.copy(followRedirects = false)
 
@@ -91,7 +92,7 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `will follow redirect by default`() {
+    fun `will follow redirect by default`() = runBlocking<Unit> {
         wiremock.setupRedirect()
 
         val fetched = BrowserFetcher.fetch(baseRequest)
@@ -100,12 +101,12 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `can fetch cookies`() {
+    fun `can fetch cookies`() = runBlocking<Unit> {
         wiremock.setupCookiesStub(path = "/cookies")
 
         val request = baseRequest.copy(
-            url = "${wiremock.httpsUrl}/cookies",
-            sslRelaxed = true,
+            url = "${wiremock.httpUrl}/cookies",
+
         )
         val fetched = BrowserFetcher.fetch(request)
 
@@ -135,7 +136,7 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `can handle HTTP verb POST`() {
+    fun `can handle HTTP verb POST`() = runBlocking<Unit> {
         wiremock.setupPostStub()
         val request = baseRequest.copy(method = Method.POST)
 
@@ -146,7 +147,7 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `can POST body`() {
+    fun `can POST body`() = runBlocking<Unit> {
         val request = Request(
             url = "$httpBin/post",
             method = Method.POST,
@@ -163,7 +164,7 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `can parse js rendered elements`() {
+    fun `can parse js rendered elements`() = runBlocking<Unit> {
         wiremock.setupStub(fileName = "js.html")
 
         val fetched = BrowserFetcher.fetch(baseRequest)
@@ -172,11 +173,11 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `can parse js rendered elements from https page`() {
+    fun `can parse js rendered elements from http page`() = runBlocking<Unit> {
         wiremock.setupStub(fileName = "js.html")
         val request = baseRequest.copy(
-            url = wiremock.httpsUrl,
-            sslRelaxed = true,
+            url = wiremock.httpUrl,
+
         )
 
         val fetched = BrowserFetcher.fetch(request)
@@ -185,7 +186,7 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `can parse es6 rendered elements from https page`() {
+    fun `can parse es6 rendered elements from http page`() = runBlocking<Unit> {
         wiremock.setupStub(fileName = "es6.html")
 
         val fetched = BrowserFetcher.fetch(baseRequest)
@@ -193,7 +194,7 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `will throw exception on timeout`() {
+    fun `will throw exception on timeout`() = runBlocking<Unit> {
         wiremock.setupStub(delay = 6000)
 
         expectThrows<SocketTimeoutException> {
@@ -202,7 +203,7 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `will extract headers to map`() {
+    fun `will extract headers to map`() = runBlocking<Unit> {
         val htmlUnitHeaders = listOf(
             NameValuePair("first-name", "first-value"),
             NameValuePair("second-name", "second-value"),
@@ -212,7 +213,7 @@ class BrowserFetcherTest {
     }
 
     @Test
-    fun `will create raw cookie syntax representation of map`() {
+    fun `will create raw cookie syntax representation of map`() = runBlocking<Unit> {
         val cookiesAsMap = mapOf(
             "first-name" to "first-value",
             "second-name" to "second-value",

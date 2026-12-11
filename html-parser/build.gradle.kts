@@ -1,19 +1,16 @@
 plugins {
-    id("kotlin-library-convention")
+    id("kotlin-multiplatform-library-convention")
 }
 
-java {
-    registerFeature("jsExecution") {
-        usingSourceSet(sourceSets["main"])
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            api(projects.fetcher.baseFetcher)
+            implementation(projects.dsl)
+            implementation(libs.ksoup)
+        }
+        jvmTest.dependencies {
+            implementation(projects.testUtils)
+        }
     }
-}
-
-dependencies {
-    implementation(projects.dsl)
-    api(projects.fetcher.baseFetcher)
-    api(libs.jsoup)
-
-    "jsExecutionImplementation"(projects.fetcher.browserFetcher)
-
-    testImplementation(projects.testUtils)
 }

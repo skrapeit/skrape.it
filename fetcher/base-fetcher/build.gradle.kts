@@ -1,15 +1,15 @@
 plugins {
-    id("kotlin-library-convention")
+    id("kotlin-multiplatform-library-convention")
 }
 
-dependencies {
-    implementation(projects.dsl)
-    implementation(libs.kotlin.reflect) {
-        because("to support Result#extractIt by creating instance of a class")
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation(projects.dsl)
+            implementation(libs.ktor.http)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlinx.coroutines.test)
+        }
     }
-    api(libs.kotlinx.coroutines.jdk8)
-
-    testImplementation(projects.testUtils)
-    testImplementation(libs.ktor.client.core)
-    testImplementation(libs.ktor.client.apache)
 }

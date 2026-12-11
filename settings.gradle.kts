@@ -20,6 +20,17 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
     repositories {
         mavenCentral()
+        google()
+        ivy("https://nodejs.org/dist") {
+            patternLayout { artifact("v[revision]/[artifact](-v[revision]-[classifier]).[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("org.nodejs", "node") }
+        }
+        ivy("https://github.com/yarnpkg/yarn/releases/download") {
+            patternLayout { artifact("v[revision]/[artifact](-v[revision]).[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("com.yarnpkg", "yarn") }
+        }
         maven("https://central.sonatype.com/repository/maven-snapshots/") {
             mavenContent {
                 snapshotsOnly()
@@ -47,7 +58,6 @@ include(":dsl")
 include(":examples:scraping")
 include(":examples:use-pre-release-version")
 include(":fetcher:base-fetcher")
-include(":fetcher:http-fetcher")
 include(":fetcher:async-fetcher")
 include(":fetcher:browser-fetcher")
 include(":html-parser")

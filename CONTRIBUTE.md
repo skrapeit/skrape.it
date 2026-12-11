@@ -11,6 +11,10 @@ bytecode. Java `--release=17` and Kotlin `-Xjdk-release=17` also prevent acciden
 JDK APIs. CI runs the tests on both JDK 17 and 25 on Ubuntu and Windows. To select the test JVM
 locally, run `./gradlew check -PtestJavaVersion=17` (the default is 25).
 
+Install the Android compile SDK for the Android target. To run the full target matrix locally,
+use macOS with Xcode and an Apple Silicon iOS simulator. Kotlin/JS runs tests in Node and
+Chrome, with JS tooling dependencies pinned in the Yarn lockfile.
+
 Detekt uses 2.0.0-alpha.6 because the 1.x series does not support the new Kotlin toolchain.
 
 The full Ubuntu CI test run enforces at least 80% line coverage. Windows CI still builds, tests
@@ -21,19 +25,16 @@ tests are disabled on Windows. To use the same coverage behavior locally, pass
 ### generate API documentation
 
 ```shell
-./gradlew :dokkaGeneratePublicationHtml dokkaJavadocJar
+./gradlew dokkaGenerate
 ```
 
 Dokka 2 generates Kotlin HTML documentation. The root documentation at `build/dokka/html/index.html`
 combines all published modules. Maven publications include sources and this HTML documentation
 in their `-sources.jar` and `-javadoc.jar` artifacts, respectively.
 
-Fetcher JARs also include Android consumer rules under `META-INF/proguard/`. These preserve
-the third-party APIs loaded by reflection and identify optional desktop/server integrations.
-Common rules live in `base-fetcher`; `browser-fetcher` adds the HtmlUnit-specific rules.
-
-`AsyncFetcher` owns the HTTP transport, request conversion and response conversion.
-`HttpFetcher` adapts it with `runBlocking`, so both entry points share the same behavior.
+Shared production code lives in `commonMain`. Use `commonTest` for portable behavior and
+`jvmTest` for tests that require the JVM or Docker. The optional HtmlUnit renderer
+and framework integrations are tested separately from the main artifact.
 
 ### local static analysis with qodana
 
@@ -45,8 +46,9 @@ docker run --rm -it -v $(pwd)/:/data/project/ -v $(pwd)/qodana/results:/data/res
 ### verify Android compatibility
 
 The [Android consumer](examples/android/README.md) resolves locally published Maven artifacts,
-builds a minified release with AGP 9.4 and built-in Kotlin, and tests parsing, HTTP, coroutines
-and JavaScript rendering on an API 36 emulator. These checks run in CI before snapshot publishing.
+builds a minified release and tests parsing and HTTP on API 26 and 36 emulators in CI.
+The [published KMP consumer](examples/published-kmp/README.md) runs against the same staged
+publication and checks JVM, Android host tests, iOS and Kotlin/JS.
 
 ### check if all dependencies are up-to-date
 
@@ -58,19 +60,17 @@ and JavaScript rendering on an API 36 emulator. These checks run in CI before sn
 
 ```shell
 ./gradlew versionCatalogUpdate
-./gradlew build dokkaJavadocJar
+./gradlew build dokkaGenerate
 ```
 
 ## Release
 
-Run the **Release** GitHub Actions workflow on `master`. Select `automatic` to derive the version
-from conventional commits, or choose a release type. `stable` removes a pre-release suffix;
-if the latest version is already stable, no release is created. The workflow builds and publishes
-the selected commit, then tags that exact commit. It first requires successful CI for that commit,
-including the JVM 17/25 and Android checks. It does not create a version-bump commit.
+Run the **Release** GitHub Actions workflow on `master` and select `2.0.0` for the first
+multiplatform release. Later releases can derive their version from conventional commits or use a
+selected release type. The workflow requires successful CI for the selected commit, stages the
+exact version for validation, publishes every target from macOS, and tags the published commit.
 
-Local builds default to `0-SNAPSHOT`. Release versions are passed with `-PVERSION_NAME` rather
-than written back into `gradle.properties`.
+Local builds default to `2.0.0-SNAPSHOT`. Set `-PVERSION_NAME` to stage a particular version.
 
 Publishing keeps using the existing GitHub repository secrets. The workflows map them to the
 property names expected by the Maven Central publishing plugin:
@@ -90,21 +90,20 @@ the signing subkey ID is optional. Local publishing uses the Gradle environment 
 right column (or the corresponding properties in `~/.gradle/gradle.properties`).
 
 The `it.skrape` namespace must be available in the Central Portal, with snapshots enabled.
-Snapshots use `https://central.sonatype.com/repository/maven-snapshots/` and a version such as
-`1.4.0-SNAPSHOT`, derived by incrementing the latest tag's minor version. The CI job summary
-shows the version actually published. The consumer example uses a pinned, existing pre-release
-and local HTML fixtures so its tests do not depend on a prior snapshot upload or external pages.
+Snapshots use `https://central.sonatype.com/repository/maven-snapshots/`. Until 2.0.0, CI publishes
+`2.0.0-SNAPSHOT`. The CI job summary shows the version actually published. Consumer tests resolve
+locally staged artifacts and use local HTTP fixtures.
 
 ### publish to Maven Central:
 
 ```shell
-./gradlew clean publishToMavenCentral -PVERSION_NAME=1.3.0 -PsignAllPublications=true
+./gradlew publishToMavenCentral -PVERSION_NAME=2.0.0 -PsignAllPublications=true
 ```
 
 ### publish a snapshot to Maven Central:
 
 ```shell
-./gradlew clean publishToMavenCentral -PVERSION_NAME=1.3.1-SNAPSHOT -PsignAllPublications=true
+./gradlew publishToMavenCentral -PVERSION_NAME=2.0.0-SNAPSHOT -PsignAllPublications=true
 ```
 
 ### install project into local maven repository

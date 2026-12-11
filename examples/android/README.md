@@ -1,7 +1,7 @@
 # skrape{it} Android example
 
 This Jetpack Compose app scrapes GitHub stargazers. It also verifies that the current library's
-published JARs work on Android, including an R8-optimized release.
+published Android variant works, including an R8-optimized release.
 
 ![demo](demo.gif)
 
@@ -26,13 +26,10 @@ With an emulator running:
 ./gradlew -p examples/android :app:connectedReleaseAndroidTest
 ```
 
-Instrumentation tests cover HTML parsing, synchronous HTTP, coroutine-based HTTP and JavaScript
-rendering with `BrowserFetcher`. Network fixtures run on the device's loopback interface; no
-external website is needed. HTTP cleartext is allowed only for localhost. The release is minified
-and resource-shrunk, and uses the debug signing key solely to allow installation of this example.
-The instrumentation entry point is kept; R8 still processes the library code.
-The fetcher JARs supply their own consumer rules for reflection. Applets, AWT canvas rendering
-and the excluded Jetty WebSocket transport are unavailable on Android.
+Instrumentation tests cover HTML parsing and suspend-based HTTP fetching. Network fixtures run
+on the device's loopback interface. HTTP cleartext is allowed only for localhost. The release is
+minified and resource-shrunk, and uses the debug signing key to allow installation of this example.
+The instrumentation entry point is kept while R8 processes the library code.
 
 For an application consuming a published release:
 
@@ -42,14 +39,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    packaging.resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/INDEX.LIST")
-    packaging.resources.pickFirsts += "mozilla/public-suffix-list.txt"
 }
 
 dependencies {
-    implementation("it.skrape:skrapeit:$skrapeVersion")
+    implementation("it.skrape:skrapeit:2.0.0")
 }
 ```
 
-Declare `android.permission.INTERNET` in the manifest for network requests. Run blocking fetchers
-on `Dispatchers.IO` to avoid `NetworkOnMainThreadException`.
+Declare `android.permission.INTERNET` in the manifest and call `skrape(AsyncFetcher)` from a coroutine.

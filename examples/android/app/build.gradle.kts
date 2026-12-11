@@ -34,9 +34,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
-    packaging.resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/INDEX.LIST")
-    // HtmlUnit embeds the same Apache HTTP public-suffix resource as the HTTP fetchers.
-    packaging.resources.pickFirsts += "mozilla/public-suffix-list.txt"
 }
 
 kotlin { jvmToolchain(25) }
@@ -52,7 +49,8 @@ dependencies {
     implementation(libs.google.material)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.coil.compose)
-    implementation("it.skrape:skrapeit:${providers.gradleProperty("skrapeitVersion").getOrElse("0-SNAPSHOT")}")
+    implementation(libs.kotlinx.coroutines.core)
+    implementation("it.skrape:skrapeit:${providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-SNAPSHOT")}")
 
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)

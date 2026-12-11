@@ -28,11 +28,16 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
+      - name: Set up Android compile SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0"
+
       - name: Run Gradle versionCatalogUpdate
         run: ./gradlew versionCatalogUpdate
 
       - name: Validate updated dependencies and documentation
-        run: ./gradlew build dokkaJavadocJar --stacktrace
+        run: ./gradlew build dokkaGenerate --stacktrace
 
       - name: Push changes and create PR
         uses: peter-evans/create-pull-request@v7
@@ -42,6 +47,6 @@ jobs:
           title: "Update version catalog"
           body: |
             This PR updates the `libs.versions.toml` file by running the Gradle `versionCatalogUpdate` task.
-            The updated dependencies were checked with `./gradlew build dokkaJavadocJar`.
+            The updated dependencies were checked with `./gradlew build dokkaGenerate`.
             Approve any pending GitHub Actions workflows to run the PR checks.
           labels: "maintenance"

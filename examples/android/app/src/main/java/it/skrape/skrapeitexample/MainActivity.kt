@@ -24,7 +24,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import it.skrape.core.htmlDocument
-import it.skrape.fetcher.HttpFetcher
+import it.skrape.fetcher.AsyncFetcher
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
 import it.skrape.selects.html5.h3
@@ -34,9 +34,7 @@ import it.skrape.selects.html5.ol
 import it.skrape.skrapeitexample.ui.HintText
 import it.skrape.skrapeitexample.ui.SkrapeItLogo
 import it.skrape.skrapeitexample.ui.StargazerTile
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 
 class MainActivity : ComponentActivity() {
@@ -132,29 +130,27 @@ class StargazerViewModel : ViewModel() {
 }
 
 private suspend fun fetch(): List<User> =
-    withContext(Dispatchers.IO) {
-        skrape(HttpFetcher) {
-            request {
-                url = "https://github.com/skrapeit/skrape.it/stargazers"
-            }
-            response {
-                htmlDocument {
-                    ol {
-                        withClass = "follow-list"
-                        li {
-                            findAll {
-                                map {
-                                    User(
-                                        name = it.h3 {
-                                            withClass = "follow-list-name"
-                                            findFirst { text }
-                                        },
-                                        imageUrl = it.img {
-                                            withClass = "avatar-user"
-                                            findFirst { attribute("src") }
-                                        }
-                                    )
-                                }
+    skrape(AsyncFetcher) {
+        request {
+            url = "https://github.com/skrapeit/skrape.it/stargazers"
+        }
+        response {
+            htmlDocument {
+                ol {
+                    withClass = "follow-list"
+                    li {
+                        findAll {
+                            map {
+                                User(
+                                    name = it.h3 {
+                                        withClass = "follow-list-name"
+                                        findFirst { text }
+                                    },
+                                    imageUrl = it.img {
+                                        withClass = "avatar-user"
+                                        findFirst { attribute("src") }
+                                    }
+                                )
                             }
                         }
                     }

@@ -3,5 +3,6 @@ plugins {
 }
 
 dependencies {
-    implementation("it.skrape:skrapeit:+")
+    implementation(rootProject)
+    implementation(libs.kotlinx.coroutines.core)
 }
