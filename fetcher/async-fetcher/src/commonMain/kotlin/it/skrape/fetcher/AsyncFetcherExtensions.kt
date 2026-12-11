@@ -1,0 +1,46 @@
+package it.skrape.fetcher
+
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import io.ktor.http.content.TextContent
+import io.ktor.http.ContentType as HttpContentType
+
+internal fun Request.toHttpRequest(): HttpRequestBuilder {
+    val request = this
+    return HttpRequestBuilder().apply {
+        method = HttpMethod.parse(request.method.name)
+        url(request.url)
+        headers {
+            request.headers.forEach { (name, value) ->
+                if (request.body == null || !name.equals(HttpHeaders.ContentType, ignoreCase = true)) {
+                    append(name, value)
+                }
+            }
+            if (!contains(HttpHeaders.UserAgent)) append(HttpHeaders.UserAgent, request.userAgent)
+            request.authentication?.let {
+                if (!contains(HttpHeaders.Authorization)) append(HttpHeaders.Authorization, it.toHeaderValue())
+            }
+        }
+        request.cookies.forEach { (name, value) -> cookie(name, value) }
+        request.body?.let {
+            val type = request.headers.entries.firstOrNull { (name, _) ->
+                name.equals(HttpHeaders.ContentType, ignoreCase = true)
+            }?.value?.let(HttpContentType::parse) ?: HttpContentType.Text.Plain
+            setBody(TextContent(it, type))
+        }
+        timeout {
+            requestTimeoutMillis = request.timeout.toLong()
+        }
+    }
+}
+
+internal suspend fun HttpResponse.toResult(): Result = Result(
+    responseBody = bodyAsText(),
+    responseStatus = Result.Status(status.value, status.description),
+    contentType = contentType()?.toString()?.replace(" ", ""),
+    headers = headers.entries().associate { (name, values) -> name to values.first() },
+    cookies = headers.getAll(HttpHeaders.SetCookie).orEmpty().mapNotNull { it.toCookie(request.url.host) },
+    baseUri = request.url.toString(),
+)

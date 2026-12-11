@@ -4,13 +4,17 @@ import com.gargoylesoftware.htmlunit.*
 import com.gargoylesoftware.htmlunit.html.HtmlPage
 import com.gargoylesoftware.htmlunit.util.Cookie
 import com.gargoylesoftware.htmlunit.util.NameValuePair
-import java.net.Proxy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import java.net.URL
 
-public object BrowserFetcher : BlockingFetcher<Request> {
+public object BrowserFetcher : NonBlockingFetcher<Request> {
     override val requestBuilder: Request get() = Request()
 
-    override fun fetch(request: Request): Result = WebClient(BrowserVersion.BEST_SUPPORTED).use { client ->
+    @Suppress("InjectDispatcher")
+    override suspend fun fetch(request: Request): Result = runInterruptible(Dispatchers.IO) { fetchPage(request) }
+
+    private fun fetchPage(request: Request): Result = WebClient(BrowserVersion.BEST_SUPPORTED).use { client ->
         client.withOptions(request)
         val webRequest = WebRequest(URL(request.url), request.method.toHttpMethod()).apply {
             request.body?.let { requestBody = it }
@@ -23,10 +27,10 @@ public object BrowserFetcher : BlockingFetcher<Request> {
             responseStatus = Result.Status(httpResponse.statusCode, httpResponse.statusMessage),
             contentType = httpResponse.contentType,
             headers = httpResponse.responseHeaders.toMap(),
-            baseUri = request.url,
+            baseUri = page.url.toExternalForm(),
             cookies = httpResponse.responseHeaders
-                .filter { it.name == "Set-Cookie" }
-                .map { it.value.toCookie(request.url.urlOrigin) }
+                .filter { it.name.equals("Set-Cookie", ignoreCase = true) }
+                .mapNotNull { it.value.toCookie(page.url.host) }
         )
     }
 
@@ -48,7 +52,6 @@ public object BrowserFetcher : BlockingFetcher<Request> {
             timeout = request.timeout
             isRedirectEnabled = request.followRedirects
             maxInMemory = 0
-            isUseInsecureSSL = request.sslRelaxed
             isCssEnabled = false
             isPopupBlockerEnabled = true
             isDownloadImages = false
@@ -57,13 +60,6 @@ public object BrowserFetcher : BlockingFetcher<Request> {
             isPrintContentOnFailingStatusCode = false
             historySizeLimit = 0
             historyPageCacheLimit = 0
-            withProxySettings(request)
-        }
-    }
-
-    private fun WebClientOptions.withProxySettings(request: Request) {
-        request.proxy?.let { proxy ->
-            proxyConfig = ProxyConfig(proxy.host, proxy.port, "http", proxy.type == Proxy.Type.SOCKS)
         }
     }
 

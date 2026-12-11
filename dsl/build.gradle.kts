@@ -1,3 +1,3 @@
 plugins {
-    id("kotlin-library-convention")
+    id("kotlin-multiplatform-library-convention")
 }

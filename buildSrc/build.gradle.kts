@@ -5,10 +5,12 @@ plugins {
 repositories {
     gradlePluginPortal()
     mavenCentral()
+    google()
 }
 
 dependencies {
     implementation(libs.kotlin.gradle.plugin)
+    implementation("com.android.tools.build:gradle:${libs.versions.agp.get()}")
     implementation("com.vanniktech:gradle-maven-publish-plugin:${libs.versions.mavenPublishPlugin.get()}")
     implementation("dev.detekt:detekt-gradle-plugin:${libs.versions.detekt.get()}")
     implementation("org.jetbrains.dokka:dokka-gradle-plugin:${libs.versions.dokka.get()}")

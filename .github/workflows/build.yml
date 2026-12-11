@@ -47,9 +47,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
+      - name: Set up Android compile SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0"
+
       - name: Build with Gradle Wrapper
         # Docker-backed tests are skipped on Windows, so its coverage is not comparable to Ubuntu.
-        run: ./gradlew build dokkaJavadocJar --stacktrace "-PtestJavaVersion=${{ matrix.test-java-version }}" "-Pkover.verify.warn=${{ runner.os == 'Windows' }}"
+        run: ./gradlew build dokkaGenerate --stacktrace "-PtestJavaVersion=${{ matrix.test-java-version }}" "-Pkover.verify.warn=${{ runner.os == 'Windows' }}"
 
       - name: Add coverage report
         id: kover
@@ -74,8 +79,87 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./build/reports/kover/report.xml
 
+  staged_publications:
+    runs-on: macos-26
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up build and test JDKs
+        uses: actions/setup-java@v5
+        with:
+          java-version: |
+            17
+            25
+          distribution: liberica
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Set up Android compile SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0"
+
+      - name: Stage complete publications
+        run: |
+          ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
+          python3 examples/published-kmp/verify-publication.py build/maven-smoke-test 2.0.0-SNAPSHOT
+
+      - name: Test the independent published library consumer
+        run: |
+          python3 examples/published-kmp/serve-fixture.py &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid"' EXIT
+          curl --retry 5 --retry-connrefused --retry-delay 1 --fail --silent --show-error \
+            http://127.0.0.1:18765/page > /dev/null
+          export CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          ./gradlew -p examples/published-kmp jvmTest testAndroidHostTest linkDebugFrameworkIosArm64 \
+            iosSimulatorArm64Test jsNodeTest jsBrowserTest --stacktrace
+
+      - name: Check that consumer tests ran on every runtime
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          results = Path("examples/published-kmp/build/test-results")
+          for task in ("jvmTest", "testAndroidHostTest", "iosSimulatorArm64Test", "jsNodeTest", "jsBrowserTest"):
+              suites = [ElementTree.parse(path).getroot() for path in (results / task).glob("TEST-*.xml")]
+              tests = sum(int(suite.get("tests", 0)) for suite in suites)
+              failures = sum(int(suite.get(key, 0)) for suite in suites for key in ("failures", "errors", "skipped"))
+              if tests < 2 or failures:
+                  raise SystemExit(f"{task}: expected both consumer tests to pass, got {tests} tests and {failures} failures or skips")
+              print(f"{task}: {tests} passed")
+          PY
+
+      - name: Share the staged Maven repository with the Android job
+        uses: actions/upload-artifact@v4
+        with:
+          name: staged-maven-repository
+          path: build/maven-smoke-test/
+          if-no-files-found: error
+
+      - name: Verify the JVM POM with Maven and Java 17
+        run: |
+          export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+          maven_repo="$RUNNER_TEMP/skrapeit-maven-java17"
+          mkdir -p "$maven_repo/it"
+          cp -R build/maven-smoke-test/it/skrape "$maven_repo/it/"
+          mvn -B -f examples/published-kmp/maven/pom.xml \
+            -Dmaven.repo.local="$maven_repo" \
+            org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
+            -Dmdep.outputFile="$RUNNER_TEMP/skrapeit-maven-classpath"
+          "$JAVA_HOME/bin/java" --class-path "$(cat "$RUNNER_TEMP/skrapeit-maven-classpath")" \
+            examples/published-kmp/maven/ParseTitle.java
+
   android:
+    needs: staged_publications
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        api: [26, 36]
     permissions:
       contents: read
     timeout-minutes: 45
@@ -95,10 +179,13 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           # The legacy 'tools' package is no longer available from Google's SDK repository.
-          packages: platform-tools
+          packages: "platform-tools platforms;android-37.0"
 
-      - name: Publish current library for the Android consumer
-        run: ./gradlew publishToMavenLocal "-Dmaven.repo.local=$PWD/build/maven-smoke-test" --stacktrace
+      - name: Download the staged Maven repository
+        uses: actions/download-artifact@v5
+        with:
+          name: staged-maven-repository
+          path: build/maven-smoke-test
 
       - name: Build and lint the R8-optimized Android consumer
         run: ./gradlew -p examples/android :app:lintRelease :app:assembleRelease :app:assembleReleaseAndroidTest --stacktrace
@@ -112,7 +199,7 @@ jobs:
       - name: Test published artifacts on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           script: ./gradlew -p examples/android :app:connectedReleaseAndroidTest --stacktrace
@@ -125,7 +212,7 @@ jobs:
           reports = Path("examples/android/app/build/outputs/androidTest-results/connected/release").glob("TEST-*.xml")
           suites = [ET.parse(path).getroot() for path in reports]
           count = sum(int(suite.get("tests", 0)) for suite in suites)
-          assert count >= 4, f"Expected at least 4 Android tests, found {count}"
+          assert count >= 2, f"Expected at least 2 Android tests, found {count}"
           assert all(int(suite.get(key, 0)) == 0 for suite in suites for key in ("failures", "errors", "skipped"))
           print(f"Verified {count} Android tests")
           PY
@@ -134,16 +221,16 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-reports
+          name: android-reports-api-${{ matrix.api }}
           path: |
             examples/android/app/build/reports/
             examples/android/app/build/outputs/androidTest-results/
             examples/android/app/build/outputs/mapping/release/
 
   snapshot_release:
-    needs: [build, android]
+    needs: [build, staged_publications, android]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
+    runs-on: macos-26
     env:
       ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEUSERNAME }}
       ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEPASSWORD }}
@@ -178,9 +265,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
+      - name: Set up Android compile SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0"
+
       - name: Publish snapshot to Maven Central
         env:
-          SNAPSHOT_VERSION: ${{ steps.version_by_fragment.outputs.next-version }}-SNAPSHOT
+          SNAPSHOT_VERSION: ${{ startsWith(steps.previous_tag.outputs.tag, '1.') && '2.0.0-SNAPSHOT' || format('{0}-SNAPSHOT', steps.version_by_fragment.outputs.next-version) }}
         run: |
           echo "Snapshot version: $SNAPSHOT_VERSION" >> "$GITHUB_STEP_SUMMARY"
           ./gradlew publishToMavenCentral "-PVERSION_NAME=$SNAPSHOT_VERSION" -PsignAllPublications=true --no-configuration-cache --stacktrace
@@ -199,6 +291,11 @@ jobs:
         with:
           java-version: "25"
           distribution: "liberica"
+
+      - name: Set up Android compile SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0"
 
       - name: Generate and submit dependency graph
         uses: gradle/actions/dependency-submission@v5

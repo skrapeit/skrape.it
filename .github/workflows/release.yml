@@ -4,11 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       release_type:
-        description: 'Determine the next version from conventional commits or select a release type.'
+        description: 'Select the initial 2.0.0 release or determine the next version from the release type.'
         type: choice
         required: true
         default: automatic
         options:
+          - "2.0.0"
           - automatic
           - major
           - minor
@@ -26,7 +27,7 @@ concurrency:
 jobs:
   release:
     if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
+    runs-on: macos-26
     permissions:
       actions: read
       contents: write
@@ -56,7 +57,7 @@ jobs:
           fallbackTag: 0.0.0
 
       - name: Get next version from selected release type
-        if: inputs.release_type != 'automatic'
+        if: inputs.release_type != 'automatic' && inputs.release_type != '2.0.0'
         id: version_by_fragment
         uses: christian-draeger/increment-semantic-version@1.2.3
         with:
@@ -67,7 +68,7 @@ jobs:
         id: release_version
         env:
           PREVIOUS_VERSION: ${{ steps.previous_tag.outputs.tag }}
-          NEXT_VERSION: ${{ steps.version_by_conventional_commit.outputs.nextStrict || steps.version_by_fragment.outputs.next-version }}
+          NEXT_VERSION: ${{ inputs.release_type == '2.0.0' && '2.0.0' || steps.version_by_conventional_commit.outputs.nextStrict || steps.version_by_fragment.outputs.next-version }}
         run: |
           if [[ -z "$NEXT_VERSION" || "$NEXT_VERSION" == "${PREVIOUS_VERSION#v}" ]]; then
             echo "No new release version; nothing will be published." >> "$GITHUB_STEP_SUMMARY"
@@ -107,11 +108,20 @@ jobs:
         if: steps.release_version.outputs.version != ''
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Build, test and generate API documentation
+      - name: Set up Android compile SDK
+        if: steps.release_version.outputs.version != ''
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0"
+
+      - name: Verify the exact release version has a complete publication
         if: steps.release_version.outputs.version != ''
         env:
           RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
-        run: ./gradlew build dokkaJavadocJar "-PVERSION_NAME=$RELEASE_VERSION" --stacktrace
+        run: |
+          ./gradlew publishToMavenLocal "-PVERSION_NAME=$RELEASE_VERSION" \
+            -Dmaven.repo.local="$RUNNER_TEMP/skrapeit-release-repository" --stacktrace
+          python3 examples/published-kmp/verify-publication.py "$RUNNER_TEMP/skrapeit-release-repository" "$RELEASE_VERSION"
 
       - name: Publish release to Maven Central
         if: steps.release_version.outputs.version != ''

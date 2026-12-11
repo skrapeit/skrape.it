@@ -16,33 +16,14 @@ class PublishedLibraryTest {
 
     @Test
     fun fetchesAndParsesHttpResponse() {
-        assertFetchesLocalFixture(LibrarySmokeProbe::fetch)
-    }
-
-    @Test
-    fun fetchesAndParsesHttpResponseAsynchronously() {
-        assertFetchesLocalFixture(LibrarySmokeProbe::fetchAsync)
-    }
-
-    @Test
-    fun rendersJavaScriptWithPublishedBrowserFetcher() {
-        val html = """
-            <html><body><p id="rendered">Before</p>
-            <script>document.getElementById('rendered').textContent = 'Before'.replace(/Before/, 'After');</script>
-            </body></html>
-        """.trimIndent()
-        assertEquals("After", LibrarySmokeProbe.renderJavaScript(html))
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse.Builder().body(HTML).build())
+            server.start()
+            assertEquals("Local fixture", LibrarySmokeProbe.fetch(server.url("/").toString()))
+        }
     }
 
     private companion object {
         const val HTML = "<html><head><title>Local fixture</title></head><body>Example</body></html>"
-
-        fun assertFetchesLocalFixture(fetch: (String) -> String) {
-            MockWebServer().use { server ->
-                server.enqueue(MockResponse.Builder().body(HTML).build())
-                server.start()
-                assertEquals("Local fixture", fetch(server.url("/").toString()))
-            }
-        }
     }
 }

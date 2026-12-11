@@ -1,5 +1,5 @@
 import it.skrape.core.htmlDocument
-import it.skrape.fetcher.HttpFetcher
+import it.skrape.fetcher.AsyncFetcher
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
 import it.skrape.matchers.toBe
@@ -7,13 +7,12 @@ import it.skrape.matchers.toBePresentExactlyOnce
 import it.skrape.selects.and
 import it.skrape.selects.html5.customTag
 import it.skrape.selects.html5.div
-import org.junit.jupiter.api.Disabled
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
-import java.net.Proxy
 
 private val wiremock = Testcontainer.wiremock
 
@@ -22,10 +21,10 @@ private val wiremock = Testcontainer.wiremock
 class ExperimentalDslTest {
 
     @Test
-    fun `can use latest features`() {
+    fun `can use latest features`() = runBlocking<Unit> {
         wiremock.setupStub(path = "/example")
 
-        val myText = skrape(HttpFetcher) {
+        val myText = skrape(AsyncFetcher) {
             request {
                 url = "${wiremock.httpUrl}/example"
             }
@@ -75,24 +74,5 @@ class ExperimentalDslTest {
         }
 
         print(myText)
-    }
-
-    @Disabled
-    @Test
-    fun `can use proxy to fetch sites`() {
-        skrape(HttpFetcher) {
-            request {
-                url = "http://some.url"
-
-                proxy = proxyBuilder {
-                    type = Proxy.Type.HTTP
-                    host = "http://some.proxy"
-                    port = 12345
-                }
-            }
-            response {
-                // do something with the result
-            }
-        }
     }
 }

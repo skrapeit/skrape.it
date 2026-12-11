@@ -1,13 +1,16 @@
 plugins {
-    id("kotlin-library-convention")
+    id("kotlin-multiplatform-library-convention")
 }
 
-dependencies {
-    api(projects.fetcher.baseFetcher)
-    implementation(libs.ktor.client.core)
-    implementation(libs.ktor.client.apache)
-    implementation(libs.logback.classic)
-    implementation(libs.log4j.over.slf4j)
-
-    testImplementation(projects.testUtils)
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            api(projects.fetcher.baseFetcher)
+            api(libs.ktor.client.core)
+            implementation(libs.ktor.client.engine.defaults)
+        }
+        jvmTest.dependencies {
+            implementation(projects.testUtils)
+        }
+    }
 }

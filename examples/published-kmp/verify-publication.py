@@ -1,0 +1,38 @@
+import json
+import sys
+from pathlib import Path
+from xml.etree import ElementTree
+
+
+repository, version = Path(sys.argv[1]), sys.argv[2]
+group_path = repository / "it" / "skrape"
+root = "skrapeit"
+targets = {
+    f"{root}-jvm": ".jar",
+    f"{root}-android": ".aar",
+    f"{root}-iosarm64": ".klib",
+    f"{root}-iossimulatorarm64": ".klib",
+    f"{root}-js": ".klib",
+}
+
+
+def published_file(artifact, suffix):
+    path = group_path / artifact / version / f"{artifact}-{version}{suffix}"
+    if not path.is_file() or path.stat().st_size == 0:
+        raise SystemExit(f"Missing publication file: {path}")
+    return path
+
+
+metadata = json.loads(published_file(root, ".module").read_text())
+redirects = {variant["available-at"]["module"] for variant in metadata["variants"] if "available-at" in variant}
+if redirects != targets.keys():
+    raise SystemExit(f"Expected target variants {sorted(targets)}, found {sorted(redirects)}")
+
+for artifact, binary in {root: ".jar", **targets}.items():
+    published_file(artifact, binary)
+    published_file(artifact, "-sources.jar")
+    published_file(artifact, "-javadoc.jar")
+    published_file(artifact, ".module")
+    ElementTree.parse(published_file(artifact, ".pom"))
+
+print(f"Verified it.skrape:{root}:{version} and all {len(targets)} target publications")
