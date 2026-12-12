@@ -1,0 +1,88 @@
+plugins {
+    id("org.jetbrains.kotlin.multiplatform")
+    id("com.android.kotlin.multiplatform.library")
+}
+
+val geckoEnabled = providers.gradleProperty("browserPocGecko").orNull == "true"
+
+kotlin {
+    jvmToolchain(25)
+
+    jvm {
+        compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+
+    android {
+        namespace = "it.skrape.browserpoc"
+        compileSdk = 37
+        minSdk = 26
+        androidResources.enable = geckoEnabled
+        withDeviceTestBuilder {
+            sourceSetTreeName = "test"
+        }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
+        compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+    iosArm64()
+    iosSimulatorArm64 {
+        binaries.framework {
+            baseName = "BrowserPoc"
+            isStatic = true
+        }
+    }
+    js {
+        nodejs()
+        browser()
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            api(projects.browser)
+            implementation(projects.fetcher.asyncFetcher)
+            implementation(libs.ktor.http)
+            implementation(libs.kotlinx.coroutines.core)
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+        }
+        named("androidDeviceTest") {
+            if (geckoEnabled) kotlin.srcDir("src/geckoDeviceTest/kotlin")
+            dependencies {
+                implementation(libs.androidx.test.junit)
+                implementation(libs.androidx.test.runner)
+            }
+        }
+        androidMain {
+            if (geckoEnabled) kotlin.srcDir("src/geckoMain/kotlin")
+            dependencies {
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+                if (geckoEnabled) api("org.mozilla.geckoview:geckoview-omni-arm64-v8a:153.0.20260810162159")
+            }
+        }
+        jvmMain.dependencies {
+            implementation(projects.browser.htmlunit)
+            implementation("com.microsoft.playwright:playwright:1.65.2")
+        }
+    }
+}
+
+val runtimeClasspath = configurations.named("jvmRuntimeClasspath")
+
+tasks.register<Sync>("bundle") {
+    from(tasks.named("jvmJar"), runtimeClasspath)
+    into(layout.buildDirectory.dir("bundle"))
+}
+
+tasks.register<JavaExec>("run") {
+    classpath(tasks.named("jvmJar"), runtimeClasspath)
+    mainClass.set("it.skrape.browserpoc.MainKt")
+}
+
+tasks.register<Sync>("bundleCdp") {
+    from(tasks.named("jvmJar"), runtimeClasspath)
+    exclude("playwright-*.jar", "driver-*.jar")
+    into(layout.buildDirectory.dir("bundle-cdp"))
+}

@@ -85,13 +85,12 @@ Use your platform's I/O to read and decode files or streams before parsing.
 
 ```kotlin
 import it.skrape.core.htmlDocument
-import it.skrape.fetcher.AsyncFetcher
 import it.skrape.fetcher.extractIt
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
 import it.skrape.matchers.toBe
 
-suspend fun fetchTitle(pageUrl: String): String = skrape(AsyncFetcher) {
+suspend fun fetchTitle(pageUrl: String): String = skrape {
     request { url = pageUrl }
     response {
         status { code toBe 200 }
@@ -101,7 +100,7 @@ suspend fun fetchTitle(pageUrl: String): String = skrape(AsyncFetcher) {
 
 data class Article(var title: String = "")
 
-suspend fun fetchArticle(pageUrl: String): Article = skrape(AsyncFetcher) {
+suspend fun fetchArticle(pageUrl: String): Article = skrape {
     request { url = pageUrl }
     extractIt({ Article() }) { article ->
         article.title = htmlDocument { titleText }
@@ -109,10 +108,10 @@ suspend fun fetchArticle(pageUrl: String): Article = skrape(AsyncFetcher) {
 }
 ```
 
-`AsyncFetcher` selects the default Ktor engine for the current target. If you already manage a
-Ktor client, pass it to `AsyncFetcher.withClient(client)` and close it when your application
-is done with it. Set proxies, TLS, redirects and timeout support in the supplied client. For
-example, install Ktor's `HttpTimeout` plugin to enable request timeouts.
+`skrape { ... }` uses the shared `AsyncFetcher`, which selects the default Ktor engine for
+the current target. To use your own client, call `skrape(AsyncFetcher.withClient(client))`
+and close the client when your application is done with it. Set proxies, TLS, redirects and
+timeout support in that client. For example, install Ktor's `HttpTimeout` plugin to enable request timeouts.
 
 The default `AsyncFetcher` uses the final response URL as the base for relative links, including
 on Node and in browsers. With `followRedirects = false`, Node exposes the redirect status and
@@ -125,15 +124,28 @@ look up all available values case-insensitively or `httpHeader(name)` for the fi
 Fetch can combine repeated headers into a single comma-separated value. Browsers also hide
 `Set-Cookie` from JavaScript. [Fetch response headers](https://developer.mozilla.org/en-US/docs/Web/API/Headers/getSetCookie)
 
+For blocking JVM callers, use `skrapeBlocking`. It waits on the calling thread and returns
+the result. You can also pass a fetcher explicitly as `skrapeBlocking(fetcher) { ... }`.
+
+```kotlin
+import it.skrape.core.htmlDocument
+import it.skrape.fetcher.response
+import it.skrape.fetcher.skrapeBlocking
+
+fun fetchTitleBlocking(pageUrl: String): String = skrapeBlocking {
+    request { url = pageUrl }
+    response { htmlDocument { titleText } }
+}
+```
+
 Set request data inside the `request` block:
 
 ```kotlin
-import it.skrape.fetcher.AsyncFetcher
 import it.skrape.fetcher.Method
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
 
-suspend fun submit(pageUrl: String): Int = skrape(AsyncFetcher) {
+suspend fun submit(pageUrl: String): Int = skrape {
     request {
         url = pageUrl
         method = Method.POST
@@ -145,27 +157,34 @@ suspend fun submit(pageUrl: String): Int = skrape(AsyncFetcher) {
 
 ## Render JavaScript on JVM
 
-Add `it.skrape:skrapeit-browser-fetcher:2.0.0` alongside the main library to use the optional
-HtmlUnit backend. It executes JavaScript within HtmlUnit's supported browser features.
-The [headless rendering research](docs/decisions/0002-headless-rendering.md) tracks a separate
-real-browser backend.
+Add `it.skrape:skrapeit-htmlunit:2.0.0` for the optional JVM backend. It brings the
+shared `it.skrape:skrapeit-browser` API and runs without a separate browser executable.
 
 ```kotlin
-import it.skrape.core.htmlDocument
-import it.skrape.fetcher.BrowserFetcher
-import it.skrape.fetcher.response
-import it.skrape.fetcher.skrape
+import it.skrape.browser.htmlDocument
+import it.skrape.browser.htmlunit.HtmlUnitBackend
+import it.skrape.browser.skrape
 
-suspend fun renderedTitle(pageUrl: String): String = skrape(BrowserFetcher) {
-    request { url = pageUrl }
+suspend fun renderedTitle(pageUrl: String): String = skrape(HtmlUnitBackend()) {
+    request {
+        url = pageUrl
+        actions {
+            javascript("""
+                document.title = document.title.trim()
+            """)
+        }
+    }
     response { htmlDocument { titleText } }
 }
-
-val renderedHtml = BrowserFetcher.render(
-    "<title>Before</title><script>document.title = 'After'</script>",
-)
-val renderedTitle = htmlDocument(renderedHtml) { titleText }
 ```
+
+For blocking JVM callers, use `it.skrape.browser.skrapeBlocking(HtmlUnitBackend()) { ... }`
+with the same browser DSL.
+
+`javascript` runs statements in the current page in action order. IntelliJ can
+inject JavaScript highlighting and inspections into the string. Use `waitFor`
+to observe DOM changes after starting asynchronous work. Script support depends
+on the selected engine. Other adapters are evaluated in the [browser PoC](examples/browser-poc/README.md).
 
 ## JVM test integrations
 
@@ -176,11 +195,11 @@ val renderedTitle = htmlDocument(renderedHtml) { titleText }
 
 | In 1.x | In 2.0.0 |
 | --- | --- |
-| `skrape(HttpFetcher)` and blocking extraction | Call `skrape(AsyncFetcher)` from a coroutine and use `response` or `extractIt`. |
+| `skrape(HttpFetcher)` and blocking extraction | Use `skrapeBlocking { ... }` on the JVM or `skrape { ... }` from a coroutine. |
 | `extractIt<MyType>()` using reflection | Supply a factory such as `extractIt({ MyType() }) { value -> … }`. |
 | Public Jsoup nodes | Use `Doc` and `DocElement` for selections, text and attributes. |
 | Parser file and charset overloads | Read and decode the input before calling `htmlDocument` or `xmlDocument`. |
-| `htmlDocument(html, jsExecution = true)` | Use `BrowserFetcher.render(html)` from the optional JVM module and parse the returned HTML. |
+| `htmlDocument(html, jsExecution = true)` | Use `HtmlUnitBackend().renderHtml(html)` from the optional JVM module and parse the returned HTML. |
 | Per-request proxy and relaxed TLS options | Configure those options on a Ktor client you supply to `AsyncFetcher.withClient(client)`. |
 | Single-value response header map | Use `Result.headers` or `httpHeaderValues(name)` for lists of values. `httpHeader(name)` still returns the first value. |
 | Maven artifact `skrapeit` | Use `it.skrape:skrapeit-jvm` for Maven JVM projects. |

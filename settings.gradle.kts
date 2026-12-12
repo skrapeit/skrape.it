@@ -21,6 +21,13 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
         google()
+        if (providers.gradleProperty("browserPoc").orNull == "true" &&
+            providers.gradleProperty("browserPocGecko").orNull == "true"
+        ) {
+            maven("https://maven.mozilla.org/maven2/") {
+                content { includeGroup("org.mozilla.geckoview") }
+            }
+        }
         ivy("https://nodejs.org/dist") {
             patternLayout { artifact("v[revision]/[artifact](-v[revision]-[classifier]).[ext]") }
             metadataSources { artifact() }
@@ -59,9 +66,13 @@ include(":examples:scraping")
 include(":examples:use-pre-release-version")
 include(":fetcher:base-fetcher")
 include(":fetcher:async-fetcher")
-include(":fetcher:browser-fetcher")
+include(":browser:htmlunit")
 include(":html-parser")
 include(":integrationtests")
 include(":ktor-extension")
 include(":mock-mvc-extension")
 include(":test-utils")
+
+if (providers.gradleProperty("browserPoc").orNull == "true") {
+    include(":examples:browser-poc")
+}

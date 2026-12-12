@@ -8,6 +8,9 @@ kotlin {
             implementation(projects.dsl)
             implementation(libs.ktor.http)
         }
+        jvmMain.dependencies {
+            implementation(libs.kotlinx.coroutines.core)
+        }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)
         }
