@@ -18,8 +18,6 @@ ksoup = "0.2.6"
 kotlin = "2.4.21"
 kotlinxCoroutines = "1.11.0"
 ktor = "3.6.2"
-log4jOverSlf4j = "2.0.7"
-logback = "1.3.11"
 mavenPublishPlugin = "0.34.0"
 mockk = "1.14.11"
 okhttp = "5.5.0"
@@ -73,8 +71,6 @@ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-engine-defaults = { module = "io.ktor:ktor-client-engine-defaults", version.ref = "ktor" }
 ktor-http = { module = "io.ktor:ktor-http", version.ref = "ktor" }
 ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
-log4j-over-slf4j = { module = "org.slf4j:log4j-over-slf4j", version.ref = "log4jOverSlf4j" }
-logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 rest-assured-kotlin-extensions = { module = "io.rest-assured:kotlin-extensions", version.ref = "restAssured" }
 spring-test = { module = "org.springframework:spring-test", version.ref = "spring" }

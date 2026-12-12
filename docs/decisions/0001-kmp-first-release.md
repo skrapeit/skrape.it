@@ -27,7 +27,7 @@ Defer `wasmJs`, desktop Native, `iosX64` and other targets until they have an ex
 | `html-parser` | Shared Ksoup-backed HTML/XML parsing, CSS selectors, `Doc` and `DocElement`. Encapsulate the parser's raw nodes. Keep `Result.htmlDocument` with the parser using the shared response model. Parse decoded strings. Evaluate shared byte/source I/O when a caller needs it. |
 | `assertions` | Shared DOM and HTTP assertions using the parser DSL and response models. |
 | `async-fetcher` | Shared Ktor request/response mapping and execution. Evaluate Ktor's default engine bundle first and use explicit target dependencies when needed for predictable selection or configuration. Support an injected client, define who closes it and test engine-specific options. Browser headers, cookies, proxies and TLS are limited by the runtime. |
-| `browser-fetcher`, `ktor-extension`, `mock-mvc-extension` | Optional rendering and framework integrations. Keep them out of the main artifact's dependency graph. Use the suspend-based HTTP API in place of the blocking `http-fetcher`. |
+| `browser`, `htmlunit`, `ktor-extension`, `mock-mvc-extension` | Optional rendering and framework integrations. Keep them out of the main artifact's dependency graph. Use the suspend-based HTTP API in place of the blocking `http-fetcher`. |
 
 The shared aggregate exposes `assertions` and `async-fetcher` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `base-fetcher`. `html-parser` depends on `dsl`, the shared `base-fetcher` and Ksoup. `async-fetcher` depends on `base-fetcher` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
 

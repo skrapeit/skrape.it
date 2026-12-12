@@ -32,6 +32,27 @@ class AsyncFetcherContractTest {
         }
     }
 
+    @Test
+    fun `blocking scrape uses Ktor by default`() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val html = "<title>Blocking HTTP</title>".toByteArray()
+            exchange.responseHeaders.set("Content-Type", "text/html; charset=UTF-8")
+            exchange.sendResponseHeaders(200, html.size.toLong())
+            exchange.responseBody.use { it.write(html) }
+        }
+        server.start()
+        try {
+            val result = skrapeBlocking {
+                request { url = "http://127.0.0.1:${server.address.port}/" }
+                response { responseBody }
+            }
+            expectThat(result).isEqualTo("<title>Blocking HTTP</title>")
+        } finally {
+            server.stop(0)
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(ints = [200, 503])
     fun `reads a complete streamed UTF-8 response`(status: Int) = runBlocking<Unit> {
@@ -53,7 +74,10 @@ class AsyncFetcherContractTest {
         }
         server.start()
         try {
-            val result = AsyncFetcher.fetch(Request(url = "http://127.0.0.1:${server.address.port}/"))
+            val result = skrape {
+                request { url = "http://127.0.0.1:${server.address.port}/" }
+                response { this }
+            }
             expectThat(result.responseStatus.code).isEqualTo(status)
             expectThat(result.responseBody).isEqualTo(chunk.repeat(32))
             expectThat(result.contentType).isEqualTo("text/html;charset=UTF-8")

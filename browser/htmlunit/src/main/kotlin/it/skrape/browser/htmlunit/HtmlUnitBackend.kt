@@ -1,0 +1,177 @@
+package it.skrape.browser.htmlunit
+
+import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.Key
+import it.skrape.browser.Navigation
+import it.skrape.browser.validate
+import it.skrape.fetcher.Request
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withTimeoutOrNull
+import org.htmlunit.BrowserVersion
+import org.htmlunit.HttpMethod
+import org.htmlunit.NicelyResynchronizingAjaxController
+import org.htmlunit.Page
+import org.htmlunit.StringWebResponse
+import org.htmlunit.WebClient
+import org.htmlunit.WebRequest
+import org.htmlunit.WebResponse
+import org.htmlunit.html.DomElement
+import org.htmlunit.html.HtmlElement
+import org.htmlunit.html.HtmlInput
+import org.htmlunit.html.HtmlPage
+import org.htmlunit.html.HtmlTextArea
+import org.htmlunit.http.Cookie
+import org.htmlunit.util.WebConnectionWrapper
+import java.net.SocketTimeoutException
+import java.net.URI
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
+
+/**
+ * Renders pages using a dedicated HtmlUnit session per request.
+ *
+ * [configureNavigation] sets HtmlUnit-specific navigation options such as headers or cookies.
+ * The URL and timeout come from the browser request.
+ */
+public class HtmlUnitBackend(
+    private val configureNavigation: Request.() -> Unit = {},
+) : BrowserBackend {
+    @Suppress("InjectDispatcher")
+    override suspend fun render(request: BrowserRequest): BrowserSnapshot {
+        request.validate()
+        val timeoutMessage = "HtmlUnit request exceeded ${request.timeoutMillis} ms"
+        return try {
+            withTimeoutOrNull(request.timeoutMillis.toLong()) {
+                runInterruptible(Dispatchers.IO) { renderPage(request) }
+            } ?: throw BrowserTimeout(timeoutMessage)
+        } catch (error: SocketTimeoutException) {
+            throw BrowserTimeout(timeoutMessage, error)
+        }
+    }
+
+    /** Renders supplied HTML in a fresh session and waits up to five seconds for background scripts. */
+    public fun renderHtml(html: String): String = WebClient(BrowserVersion.BEST_SUPPORTED).use { client ->
+        val url = URI(INLINE_HTML_URL).toURL()
+        client.webConnection = object : WebConnectionWrapper(client.webConnection) {
+            override fun getResponse(request: WebRequest): WebResponse =
+                if (request.url.toExternalForm() == INLINE_HTML_URL) StringWebResponse(html, url)
+                else super.getResponse(request)
+        }
+        // Full navigation starts the JavaScript event loop for the supplied document.
+        val page = client.getPage<HtmlPage>(url)
+        client.awaitBackgroundScripts(INLINE_SCRIPT_WAIT_MILLIS)
+        page.asXml()
+    }
+
+    private fun renderPage(request: BrowserRequest): BrowserSnapshot {
+        val navigation = Request(userAgent = BrowserVersion.BEST_SUPPORTED.userAgent)
+            .apply(configureNavigation)
+            .copy(url = request.url, timeout = request.timeoutMillis)
+        return WebClient(BrowserVersion.BEST_SUPPORTED).use { client ->
+            client.options.apply {
+                timeout = navigation.timeout
+                isRedirectEnabled = navigation.followRedirects
+                isCssEnabled = false
+                isDownloadImages = false
+                isPopupBlockerEnabled = true
+                isThrowExceptionOnScriptError = false
+                isThrowExceptionOnFailingStatusCode = false
+                isPrintContentOnFailingStatusCode = false
+            }
+            client.javaScriptTimeout = navigation.timeout.toLong()
+            client.ajaxController = NicelyResynchronizingAjaxController()
+            val url = URI(navigation.url).toURL()
+            navigation.cookies.forEach { (name, value) ->
+                client.cookieManager.addCookie(Cookie(url.host, name, value))
+            }
+            val initialRequest = WebRequest(url, HttpMethod.valueOf(navigation.method.name)).apply {
+                setAdditionalHeader("User-Agent", navigation.userAgent)
+                navigation.authentication?.let { setAdditionalHeader("Authorization", it.toHeaderValue()) }
+                navigation.headers.forEach { (name, value) -> setAdditionalHeader(name, value) }
+                navigation.body?.let { requestBody = it }
+            }
+            val initialPage = client.getPage<Page>(initialRequest)
+            if (request.steps.isEmpty() && initialPage is HtmlPage) {
+                client.awaitBackgroundScripts(request.timeoutMillis.toLong())
+            }
+            request.steps.forEach { step -> client.perform(step) }
+
+            val page = client.currentWindow.enclosedPage
+            val response = page.webResponse
+            BrowserSnapshot(
+                if (page is HtmlPage) page.asXml() else response.contentAsString,
+                page.url.toExternalForm(),
+                Navigation(
+                    response.statusCode,
+                    response.statusMessage,
+                    response.responseHeaders.map { it.name to it.value },
+                ),
+            )
+        }
+    }
+
+    private fun WebClient.perform(step: BrowserStep) {
+        when (step) {
+            is BrowserStep.WaitFor -> awaitElement(step.selector)
+            is BrowserStep.Click -> awaitElement(step.selector).click<Page>()
+            is BrowserStep.Fill -> {
+                val element = awaitElement(step.selector)
+                element.focus()
+                when (element) {
+                    is HtmlInput -> {
+                        require(element.typeAttribute in textInputTypes) { "Expected a text field at ${step.selector}" }
+                        element.value = step.value
+                    }
+                    is HtmlTextArea -> element.text = step.value
+                    else -> error("Expected a text field at ${step.selector}")
+                }
+                element.fireEvent("input")
+            }
+            is BrowserStep.Press -> {
+                val page = currentWindow.enclosedPage as? HtmlPage
+                val focused = page?.focusedElement as? HtmlElement
+                    ?: error("No focused HTML element for ${step.key}")
+                when (step.key) {
+                    Key.Enter -> focused.type('\n')
+                }
+            }
+            is BrowserStep.JavaScript -> {
+                val page = currentWindow.enclosedPage as? HtmlPage ?: error("JavaScript requires an HTML page")
+                options.isThrowExceptionOnScriptError = true
+                try {
+                    page.executeJavaScript("(function () {\n${step.source}\n})()")
+                } finally {
+                    options.isThrowExceptionOnScriptError = false
+                }
+            }
+        }
+    }
+
+    private fun WebClient.awaitElement(selector: String): DomElement {
+        while (true) {
+            val page = currentWindow.enclosedPage as? HtmlPage
+            page?.querySelector<DomElement>(selector)?.let { return it }
+            Thread.sleep(POLL_MILLIS)
+        }
+    }
+
+    private fun WebClient.awaitBackgroundScripts(timeoutMillis: Long) {
+        val deadline = TimeSource.Monotonic.markNow() + timeoutMillis.milliseconds
+        // Poll with an interruptible wait so render cancellation can close the session promptly.
+        while (deadline.hasNotPassedNow() && webWindows.any { it.jobManager.jobCount > 0 }) {
+            Thread.sleep(POLL_MILLIS)
+        }
+    }
+
+    private companion object {
+        const val POLL_MILLIS = 25L
+        const val INLINE_SCRIPT_WAIT_MILLIS = 5_000L
+        const val INLINE_HTML_URL = "https://www.htmlunit.org/dummy.html"
+        val textInputTypes = setOf("text", "search", "email", "url", "tel", "password", "number")
+    }
+}
