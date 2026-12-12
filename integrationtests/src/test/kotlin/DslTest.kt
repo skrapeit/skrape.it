@@ -1,3 +1,8 @@
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.asFetcher
+import it.skrape.browser.htmlDocument
+import it.skrape.browser.htmlunit.HtmlUnitBackend
+import it.skrape.browser.skrape
 import it.skrape.core.document
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.*
@@ -690,7 +695,7 @@ class DslTest {
             }
         }
 
-        skrape(BrowserFetcher) {
+        skrape(HtmlUnitBackend()) {
             request {
                 url = "${wiremock.httpUrl}$interestingLink"
             }
@@ -708,7 +713,7 @@ class DslTest {
     fun `can scrape js rendered page`() = runBlocking<Unit> {
         wiremock.setupStub(fileName = "js.html")
 
-        skrape(BrowserFetcher) {
+        skrape(HtmlUnitBackend()) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -811,41 +816,28 @@ class DslTest {
     @ParameterizedTest(name = "can NOT scrape basic auth protected websites without credentials in {0}-mode")
     @EnumSource(FetchersTestEnum::class)
     fun `cannot fetch without basic auth credentials`(fetcherMode: FetchersTestEnum) = runBlocking<Unit> {
-        skrape(fetcherMode.fetcher) {
-            request {
-                url = "$httpBin/basic-auth/cr1z/secure"
-            }
-
-            response {
-                status {
-                    code toBe 401
-                    message toBe "UNAUTHORIZED"
-                }
-            }
+        val result = fetcherMode.fetch(Request(url = "$httpBin/basic-auth/cr1z/secure"))
+        result.status {
+            code toBe 401
+            message toBe "UNAUTHORIZED"
         }
     }
 
     @ParameterizedTest(name = "can scrape basic auth protected websites in {0}-mode")
     @EnumSource(FetchersTestEnum::class)
     fun `can scrape basic auth protected websites`(fetcherMode: FetchersTestEnum) = runBlocking<Unit> {
-        skrape(fetcherMode.fetcher) {
-            request {
-                url = "$httpBin/basic-auth/cr1z/secure"
-
+        val result = fetcherMode.fetch(
+            Request(
+                url = "$httpBin/basic-auth/cr1z/secure",
                 authentication = basic {
                     username = "cr1z"
                     password = "secure"
-                }
-            }
-
-            response {
-                status {
-                    code toBe 200
-                }
-                responseBody toContain """authenticated": true"""
-                responseBody toContain """user": "cr1z"""
-            }
-        }
+                },
+            ),
+        )
+        result.status { code toBe 200 }
+        result.responseBody toContain """authenticated": true"""
+        result.responseBody toContain """user": "cr1z"""
     }
 
     @Test
@@ -992,6 +984,10 @@ class DslTest {
 }
 
 @Suppress("unused")
-enum class FetchersTestEnum(val fetcher: NonBlockingFetcher<Request>) {
-    HTTP(AsyncFetcher), BROWSER(BrowserFetcher)
+enum class FetchersTestEnum(val fetch: suspend (Request) -> Result) {
+    HTTP(AsyncFetcher::fetch),
+    BROWSER({ request ->
+        HtmlUnitBackend { authentication = request.authentication }
+            .asFetcher().fetch(BrowserRequest(request.url))
+    }),
 }

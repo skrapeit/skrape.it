@@ -8,7 +8,7 @@ dependencies {
     testImplementation(projects.htmlParser)
     testImplementation(projects.assertions)
     testImplementation(projects.fetcher.baseFetcher)
-    testImplementation(projects.fetcher.browserFetcher)
+    testImplementation(projects.browser.htmlunit)
     testImplementation(projects.fetcher.asyncFetcher)
     testImplementation(libs.kotlinx.coroutines.core)
 }

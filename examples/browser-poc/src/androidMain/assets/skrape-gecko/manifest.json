@@ -1,0 +1,14 @@
+{
+  "manifest_version": 2,
+  "name": "skrape.it Browser PoC",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "browser-poc@skrape.it" } },
+  "permissions": ["nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

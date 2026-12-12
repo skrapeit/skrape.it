@@ -41,3 +41,9 @@ Direct CDP leaves matching binaries, navigation response correlation and cleanup
 Johan Oskarsson demonstrated using a real headless Chrome to extract the rendered DOM. The implementation is tied to a patched CDP client, picks Chrome from the host, uses a fixed successful HTTP status, closes resources only on its normal flow and adds flags that weaken the default sandbox/origin settings. It is not a suitable implementation base for either prototype.
 
 The `js.html` and `es6.html` scenarios are already present in the browser module, with the same script contents dating to 2019. The submitted tests largely exercise those existing fixtures, and their HTTPS-labeled cases use an HTTP URL. Reuse the existing repository fixtures and add modern asynchronous readiness and status fixtures. There is no substantive PR code reuse in the current probes. Credit the precedent via the PR link and preserve original authorship if a later commit incorporates substantive material. [PR #237](https://github.com/skrapeit/skrape.it/pull/237)
+
+## Follow-up comparison
+
+The [optional browser PoC](../../examples/browser-poc/README.md) compares the original HtmlUnit baseline, Lightpanda, Playwright, direct Chromium CDP, system WebViews, GeckoView and the remote protocol. Its results and trade-offs are recorded alongside the runnable example.
+
+The shared browser API and Actions DSL live in the optional KMP `browser` module. The JVM `htmlunit` module implements that contract. The other engines remain part of the PoC while their platform and provisioning requirements are evaluated.
