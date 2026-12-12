@@ -36,6 +36,7 @@ import java.net.URI
 public class HtmlUnitBackend(
     private val configureNavigation: Request.() -> Unit = {},
 ) : BrowserBackend {
+    @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         request.validate()
         val timeoutMessage = "HtmlUnit request exceeded ${request.timeoutMillis} ms"
