@@ -1,17 +1,5 @@
 package it.skrape.browser.htmlunit
 
-import com.gargoylesoftware.htmlunit.BrowserVersion
-import com.gargoylesoftware.htmlunit.HttpMethod
-import com.gargoylesoftware.htmlunit.NicelyResynchronizingAjaxController
-import com.gargoylesoftware.htmlunit.Page
-import com.gargoylesoftware.htmlunit.WebClient
-import com.gargoylesoftware.htmlunit.WebRequest
-import com.gargoylesoftware.htmlunit.html.DomElement
-import com.gargoylesoftware.htmlunit.html.HtmlElement
-import com.gargoylesoftware.htmlunit.html.HtmlInput
-import com.gargoylesoftware.htmlunit.html.HtmlPage
-import com.gargoylesoftware.htmlunit.html.HtmlTextArea
-import com.gargoylesoftware.htmlunit.util.Cookie
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
@@ -24,8 +12,25 @@ import it.skrape.fetcher.Request
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
+import org.htmlunit.BrowserVersion
+import org.htmlunit.HttpMethod
+import org.htmlunit.NicelyResynchronizingAjaxController
+import org.htmlunit.Page
+import org.htmlunit.StringWebResponse
+import org.htmlunit.WebClient
+import org.htmlunit.WebRequest
+import org.htmlunit.WebResponse
+import org.htmlunit.html.DomElement
+import org.htmlunit.html.HtmlElement
+import org.htmlunit.html.HtmlInput
+import org.htmlunit.html.HtmlPage
+import org.htmlunit.html.HtmlTextArea
+import org.htmlunit.http.Cookie
+import org.htmlunit.util.WebConnectionWrapper
 import java.net.SocketTimeoutException
 import java.net.URI
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * Renders pages using a dedicated HtmlUnit session per request.
@@ -49,9 +54,18 @@ public class HtmlUnitBackend(
         }
     }
 
-    /** Renders supplied HTML in a fresh HtmlUnit session. */
+    /** Renders supplied HTML in a fresh session and waits up to five seconds for background scripts. */
     public fun renderHtml(html: String): String = WebClient(BrowserVersion.BEST_SUPPORTED).use { client ->
-        client.loadHtmlCodeIntoCurrentWindow(html).asXml()
+        val url = URI(INLINE_HTML_URL).toURL()
+        client.webConnection = object : WebConnectionWrapper(client.webConnection) {
+            override fun getResponse(request: WebRequest): WebResponse =
+                if (request.url.toExternalForm() == INLINE_HTML_URL) StringWebResponse(html, url)
+                else super.getResponse(request)
+        }
+        // Full navigation starts the JavaScript event loop for the supplied document.
+        val page = client.getPage<HtmlPage>(url)
+        client.awaitBackgroundScripts(INLINE_SCRIPT_WAIT_MILLIS)
+        page.asXml()
     }
 
     private fun renderPage(request: BrowserRequest): BrowserSnapshot {
@@ -81,7 +95,10 @@ public class HtmlUnitBackend(
                 navigation.headers.forEach { (name, value) -> setAdditionalHeader(name, value) }
                 navigation.body?.let { requestBody = it }
             }
-            client.getPage<Page>(initialRequest)
+            val initialPage = client.getPage<Page>(initialRequest)
+            if (request.steps.isEmpty() && initialPage is HtmlPage) {
+                client.awaitBackgroundScripts(request.timeoutMillis.toLong())
+            }
             request.steps.forEach { step -> client.perform(step) }
 
             val page = client.currentWindow.enclosedPage
@@ -108,7 +125,7 @@ public class HtmlUnitBackend(
                 when (element) {
                     is HtmlInput -> {
                         require(element.typeAttribute in textInputTypes) { "Expected a text field at ${step.selector}" }
-                        element.valueAttribute = step.value
+                        element.value = step.value
                     }
                     is HtmlTextArea -> element.text = step.value
                     else -> error("Expected a text field at ${step.selector}")
@@ -120,7 +137,6 @@ public class HtmlUnitBackend(
                 val focused = page?.focusedElement as? HtmlElement
                     ?: error("No focused HTML element for ${step.key}")
                 when (step.key) {
-                    // HtmlUnit 2.63 handles implicit form submission through its character overload.
                     Key.Enter -> focused.type('\n')
                 }
             }
@@ -140,12 +156,22 @@ public class HtmlUnitBackend(
         while (true) {
             val page = currentWindow.enclosedPage as? HtmlPage
             page?.querySelector<DomElement>(selector)?.let { return it }
-            Thread.sleep(SELECTOR_POLL_MILLIS)
+            Thread.sleep(POLL_MILLIS)
+        }
+    }
+
+    private fun WebClient.awaitBackgroundScripts(timeoutMillis: Long) {
+        val deadline = TimeSource.Monotonic.markNow() + timeoutMillis.milliseconds
+        // Poll with an interruptible wait so render cancellation can close the session promptly.
+        while (deadline.hasNotPassedNow() && webWindows.any { it.jobManager.jobCount > 0 }) {
+            Thread.sleep(POLL_MILLIS)
         }
     }
 
     private companion object {
-        const val SELECTOR_POLL_MILLIS = 25L
+        const val POLL_MILLIS = 25L
+        const val INLINE_SCRIPT_WAIT_MILLIS = 5_000L
+        const val INLINE_HTML_URL = "https://www.htmlunit.org/dummy.html"
         val textInputTypes = setOf("text", "search", "email", "url", "tel", "password", "number")
     }
 }

@@ -40,15 +40,8 @@ class HtmlUnitBackendTest {
     fun `can render from string`() = runBlocking<Unit> {
         val renderedHtml = HtmlUnitBackend().renderHtml(getMarkupFromFile("es6.html"))
 
-        expectThat(renderedHtml).contains(
-            """
-             |    <p>
-             |      <span>
-             |        dynamically added
-             |      </span>
-             |    </p>
-            """.trimMargin().replace("\n", "\r\n"),
-        )
+        expectThat(renderedHtml.replace(Regex(">\\s+<"), "><"))
+            .contains("<p><span>dynamically added</span></p>")
     }
 
     @Test

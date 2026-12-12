@@ -1,8 +1,12 @@
 package it.skrape.browser.htmlunit
 
 import com.sun.net.httpserver.HttpServer
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.Key
+import it.skrape.browser.asFetcher
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.skrapeBlocking
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.assertions.contains
@@ -10,8 +14,50 @@ import strikt.assertions.isEqualTo
 import java.net.InetSocketAddress
 
 private const val SCRIPT_TEST_TIMEOUT_MILLIS = 15_000
+private const val DELAYED_PAGE = """
+    <html><head><title>Before</title></head><body>
+    <script>setTimeout(() => { document.title = "After"; }, 100);</script>
+    </body></html>
+"""
 
 class BrowserActionsTest {
+    @Test
+    fun `waits for delayed JavaScript in inline HTML`() {
+        expectThat(HtmlUnitBackend().renderHtml(DELAYED_PAGE)).contains("<title>After</title>")
+    }
+
+    @Test
+    fun `waits for delayed JavaScript without actions and preserves navigation metadata`() =
+        withPage(html = DELAYED_PAGE, status = 418) { url ->
+            val result = runBlocking {
+                HtmlUnitBackend().asFetcher().fetch(BrowserRequest(url, timeoutMillis = SCRIPT_TEST_TIMEOUT_MILLIS))
+            }
+
+            expectThat(result.responseBody).contains("<title>After</title>")
+            expectThat(result.responseStatus.code).isEqualTo(418)
+            expectThat(result.baseUri).isEqualTo(url)
+            expectThat(result.httpHeaderValues("x-trace")).isEqualTo(listOf("first", "second"))
+        }
+
+    @Test
+    fun `fills a field and submits the form with Enter`() = withPage(
+        html = """<html><body><form action="/submitted"><input id="query" name="q"></form></body></html>""",
+    ) { url ->
+        val snapshot = skrapeBlocking(HtmlUnitBackend()) {
+            request {
+                this.url = url
+                timeoutMillis = SCRIPT_TEST_TIMEOUT_MILLIS
+                actions {
+                    fill("#query", "Kotlin")
+                    press(Key.Enter)
+                }
+            }
+            response { this }
+        }
+
+        expectThat(snapshot.url).isEqualTo("${url}submitted?q=Kotlin")
+    }
+
     @Test
     fun `blocking scrape executes multiline JavaScript between browser actions`() = withPage { url ->
         val text = skrapeBlocking(HtmlUnitBackend()) {
@@ -51,13 +97,19 @@ class BrowserActionsTest {
         expectThat(error?.message.orEmpty()).contains("test script failed")
     }
 
-    private fun withPage(test: (String) -> Unit) {
+    private fun withPage(
+        html: String = "<!doctype html><html><body><input id='query'></body></html>",
+        status: Int = 200,
+        test: (String) -> Unit,
+    ) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
-            val html = "<!doctype html><html><body><input id='query'></body></html>".toByteArray()
+            val body = html.toByteArray()
             exchange.responseHeaders.set("Content-Type", "text/html; charset=UTF-8")
-            exchange.sendResponseHeaders(200, html.size.toLong())
-            exchange.responseBody.use { it.write(html) }
+            exchange.responseHeaders.add("X-Trace", "first")
+            exchange.responseHeaders.add("X-Trace", "second")
+            exchange.sendResponseHeaders(status, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
         }
         server.start()
         try {

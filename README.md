@@ -158,7 +158,9 @@ suspend fun submit(pageUrl: String): Int = skrape {
 ## Render JavaScript on JVM
 
 Add `it.skrape:skrapeit-htmlunit:2.0.0` for the optional JVM backend. It brings the
-shared `it.skrape:skrapeit-browser` API and runs without a separate browser executable.
+shared `it.skrape:skrapeit-browser` API and runs on Java 17 or newer without a separate browser
+executable. HtmlUnit logs through Apache Commons Logging. The application can supply its own
+SLF4J provider or Log4j implementation and configure logging as usual.
 
 ```kotlin
 import it.skrape.browser.htmlDocument
@@ -183,8 +185,10 @@ with the same browser DSL.
 
 `javascript` runs statements in the current page in action order. IntelliJ can
 inject JavaScript highlighting and inspections into the string. Use `waitFor`
-to observe DOM changes after starting asynchronous work. Script support depends
-on the selected engine. Other adapters are evaluated in the [browser PoC](examples/browser-poc/README.md).
+to observe DOM changes after starting asynchronous work. Without actions, the backend
+waits for background scripts within the request timeout. Inline `renderHtml` waits up to
+five seconds for background scripts. Script support depends on the selected engine.
+Other adapters are evaluated in the [browser PoC](examples/browser-poc/README.md).
 
 ## JVM test integrations
 

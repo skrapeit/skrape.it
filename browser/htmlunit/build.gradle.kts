@@ -5,11 +5,7 @@ plugins {
 dependencies {
     api(projects.browser)
     implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.htmlunit.android) {
-        exclude("org.eclipse.jetty.websocket") // avoid android crash; see #93
-    }
-    api(libs.logback.classic)
-    api(libs.log4j.over.slf4j)
+    implementation(libs.htmlunit)
 
     testImplementation(projects.testUtils)
 }
