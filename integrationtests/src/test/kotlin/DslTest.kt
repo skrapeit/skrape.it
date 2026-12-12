@@ -31,6 +31,7 @@ import kotlin.system.measureTimeMillis
 
 private val wiremock = Testcontainer.wiremock
 private val httpBin = Testcontainer.httpBin
+private const val BASIC_AUTH_TEST_TIMEOUT_MILLIS = 15_000
 
 @Execution(ExecutionMode.SAME_THREAD)
 @DisabledOnOs(OS.WINDOWS)
@@ -816,7 +817,9 @@ class DslTest {
     @ParameterizedTest(name = "can NOT scrape basic auth protected websites without credentials in {0}-mode")
     @EnumSource(FetchersTestEnum::class)
     fun `cannot fetch without basic auth credentials`(fetcherMode: FetchersTestEnum) = runBlocking<Unit> {
-        val result = fetcherMode.fetch(Request(url = "$httpBin/basic-auth/cr1z/secure"))
+        val result = fetcherMode.fetch(
+            Request(url = "$httpBin/basic-auth/cr1z/secure", timeout = BASIC_AUTH_TEST_TIMEOUT_MILLIS),
+        )
         result.status {
             code toBe 401
             message toBe "UNAUTHORIZED"
@@ -829,6 +832,7 @@ class DslTest {
         val result = fetcherMode.fetch(
             Request(
                 url = "$httpBin/basic-auth/cr1z/secure",
+                timeout = BASIC_AUTH_TEST_TIMEOUT_MILLIS,
                 authentication = basic {
                     username = "cr1z"
                     password = "secure"
@@ -988,6 +992,6 @@ enum class FetchersTestEnum(val fetch: suspend (Request) -> Result) {
     HTTP(AsyncFetcher::fetch),
     BROWSER({ request ->
         HtmlUnitBackend { authentication = request.authentication }
-            .asFetcher().fetch(BrowserRequest(request.url))
+            .asFetcher().fetch(BrowserRequest(request.url, timeoutMillis = request.timeout))
     }),
 }
