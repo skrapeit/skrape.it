@@ -17,7 +17,7 @@ import kotlin.test.assertNull
 class GeckoViewBackendTest {
     @Test
     fun renderAndInteract() = runBlocking {
-        val page = checkMobileFixture(backend())
+        val page = checkFormFixture(backend())
         assertContains(page.html, "data-trusted-input=\"false\"")
         assertContains(page.html, "data-trusted-click=\"false\"")
         assertNull(page.navigation)

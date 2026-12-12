@@ -116,7 +116,7 @@ With the chosen local browser configured, start the HTTP renderer on loopback. I
 
     java -cp 'examples/browser-poc/build/bundle/*' it.skrape.browserpoc.MainKt serve-remote lightpanda
 
-Then run the Kotlin/JS test on Node from a second terminal. The test fetches the rendered DOM through the same skrape.it interface and runs the same form steps. A browser-hosted JS consumer needs the renderer endpoint on its origin or a deployment with explicit CORS.
+Then run the Kotlin/JS test on Node from a second terminal. The test fetches the rendered DOM through the same skrape.it interface and submits the form with selector actions. A browser-hosted JS consumer needs the renderer endpoint on its origin or a deployment with explicit CORS.
 
     ./gradlew -PbrowserPoc=true :examples:browser-poc:jsNodeTest
 

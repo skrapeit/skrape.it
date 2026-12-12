@@ -13,7 +13,7 @@ class AndroidWebViewTest {
     @Test
     fun renderAndInteract() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val page = checkMobileFixture(AndroidWebViewBackend(context))
+        val page = checkFormFixture(AndroidWebViewBackend(context))
         assertContains(page.html, "data-trusted-input=\"false\"")
         assertContains(page.html, "data-trusted-click=\"false\"")
         assertEquals(418, page.navigation?.status)

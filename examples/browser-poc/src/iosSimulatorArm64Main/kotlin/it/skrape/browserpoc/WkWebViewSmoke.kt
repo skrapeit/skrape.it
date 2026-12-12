@@ -9,7 +9,7 @@ fun runWkWebViewSmoke(report: (String) -> Unit) {
     val scope = MainScope()
     scope.launch {
         try {
-            val page = checkMobileFixture(WkWebViewBackend())
+            val page = checkFormFixture(WkWebViewBackend())
             check(page.navigation?.status == 418)
             report("PASS: WKWebView executed JavaScript and submitted mobile-javascript")
         } catch (error: Exception) {
