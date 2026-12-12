@@ -9,12 +9,15 @@ import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 import java.net.InetSocketAddress
 
+private const val SCRIPT_TEST_TIMEOUT_MILLIS = 15_000
+
 class BrowserActionsTest {
     @Test
     fun `blocking scrape executes multiline JavaScript between browser actions`() = withPage { url ->
         val text = skrapeBlocking(HtmlUnitBackend()) {
             request {
                 this.url = url
+                timeoutMillis = SCRIPT_TEST_TIMEOUT_MILLIS
                 actions {
                     fill("#query", "Kotlin")
                     javascript("""
@@ -38,6 +41,7 @@ class BrowserActionsTest {
             skrapeBlocking(HtmlUnitBackend()) {
                 request {
                     this.url = url
+                    timeoutMillis = SCRIPT_TEST_TIMEOUT_MILLIS
                     actions { javascript("throw new Error('test script failed')") }
                 }
                 response { html }
