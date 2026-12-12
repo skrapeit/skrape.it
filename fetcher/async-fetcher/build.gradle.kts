@@ -3,7 +3,15 @@ plugins {
 }
 
 kotlin {
+    applyDefaultHierarchyTemplate()
     sourceSets {
+        val nonJsMain by creating {
+            dependsOn(commonMain.get())
+        }
+        jvmMain.get().dependsOn(nonJsMain)
+        named("androidMain") { dependsOn(nonJsMain) }
+        named("iosMain") { dependsOn(nonJsMain) }
+
         commonMain.dependencies {
             api(projects.fetcher.baseFetcher)
             api(libs.ktor.client.core)

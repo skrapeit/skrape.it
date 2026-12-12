@@ -36,11 +36,11 @@ internal fun Request.toHttpRequest(): HttpRequestBuilder {
     }
 }
 
-internal suspend fun HttpResponse.toResult(): Result = Result(
+internal suspend fun HttpResponse.toResult(responseUrl: Url = request.url): Result = Result(
     responseBody = bodyAsText(),
     responseStatus = Result.Status(status.value, status.description),
     contentType = contentType()?.toString()?.replace(" ", ""),
-    headers = headers.entries().associate { (name, values) -> name to values.first() },
-    cookies = headers.getAll(HttpHeaders.SetCookie).orEmpty().mapNotNull { it.toCookie(request.url.host) },
-    baseUri = request.url.toString(),
+    headers = headers.entries().associate { (name, values) -> name to values },
+    cookies = headers.getAll(HttpHeaders.SetCookie).orEmpty().mapNotNull { it.toCookie(responseUrl.host) },
+    baseUri = responseUrl.toString(),
 )
