@@ -7,7 +7,7 @@ import it.skrape.SkrapeItDsl
  * @param responseBody - the response responseBody
  * @param responseStatus - the http responses status code and message
  * @param contentType - the http responses content type
- * @param headers - the http responses headers
+ * @param headers response header values as exposed by the HTTP engine
  * @param cookies - the http response's cookies
  */
 @Suppress("LongParameterList")
@@ -16,7 +16,7 @@ public class Result(
     public val responseBody: String,
     public val responseStatus: Status,
     public val contentType: ContentType,
-    public val headers: Map<String, String>,
+    public val headers: Map<String, List<String>>,
     public val baseUri: String = "",
     public val cookies: List<Cookie>,
 ) {
@@ -28,9 +28,13 @@ public class Result(
      * @return String with value of a certain response header or null
      */
     public infix fun httpHeader(name: String): String? =
-        headers.entries.firstOrNull { (key, _) -> key.equals(name, ignoreCase = true) }?.value
+        httpHeaderValues(name).firstOrNull()
 
-    public fun httpHeaders(init: Map<String, String>.() -> Unit): Map<String, String> {
+    /** Returns all available values for a header, matching its name case-insensitively. */
+    public fun httpHeaderValues(name: String): List<String> =
+        headers.entries.filter { (key, _) -> key.equals(name, ignoreCase = true) }.flatMap { it.value }
+
+    public fun httpHeaders(init: Map<String, List<String>>.() -> Unit): Map<String, List<String>> {
         headers.apply(init)
         return headers
     }

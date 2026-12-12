@@ -2,6 +2,7 @@ package it.skrape.fetcher
 
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import strikt.api.expectThat
@@ -9,6 +10,28 @@ import strikt.assertions.isEqualTo
 import java.net.InetSocketAddress
 
 class AsyncFetcherContractTest {
+    @Test
+    fun `sends request cookies and decodes the response charset`() = runBlocking<Unit> {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val cookie = exchange.requestHeaders.getFirst("Cookie")
+            val bytes = "Grüße: $cookie".toByteArray(Charsets.ISO_8859_1)
+            exchange.responseHeaders.add("Content-Type", "text/plain; charset=ISO-8859-1")
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val request = Request(
+                url = "http://127.0.0.1:${server.address.port}/",
+                cookies = mapOf("session" to "example"),
+            )
+            expectThat(AsyncFetcher.fetch(request).responseBody).isEqualTo("Grüße: session=example")
+        } finally {
+            server.stop(0)
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(ints = [200, 503])
     fun `reads a complete streamed UTF-8 response`(status: Int) = runBlocking<Unit> {
@@ -34,8 +57,9 @@ class AsyncFetcherContractTest {
             expectThat(result.responseStatus.code).isEqualTo(status)
             expectThat(result.responseBody).isEqualTo(chunk.repeat(32))
             expectThat(result.contentType).isEqualTo("text/html;charset=UTF-8")
-            expectThat(result.headers.entries.single { it.key.equals("X-Trace", true) }.value)
-                .isEqualTo("first")
+            expectThat(result.httpHeaderValues("x-trace")).isEqualTo(listOf("first", "second"))
+            expectThat(result.httpHeaderValues("SET-cookie"))
+                .isEqualTo(listOf("session=example=; SameSite=Strict", "malformed"))
             expectThat(result.cookies.single().sameSite).isEqualTo(SameSite.STRICT)
             expectThat(result.cookies.single().value).isEqualTo("example=")
         } finally {

@@ -114,10 +114,16 @@ Ktor client, pass it to `AsyncFetcher.withClient(client)` and close it when your
 is done with it. Set proxies, TLS, redirects and timeout support in the supplied client. For
 example, install Ktor's `HttpTimeout` plugin to enable request timeouts.
 
-On Kotlin/JS, the current Ktor engine delegates redirects to Fetch. It can report the original
-request URL for a redirected response. When resolving relative links on such a page, pass its
-known final URL as `baseUri` to `htmlDocument`. Browsers can hide the redirect response when
-automatic following is disabled. [Ktor JavaScript engine](https://ktor.io/docs/client-engines.html#js) · [Fetch redirect behavior](https://developer.mozilla.org/en-US/docs/Web/API/Response/type)
+The default `AsyncFetcher` uses the final response URL as the base for relative links, including
+on Node and in browsers. With `followRedirects = false`, Node exposes the redirect status and
+`Location`, while browser Fetch produces status `0` with empty headers and body. A client
+supplied through `withClient` uses the response URL reported by that client. [Ktor JavaScript
+engine](https://ktor.io/docs/client-engines.html#js) · [Fetch redirect behavior](https://developer.mozilla.org/en-US/docs/Web/API/Response/type)
+
+`Result.headers` maps each header name to a list of values. Use `httpHeaderValues(name)` to
+look up all available values case-insensitively or `httpHeader(name)` for the first value.
+Fetch can combine repeated headers into a single comma-separated value. Browsers also hide
+`Set-Cookie` from JavaScript. [Fetch response headers](https://developer.mozilla.org/en-US/docs/Web/API/Headers/getSetCookie)
 
 Set request data inside the `request` block:
 
@@ -176,6 +182,7 @@ val renderedTitle = htmlDocument(renderedHtml) { titleText }
 | Parser file and charset overloads | Read and decode the input before calling `htmlDocument` or `xmlDocument`. |
 | `htmlDocument(html, jsExecution = true)` | Use `BrowserFetcher.render(html)` from the optional JVM module and parse the returned HTML. |
 | Per-request proxy and relaxed TLS options | Configure those options on a Ktor client you supply to `AsyncFetcher.withClient(client)`. |
+| Single-value response header map | Use `Result.headers` or `httpHeaderValues(name)` for lists of values. `httpHeader(name)` still returns the first value. |
 | Maven artifact `skrapeit` | Use `it.skrape:skrapeit-jvm` for Maven JVM projects. |
 
 ## Get in touch

@@ -73,8 +73,8 @@ public object BrowserFetcher : NonBlockingFetcher<Request> {
 public fun Map<String, String>.asRawCookieSyntax(): String =
         entries.joinToString(";", postfix = ";") { "${it.key}=${it.value}" }
 
-public fun List<NameValuePair>.toMap(): Map<String, String> =
-        associateBy({ it.name }, { it.value })
+public fun List<NameValuePair>.toMap(): Map<String, List<String>> =
+    groupBy({ it.name.lowercase() }, { it.value })
 
 internal fun Method.toHttpMethod(): HttpMethod = when (this) {
     Method.GET -> HttpMethod.GET

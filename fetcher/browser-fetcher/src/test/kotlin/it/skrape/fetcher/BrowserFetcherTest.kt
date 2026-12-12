@@ -206,10 +206,13 @@ class BrowserFetcherTest {
     fun `will extract headers to map`() = runBlocking<Unit> {
         val htmlUnitHeaders = listOf(
             NameValuePair("first-name", "first-value"),
+            NameValuePair("First-Name", "another-value"),
             NameValuePair("second-name", "second-value"),
         )
         val result = htmlUnitHeaders.toMap()
-        expectThat(result).isEqualTo(mapOf("first-name" to "first-value", "second-name" to "second-value"))
+        expectThat(result).isEqualTo(
+            mapOf("first-name" to listOf("first-value", "another-value"), "second-name" to listOf("second-value")),
+        )
     }
 
     @Test

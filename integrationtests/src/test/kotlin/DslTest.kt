@@ -148,10 +148,11 @@ class DslTest {
                 url = "${wiremock.httpUrl}/"
             }
             response {
+                val contentType = listOf("text/html; charset=UTF-8")
                 val headers = httpHeaders {
-                    expectThat(this.mapKeys { it.key.lowercase() }).hasEntry("content-type", "text/html; charset=UTF-8")
+                    expectThat(this.mapKeys { it.key.lowercase() }).hasEntry("content-type", contentType)
                 }
-                expectThat(headers.mapKeys { it.key.lowercase() }).hasEntry("content-type", "text/html; charset=UTF-8")
+                expectThat(headers.mapKeys { it.key.lowercase() }).hasEntry("content-type", contentType)
             }
         }
     }

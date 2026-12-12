@@ -125,12 +125,19 @@ jobs:
           from xml.etree import ElementTree
 
           results = Path("examples/published-kmp/build/test-results")
-          for task in ("jvmTest", "testAndroidHostTest", "iosSimulatorArm64Test", "jsNodeTest", "jsBrowserTest"):
+          expected_tests = {
+              "jvmTest": 3,
+              "testAndroidHostTest": 3,
+              "iosSimulatorArm64Test": 3,
+              "jsNodeTest": 5,
+              "jsBrowserTest": 5,
+          }
+          for task, expected in expected_tests.items():
               suites = [ElementTree.parse(path).getroot() for path in (results / task).glob("TEST-*.xml")]
               tests = sum(int(suite.get("tests", 0)) for suite in suites)
               failures = sum(int(suite.get(key, 0)) for suite in suites for key in ("failures", "errors", "skipped"))
-              if tests < 2 or failures:
-                  raise SystemExit(f"{task}: expected both consumer tests to pass, got {tests} tests and {failures} failures or skips")
+              if tests < expected or failures:
+                  raise SystemExit(f"{task}: expected at least {expected} passing tests, got {tests} tests and {failures} failures or skips")
               print(f"{task}: {tests} passed")
           PY
 
