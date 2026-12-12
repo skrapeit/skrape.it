@@ -29,7 +29,7 @@ public class LoggingConfigurator : Configurator, ContextAwareBase() {
         consoleAppender.encoder = encoder
         consoleAppender.start()
 
-        val htmlUnit = loggerContext.getLogger("com.gargoylesoftware.htmlunit")
+        val htmlUnit = loggerContext.getLogger("org.htmlunit")
         htmlUnit.level = Level.OFF
 
         val apacheHttp = loggerContext.getLogger("org.apache.http")

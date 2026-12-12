@@ -1,12 +1,24 @@
 package it.skrape.fetcher
 
-import com.gargoylesoftware.htmlunit.*
-import com.gargoylesoftware.htmlunit.html.HtmlPage
-import com.gargoylesoftware.htmlunit.util.Cookie
-import com.gargoylesoftware.htmlunit.util.NameValuePair
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
+import org.htmlunit.BrowserVersion
+import org.htmlunit.HttpMethod
+import org.htmlunit.NicelyResynchronizingAjaxController
+import org.htmlunit.Page
+import org.htmlunit.SilentCssErrorHandler
+import org.htmlunit.StringWebResponse
+import org.htmlunit.WebClient
+import org.htmlunit.WebRequest
+import org.htmlunit.WebResponse
+import org.htmlunit.html.HtmlPage
+import org.htmlunit.http.Cookie
+import org.htmlunit.util.NameValuePair
+import org.htmlunit.util.WebConnectionWrapper
 import java.net.URL
+
+private const val INLINE_SCRIPT_WAIT_MILLIS = 5_000L
+private const val INLINE_HTML_URL = "https://www.htmlunit.org/dummy.html"
 
 public object BrowserFetcher : NonBlockingFetcher<Request> {
     override val requestBuilder: Request get() = Request()
@@ -20,13 +32,16 @@ public object BrowserFetcher : NonBlockingFetcher<Request> {
             request.body?.let { requestBody = it }
         }
         val page: Page = client.getPage(client.currentWindow.topWindow, webRequest)
+        if (page is HtmlPage) {
+            client.waitForBackgroundJavaScript(request.timeout.toLong())
+        }
         val httpResponse = page.webResponse
 
         Result(
-            responseBody = if (page.isHtmlPage) (page as HtmlPage).asXml() else httpResponse.contentAsString,
+            responseBody = if (page is HtmlPage) page.asXml() else httpResponse.contentAsString,
             responseStatus = Result.Status(httpResponse.statusCode, httpResponse.statusMessage),
             contentType = httpResponse.contentType,
-            headers = httpResponse.responseHeaders.toMap(),
+            headers = httpResponse.responseHeaders.toResponseHeaders(),
             baseUri = page.url.toExternalForm(),
             cookies = httpResponse.responseHeaders
                 .filter { it.name.equals("Set-Cookie", ignoreCase = true) }
@@ -35,7 +50,16 @@ public object BrowserFetcher : NonBlockingFetcher<Request> {
     }
 
     public fun render(html: String): String = WebClient(BrowserVersion.BEST_SUPPORTED).use { client ->
-        client.loadHtmlCodeIntoCurrentWindow(html).asXml()
+        // Use the full page lifecycle so the JavaScript event loop starts for inline HTML.
+        val url = URL(INLINE_HTML_URL)
+        client.webConnection = object : WebConnectionWrapper(client.webConnection) {
+            override fun getResponse(request: WebRequest): WebResponse =
+                if (request.url.toExternalForm() == INLINE_HTML_URL) StringWebResponse(html, url)
+                else super.getResponse(request)
+        }
+        val page = client.getPage<HtmlPage>(url)
+        client.waitForBackgroundJavaScript(INLINE_SCRIPT_WAIT_MILLIS)
+        page.asXml()
     }
 
     private fun WebClient.withOptions(request: Request) = apply {
@@ -47,7 +71,6 @@ public object BrowserFetcher : NonBlockingFetcher<Request> {
         request.headers.forEach {
             addRequestHeader(it.key, it.value)
         }
-        @Suppress("MagicNumber") waitForBackgroundJavaScript(10_000)
         options.apply {
             timeout = request.timeout
             isRedirectEnabled = request.followRedirects
@@ -73,7 +96,7 @@ public object BrowserFetcher : NonBlockingFetcher<Request> {
 public fun Map<String, String>.asRawCookieSyntax(): String =
         entries.joinToString(";", postfix = ";") { "${it.key}=${it.value}" }
 
-public fun List<NameValuePair>.toMap(): Map<String, List<String>> =
+internal fun List<NameValuePair>.toResponseHeaders(): Map<String, List<String>> =
     groupBy({ it.name.lowercase() }, { it.value })
 
 internal fun Method.toHttpMethod(): HttpMethod = when (this) {
