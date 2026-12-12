@@ -1,13 +1,13 @@
 package it.skrape.fetcher
 
 import Testcontainer
-import com.gargoylesoftware.htmlunit.util.NameValuePair
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
+import org.htmlunit.util.NameValuePair
 import setupCookiesStub
 import setupPostStub
 import setupRedirect
@@ -32,15 +32,8 @@ class BrowserFetcherTest {
     fun `can render from string`() = runBlocking<Unit> {
         val renderedHtml = BrowserFetcher.render(getMarkupFromFile("es6.html"))
 
-        expectThat(renderedHtml).contains(
-            """
-             |    <p>
-             |      <span>
-             |        dynamically added
-             |      </span>
-             |    </p>
-            """.trimMargin().replace("\n", "\r\n"),
-        )
+        expectThat(renderedHtml.replace(Regex(">\\s+<"), "><"))
+            .contains("<p><span>dynamically added</span></p>")
     }
 
     @Test
@@ -209,7 +202,7 @@ class BrowserFetcherTest {
             NameValuePair("First-Name", "another-value"),
             NameValuePair("second-name", "second-value"),
         )
-        val result = htmlUnitHeaders.toMap()
+        val result = htmlUnitHeaders.toResponseHeaders()
         expectThat(result).isEqualTo(
             mapOf("first-name" to listOf("first-value", "another-value"), "second-name" to listOf("second-value")),
         )

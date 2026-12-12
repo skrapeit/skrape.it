@@ -146,7 +146,9 @@ suspend fun submit(pageUrl: String): Int = skrape(AsyncFetcher) {
 ## Render JavaScript on JVM
 
 Add `it.skrape:skrapeit-browser-fetcher:2.0.0` alongside the main library to use the optional
-HtmlUnit backend. It executes JavaScript within HtmlUnit's supported browser features.
+HtmlUnit backend on Java 17 or newer. It executes JavaScript within HtmlUnit's supported browser
+features. For HTML fetched from a URL, skrape.it waits for background JavaScript after navigation,
+up to the request timeout. For inline HTML, it waits up to five seconds before capturing the DOM.
 The [headless rendering research](docs/decisions/0002-headless-rendering.md) tracks a separate
 real-browser backend.
 
