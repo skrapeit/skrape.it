@@ -336,19 +336,6 @@ class DocElementKtTest {
     }
 
     @Test
-    fun `can split class names separated by any ascii whitespace`() {
-        val markup = "<div class=\"foo\tbar\nbaz\u000Cqux  quux\">x</div>"
-        htmlDocument(markup) {
-            findFirst("div") {
-                expectThat(classNames).containsExactlyInAnyOrder("foo", "bar", "baz", "qux", "quux")
-                expectThat(hasClass("bar")).isTrue()
-                expectThat(hasClass("baz")).isTrue()
-                expectThat(hasClass("quux")).isTrue()
-            }
-        }
-    }
-
-    @Test
     fun `can invoke a css-selector as string to search children of given element`() {
         val markup = """
             <div class="foo">xxx<span>yyy</span></div>

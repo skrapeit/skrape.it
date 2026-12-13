@@ -89,7 +89,7 @@ public class DocElement internal constructor(
      * @return Set<String> distinct classnames, empty if no class attribute
      */
     public val classNames: Set<String> by lazy {
-        className.split(whitespaceRegex).filter { it.isNotBlank() }.toSet()
+        attribute("class").split(asciiWhitespaceRegex).filter { it.isNotEmpty() }.toSet()
     }
 
     /**
@@ -203,9 +203,8 @@ public class DocElement internal constructor(
     }
 
     internal companion object {
-        // HTML treats a class attribute as a set of tokens separated by ASCII whitespace
-        // (space, tab, line feed, form feed, carriage return), not only the space character.
-        private val whitespaceRegex = "\\s+".toRegex()
+        // HTML class tokens are separated by exactly these five ASCII whitespace characters.
+        private val asciiWhitespaceRegex = "[ \t\n\u000C\r]+".toRegex()
 
         fun missing(relaxed: Boolean): DocElement = DocElement(Element("skrape-missing"), relaxed, found = false)
     }
