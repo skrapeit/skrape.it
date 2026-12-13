@@ -31,7 +31,7 @@ Defer `wasmJs`, desktop Native, `iosX64` and other targets until they have an ex
 
 The shared aggregate exposes `assertions` and `async-fetcher` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `base-fetcher`. `html-parser` depends on `dsl`, the shared `base-fetcher` and Ksoup. `async-fetcher` depends on `base-fetcher` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
 
-Use the existing Kotlin 2.4.21, Gradle 9.7.1 and JDK 25 build toolchain for the first implementation and preserve the Java 17 runtime baseline. Test the project's Kotlin version in external consumers before documenting any lower compiler baseline. Use the Android-KMP library plugin from the project's AGP line for the AAR, with the example app remaining a consumer. Align Ktor and coroutine versions when the HTTP path is migrated, including the JVM Ktor extension. [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
+Use the existing Kotlin 2.5.0, Gradle 9.9.4 and JDK 25 build toolchain for the first implementation and preserve the Java 17 runtime baseline. Test the project's Kotlin version in external consumers before documenting any lower compiler baseline. Use the Android-KMP library plugin from the project's AGP line for the AAR, with the example app remaining a consumer. Align Ktor and coroutine versions when the HTTP path is migrated, including the JVM Ktor extension. [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
 
 ## Publication and migration
 

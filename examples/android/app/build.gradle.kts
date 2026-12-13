@@ -5,7 +5,11 @@ plugins {
 
 android {
     namespace = "it.skrape.skrapeitexample"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "it.skrape.skrapeitexample"

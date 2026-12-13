@@ -5,7 +5,7 @@ plugins {
 dependencies {
     compileOnly(projects.htmlParser)
 
-    api(libs.wiremock.jre8)
+    api(libs.wiremock)
 
     implementation(libs.testcontainers)
     implementation(libs.testcontainers.junit.jupiter)

@@ -74,6 +74,7 @@ internal class TestcontainerTest {
         expectThat(callWiremock(path = "/abc").statusCode()).isEqualTo(201)
     }
 
+    @Suppress("ExplicitCollectionElementAccessMethod")
     private fun callWiremock(baseUri: String = myWiremock.httpUrl, path: String) =
         given().baseUri(baseUri).relaxedHTTPSValidation()
             .`when`().get(path)

@@ -95,10 +95,10 @@ private fun defaultCache(): Path = System.getenv("SKRAPE_LIGHTPANDA_CACHE")?.tak
     ?: Path.of(System.getProperty("user.home"), ".cache", "skrape.it", "lightpanda")
 
 private enum class LightpandaRelease(val asset: String, val sha256: String) {
-    LinuxArm64("lightpanda-aarch64-linux", "ab128c4ee3e4892781be117f0c1efe7ba00b71922fd12e507568ab4f48610511"),
-    LinuxX64("lightpanda-x86_64-linux", "955491863b0eec8c92a2093697205d331a8944174965ba3f772c67492e3a4d16"),
-    MacArm64("lightpanda-aarch64-macos", "5dd68481f143d373bde21e1d7c567b39e36d962ed8acddf95f6992cfceafbbbc"),
-    MacX64("lightpanda-x86_64-macos", "05ba7d318741790d641da23f942c8e1ed8ddf5e4e4c29888584d39d6c2e4877c"),
+    LinuxArm64("lightpanda-aarch64-linux", "9f43f78b8737c4ac37b031a48b2943a9d81680a2c54bdca91d3db21517a981c8"),
+    LinuxX64("lightpanda-x86_64-linux", "7352e539aa1e2f86355a1e29f07c93f39567302f183f0bc2ec36ffc6f1792eaa"),
+    MacArm64("lightpanda-aarch64-macos", "578eb55965017feace732b29dbdab4071cddaadb2b6c45e38a0b86421044f774"),
+    MacX64("lightpanda-x86_64-macos", "33569afbbd53eeea26f883abdc8e5de454620e2f84ed3fac43fcfd88dcf6ea00"),
     ;
 
     companion object {
@@ -121,7 +121,7 @@ private enum class LightpandaRelease(val asset: String, val sha256: String) {
     }
 }
 
-private const val VERSION = "1.0.7"
+private const val VERSION = "1.0.8"
 private const val RELEASES = "https://github.com/lightpanda-io/browser/releases/download"
 private const val HTTP_OK = 200
 private val CONNECT_TIMEOUT = Duration.ofSeconds(20)

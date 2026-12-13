@@ -1,7 +1,7 @@
 # skrape{it} MockMvc extension
 
 Use skrape{it}'s HTML assertions in Spring MockMvc tests on the JVM. The extension's current
-Spring dependency line is 5.3 with the `javax.servlet` API.
+The integration uses Spring Framework 7.1 and Jakarta Servlet 6.1.
 
 ```kotlin
 dependencies {

@@ -33,20 +33,20 @@ jobs:
       contents: write
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Get latest tag
         id: previous_tag
-        uses: WyriHaximus/github-action-get-previous-tag@v1
+        uses: WyriHaximus/github-action-get-previous-tag@v2.1.0
         with:
           fallback: 0.0.0
 
       - name: Get next version from conventional commits
         if: inputs.release_type == 'automatic'
         id: version_by_conventional_commit
-        uses: ietf-tools/semver-action@v1.9.0
+        uses: ietf-tools/semver-action@v1.12.0
         with:
           token: ${{ github.token }}
           branch: ${{ github.sha }}
@@ -99,18 +99,18 @@ jobs:
 
       - name: Set up JDK
         if: steps.release_version.outputs.version != ''
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           java-version: "25"
           distribution: liberica
 
       - name: Set up Gradle
         if: steps.release_version.outputs.version != ''
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Set up Android compile SDK
         if: steps.release_version.outputs.version != ''
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-37.0"
 

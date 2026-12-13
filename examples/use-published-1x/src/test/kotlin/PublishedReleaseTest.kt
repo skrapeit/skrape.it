@@ -15,7 +15,7 @@ import strikt.assertions.isEqualTo
 import java.net.InetSocketAddress
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class BleedingEdgeReleaseTest {
+class PublishedReleaseTest {
     private lateinit var server: HttpServer
     private val url: String get() = "http://127.0.0.1:${server.address.port}/"
 
@@ -38,9 +38,9 @@ class BleedingEdgeReleaseTest {
     }
 
     @Test
-    internal fun `published pre-release can fetch and parse HTML`() {
+    internal fun `published release can fetch and parse HTML`() {
         val stars = skrape(HttpFetcher) {
-            request { url = this@BleedingEdgeReleaseTest.url }
+            request { url = this@PublishedReleaseTest.url }
             response {
                 htmlDocument {
                     ".project-stars" { findFirst { text } }
@@ -51,9 +51,9 @@ class BleedingEdgeReleaseTest {
     }
 
     @Test
-    internal fun `published pre-release can render JavaScript`() {
+    internal fun `published release can render JavaScript`() {
         val renderedText = skrape(BrowserFetcher) {
-            request { url = this@BleedingEdgeReleaseTest.url }
+            request { url = this@PublishedReleaseTest.url }
             response {
                 htmlDocument {
                     "#rendered" { findFirst { text } }
@@ -64,9 +64,9 @@ class BleedingEdgeReleaseTest {
     }
 
     @Test
-    internal fun `published pre-release can fetch and parse HTML asynchronously`(): Unit = runBlocking {
+    internal fun `published release can fetch and parse HTML asynchronously`(): Unit = runBlocking {
         val stars = skrape(AsyncFetcher) {
-            request { url = this@BleedingEdgeReleaseTest.url }
+            request { url = this@PublishedReleaseTest.url }
             response {
                 htmlDocument {
                     ".project-stars" { findFirst { text } }

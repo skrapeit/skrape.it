@@ -7,7 +7,7 @@ dependencies {
     provided(projects.assertions)
     provided(libs.spring.webmvc)
     provided(libs.spring.test)
-    provided(libs.javax.servlet.api)
+    provided(libs.jakarta.servlet.api)
 }
 
 // TODO: use https://github.com/nebula-plugins/gradle-extra-configurations-plugin to get provided configuration in gradle
