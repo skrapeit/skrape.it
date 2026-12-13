@@ -49,8 +49,11 @@ dependencyResolutionManagement {
 kover {
     enableCoverage()
     reports {
+        // CI measures each browser module in the run that provisions its executable.
+        if (providers.gradleProperty("playwrightTests").orNull != "true") {
+            excludedProjects.add(":browser:playwright")
+        }
         if (providers.gradleProperty("nativeBrowserTests").orNull != "true") {
-            // CI measures these modules in the run that provisions their executables.
             excludedProjects.addAll(":browser:cdp", ":browser:lightpanda")
         }
         verify {

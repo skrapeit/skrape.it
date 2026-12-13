@@ -111,8 +111,9 @@ jobs:
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
         run: |
-          ./gradlew :browser:playwright:installChromium :browser:playwright:test \
-            -PplaywrightTests=true -PtestJavaVersion=17 --stacktrace
+          ./gradlew :browser:playwright:installChromium :browser:playwright:test koverVerify \
+            -PplaywrightTests=true -PtestJavaVersion=17 \
+            '-Pkover.classes.includes=it.skrape.browser.playwright.*' --stacktrace
 
       - name: Test direct CDP and Lightpanda browser behavior
         env:
