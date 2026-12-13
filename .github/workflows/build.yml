@@ -107,6 +107,39 @@ jobs:
           ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
           python3 examples/published-kmp/verify-publication.py build/maven-smoke-test 2.0.0-SNAPSHOT
 
+      - name: Test Playwright browser behavior
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+        run: |
+          ./gradlew :browser:playwright:installChromium :browser:playwright:test koverVerify \
+            -PplaywrightTests=true -PtestJavaVersion=17 \
+            '-Pkover.classes.includes=it.skrape.browser.playwright.*' --stacktrace
+
+      - name: Test direct CDP and Lightpanda browser behavior
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+        run: |
+          case "$(uname -m)" in
+            arm64)
+              asset=lightpanda-aarch64-macos
+              digest=5dd68481f143d373bde21e1d7c567b39e36d962ed8acddf95f6992cfceafbbbc ;;
+            x86_64)
+              asset=lightpanda-x86_64-macos
+              digest=05ba7d318741790d641da23f942c8e1ed8ddf5e4e4c29888584d39d6c2e4877c ;;
+            *) exit 1 ;;
+          esac
+          export SKRAPE_LIGHTPANDA="$RUNNER_TEMP/lightpanda"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/lightpanda-io/browser/releases/download/1.0.7/$asset" --output "$SKRAPE_LIGHTPANDA"
+          printf '%s  %s\n' "$digest" "$SKRAPE_LIGHTPANDA" | shasum -a 256 --check
+          chmod +x "$SKRAPE_LIGHTPANDA"
+          export SKRAPE_CHROMIUM
+          SKRAPE_CHROMIUM=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
+          test -x "$SKRAPE_CHROMIUM"
+          ./gradlew :integrationtests:test --tests NativeBrowserBackendTest koverVerify \
+            -PnativeBrowserTests=true -PtestJavaVersion=17 \
+            '-Pkover.classes.includes=it.skrape.browser.cdp.*,it.skrape.browser.lightpanda.*' --stacktrace
+
       - name: Test the independent published library consumer
         run: |
           python3 examples/published-kmp/serve-fixture.py &
@@ -160,6 +193,38 @@ jobs:
             -Dmdep.outputFile="$RUNNER_TEMP/skrapeit-maven-classpath"
           "$JAVA_HOME/bin/java" --class-path "$(cat "$RUNNER_TEMP/skrapeit-maven-classpath")" \
             examples/published-kmp/maven/ParseTitle.java
+
+  playwright_container:
+    needs: staged_publications
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: "17"
+          distribution: liberica
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: staged-maven-repository
+          path: build/maven-smoke-test
+
+      - name: Build a consumer against the staged Playwright module
+        run: ./gradlew -p examples/playwright-jvm installDist --stacktrace
+
+      - name: Verify the Chromium runtime in a network-isolated container
+        run: |
+          seccomp="$RUNNER_TEMP/playwright-seccomp.json"
+          python3 examples/playwright-jvm/prepare-seccomp.py "$seccomp"
+          docker build --tag skrape-playwright-smoke examples/playwright-jvm
+          docker run --rm --init --network none --shm-size=256m \
+            --security-opt "seccomp=$seccomp" skrape-playwright-smoke --smoke
 
   android:
     needs: staged_publications
@@ -235,7 +300,7 @@ jobs:
             examples/android/app/build/outputs/mapping/release/
 
   snapshot_release:
-    needs: [build, staged_publications, android]
+    needs: [build, staged_publications, android, playwright_container]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: macos-26
     env:

@@ -97,6 +97,7 @@ internal fun BrowserSnapshot.encode(): JsonObject = buildJsonObject {
     navigation?.let { metadata ->
         put("status", metadata.status)
         put("statusText", metadata.statusText)
+        metadata.responseUrl?.let { put("responseUrl", it) }
         put("headers", buildJsonArray {
             metadata.headers.forEach { (name, value) ->
                 add(buildJsonArray {
@@ -117,6 +118,7 @@ private fun JsonObject.decodeSnapshot(): BrowserSnapshot {
                 val (name, value) = header.jsonArray
                 name.jsonPrimitive.content to value.jsonPrimitive.content
             },
+            responseUrl = get("responseUrl")?.jsonPrimitive?.content,
         )
     }
     return BrowserSnapshot(getValue("html").jsonPrimitive.content, getValue("url").jsonPrimitive.content, navigation)

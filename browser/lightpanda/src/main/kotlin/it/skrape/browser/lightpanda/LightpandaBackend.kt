@@ -1,0 +1,147 @@
+package it.skrape.browser.lightpanda
+
+import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserFailure
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.Navigation
+import it.skrape.browser.validate
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+import kotlin.io.path.isExecutable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/** Runs the supplied Lightpanda executable in a fresh process for each request. */
+public class LightpandaBackend(private val executable: Path) : BrowserBackend {
+    @Suppress("InjectDispatcher")
+    override suspend fun render(request: BrowserRequest): BrowserSnapshot {
+        val input = request.copy(steps = request.steps.toList())
+        input.validate()
+        require(Files.isRegularFile(executable) && executable.isExecutable()) {
+            "Expected a runnable Lightpanda executable at $executable"
+        }
+        return runInterruptible(Dispatchers.IO) {
+            try {
+                val wait = input.steps.singleOrNull() as? BrowserStep.WaitFor
+                if (input.steps.isEmpty() || wait != null) fetch(input, wait?.selector) else runActions(input)
+            } catch (error: IOException) {
+                throw BrowserFailure("Could not run Lightpanda at $executable", error)
+            }
+        }
+    }
+
+    private fun fetch(request: BrowserRequest, selector: String?): BrowserSnapshot {
+        val args = listOf("fetch", "--json", "--dump", "html", "--wait-ms", request.timeoutMillis.toString()) +
+            if (selector == null) emptyList() else listOf("--wait-selector", selector)
+        val page = execute(request, args + request.url)
+        val headers = page.getValue("headers").jsonArray.map { header ->
+            val fields = header.jsonObject
+            fields.getValue("name").jsonPrimitive.content to fields.getValue("value").jsonPrimitive.content
+        }
+        val url = page.getValue("url").jsonPrimitive.content
+        return BrowserSnapshot(
+            page.getValue("content").jsonPrimitive.content,
+            url,
+            Navigation(page.getValue("http_status").jsonPrimitive.int, headers = headers, responseUrl = url),
+        )
+    }
+
+    private fun runActions(request: BrowserRequest): BrowserSnapshot {
+        val script = buildString {
+            appendLine("const page = new Page();")
+            appendLine("await page.goto(${jsString(request.url)}, { waitUntil: 'domcontentloaded' });")
+            request.steps.forEach { step ->
+                when (step) {
+                    is BrowserStep.WaitFor -> appendLine("await page.waitForSelector(${jsString(step.selector)});")
+                    is BrowserStep.Fill -> appendLine(
+                        "await page.fill(${jsString(step.selector)}, ${jsString(step.value)});",
+                    )
+                    is BrowserStep.Click -> appendLine("await page.click(${jsString(step.selector)});")
+                    is BrowserStep.JavaScript -> appendLine(
+                        "if (await page.evaluate(${jsString(scriptExpression(step.source))}) !== 'ok') " +
+                            "throw new Error('JavaScript action did not complete');",
+                    )
+                    is BrowserStep.Press -> appendLine("await page.press(\":focus\", ${jsString(step.key.name)});")
+                }
+            }
+            appendLine("console.log(await page.evaluate(${jsString(SNAPSHOT_SCRIPT)}));")
+        }
+        val page = execute(request, listOf("run", "-"), script)
+        return BrowserSnapshot(page.getValue("html").jsonPrimitive.content, page.getValue("url").jsonPrimitive.content)
+    }
+
+    private fun execute(request: BrowserRequest, args: List<String>, script: String? = null): JsonObject {
+        val directory = Files.createTempDirectory("skrape-lightpanda-")
+        val stdout = directory.resolve("stdout")
+        val stderr = directory.resolve("stderr")
+        val stdin = directory.resolve("stdin")
+        try {
+            val builder = ProcessBuilder(listOf(executable.toAbsolutePath().toString()) + args)
+                .redirectOutput(stdout.toFile()).redirectError(stderr.toFile())
+            builder.environment()["LIGHTPANDA_DISABLE_TELEMETRY"] = "true"
+            if (script != null) {
+                Files.writeString(stdin, script)
+                builder.redirectInput(stdin.toFile())
+            }
+            val process = builder.start()
+            try {
+                process.outputStream.close()
+                if (!process.waitFor(request.timeoutMillis.toLong(), TimeUnit.MILLISECONDS)) {
+                    throw BrowserTimeout("Lightpanda exceeded its process deadline")
+                }
+                return readResult(process.exitValue(), stdout, stderr)
+            } finally {
+                if (process.isAlive) {
+                    process.destroyForcibly()
+                    process.waitFor(1, TimeUnit.SECONDS)
+                }
+            }
+        } finally {
+            Files.deleteIfExists(stdout)
+            Files.deleteIfExists(stderr)
+            Files.deleteIfExists(stdin)
+            Files.deleteIfExists(directory)
+        }
+    }
+}
+
+private fun readResult(exit: Int, stdout: Path, stderr: Path): JsonObject {
+    val result = parseOutput(Files.readString(stdout))
+    if (exit != 0) {
+        val reason = result?.get("error")?.jsonPrimitive?.contentOrNull
+            ?: Files.readString(stderr).trim().takeLast(MAX_ERROR_LENGTH)
+        throw if (reason.contains("timeout", ignoreCase = true)) {
+            BrowserTimeout(reason)
+        } else {
+            BrowserFailure("Lightpanda exited with code $exit: $reason")
+        }
+    }
+    return result ?: throw BrowserFailure("Lightpanda returned invalid JSON")
+}
+
+private fun parseOutput(output: String): JsonObject? = try {
+    Json.parseToJsonElement(output) as? JsonObject
+} catch (_: IllegalArgumentException) {
+    null
+}
+
+private fun jsString(value: String): String = JsonPrimitive(value).toString()
+
+private fun scriptExpression(source: String): String =
+    "(function () { (function () {\n$source\n})(); return 'ok'; })()"
+
+private const val SNAPSHOT_SCRIPT = "JSON.stringify({ html: document.documentElement.outerHTML, url: location.href })"
+private const val MAX_ERROR_LENGTH = 1000

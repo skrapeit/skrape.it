@@ -110,6 +110,7 @@ public class HtmlUnitBackend(
                     response.statusCode,
                     response.statusMessage,
                     response.responseHeaders.map { it.name to it.value },
+                    responseUrl = page.url.toExternalForm(),
                 ),
             )
         }

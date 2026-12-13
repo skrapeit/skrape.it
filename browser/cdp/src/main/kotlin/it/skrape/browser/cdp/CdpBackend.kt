@@ -1,50 +1,68 @@
-package it.skrape.browserpoc
+package it.skrape.browser.cdp
 
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
-import it.skrape.browser.Navigation
-import it.skrape.browser.skrape
 import it.skrape.browser.validate
-import java.net.URI
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.io.path.isExecutable
+import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-class CdpBackend(private val executable: Path) : BrowserBackend {
-    override suspend fun render(request: BrowserRequest): BrowserSnapshot = runInterruptible(Dispatchers.IO) {
-        request.validate()
-        require(executable.isExecutable()) { "Set SKRAPE_CHROMIUM to a Chromium executable" }
+/** Controls a supplied Chromium executable over its private DevTools pipe on Linux and macOS. */
+public class CdpBackend(private val executable: Path) : BrowserBackend {
+    @Suppress("InjectDispatcher")
+    override suspend fun render(request: BrowserRequest): BrowserSnapshot {
+        val input = request.copy(steps = request.steps.toList())
+        input.validate()
+        require(Files.isRegularFile(executable) && executable.isExecutable()) {
+            "Expected a runnable Chromium executable at $executable"
+        }
+        return try {
+            runInterruptible(Dispatchers.IO) { renderInProcess(input) }
+        } catch (error: TimeoutException) {
+            throw BrowserTimeout("Chromium CDP command timed out", error)
+        } catch (error: IOException) {
+            throw BrowserFailure("Could not run Chromium at $executable", error)
+        }
+    }
+
+    private fun renderInProcess(request: BrowserRequest): BrowserSnapshot {
         val deadline = Deadline(request.timeoutMillis)
         val profile = Files.createTempDirectory("skrape-cdp-")
         val log = profile.resolve("chromium.log")
         try {
+            // Map the child's inherited DevTools FDs to the Java process streams.
             val browser = ProcessBuilder(
+                "/bin/sh", "-c", """exec "$@" 3<&0 4>&1 </dev/null >&2""", "skrape-cdp",
                 executable.toAbsolutePath().toString(),
                 "--headless",
                 "--user-data-dir=$profile",
-                "--remote-debugging-address=127.0.0.1",
-                "--remote-debugging-port=0",
+                "--remote-debugging-pipe",
+                "--disable-dev-shm-usage",
                 "about:blank",
-            ).redirectErrorStream(true).redirectOutput(log.toFile()).start()
+            ).redirectError(log.toFile()).start()
             try {
-                CdpConnection(debugEndpoint(browser, profile, log, deadline), deadline).use { connection ->
-                    val target = connection.command("Target.createTarget", buildJsonObject { put("url", "about:blank") })
+                return CdpConnection(browser, deadline).use { connection ->
+                    val target = connection.command("Target.createTarget", buildJsonObject {
+                        put("url", "about:blank")
+                    })
                     val attached = connection.command("Target.attachToTarget", buildJsonObject {
                         put("targetId", checkNotNull(target.text("targetId")))
                         put("flatten", true)
@@ -52,29 +70,26 @@ class CdpBackend(private val executable: Path) : BrowserBackend {
                     CdpPage(connection, checkNotNull(attached.text("sessionId")), deadline).render(request)
                 }
             } finally {
-                browser.destroy()
-                if (!browser.waitFor(750, TimeUnit.MILLISECONDS)) browser.destroyForcibly()
+                stop(browser)
             }
-        } catch (error: TimeoutException) {
-            throw BrowserTimeout("Chromium CDP command timed out", error)
+        } catch (error: BrowserFailure) {
+            val detail = Files.readString(log).lineSequence().firstOrNull()
+            throw BrowserFailure(listOfNotNull(error.message, detail).joinToString(" | "), error)
         } finally {
             Files.walk(profile).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }
         }
     }
 
-    private fun debugEndpoint(browser: Process, profile: Path, log: Path, deadline: Deadline): URI {
-        val portFile = profile.resolve("DevToolsActivePort")
-        while (true) {
-            check(browser.isAlive) {
-                "Chromium exited during startup: " + Files.readString(log).lineSequence().take(3).joinToString(" ")
+    private fun stop(browser: Process) {
+        browser.destroy()
+        try {
+            browser.waitFor(1, TimeUnit.SECONDS)
+        } finally {
+            if (browser.isAlive) {
+                browser.descendants().use { children -> children.forEach(ProcessHandle::destroyForcibly) }
+                browser.destroyForcibly()
+                browser.waitFor(1, TimeUnit.SECONDS)
             }
-            if (Files.exists(portFile)) {
-                val lines = Files.readAllLines(portFile)
-                if (lines.size >= 2 && lines[1].startsWith("/devtools/browser/")) {
-                    return URI("ws://127.0.0.1:" + lines[0].toInt() + lines[1])
-                }
-            }
-            Thread.sleep(minOf(25, deadline.remainingMillis()).toLong())
         }
     }
 }
@@ -85,81 +100,58 @@ private class CdpPage(
     private val deadline: Deadline,
 ) {
     fun render(request: BrowserRequest): BrowserSnapshot {
-        command("Network.enable")
         command("Page.enable")
+        val navigation = CdpNavigation(session, checkNotNull(mainFrame().text("id")))
+        connection.onEvent = navigation::receive
+        command("Network.enable")
         command("Page.setLifecycleEventsEnabled", buildJsonObject { put("enabled", true) })
         val started = command("Page.navigate", buildJsonObject { put("url", request.url) })
-        check("errorText" !in started) { "Chromium navigation failed: " + started.text("errorText") }
-        val (response, rawHeaders) = awaitNavigation(
-            checkNotNull(started.text("frameId")),
-            checkNotNull(started.text("loaderId")),
-        )
+        started.text("errorText")?.let { throw BrowserFailure("Chromium navigation failed: $it") }
+        awaitDocument(navigation, started.text("loaderId"))
 
         request.steps.forEach(::perform)
-        val html = evaluate("document.documentElement.outerHTML").jsonPrimitive.content
-        val url = evaluate("location.href").jsonPrimitive.content
-        val headers = rawHeaders.entries.flatMap { (name, value) ->
-            value.jsonPrimitive.content.split('\n').map { name to it }
-        }
+        val loader = mainFrame().text("loaderId")
+        awaitDocument(navigation, loader)
+        val snapshot = evaluate(SNAPSHOT_SCRIPT).jsonObject
+        val url = checkNotNull(snapshot.text("url"))
         return BrowserSnapshot(
-            html, url,
-            Navigation(response.getValue("status").jsonPrimitive.int, response.text("statusText").orEmpty(), headers),
+            checkNotNull(snapshot.text("html")), url, navigation.snapshot(loader, url),
         )
     }
 
-    private fun awaitNavigation(frame: String, loader: String): Pair<JsonObject, JsonObject> {
-        val headersByRequestAndStatus = mutableMapOf<Pair<String?, Int>, JsonObject>()
-        var responseEvent: JsonObject? = null
-        var ready = false
-        while (true) {
-            val received = responseEvent
-            if (ready && received != null) {
-                val response = received.getValue("response").jsonObject
-                if (received["hasExtraInfo"]?.jsonPrimitive?.booleanOrNull != true) {
-                    return response to response.getValue("headers").jsonObject
-                }
-                val status = response.getValue("status").jsonPrimitive.int
-                val raw = headersByRequestAndStatus[received.text("requestId") to status]
-                if (raw != null) return response to raw
-            }
-            val event = connection.nextEvent()
-            if (event.text("sessionId") != session) continue
-            val data = event.getValue("params").jsonObject
-            if (event.text("method") == "Network.responseReceivedExtraInfo") {
-                val status = data.getValue("statusCode").jsonPrimitive.int
-                headersByRequestAndStatus[data.text("requestId") to status] = data.getValue("headers").jsonObject
-                continue
-            }
-            if (data.text("frameId") != frame || data.text("loaderId") != loader) continue
-            when (event.text("method")) {
-                "Network.responseReceived" -> responseEvent = data
-                "Page.lifecycleEvent" -> if (data.text("name") == "DOMContentLoaded") ready = true
-            }
+    private fun awaitDocument(navigation: CdpNavigation, loader: String?) {
+        while (loader != null && navigation.awaiting(loader)) {
+            connection.dispatchNextEvent()
         }
     }
+
+    private fun mainFrame(): JsonObject = command("Page.getFrameTree").getValue("frameTree")
+        .jsonObject.getValue("frame").jsonObject
 
     private fun perform(step: BrowserStep) {
         when (step) {
             is BrowserStep.Element -> performElementAction(step)
-            is BrowserStep.JavaScript -> evaluate(scriptExpression(step.source))
+            is BrowserStep.JavaScript -> evaluate(
+                "(function () { (function () {\n${step.source}\n})(); return 'ok'; })()",
+            )
             is BrowserStep.Press -> when (step.key) {
-                Key.Enter -> dispatchKey("Enter", 13, "\r")
+                Key.Enter -> dispatchKey("Enter", ENTER_KEY_CODE, "\r")
             }
         }
     }
 
     private fun performElementAction(step: BrowserStep.Element) {
-        val selector = jsString(step.selector)
+        val selector = JsonPrimitive(step.selector).toString()
         val target = "document.querySelector($selector)"
         while (evaluate("$target ? 'found' : 'missing'").jsonPrimitive.content != "found") {
-            Thread.sleep(minOf(40, deadline.remainingMillis()).toLong())
+            Thread.sleep(minOf(SELECTOR_POLL_MILLIS, deadline.remainingMillis()))
         }
         when (step) {
             is BrowserStep.WaitFor -> Unit
             is BrowserStep.Fill -> {
                 evaluate("(() => { const input = $target; input.focus(); input.select(); return true; })()")
                 if (step.value.isEmpty()) {
-                    dispatchKey("Backspace", 8)
+                    dispatchKey("Backspace", BACKSPACE_KEY_CODE)
                 } else {
                     command("Input.insertText", buildJsonObject { put("text", step.value) })
                 }
@@ -210,8 +202,9 @@ private class CdpPage(
             put("expression", expression)
             put("returnByValue", true)
         })
-        check("exceptionDetails" !in data) {
-            data.getValue("result").jsonObject.text("description") ?: "JavaScript failed in Chromium"
+        if ("exceptionDetails" in data) {
+            val reason = data.getValue("result").jsonObject.text("description")
+            throw BrowserFailure(reason ?: "JavaScript failed in Chromium")
         }
         return data.getValue("result").jsonObject.getValue("value")
     }
@@ -219,3 +212,24 @@ private class CdpPage(
     private fun command(method: String, params: JsonObject? = null): JsonObject =
         connection.command(method, params, session)
 }
+
+internal class Deadline(private val timeoutMillis: Int) {
+    private val start = TimeSource.Monotonic.markNow()
+
+    fun remainingMillis(): Long {
+        val remaining = timeoutMillis - start.elapsedNow().inWholeMilliseconds
+        if (remaining <= 0) throw BrowserTimeout("Chromium CDP render exceeded $timeoutMillis ms")
+        return remaining
+    }
+}
+
+private val SNAPSHOT_SCRIPT = """
+    (() => {
+        const doctype = document.doctype ? new XMLSerializer().serializeToString(document.doctype) : '';
+        return { url: location.href, html: doctype + document.documentElement.outerHTML };
+    })()
+""".trimIndent()
+
+private const val SELECTOR_POLL_MILLIS = 40L
+private const val ENTER_KEY_CODE = 13
+private const val BACKSPACE_KEY_CODE = 8

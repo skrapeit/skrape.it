@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!build/
+!build/install/
+!build/install/playwright-jvm/
+!build/install/playwright-jvm/**

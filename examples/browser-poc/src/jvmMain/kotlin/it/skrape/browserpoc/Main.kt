@@ -1,5 +1,8 @@
 package it.skrape.browserpoc
 
+import it.skrape.browser.cdp.CdpBackend
+import it.skrape.browser.lightpanda.LightpandaBackend
+
 import it.skrape.browser.BrowserActions
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserRequest
@@ -9,6 +12,7 @@ import it.skrape.browser.Key
 import it.skrape.browser.asFetcher
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.htmlunit.HtmlUnitBackend
+import it.skrape.browser.playwright.PlaywrightBackend
 import it.skrape.browser.skrape
 import it.skrape.core.htmlDocument as parseFetchedDocument
 import it.skrape.fetcher.response
@@ -24,7 +28,7 @@ fun main(args: Array<String>): Unit = runBlocking {
         put("htmlunit") { HtmlUnitBackend() }
         val chromium = System.getenv("SKRAPE_CHROMIUM")
         val playwrightAvailable = runCatching { Class.forName("com.microsoft.playwright.Playwright") }.isSuccess
-        if (playwrightAvailable) put("playwright") { PlaywrightBackend(chromium) }
+        if (playwrightAvailable) put("playwright") { PlaywrightBackend(chromium?.let(Path::of)) }
         chromium?.let { put("cdp") { CdpBackend(Path.of(it)) } }
         System.getenv("SKRAPE_LIGHTPANDA")?.let { put("lightpanda") { LightpandaBackend(Path.of(it)) } }
     }
