@@ -30,7 +30,7 @@ testLogger = "4.0.0"
 versionCatalogUpdate = "1.0.1"
 versionsFilterPlugin = "0.1.16"
 versionsPlugin = "0.53.0"
-wireMock = "2.28.0"
+wireMock = "2.35.1"
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
