@@ -33,8 +33,14 @@ For blocking JVM callers, use `skrapeBlocking(PlaywrightBackend()) { ... }`.
 
 ## Provision Chromium
 
-Install the matching Chromium Headless Shell once when you build or prepare your deployment.
-From this repository, the installer uses the same Playwright dependency as the backend.
+The Java dependency includes the Playwright driver and its Node runtime. On the first render,
+`PlaywrightBackend()` runs Playwright's installer for the matching Chromium Headless Shell
+and reuses the result from Playwright's browser cache. Installation has a separate deadline
+from the page render. Servers can call `backend.prepare()` before accepting render requests.
+Set `PLAYWRIGHT_BROWSERS_PATH` to choose the cache directory.
+[Playwright browser management](https://playwright.dev/java/docs/browsers)
+
+For an offline deployment, provision that cache at build time.
 
 ```sh
 export PLAYWRIGHT_BROWSERS_PATH="$PWD/build/playwright-browsers"
@@ -43,10 +49,10 @@ export PLAYWRIGHT_BROWSERS_PATH="$PWD/build/playwright-browsers"
 
 For a consumer that already has the backend and its runtime dependencies on its classpath,
 invoke `com.microsoft.playwright.CLI install --only-shell chromium` on that classpath.
-Use the same `PLAYWRIGHT_BROWSERS_PATH` when you run your application. Offline deployments
-can copy the prepared directory to a machine with the same OS, architecture and compatible
-system libraries. You can also supply a compatible executable via `PlaywrightBackend(Path.of(...))`.
-Repeat provisioning when the Playwright version changes. [Playwright browser management](https://playwright.dev/java/docs/browsers)
+At runtime, point `PLAYWRIGHT_BROWSERS_PATH` to the prepared cache and use
+`PlaywrightBackend(downloadIfMissing = false)` or set `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`.
+You can also supply a compatible executable via `PlaywrightBackend(Path.of(...))`.
+Prepare a matching runtime when the Playwright version changes.
 
 On Linux, use the [container example](../../examples/playwright-jvm/README.md) to install
 the browser and its system libraries during the image build. For a native Linux deployment,

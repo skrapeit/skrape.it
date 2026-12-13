@@ -3,6 +3,7 @@ package it.skrape.example.playwright
 import com.sun.net.httpserver.HttpServer
 import it.skrape.browser.playwright.PlaywrightBackend
 import it.skrape.browser.remote.RemoteRenderer
+import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.net.URI
 import java.util.concurrent.CountDownLatch
@@ -14,10 +15,12 @@ internal fun serve() {
         .split(',').map { requireNotNull(origin(it.trim())) { "Expected HTTP(S) origins in SKRAPE_RENDER_ORIGINS" } }
         .toSet()
     val host = System.getenv("SKRAPE_RENDER_HOST") ?: "127.0.0.1"
+    val backend = PlaywrightBackend()
+    runBlocking { backend.prepare() }
     val server = HttpServer.create(InetSocketAddress(host, 8080), 16)
     val workers = Executors.newFixedThreadPool(4)
     server.executor = workers
-    server.createContext("/render", RemoteRenderer(PlaywrightBackend(), token, allowRequest = {
+    server.createContext("/render", RemoteRenderer(backend, token, allowRequest = {
         origin(it.url) in allowed
     }))
     Runtime.getRuntime().addShutdownHook(Thread {

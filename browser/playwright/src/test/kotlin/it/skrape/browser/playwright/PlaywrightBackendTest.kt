@@ -18,6 +18,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -48,6 +49,15 @@ class PlaywrightConfigurationTest {
 @Tag("playwright-runtime")
 @Execution(SAME_THREAD)
 class PlaywrightBackendTest {
+    companion object {
+        @BeforeAll
+        @JvmStatic
+        fun renderWithTheDefaultRuntime() = withFixture { fixture ->
+            val page = PlaywrightBackend().render(BrowserRequest(fixture.url + "/page", timeoutMillis = 15_000))
+            assertTrue(page.html.contains("<title>Fixture</title>"))
+        }
+    }
+
     @Test
     fun returnsMetadataAfterClick() = checkFormDestination { click("button") }
 

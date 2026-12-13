@@ -7,6 +7,7 @@ import it.skrape.browser.playwright.PlaywrightBackend
 import it.skrape.browser.remote.RemoteBackend
 import it.skrape.browser.remote.RemoteRenderer
 import it.skrape.browser.skrapeBlocking
+import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.util.concurrent.Executors
 import kotlin.system.exitProcess
@@ -32,12 +33,14 @@ private fun title(url: String): String = skrapeBlocking(PlaywrightBackend()) {
 }
 
 private fun smoke() {
+    val backend = PlaywrightBackend()
+    runBlocking { backend.prepare() }
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val workers = Executors.newFixedThreadPool(4)
     server.executor = workers
     val base = "http://127.0.0.1:${server.address.port}"
     val token = "local-smoke-fixture"
-    server.createContext("/render", RemoteRenderer(PlaywrightBackend(), token, allowRequest = { it.url == "$base/page" }))
+    server.createContext("/render", RemoteRenderer(backend, token, allowRequest = { it.url == "$base/page" }))
     server.createContext("/page") { exchange ->
         val html = """
             <!doctype html>

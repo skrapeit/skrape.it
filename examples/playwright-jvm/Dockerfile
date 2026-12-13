@@ -12,4 +12,5 @@ RUN apt-get update \
     && useradd --create-home --uid 10001 skrape
 
 USER skrape
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 ENTRYPOINT ["/opt/skrape/bin/playwright-jvm"]

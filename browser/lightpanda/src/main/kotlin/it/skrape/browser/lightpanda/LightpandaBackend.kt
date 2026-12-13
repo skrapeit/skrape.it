@@ -12,7 +12,6 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
-import kotlin.io.path.isExecutable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.json.Json
@@ -24,29 +23,42 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Runs the supplied Lightpanda executable in a fresh process for each request. */
-public class LightpandaBackend(private val executable: Path) : BrowserBackend {
+/** Uses a supplied Lightpanda executable or downloads the pinned release into the user cache. */
+public class LightpandaBackend @JvmOverloads constructor(
+    private val executable: Path? = null,
+    private val cacheDirectory: Path? = null,
+) : BrowserBackend {
+    /** Resolves the runnable Lightpanda binary without rendering a page. */
+    public suspend fun prepare(): Path {
+        require(executable == null || executable.isRunnable()) {
+            "Expected a runnable Lightpanda executable at $executable"
+        }
+        return executable ?: LightpandaInstall.prepare(cacheDirectory)
+    }
+
     @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         val input = request.copy(steps = request.steps.toList())
         input.validate()
-        require(Files.isRegularFile(executable) && executable.isExecutable()) {
-            "Expected a runnable Lightpanda executable at $executable"
-        }
+        val binary = prepare()
         return runInterruptible(Dispatchers.IO) {
             try {
                 val wait = input.steps.singleOrNull() as? BrowserStep.WaitFor
-                if (input.steps.isEmpty() || wait != null) fetch(input, wait?.selector) else runActions(input)
+                if (input.steps.isEmpty() || wait != null) {
+                    fetch(binary, input, wait?.selector)
+                } else {
+                    runActions(binary, input)
+                }
             } catch (error: IOException) {
-                throw BrowserFailure("Could not run Lightpanda at $executable", error)
+                throw BrowserFailure("Could not run Lightpanda at $binary", error)
             }
         }
     }
 
-    private fun fetch(request: BrowserRequest, selector: String?): BrowserSnapshot {
+    private fun fetch(binary: Path, request: BrowserRequest, selector: String?): BrowserSnapshot {
         val args = listOf("fetch", "--json", "--dump", "html", "--wait-ms", request.timeoutMillis.toString()) +
             if (selector == null) emptyList() else listOf("--wait-selector", selector)
-        val page = execute(request, args + request.url)
+        val page = execute(binary, request, args + request.url)
         val headers = page.getValue("headers").jsonArray.map { header ->
             val fields = header.jsonObject
             fields.getValue("name").jsonPrimitive.content to fields.getValue("value").jsonPrimitive.content
@@ -59,7 +71,7 @@ public class LightpandaBackend(private val executable: Path) : BrowserBackend {
         )
     }
 
-    private fun runActions(request: BrowserRequest): BrowserSnapshot {
+    private fun runActions(binary: Path, request: BrowserRequest): BrowserSnapshot {
         val script = buildString {
             appendLine("const page = new Page();")
             appendLine("await page.goto(${jsString(request.url)}, { waitUntil: 'domcontentloaded' });")
@@ -79,17 +91,17 @@ public class LightpandaBackend(private val executable: Path) : BrowserBackend {
             }
             appendLine("console.log(await page.evaluate(${jsString(SNAPSHOT_SCRIPT)}));")
         }
-        val page = execute(request, listOf("run", "-"), script)
+        val page = execute(binary, request, listOf("run", "-"), script)
         return BrowserSnapshot(page.getValue("html").jsonPrimitive.content, page.getValue("url").jsonPrimitive.content)
     }
 
-    private fun execute(request: BrowserRequest, args: List<String>, script: String? = null): JsonObject {
+    private fun execute(binary: Path, request: BrowserRequest, args: List<String>, script: String? = null): JsonObject {
         val directory = Files.createTempDirectory("skrape-lightpanda-")
         val stdout = directory.resolve("stdout")
         val stderr = directory.resolve("stderr")
         val stdin = directory.resolve("stdin")
         try {
-            val builder = ProcessBuilder(listOf(executable.toAbsolutePath().toString()) + args)
+            val builder = ProcessBuilder(listOf(binary.toAbsolutePath().toString()) + args)
                 .redirectOutput(stdout.toFile()).redirectError(stderr.toFile())
             builder.environment()["LIGHTPANDA_DISABLE_TELEMETRY"] = "true"
             if (script != null) {

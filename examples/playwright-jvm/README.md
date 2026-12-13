@@ -11,9 +11,9 @@ From the skrape.it repository root, stage the Maven publications and package the
 ```
 
 The example resolves `2.0.0-SNAPSHOT` from that staging repository. Use `-PskrapeitVersion`
-and `-PskrapeitRepository` to target a different staged release. On a JVM host with the
-matching [Chromium cache](../../browser/playwright/README.md#provision-chromium), you can
-run it directly.
+and `-PskrapeitRepository` to target a different staged release. On a JVM host, the example
+prepares Chromium the first time it renders. For offline use, point it at a
+[prepared Chromium cache](../../browser/playwright/README.md#provision-chromium).
 
 ```sh
 examples/playwright-jvm/build/install/playwright-jvm/bin/playwright-jvm https://example.org/

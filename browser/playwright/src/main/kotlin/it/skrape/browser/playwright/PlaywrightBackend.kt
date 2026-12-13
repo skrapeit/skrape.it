@@ -31,17 +31,28 @@ import kotlin.time.TimeSource
 /**
  * Runs each request in a fresh headless Chromium session on the JVM.
  *
- * Install the matching Chromium Headless Shell before rendering, or supply an executable.
- * Playwright reads its browser cache location from `PLAYWRIGHT_BROWSERS_PATH`.
+ * The first render prepares Chromium Headless Shell in Playwright's browser cache.
+ * Supply an executable or set [downloadIfMissing] to false to use a provisioned runtime.
  */
-public class PlaywrightBackend(private val executable: Path? = null) : BrowserBackend {
+public class PlaywrightBackend @JvmOverloads constructor(
+    private val executable: Path? = null,
+    private val downloadIfMissing: Boolean = true,
+) : BrowserBackend {
+    /** Prepares Chromium ahead of the first render, for example before starting a server. */
+    public suspend fun prepare() {
+        require(executable == null || Files.isRegularFile(executable) && Files.isExecutable(executable)) {
+            "Expected a runnable Chromium executable at $executable"
+        }
+        if (executable == null && downloadIfMissing && automaticChromiumDownloadAllowed()) {
+            ChromiumInstall.prepare()
+        }
+    }
+
     @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         val input = request.copy(steps = request.steps.toList())
         input.validate()
-        require(executable == null || Files.isRegularFile(executable) && Files.isExecutable(executable)) {
-            "Expected a runnable Chromium executable at $executable"
-        }
+        prepare()
 
         val deadline = RenderDeadline(input.timeoutMillis)
         return try {
@@ -71,7 +82,7 @@ public class PlaywrightBackend(private val executable: Path? = null) : BrowserBa
     } ?: throw deadline.timeout()
 
     private fun createDriver(): Playwright = try {
-        Playwright.create(Playwright.CreateOptions().setEnv(mapOf("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD" to "1")))
+        Playwright.create(Playwright.CreateOptions().setEnv(mapOf(SKIP_BROWSER_DOWNLOAD to "1")))
     } catch (error: PlaywrightException) {
         throw BrowserFailure("Could not start the Playwright driver", error)
     }
