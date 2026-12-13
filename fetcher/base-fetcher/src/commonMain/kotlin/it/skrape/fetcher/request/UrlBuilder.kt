@@ -54,7 +54,7 @@ public data class UrlBuilder(
         append(if (port < 0) "" else ":$port")
         append(if (path.isNotBlank() && !path.startsWith("/")) "/$path" else path)
         append(queryParam)
-        append(fragment?.let { "#$it" } ?: "")
+        append(fragment?.let { "#$it" }.orEmpty())
     }
 }
 

@@ -67,7 +67,7 @@ export SKRAPE_CHROMIUM=/absolute/path/to/chrome-headless-shell
 java -cp "$poc_cp" it.skrape.browserpoc.MainKt compare
 ```
 
-Set `SKRAPE_LIGHTPANDA` to an executable from the 1.0.7 release for your OS and architecture. The Playwright install command is a separate provisioning step and the comparison uses the preseeded cache. To move it offline, copy the JVM bundle and the cache to a compatible target and set `PLAYWRIGHT_BROWSERS_PATH` to the copied cache. Set `SKRAPE_CHROMIUM` to enable direct CDP and make Playwright use the same executable for the comparison. Chromium also needs the system libraries for the target Linux distribution. [Lightpanda binaries](https://github.com/lightpanda-io/browser/releases/expanded_assets/1.0.7) · [Playwright provisioning](https://playwright.dev/java/docs/browsers)
+Set `SKRAPE_LIGHTPANDA` to a compatible Lightpanda executable for your OS and architecture. The Playwright install command is a separate provisioning step and the comparison uses the preseeded cache. To move it offline, copy the JVM bundle and the cache to a compatible target and set `PLAYWRIGHT_BROWSERS_PATH` to the copied cache. Set `SKRAPE_CHROMIUM` to enable direct CDP and make Playwright use the same executable for the comparison. Chromium also needs the system libraries for the target Linux distribution. [Lightpanda binaries](https://github.com/lightpanda-io/browser/releases/latest) · [Playwright provisioning](https://playwright.dev/java/docs/browsers)
 
 Pass backend names after `compare` to run a subset. Run `render <backend> <url> [ready-css-selector]` to print the DOM for a page of your choice. The comparison continues after errors so each backend reports its own outcome. It covers the existing skrape.it DSL, navigation metadata, repeated response headers, delayed module imports and fetch, form input, click and Enter submission, and selector timeouts. Per-scenario timings include process startup and are diagnostic.
 
@@ -100,7 +100,7 @@ On an ARM64 Android emulator or device, add the GeckoView flag while the fixture
 
     ./gradlew -PbrowserPoc=true -PbrowserPocGecko=true :examples:browser-poc:connectedAndroidDeviceTest
 
-The experiment pins GeckoView 153.0.20260810162159 to match Android compile SDK 37.0. The stable 162 AAR checked during the experiment requires compile SDK 37.2. The package used here contains the ARM64 engine. [Mozilla Maven artifacts](https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview-omni-arm64-v8a/) · [GeckoView setup](https://source.firefox.dev/docs/mobile/android/geckoview/consumer/geckoview-quick-start.html)
+The example uses the pinned stable GeckoView from the version catalog. It requires compile SDK 37.2 and ships the ARM64 engine. [Mozilla Maven artifacts](https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview-omni-arm64-v8a/) · [GeckoView setup](https://source.firefox.dev/docs/mobile/android/geckoview/consumer/geckoview-quick-start.html)
 
 After the Android tests, remove the port forwarding with `adb reverse --remove tcp:38716`.
 

@@ -1,36 +1,37 @@
 [versions]
-agp = "9.4.1"
+agp = "9.5.3"
 androidxActivity = "1.13.0"
-androidxAppcompat = "1.7.1"
-androidxLifecycle = "2.11.0"
+androidxAppcompat = "1.8.0"
+androidxLifecycle = "2.11.1"
 androidxTestJunit = "1.3.0"
 androidxTestRunner = "1.7.0"
-composeBom = "2026.09.00"
-material = "1.13.0"
-detekt = "2.0.0-alpha.6"
-dokka = "2.2.0"
+composeBom = "2026.12.00"
+material = "1.14.0"
+detekt = "2.0.0-alpha.8"
+dokka = "2.3.1"
+geckoView = "162.0.20261204170453"
 htmlunit = "5.9.0"
 playwright = "1.65.2"
-javaxServlet = "4.0.1"
-jetbrainsAnnotations = "23.0.0"
-junit = "5.8.2"
+jakartaServlet = "6.1.0"
+jetbrainsAnnotations = "26.1.0"
+junit = "6.1.3"
 ksoup = "0.2.6"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 kotlinxCoroutines = "1.11.0"
-kotlinxSerialization = "1.11.0"
+kotlinxSerialization = "1.13.0"
 ktor = "3.6.2"
-mavenPublishPlugin = "0.34.0"
-mockk = "1.14.11"
-okhttp = "5.5.0"
-restAssured = "4.4.0"
-spring = "5.3.13"
-strikt = "0.33.0"
+mavenPublishPlugin = "0.37.0"
+mockk = "1.14.13"
+okhttp = "5.5.1"
+restAssured = "7.0.0"
+spring = "7.1.0"
+strikt = "0.35.1"
 testContainers = "2.0.5"
 testLogger = "4.0.0"
-versionCatalogUpdate = "1.0.1"
+versionCatalogUpdate = "1.1.2"
 versionsFilterPlugin = "0.1.16"
-versionsPlugin = "0.53.0"
-wireMock = "2.28.0"
+versionsPlugin = "0.67.0"
+wireMock = "3.13.2"
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
@@ -44,7 +45,7 @@ mavenPublishPlugin = { id = "com.vanniktech.maven.publish", version.ref = "maven
 testLogger = { id = "com.adarshr.test-logger", version.ref = "testLogger" }
 versionCatalogUpdate = { id = "nl.littlerobots.version-catalog-update", version.ref = "versionCatalogUpdate" }
 versionsFilterPlugin = { id = "se.ascp.gradle.gradle-versions-filter", version.ref = "versionsFilterPlugin" }
-versionsPlugin = { id = "com.github.ben-manes.versions", version.ref = "versionsPlugin" }
+versionsPlugin = { id = "io.github.ben-manes.versions", version.ref = "versionsPlugin" }
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
@@ -55,12 +56,13 @@ androidx-test-runner = { module = "androidx.test:runner", version.ref = "android
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-material = { module = "androidx.compose.material:material" }
 compose-runtime-livedata = { module = "androidx.compose.runtime:runtime-livedata" }
+geckoview = { module = "org.mozilla.geckoview:geckoview-omni-arm64-v8a", version.ref = "geckoView" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
 google-material = { module = "com.google.android.material:material", version.ref = "material" }
 htmlunit = { module = "org.htmlunit:htmlunit", version.ref = "htmlunit" }
 playwright = { module = "com.microsoft.playwright:playwright", version.ref = "playwright" }
-javax-servlet-api = { module = "javax.servlet:javax.servlet-api", version.ref = "javaxServlet" }
+jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api", version.ref = "jakartaServlet" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrainsAnnotations" }
 ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
@@ -80,4 +82,4 @@ spring-webmvc = { module = "org.springframework:spring-webmvc", version.ref = "s
 strikt-core = { module = "io.strikt:strikt-core", version.ref = "strikt" }
 testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "testContainers" }
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter", version.ref = "testContainers" }
-wiremock-jre8 = { module = "com.github.tomakehurst:wiremock-jre8", version.ref = "wireMock" }
+wiremock = { module = "org.wiremock:wiremock-standalone", version.ref = "wireMock" }

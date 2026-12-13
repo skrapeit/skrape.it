@@ -14,7 +14,11 @@ kotlin {
 
     android {
         namespace = "it.skrape.browserpoc"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
         minSdk = 26
         androidResources.enable = geckoEnabled
         withDeviceTestBuilder {
@@ -61,7 +65,7 @@ kotlin {
             if (geckoEnabled) kotlin.srcDir("src/geckoMain/kotlin")
             dependencies {
                 implementation(libs.kotlinx.coroutines.android)
-                if (geckoEnabled) api("org.mozilla.geckoview:geckoview-omni-arm64-v8a:153.0.20260810162159")
+                if (geckoEnabled) api(libs.geckoview)
             }
         }
         jvmMain.dependencies {

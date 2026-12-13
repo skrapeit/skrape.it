@@ -511,7 +511,7 @@ class DslTest {
                 findAll {
                     size toBe 2
                     expectThat(toString())
-                        .isEqualTo("[<p class=\"foo\">some p-element</p>, <p class=\"foo\">last p-element</p>]")
+                        .isEqualTo("""[<p class="foo">some p-element</p>, <p class="foo">last p-element</p>]""")
                 }
             }
             p {

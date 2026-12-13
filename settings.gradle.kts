@@ -9,7 +9,7 @@ pluginManagement {
 
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version ("1.0.0")
-    id("org.jetbrains.kotlinx.kover.aggregation") version "0.9.1"
+    id("org.jetbrains.kotlinx.kover.aggregation") version "0.9.11"
 }
 
 rootProject.name = "skrapeit"
@@ -70,7 +70,7 @@ kover {
 include(":assertions")
 include(":dsl")
 include(":examples:scraping")
-include(":examples:use-pre-release-version")
+include(":examples:use-published-1x")
 include(":fetcher:base-fetcher")
 include(":fetcher:async-fetcher")
 include(":browser:htmlunit")

@@ -6,7 +6,7 @@
 ./gradlew clean check
 ```
 
-Use JDK 25 to run Gradle. Kotlin 2.4.21 compiles with a JDK 25 toolchain and targets Java 17
+Use JDK 25 to run Gradle. Kotlin 2.5.0 compiles with a JDK 25 toolchain and targets Java 17
 bytecode. Java `--release=17` and Kotlin `-Xjdk-release=17` also prevent accidental use of newer
 JDK APIs. CI runs the tests on both JDK 17 and 25 on Ubuntu and Windows. To select the test JVM
 locally, run `./gradlew check -PtestJavaVersion=17` (the default is 25).
@@ -15,7 +15,7 @@ Install the Android compile SDK for the Android target. To run the full target m
 use macOS with Xcode and an Apple Silicon iOS simulator. Kotlin/JS runs tests in Node and
 Chrome, with JS tooling dependencies pinned in the Yarn lockfile.
 
-Detekt uses 2.0.0-alpha.6 because the 1.x series does not support the new Kotlin toolchain.
+Detekt uses 2.0.0-alpha.8 because the 1.x series does not support the new Kotlin toolchain.
 
 The full Ubuntu CI test run enforces at least 80% line coverage. Windows CI still builds, tests
 and generates documentation, but reports coverage violations as warnings because Docker-backed
@@ -121,6 +121,6 @@ To inspect publications without modifying your normal Maven cache:
 ### update gradle wrapper
 
 ```shell
-./gradlew wrapper --gradle-version 9.7.1
-./gradlew -p examples/android wrapper --gradle-version 9.7.1
+./gradlew wrapper --gradle-version 9.9.4
+./gradlew -p examples/android wrapper --gradle-version 9.9.4
 ```

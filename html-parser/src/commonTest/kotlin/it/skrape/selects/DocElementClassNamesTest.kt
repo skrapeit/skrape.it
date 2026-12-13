@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class DocElementClassNamesTest {
     @Test
     fun splitsClassNamesOnAllHtmlWhitespace() {
-        val markup = "<div class=\" foo\tbar\nbaz\u000Cqux  quux&#13;corge foo \">x</div>"
+        val markup = """<div class=" foo&#9;bar&#10;baz&#12;qux  quux&#13;corge foo ">x</div>"""
         val element = htmlDocument(markup).findFirst("div")
 
         assertEquals(setOf("foo", "bar", "baz", "qux", "quux", "corge"), element.classNames)
