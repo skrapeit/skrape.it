@@ -157,13 +157,13 @@ suspend fun submit(pageUrl: String): Int = skrape {
 
 ## Browser rendering on JVM
 
-Use the shared browser Actions DSL with either of these optional backends.
+Use the shared browser Actions DSL with these optional backends.
 
 | Backend | Artifact | Runtime |
 | --- | --- | --- |
-| Playwright | `it.skrape:skrapeit-playwright` | Headless Chromium with browser-dispatched input. [Setup and container example](browser/playwright/README.md) |
+| Playwright | `it.skrape:skrapeit-playwright` | Automatically prepares Headless Chromium on first use. [Setup and container example](browser/playwright/README.md) |
 | Direct CDP | `it.skrape:skrapeit-cdp` | Supplied Chromium with direct keyboard and mouse input. [Setup and selector support](browser/cdp/README.md) |
-| Lightpanda | `it.skrape:skrapeit-lightpanda` | Supplied Lightpanda executable for JavaScript and common DOM workflows. [Setup and capabilities](browser/lightpanda/README.md) |
+| Lightpanda | `it.skrape:skrapeit-lightpanda` | Automatically prepares Lightpanda for JavaScript and common DOM workflows. [Setup and capabilities](browser/lightpanda/README.md) |
 | HtmlUnit | `it.skrape:skrapeit-htmlunit` | In-process JavaScript rendering and form interaction on Java 17 or newer. |
 
 ### HtmlUnit

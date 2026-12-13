@@ -10,18 +10,23 @@ dependencies {
 
 ```kotlin
 import it.skrape.browser.lightpanda.LightpandaBackend
-import java.nio.file.Path
 
-val browser = LightpandaBackend(Path.of("/opt/lightpanda"))
+val browser = LightpandaBackend()
 ```
 
 Pass `browser` to `skrape(browser) { ... }` or `skrapeBlocking(browser) { ... }`.
 Both entry points use the [same Actions DSL as CDP](../cdp/README.md).
 
-Provide the Lightpanda executable for your platform. The runtime tests use version
-1.0.7. Download it during packaging, verify its published checksum, and copy it into
-your app distribution or Linux image. Configure the adapter with the deployed path.
-Lightpanda supplies binaries for Linux and macOS on x86-64 and ARM64.
+On the first render, the adapter downloads Lightpanda 1.0.7 for Linux or macOS on x86-64
+or ARM64, verifies the published SHA-256, and caches the executable. Installation has
+a separate deadline from the page render. Servers can call `browser.prepare()` at startup.
+The default cache is
+`~/.cache/skrape.it/lightpanda`. Set `SKRAPE_LIGHTPANDA_CACHE` or pass
+`LightpandaBackend(cacheDirectory = path)` to use a different cache.
+
+For offline deployment, package the verified executable and pass
+`LightpandaBackend(Path.of("/opt/lightpanda"))`. Use a binary for the target OS and
+architecture. The Linux releases require a compatible glibc.
 [Release binaries and checksums](https://github.com/lightpanda-io/browser/releases/expanded_assets/1.0.7)
 · [Upstream licensing](https://github.com/lightpanda-io/browser/blob/1.0.7/LICENSING.md)
 

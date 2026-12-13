@@ -17,7 +17,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD
@@ -28,7 +31,16 @@ import java.nio.file.Path
 
 @Tag("native-browser-runtime")
 @Execution(SAME_THREAD)
+@TestInstance(PER_CLASS)
 class NativeBrowserBackendTest {
+    @BeforeAll
+    fun renderWithTheConfiguredLightpandaRuntime() = NativeBrowserFixture().use { fixture ->
+        val page = runBlocking {
+            backend("lightpanda").render(BrowserRequest(fixture.url + "/form", timeoutMillis = 15_000))
+        }
+        assertEquals(200, page.navigation?.status)
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
     fun exposesFinalResponseForRenderOnly(name: String) = NativeBrowserFixture().use { fixture ->
@@ -113,7 +125,7 @@ class NativeBrowserBackendTest {
 
     private fun backend(name: String): BrowserBackend = when (name) {
         "cdp" -> CdpBackend(configuredExecutable("SKRAPE_CHROMIUM"))
-        "lightpanda" -> LightpandaBackend(configuredExecutable("SKRAPE_LIGHTPANDA"))
+        "lightpanda" -> LightpandaBackend(System.getenv("SKRAPE_LIGHTPANDA")?.let(Path::of))
         else -> error("Unknown backend $name")
     }
 
