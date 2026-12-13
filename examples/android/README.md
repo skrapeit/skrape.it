@@ -1,9 +1,8 @@
 # skrape{it} Android example
 
-This Jetpack Compose app scrapes GitHub stargazers. It also verifies that the current library's
-published Android variant works, including an R8-optimized release.
-
-![demo](demo.gif)
+This Jetpack Compose app extracts contributor profiles from a bundled HTML page. Tap
+**Parse sample HTML** to run the selector DSL and display the results offline. The example also
+verifies the published Android variant in an R8-optimized build.
 
 Use JDK 25, Android SDK Platform 37 and an API 36 emulator. The app uses AGP 9.4.1 with built-in
 Kotlin 2.4.21, targets Java 17 bytecode and has `minSdk = 26`. Set `ANDROID_HOME` to your SDK
@@ -26,7 +25,7 @@ With an emulator running:
 ./gradlew -p examples/android :app:connectedReleaseAndroidTest
 ```
 
-Instrumentation tests cover HTML parsing and suspend-based HTTP fetching. Network fixtures run
+Instrumentation tests cover the bundled page, HTML parsing and suspend-based HTTP fetching. Network fixtures run
 on the device's loopback interface. HTTP cleartext is allowed only for localhost. The release is
 minified and resource-shrunk, and uses the debug signing key to allow installation of this example.
 The instrumentation entry point is kept while R8 processes the library code.
