@@ -40,6 +40,7 @@ kotlin {
         commonMain.dependencies {
             api(projects.browser)
             implementation(projects.browser.remote)
+            implementation(projects.browser.webview)
             implementation(projects.fetcher.asyncFetcher)
             implementation(libs.ktor.http)
             implementation(libs.kotlinx.coroutines.core)
@@ -59,7 +60,7 @@ kotlin {
         androidMain {
             if (geckoEnabled) kotlin.srcDir("src/geckoMain/kotlin")
             dependencies {
-                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+                implementation(libs.kotlinx.coroutines.android)
                 if (geckoEnabled) api("org.mozilla.geckoview:geckoview-omni-arm64-v8a:153.0.20260810162159")
             }
         }

@@ -23,6 +23,27 @@ internal class Fixtures(port: Int = 0) : AutoCloseable {
                 it.send("text/html", "<h1>Unexpected form data</h1>", status = 400)
             }
         }
+        server.createContext("/mobile-form") {
+            it.send("text/html", """
+                <!doctype html>
+                <form action="/mobile-result"><input name="q"><button type="submit">Submit</button></form>
+                <script>
+                    window.skrapeFixtureTransform = value => value + '-javascript';
+                    setTimeout(() => {
+                        const ready = document.createElement('p');
+                        ready.id = 'ready';
+                        document.body.append(ready);
+                    }, 60);
+                </script>
+            """.trimIndent())
+        }
+        server.createContext("/mobile-result") {
+            if (it.requestURI.rawQuery == "q=mobile-javascript") {
+                it.send("text/html", "<h1 id='mobile-result'>mobile-javascript</h1>", status = 418)
+            } else {
+                it.send("text/html", "<h1>Unexpected form data</h1>", status = 400)
+            }
+        }
         server.createContext("/start") {
             it.responseHeaders.set("Location", "/page")
             it.sendResponseHeaders(302, -1)

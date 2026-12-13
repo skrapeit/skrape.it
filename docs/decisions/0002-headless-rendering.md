@@ -49,3 +49,5 @@ The [optional browser PoC](../../examples/browser-poc/README.md) compares the or
 The shared browser API and Actions DSL live in the optional KMP `browser` module. The optional JVM backends are HtmlUnit, [Playwright](../../browser/playwright/README.md), [direct CDP](../../browser/cdp/README.md) and [Lightpanda](../../browser/lightpanda/README.md). The comparison exercises the same modules.
 
 The [Remote backend](../../browser/remote/README.md) carries the same browser request and snapshot over HTTP. The JVM renderer accepts a `BrowserBackend`, so clients on the supported KMP targets can use any compatible server engine.
+
+The [WebView module](../../browser/webview/README.md) implements the same interface on Android and iOS. The device supplies the browser engine. The adapter owns a detached view for each call and releases it on the platform's main thread.
