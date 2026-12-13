@@ -155,6 +155,12 @@ suspend fun submit(pageUrl: String): Int = skrape {
 }
 ```
 
+## Browser rendering on Android and iOS
+
+Use the optional [`it.skrape:skrapeit-webview` module](browser/webview/README.md) to
+render JavaScript and submit forms on the device with a detached Android WebView or WKWebView.
+Both backends implement the shared `BrowserBackend` contract.
+
 ## Browser rendering on JVM
 
 Use the shared browser Actions DSL with these optional backends.

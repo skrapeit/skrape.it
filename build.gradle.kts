@@ -28,6 +28,7 @@ dependencies {
     dokka(projects.browser.cdp)
     dokka(projects.browser.lightpanda)
     dokka(projects.browser.remote)
+    dokka(projects.browser.webview)
     dokka(projects.htmlParser)
     dokka(projects.ktorExtension)
     dokka(projects.mockMvcExtension)

@@ -83,7 +83,7 @@ To run CDP with no Playwright driver files on the JVM classpath, use the smaller
 
 ## Run the mobile fixtures
 
-Keep the following JVM process running from the repository root. The mobile tests use the same local HTTP fixture as the desktop comparison. The script calls a function defined by the page, changes the filled value and verifies that the form submits `mobile-javascript`.
+Keep the following JVM process running from the repository root. The server serves the fixture pages. The [WebView backends](../../browser/webview/README.md) execute JavaScript inside the test app's detached system WebView. The fixture verifies the changed form value server-side and returns a second HTML document for the adapter to read.
 
 ```sh
 java -cp 'examples/browser-poc/build/bundle/*' it.skrape.browserpoc.MainKt serve-fixtures
@@ -104,7 +104,7 @@ The experiment pins GeckoView 153.0.20260810162159 to match Android compile SDK 
 
 After the Android tests, remove the port forwarding with `adb reverse --remove tcp:38716`.
 
-On macOS, boot an arm64 iOS simulator. The smoke test runs the Kotlin backend inside a small UIKit app. Its WKWebView is detached from the visible view hierarchy.
+On macOS, boot an arm64 iOS simulator. The smoke test runs the Kotlin backend inside a small UIKit app. Its visible host view is empty while WKWebView renders independently in the same app.
 
     export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
     ./gradlew -PbrowserPoc=true :examples:browser-poc:linkDebugFrameworkIosSimulatorArm64

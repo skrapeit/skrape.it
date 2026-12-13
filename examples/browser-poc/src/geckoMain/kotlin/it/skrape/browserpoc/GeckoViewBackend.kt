@@ -3,6 +3,7 @@ package it.skrape.browserpoc
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.skrape
 import it.skrape.browser.validate
@@ -24,7 +25,9 @@ import org.mozilla.geckoview.WebExtension
 class GeckoViewBackend(private val runtime: GeckoRuntime) : BrowserBackend {
     override suspend fun render(request: BrowserRequest): BrowserSnapshot = withContext(Dispatchers.Main) {
         request.validate()
-        request.requireDomActions()
+        if (request.steps.any { it is BrowserStep.Press }) {
+            throw UnsupportedOperationException("GeckoView does not support keyboard actions")
+        }
         val message = JSONObject(request.encodeGeckoRequest().toString())
         withTimeoutOrNull(request.timeoutMillis.toLong()) {
             val extension = runtime.webExtensionController.ensureBuiltIn(
