@@ -49,6 +49,10 @@ dependencyResolutionManagement {
 kover {
     enableCoverage()
     reports {
+        if (providers.gradleProperty("nativeBrowserTests").orNull != "true") {
+            // CI measures these modules in the run that provisions their executables.
+            excludedProjects.addAll(":browser:cdp", ":browser:lightpanda")
+        }
         verify {
             rule {
                 bound {
@@ -68,6 +72,8 @@ include(":fetcher:base-fetcher")
 include(":fetcher:async-fetcher")
 include(":browser:htmlunit")
 include(":browser:playwright")
+include(":browser:cdp")
+include(":browser:lightpanda")
 include(":html-parser")
 include(":integrationtests")
 include(":ktor-extension")

@@ -1,0 +1,174 @@
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import it.skrape.browser.BrowserActions
+import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.Key
+import it.skrape.browser.cdp.CdpBackend
+import it.skrape.browser.htmlDocument
+import it.skrape.browser.lightpanda.LightpandaBackend
+import it.skrape.browser.skrape
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.parallel.Execution
+import org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import java.net.InetSocketAddress
+import java.nio.file.Path
+
+@Tag("native-browser-runtime")
+@Execution(SAME_THREAD)
+class NativeBrowserBackendTest {
+    @ParameterizedTest
+    @ValueSource(strings = ["cdp", "lightpanda"])
+    fun exposesFinalResponseForRenderOnly(name: String) = NativeBrowserFixture().use { fixture ->
+        val snapshot = runBlocking {
+            backend(name).render(BrowserRequest(fixture.url + "/start", timeoutMillis = 15_000))
+        }
+        assertEquals(fixture.url + "/form", snapshot.url)
+        val navigation = checkNotNull(snapshot.navigation)
+        assertEquals(snapshot.url, navigation.responseUrl)
+        assertEquals(setOf("initial", "visit"), navigation.cookiesFor(snapshot.url).map { it.name }.toSet())
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["cdp", "lightpanda"])
+    fun submitsByClick(name: String) = checkForm(name) { click("button") }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["cdp", "lightpanda"])
+    fun submitsByEnter(name: String) = checkForm(name) { press(Key.Enter) }
+
+    private fun checkForm(name: String, submit: BrowserActions.() -> Unit) = NativeBrowserFixture().use { fixture ->
+        runBlocking {
+            skrape(backend(name)) {
+                request {
+                    url = fixture.url + "/start"
+                    timeoutMillis = 15_000
+                    actions {
+                        waitFor("#ready")
+                        fill("input", "Kotlin")
+                        javascript("document.querySelector('input').value += ' browser'")
+                        submit()
+                        waitFor("#result")
+                    }
+                }
+                response {
+                    assertEquals(fixture.url + "/result?q=Kotlin+browser", url)
+                    assertEquals("Kotlin browser", htmlDocument { findFirst("#result").text })
+                    if (name == "cdp") {
+                        val http = checkNotNull(navigation)
+                        assertEquals(url, http.responseUrl)
+                        assertEquals(418, http.status)
+                        assertEquals(setOf("sent", "accepted"), http.cookiesFor(url).map { it.name }.toSet())
+                    } else {
+                        assertEquals(null, navigation)
+                    }
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["cdp", "lightpanda"])
+    fun boundsAStalledJavaScriptAction(name: String) = NativeBrowserFixture().use { fixture ->
+        assertThrows<BrowserTimeout> {
+            runBlocking {
+                val request = BrowserRequest(fixture.url + "/form", timeoutMillis = 5_000)
+                request.actions { javascript("while (true) {}") }
+                backend(name).render(request)
+            }
+        }
+        assertTrue(fixture.opened.isCompleted, "The browser reached the fixture before timing out")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["cdp", "lightpanda"])
+    fun reapsBrowserProcessesOnCancellation(name: String) = NativeBrowserFixture().use { fixture ->
+        runBlocking {
+            val initial = childProcesses().map(ProcessHandle::pid).toSet()
+            val request = BrowserRequest(fixture.url + "/form", timeoutMillis = 20_000)
+            request.actions { waitFor("#ready"); waitFor("#never") }
+            val job = launch { backend(name).render(request) }
+            withTimeout(12_000) { fixture.opened.await() }
+            val started = childProcesses().filter { it.pid() !in initial }
+            assertTrue(started.isNotEmpty(), "Expected an active browser process")
+            withTimeout(5_000) {
+                job.cancelAndJoin()
+                while (started.any(ProcessHandle::isAlive)) delay(25)
+            }
+            assertTrue(job.isCancelled)
+        }
+    }
+
+    private fun backend(name: String): BrowserBackend = when (name) {
+        "cdp" -> CdpBackend(configuredExecutable("SKRAPE_CHROMIUM"))
+        "lightpanda" -> LightpandaBackend(configuredExecutable("SKRAPE_LIGHTPANDA"))
+        else -> error("Unknown backend $name")
+    }
+
+    private fun configuredExecutable(variable: String): Path =
+        Path.of(checkNotNull(System.getenv(variable)) { "Set $variable for browser runtime tests" })
+
+    private fun childProcesses(): List<ProcessHandle> =
+        ProcessHandle.current().descendants().use { it.toList() }
+}
+
+private class NativeBrowserFixture : AutoCloseable {
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    val url: String get() = "http://127.0.0.1:${server.address.port}"
+    val opened = CompletableDeferred<Unit>()
+
+    init {
+        server.createContext("/start") { it.redirect("/form") }
+        server.createContext("/form") {
+            opened.complete(Unit)
+            it.responseHeaders.add("Set-Cookie", "initial=1; Path=/")
+            it.responseHeaders.add("Set-Cookie", "visit=2; Path=/")
+            it.reply(200, """
+                <!doctype html>
+                <form action="/submit"><input name="q"><button>Go</button></form>
+                <script>
+                    setTimeout(() => {
+                        const ready = document.createElement('p');
+                        ready.id = 'ready';
+                        document.body.appendChild(ready);
+                    }, 50);
+                </script>
+            """.trimIndent())
+        }
+        server.createContext("/submit") { it.redirect("/result?" + it.requestURI.rawQuery) }
+        server.createContext("/result") {
+            it.responseHeaders.add("Set-Cookie", "sent=1; Path=/")
+            it.responseHeaders.add("Set-Cookie", "accepted=2; Path=/")
+            it.reply(418, "<h1 id=result>Kotlin browser</h1><iframe src=/subframe></iframe>")
+        }
+        server.createContext("/subframe") { it.reply(503, "<title>subframe</title>") }
+        server.start()
+    }
+
+    private fun HttpExchange.redirect(location: String) {
+        responseHeaders.set("Location", location)
+        sendResponseHeaders(302, -1)
+        close()
+    }
+
+    private fun HttpExchange.reply(status: Int, html: String) {
+        val bytes = html.toByteArray()
+        responseHeaders.set("Content-Type", "text/html; charset=UTF-8")
+        sendResponseHeaders(status, bytes.size.toLong())
+        responseBody.use { it.write(bytes) }
+    }
+
+    override fun close() = server.stop(0)
+}

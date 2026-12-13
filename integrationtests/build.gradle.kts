@@ -8,7 +8,16 @@ dependencies {
     testImplementation(projects.htmlParser)
     testImplementation(projects.assertions)
     testImplementation(projects.fetcher.baseFetcher)
+    testImplementation(projects.browser.cdp)
     testImplementation(projects.browser.htmlunit)
+    testImplementation(projects.browser.lightpanda)
     testImplementation(projects.fetcher.asyncFetcher)
     testImplementation(libs.kotlinx.coroutines.core)
+}
+
+val runNativeBrowserTests = providers.gradleProperty("nativeBrowserTests").map(String::toBoolean).orElse(false)
+tasks.test {
+    useJUnitPlatform {
+        if (!runNativeBrowserTests.get()) excludeTags("native-browser-runtime")
+    }
 }

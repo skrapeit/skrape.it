@@ -114,6 +114,31 @@ jobs:
           ./gradlew :browser:playwright:installChromium :browser:playwright:test \
             -PplaywrightTests=true -PtestJavaVersion=17 --stacktrace
 
+      - name: Test direct CDP and Lightpanda browser behavior
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+        run: |
+          case "$(uname -m)" in
+            arm64)
+              asset=lightpanda-aarch64-macos
+              digest=5dd68481f143d373bde21e1d7c567b39e36d962ed8acddf95f6992cfceafbbbc ;;
+            x86_64)
+              asset=lightpanda-x86_64-macos
+              digest=05ba7d318741790d641da23f942c8e1ed8ddf5e4e4c29888584d39d6c2e4877c ;;
+            *) exit 1 ;;
+          esac
+          export SKRAPE_LIGHTPANDA="$RUNNER_TEMP/lightpanda"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/lightpanda-io/browser/releases/download/1.0.7/$asset" --output "$SKRAPE_LIGHTPANDA"
+          printf '%s  %s\n' "$digest" "$SKRAPE_LIGHTPANDA" | shasum -a 256 --check
+          chmod +x "$SKRAPE_LIGHTPANDA"
+          export SKRAPE_CHROMIUM
+          SKRAPE_CHROMIUM=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
+          test -x "$SKRAPE_CHROMIUM"
+          ./gradlew :integrationtests:test --tests NativeBrowserBackendTest koverVerify \
+            -PnativeBrowserTests=true -PtestJavaVersion=17 \
+            '-Pkover.classes.includes=it.skrape.browser.cdp.*,it.skrape.browser.lightpanda.*' --stacktrace
+
       - name: Test the independent published library consumer
         run: |
           python3 examples/published-kmp/serve-fixture.py &

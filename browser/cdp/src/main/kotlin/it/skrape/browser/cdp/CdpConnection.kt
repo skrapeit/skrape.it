@@ -1,0 +1,114 @@
+package it.skrape.browser.cdp
+
+import it.skrape.browser.BrowserFailure
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit.MILLISECONDS
+import kotlin.concurrent.thread
+
+internal class CdpConnection(
+    private val browser: Process,
+    private val deadline: Deadline,
+) : AutoCloseable {
+    private val incoming = ArrayBlockingQueue<JsonObject>(64)
+    private val writer = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "skrape-cdp-writer").apply { isDaemon = true }
+    }
+
+    @Volatile
+    private var failure: Throwable? = null
+    private val reader = thread(isDaemon = true, name = "skrape-cdp-reader", block = ::receive)
+    private var nextId = 0
+    var onEvent: (JsonObject) -> Unit = {}
+
+    fun command(method: String, params: JsonObject? = null, session: String? = null): JsonObject {
+        val id = ++nextId
+        val message = buildJsonObject {
+            put("id", id)
+            put("method", method)
+            if (params != null) put("params", params)
+            if (session != null) put("sessionId", session)
+        }
+        val send = writer.submit {
+            browser.outputStream.write(message.toString().encodeToByteArray())
+            browser.outputStream.write(0)
+            browser.outputStream.flush()
+        }
+        try {
+            send.get(deadline.remainingMillis(), MILLISECONDS)
+        } catch (error: ExecutionException) {
+            throw BrowserFailure("Could not send Chromium CDP command $method", error)
+        }
+        while (true) {
+            val reply = read()
+            if (reply["id"]?.jsonPrimitive?.intOrNull == id) {
+                val error = reply["error"]?.jsonObject
+                if (error != null) throw BrowserFailure("$method: " + error.text("message"))
+                return reply.getValue("result").jsonObject
+            }
+            onEvent(reply)
+        }
+    }
+
+    fun dispatchNextEvent() {
+        onEvent(read())
+    }
+
+    private fun read(): JsonObject {
+        while (true) {
+            incoming.poll(minOf(REPLY_POLL_MILLIS, deadline.remainingMillis()), MILLISECONDS)?.let { return it }
+            failure?.let { throw BrowserFailure("Lost Chromium CDP connection", it) }
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun receive() {
+        try {
+            browser.inputStream.buffered().use(::readFrames)
+            failure = BrowserFailure("Chromium closed the CDP pipe")
+        } catch (error: Exception) {
+            failure = error
+        }
+    }
+
+    private fun readFrames(input: InputStream) {
+        val frame = ByteArrayOutputStream()
+        while (true) {
+            when (val byte = input.read()) {
+                -1 -> return
+                0 -> {
+                    val message = Json.parseToJsonElement(frame.toString(Charsets.UTF_8)).jsonObject
+                    if (message.isRelevant()) incoming.put(message)
+                    frame.reset()
+                }
+                else -> frame.write(byte)
+            }
+        }
+    }
+
+    override fun close() {
+        writer.shutdownNow()
+        reader.interrupt()
+    }
+}
+
+private fun JsonObject.isRelevant(): Boolean {
+    val method = text("method")
+    return "id" in this || method == "Page.lifecycleEvent" || method == "Network.responseReceivedExtraInfo" ||
+        (method == "Network.requestWillBeSent" || method == "Network.responseReceived") &&
+        getValue("params").jsonObject.text("type") == "Document"
+}
+
+internal fun JsonObject.text(name: String): String? = get(name)?.jsonPrimitive?.content
+
+private const val REPLY_POLL_MILLIS = 50L

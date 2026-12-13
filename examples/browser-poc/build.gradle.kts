@@ -42,7 +42,7 @@ kotlin {
             implementation(projects.fetcher.asyncFetcher)
             implementation(libs.ktor.http)
             implementation(libs.kotlinx.coroutines.core)
-            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+            implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -63,7 +63,9 @@ kotlin {
             }
         }
         jvmMain.dependencies {
+            implementation(projects.browser.cdp)
             implementation(projects.browser.htmlunit)
+            implementation(projects.browser.lightpanda)
             implementation(projects.browser.playwright)
         }
     }

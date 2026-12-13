@@ -28,13 +28,21 @@ redirects = {variant["available-at"]["module"] for variant in metadata["variants
 if redirects != targets.keys():
     raise SystemExit(f"Expected target variants {sorted(targets)}, found {sorted(redirects)}")
 
-browser_backends = {"skrapeit-htmlunit": ".jar", "skrapeit-playwright": ".jar"}
+browser_backends = {
+    f"{root}-{backend}": ".jar" for backend in ("htmlunit", "playwright", "cdp", "lightpanda")
+}
 for artifact, binary in {root: ".jar", **targets, **browser_backends}.items():
     published_file(artifact, binary)
     published_file(artifact, "-sources.jar")
     published_file(artifact, "-javadoc.jar")
     published_file(artifact, ".module")
     ElementTree.parse(published_file(artifact, ".pom"))
+
+for backend in ("cdp", "lightpanda"):
+    pom = ElementTree.parse(published_file(f"{root}-{backend}", ".pom"))
+    dependencies = pom.findall(".//{*}dependency/{*}groupId")
+    if any(group.text == "com.microsoft.playwright" for group in dependencies):
+        raise SystemExit(f"{backend} unexpectedly requires Playwright")
 
 print(f"Verified it.skrape:{root}:{version} and all {len(targets)} target publications")
 print(f"Verified JVM browser backend publications for {version}: {', '.join(browser_backends)}")

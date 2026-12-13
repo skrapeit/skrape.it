@@ -1,5 +1,8 @@
 package it.skrape.browserpoc
 
+import it.skrape.browser.cdp.CdpBackend
+import it.skrape.browser.lightpanda.LightpandaBackend
+
 import it.skrape.browser.BrowserActions
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserRequest
