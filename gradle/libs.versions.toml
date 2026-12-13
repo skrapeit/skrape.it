@@ -10,6 +10,7 @@ material = "1.13.0"
 detekt = "2.0.0-alpha.6"
 dokka = "2.2.0"
 htmlunit = "5.9.0"
+playwright = "1.65.2"
 javaxServlet = "4.0.1"
 jetbrainsAnnotations = "23.0.0"
 junit = "5.8.2"
@@ -57,6 +58,7 @@ kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", v
 mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
 google-material = { module = "com.google.android.material:material", version.ref = "material" }
 htmlunit = { module = "org.htmlunit:htmlunit", version.ref = "htmlunit" }
+playwright = { module = "com.microsoft.playwright:playwright", version.ref = "playwright" }
 javax-servlet-api = { module = "javax.servlet:javax.servlet-api", version.ref = "javaxServlet" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrainsAnnotations" }
 ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }

@@ -1,0 +1,194 @@
+package it.skrape.browser.playwright
+
+import com.microsoft.playwright.BrowserType
+import com.microsoft.playwright.Locator
+import com.microsoft.playwright.Page
+import com.microsoft.playwright.Playwright
+import com.microsoft.playwright.PlaywrightException
+import com.microsoft.playwright.Response
+import com.microsoft.playwright.TimeoutError
+import com.microsoft.playwright.options.LoadState
+import com.microsoft.playwright.options.WaitForSelectorState
+import com.microsoft.playwright.options.WaitUntilState
+import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserFailure
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.Navigation
+import it.skrape.browser.validate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.time.TimeSource
+
+/**
+ * Runs each request in a fresh headless Chromium session on the JVM.
+ *
+ * Install the matching Chromium Headless Shell before rendering, or supply an executable.
+ * Playwright reads its browser cache location from `PLAYWRIGHT_BROWSERS_PATH`.
+ */
+public class PlaywrightBackend(private val executable: Path? = null) : BrowserBackend {
+    @Suppress("InjectDispatcher")
+    override suspend fun render(request: BrowserRequest): BrowserSnapshot {
+        val input = request.copy(steps = request.steps.toList())
+        input.validate()
+        require(executable == null || Files.isRegularFile(executable) && Files.isExecutable(executable)) {
+            "Expected a runnable Chromium executable at $executable"
+        }
+
+        val deadline = RenderDeadline(input.timeoutMillis)
+        return try {
+            withContext(Dispatchers.IO) {
+                deadline.remainingMillis()
+                // Acquire the driver before accepting interrupts so its initialization cannot lose the process handle.
+                createDriver().use { driver -> renderWithinDeadline(driver, input, deadline) }
+            }
+        } catch (error: TimeoutError) {
+            throw deadline.timeout(error)
+        } catch (error: PlaywrightException) {
+            throw BrowserFailure("Chromium could not render the page", error)
+        }
+    }
+
+    private suspend fun renderWithinDeadline(
+        driver: Playwright,
+        request: BrowserRequest,
+        deadline: RenderDeadline,
+    ): BrowserSnapshot = withTimeoutOrNull(deadline.remainingMillis()) {
+        try {
+            runInterruptible { render(driver, request, deadline) }
+        } catch (error: PlaywrightException) {
+            currentCoroutineContext().ensureActive()
+            throw error
+        }
+    } ?: throw deadline.timeout()
+
+    private fun createDriver(): Playwright = try {
+        Playwright.create(Playwright.CreateOptions().setEnv(mapOf("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD" to "1")))
+    } catch (error: PlaywrightException) {
+        throw BrowserFailure("Could not start the Playwright driver", error)
+    }
+
+    private fun render(driver: Playwright, request: BrowserRequest, deadline: RenderDeadline): BrowserSnapshot {
+        val launch = BrowserType.LaunchOptions()
+            .setHeadless(true)
+            .setChromiumSandbox(true)
+            .setTimeout(deadline.remainingMillis().toDouble())
+        executable?.let { launch.setExecutablePath(it.toAbsolutePath()) }
+        val browser = try {
+            driver.chromium().launch(launch)
+        } catch (error: TimeoutError) {
+            throw error
+        } catch (error: PlaywrightException) {
+            throw if (error.cause is InterruptedException) error else BrowserFailure(
+                "Could not launch Chromium. Provision the matching Playwright browser and system dependencies.",
+                error,
+            )
+        }
+        browser.use {
+            browser.newContext().use { context ->
+                val page = context.newPage()
+                val navigations = DocumentResponses(page)
+                val response = page.navigate(
+                    request.url,
+                    Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED)
+                        .setTimeout(deadline.remainingMillis().toDouble()),
+                )
+                navigations.recordInitial(response)
+                request.steps.forEach { step -> page.perform(step, deadline.remainingMillis().toDouble()) }
+                page.waitForLoadState(
+                    LoadState.DOMCONTENTLOADED,
+                    Page.WaitForLoadStateOptions().setTimeout(deadline.remainingMillis().toDouble()),
+                )
+                val (url, html) = page.evaluate(SNAPSHOT_SCRIPT) as List<*>
+                return BrowserSnapshot(html as String, url as String, navigations.snapshot(url))
+            }
+        }
+    }
+}
+
+private class RenderDeadline(private val timeoutMillis: Int) {
+    private val start = TimeSource.Monotonic.markNow()
+
+    fun remainingMillis(): Long {
+        val remaining = timeoutMillis - start.elapsedNow().inWholeMilliseconds
+        if (remaining <= 0) throw timeout()
+        return remaining
+    }
+
+    fun timeout(cause: Throwable? = null): BrowserTimeout =
+        BrowserTimeout("Chromium render exceeded $timeoutMillis ms", cause)
+}
+
+private class DocumentResponses(page: Page) {
+    private var latest: Response? = null
+
+    init {
+        page.onResponse { response ->
+            val request = response.request()
+            if (!request.isNavigationRequest) return@onResponse
+            val frame = try {
+                request.frame()
+            } catch (_: PlaywrightException) {
+                // A navigation can be reported before its frame has been created.
+                return@onResponse
+            }
+            if (frame == page.mainFrame()) record(response)
+        }
+    }
+
+    fun recordInitial(response: Response?) {
+        if (latest == null) response?.let(::record)
+    }
+
+    private fun record(response: Response) {
+        val status = response.status()
+        if (status !in NO_CONTENT..RESET_CONTENT) {
+            latest = response
+        }
+    }
+
+    fun snapshot(url: String): Navigation? = latest
+        ?.takeIf { it.url().substringBefore('#') == url.substringBefore('#') && it.request().redirectedTo() == null }
+        ?.let { response ->
+            Navigation(
+                status = response.status(),
+                statusText = response.statusText(),
+                headers = response.headersArray().map { it.name to it.value },
+                responseUrl = response.url(),
+            )
+        }
+}
+
+private fun Page.perform(step: BrowserStep, timeout: Double) {
+    when (step) {
+        is BrowserStep.WaitFor -> locator(step.selector).waitFor(
+            Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED).setTimeout(timeout),
+        )
+        is BrowserStep.Fill -> locator(step.selector).fill(step.value, Locator.FillOptions().setTimeout(timeout))
+        is BrowserStep.Click -> locator(step.selector).click(Locator.ClickOptions().setTimeout(timeout))
+        is BrowserStep.Press -> keyboard().press(step.key.name)
+        is BrowserStep.JavaScript -> waitForFunction(
+            "(function () { (function () {\n${step.source}\n})(); return true; })()",
+            null,
+            Page.WaitForFunctionOptions().setTimeout(timeout),
+        ).dispose()
+    }
+}
+
+private const val NO_CONTENT = 204
+private const val RESET_CONTENT = 205
+
+private val SNAPSHOT_SCRIPT = """
+    () => {
+        const doctype = document.doctype ? new XMLSerializer().serializeToString(document.doctype) : '';
+        return [location.href, doctype + document.documentElement.outerHTML];
+    }
+""".trimIndent()

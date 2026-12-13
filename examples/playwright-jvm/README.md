@@ -1,0 +1,39 @@
+# Playwright JVM consumer and Linux runtime
+
+This independent application uses the published `skrapeit-playwright` coordinates. It reads
+the title of a URL and can run a local JavaScript and form smoke test.
+
+From the skrape.it repository root, stage the Maven publications and package the application.
+
+```sh
+./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test"
+./gradlew -p examples/playwright-jvm installDist
+```
+
+The example resolves `2.0.0-SNAPSHOT` from that staging repository. Use `-PskrapeitVersion`
+and `-PskrapeitRepository` to target a different staged release. On a JVM host with the
+matching [Chromium cache](../../browser/playwright/README.md#provision-chromium), you can
+run it directly.
+
+```sh
+examples/playwright-jvm/build/install/playwright-jvm/bin/playwright-jvm https://example.org/
+```
+
+## Docker
+
+Build the image from the packaged application. The image installs the exact Chromium Headless
+Shell selected by the application's Playwright dependency and the Linux libraries it needs.
+It runs as an unprivileged user with Chromium sandboxing enabled.
+
+```sh
+docker build --tag skrape-playwright examples/playwright-jvm
+seccomp=$(mktemp)
+python3 examples/playwright-jvm/prepare-seccomp.py "$seccomp"
+docker run --rm --init --network none --shm-size=256m \
+  --security-opt "seccomp=$seccomp" skrape-playwright --smoke
+```
+
+The helper prepares a pinned Docker baseline with the namespace operations Chromium needs
+for sandboxing. The smoke check renders its own loopback page and submits a form while
+external networking is disabled. To render a site from the container, pass its HTTP(S) URL
+and use the container's normal network. [Playwright's Chromium sandbox setup](https://playwright.dev/java/docs/docker#crawling-and-scraping)

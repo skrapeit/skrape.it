@@ -1,0 +1,17 @@
+plugins {
+    alias(libs.plugins.kotlinJvm)
+    application
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+dependencies {
+    val version = providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-SNAPSHOT")
+    implementation("it.skrape:skrapeit-playwright:$version")
+}
+
+application {
+    mainClass.set("it.skrape.example.playwright.MainKt")
+}

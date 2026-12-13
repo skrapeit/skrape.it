@@ -107,6 +107,13 @@ jobs:
           ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
           python3 examples/published-kmp/verify-publication.py build/maven-smoke-test 2.0.0-SNAPSHOT
 
+      - name: Test Playwright browser behavior
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+        run: |
+          ./gradlew :browser:playwright:installChromium :browser:playwright:test \
+            -PplaywrightTests=true -PtestJavaVersion=17 --stacktrace
+
       - name: Test the independent published library consumer
         run: |
           python3 examples/published-kmp/serve-fixture.py &
@@ -160,6 +167,38 @@ jobs:
             -Dmdep.outputFile="$RUNNER_TEMP/skrapeit-maven-classpath"
           "$JAVA_HOME/bin/java" --class-path "$(cat "$RUNNER_TEMP/skrapeit-maven-classpath")" \
             examples/published-kmp/maven/ParseTitle.java
+
+  playwright_container:
+    needs: staged_publications
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: "17"
+          distribution: liberica
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: staged-maven-repository
+          path: build/maven-smoke-test
+
+      - name: Build a consumer against the staged Playwright module
+        run: ./gradlew -p examples/playwright-jvm installDist --stacktrace
+
+      - name: Verify the Chromium runtime in a network-isolated container
+        run: |
+          seccomp="$RUNNER_TEMP/playwright-seccomp.json"
+          python3 examples/playwright-jvm/prepare-seccomp.py "$seccomp"
+          docker build --tag skrape-playwright-smoke examples/playwright-jvm
+          docker run --rm --init --network none --shm-size=256m \
+            --security-opt "seccomp=$seccomp" skrape-playwright-smoke --smoke
 
   android:
     needs: staged_publications
@@ -235,7 +274,7 @@ jobs:
             examples/android/app/build/outputs/mapping/release/
 
   snapshot_release:
-    needs: [build, staged_publications, android]
+    needs: [build, staged_publications, android, playwright_container]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: macos-26
     env:

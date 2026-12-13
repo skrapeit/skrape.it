@@ -64,7 +64,7 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(projects.browser.htmlunit)
-            implementation("com.microsoft.playwright:playwright:1.65.2")
+            implementation(projects.browser.playwright)
         }
     }
 }

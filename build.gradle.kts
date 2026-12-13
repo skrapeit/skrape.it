@@ -24,6 +24,7 @@ dependencies {
     dokka(projects.fetcher.baseFetcher)
     dokka(projects.browser)
     dokka(projects.browser.htmlunit)
+    dokka(projects.browser.playwright)
     dokka(projects.htmlParser)
     dokka(projects.ktorExtension)
     dokka(projects.mockMvcExtension)

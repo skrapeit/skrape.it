@@ -155,7 +155,16 @@ suspend fun submit(pageUrl: String): Int = skrape {
 }
 ```
 
-## Render JavaScript on JVM
+## Browser rendering on JVM
+
+Use the shared browser Actions DSL with either of these optional backends.
+
+| Backend | Artifact | Runtime |
+| --- | --- | --- |
+| Playwright | `it.skrape:skrapeit-playwright` | Headless Chromium with browser-dispatched input. [Setup and container example](browser/playwright/README.md) |
+| HtmlUnit | `it.skrape:skrapeit-htmlunit` | In-process JavaScript rendering and form interaction on Java 17 or newer. |
+
+### HtmlUnit
 
 Add `it.skrape:skrapeit-htmlunit:2.0.0` for the optional JVM backend. It brings the
 shared `it.skrape:skrapeit-browser` API and runs on Java 17 or newer without a separate browser
@@ -188,7 +197,7 @@ inject JavaScript highlighting and inspections into the string. Use `waitFor`
 to observe DOM changes after starting asynchronous work. Without actions, the backend
 waits for background scripts within the request timeout. Inline `renderHtml` waits up to
 five seconds for background scripts. Script support depends on the selected engine.
-Other adapters are evaluated in the [browser PoC](examples/browser-poc/README.md).
+The [browser comparison](examples/browser-poc/README.md) includes additional adapters and their runtime trade-offs.
 
 ## JVM test integrations
 
