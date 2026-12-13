@@ -1,5 +1,6 @@
 package it.skrape.skrapeitexample
 
+import android.content.res.Resources
 import androidx.annotation.Keep
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.AsyncFetcher
@@ -11,6 +12,9 @@ import kotlinx.coroutines.runBlocking
 @Keep
 object LibrarySmokeProbe {
     fun parse(html: String): String = htmlDocument(html) { titleText }
+
+    fun sampleProfiles(resources: Resources): List<String> =
+        loadSampleProfiles(resources).map { "${it.name} — ${it.role}" }
 
     fun fetch(url: String): String = runBlocking {
         skrape(AsyncFetcher) {

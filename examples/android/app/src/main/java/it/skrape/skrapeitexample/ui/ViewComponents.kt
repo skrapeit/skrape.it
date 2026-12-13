@@ -1,26 +1,18 @@
 package it.skrape.skrapeitexample.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import coil.compose.SubcomposeAsyncImage
 import it.skrape.skrapeitexample.R
-import it.skrape.skrapeitexample.User
+import it.skrape.skrapeitexample.SampleProfile
 
 @Composable
 internal fun SkrapeItLogo() {
@@ -46,33 +38,14 @@ private fun Tile(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun StargazerTile(data: User) {
+internal fun ProfileTile(profile: SampleProfile) {
     Tile {
-        Row(
+        Column(
             modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val linearGradientBrush = Brush.linearGradient(
-                colors = listOf(Color(0xFFcae7f7), Color(0xFFeeb8e1))
-            )
-            SubcomposeAsyncImage(
-                model = data.imageUrl,
-                modifier = Modifier
-                    .size(80.dp)
-                    .border(10.dp, linearGradientBrush, CircleShape)
-                    .clip(CircleShape),
-                contentScale = ContentScale.Crop,
-                loading = { CircularProgressIndicator() },
-                contentDescription = ""
-            )
-
-            Text(
-                text = data.name,
-                style = MaterialTheme.typography.h6,
-                color = Color(0xFF6a4e3b),
-            )
-
+            Text(profile.name, style = MaterialTheme.typography.h6)
+            Text(profile.role, style = MaterialTheme.typography.body2)
         }
     }
 }
@@ -81,10 +54,7 @@ internal fun StargazerTile(data: User) {
 internal fun HintText() {
     Tile {
         Text(
-            text = """
-                This is an "how to use skrape{it} on Android" show-case.
-                By clicking the button the latest github users that have given skrape{it} a star will be scraped from the github website and displayed.
-            """.trimIndent(),
+            text = "Parse the bundled HTML page to extract and display sample contributor profiles.",
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),

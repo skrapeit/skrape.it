@@ -1,5 +1,6 @@
 package it.skrape.skrapeitexample
 
+import android.content.res.Resources
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,23 +24,17 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import it.skrape.core.htmlDocument
-import it.skrape.fetcher.AsyncFetcher
-import it.skrape.fetcher.response
-import it.skrape.fetcher.skrape
-import it.skrape.selects.html5.h3
-import it.skrape.selects.html5.img
-import it.skrape.selects.html5.li
-import it.skrape.selects.html5.ol
 import it.skrape.skrapeitexample.ui.HintText
 import it.skrape.skrapeitexample.ui.SkrapeItLogo
-import it.skrape.skrapeitexample.ui.StargazerTile
+import it.skrape.skrapeitexample.ui.ProfileTile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
-    private val stargazerViewModel by viewModels<StargazerViewModel>()
+    private val profileViewModel by viewModels<ProfileViewModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,91 +65,51 @@ class MainActivity : ComponentActivity() {
                             ) {
 
                                 Button(
-                                    onClick = { stargazerViewModel.updateUsers() },
+                                    onClick = { profileViewModel.load(resources) },
                                 ) {
-                                    Text(
-                                        text = """Who starred
-                                    |skrape{it}?
-                                """.trimMargin()
-                                    )
+                                    Text("Parse sample HTML")
                                 }
                                 Button(
-                                    onClick = { stargazerViewModel.flush() },
+                                    onClick = { profileViewModel.clear() },
                                     modifier = Modifier.padding(top = 16.dp)
                                 ) {
-                                    Text(
-                                        text = "Reset"
-                                    )
+                                    Text("Reset")
                                 }
                             }
                             SkrapeItLogo()
                         }
-                        StargazerScreen(stargazerViewModel)
+                        ProfileScreen(profileViewModel)
                     }
                 }
             }
         }
     }
-
 }
 
 @Composable
-private fun StargazerScreen(stargazerViewModel: StargazerViewModel) {
-    val items: List<User> by stargazerViewModel.users.observeAsState(listOf())
-    if (items.isEmpty()) HintText() else LazyColumn {
-        items(items) {
-            StargazerTile(data = it)
+private fun ProfileScreen(profileViewModel: ProfileViewModel) {
+    val profiles by profileViewModel.profiles.observeAsState(emptyList())
+    if (profiles.isEmpty()) HintText() else LazyColumn {
+        items(profiles) { profile ->
+            ProfileTile(profile)
         }
     }
 }
 
-data class User(
-    val imageUrl: String,
-    val name: String,
-)
+class ProfileViewModel : ViewModel() {
+    private val _profiles = MutableLiveData<List<SampleProfile>>(emptyList())
+    val profiles: LiveData<List<SampleProfile>> = _profiles
+    private var loading: Job? = null
 
-class StargazerViewModel : ViewModel() {
-
-    private var _users: MutableLiveData<List<User>> = MutableLiveData(emptyList())
-    val users: LiveData<List<User>> = _users
-
-    fun updateUsers() {
-        viewModelScope.launch {
-            _users.postValue(fetch())
+    fun load(resources: Resources) {
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            _profiles.value = withContext(Dispatchers.IO) { loadSampleProfiles(resources) }
         }
     }
 
-    fun flush() {
-        _users.postValue(emptyList())
+    fun clear() {
+        loading?.cancel()
+        _profiles.value = emptyList()
     }
 }
-
-private suspend fun fetch(): List<User> =
-    skrape(AsyncFetcher) {
-        request {
-            url = "https://github.com/skrapeit/skrape.it/stargazers"
-        }
-        response {
-            htmlDocument {
-                ol {
-                    withClass = "follow-list"
-                    li {
-                        findAll {
-                            map {
-                                User(
-                                    name = it.h3 {
-                                        withClass = "follow-list-name"
-                                        findFirst { text }
-                                    },
-                                    imageUrl = it.img {
-                                        withClass = "avatar-user"
-                                        findFirst { attribute("src") }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }

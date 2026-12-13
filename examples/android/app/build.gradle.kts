@@ -40,15 +40,12 @@ kotlin { jvmToolchain(25) }
 
 dependencies {
     implementation(platform(libs.compose.bom))
-    // Keep Coil's client and the instrumentation fixture server on the same OkHttp API.
-    implementation(platform(libs.okhttp.bom))
     implementation(libs.compose.material)
     implementation(libs.compose.runtime.livedata)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.google.material)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
-    implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines.core)
     implementation("it.skrape:skrapeit:${providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-SNAPSHOT")}")
 

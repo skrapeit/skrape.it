@@ -1,6 +1,7 @@
 package it.skrape.skrapeitexample
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.Assert.assertEquals
@@ -21,6 +22,15 @@ class PublishedLibraryTest {
             server.start()
             assertEquals("Local fixture", LibrarySmokeProbe.fetch(server.url("/").toString()))
         }
+    }
+
+    @Test
+    fun loadsProfilesFromTheBundledHtml() {
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        assertEquals(
+            listOf("Alex Rivera — Documentation", "Sam Lee — Testing"),
+            LibrarySmokeProbe.sampleProfiles(resources),
+        )
     }
 
     private companion object {
