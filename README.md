@@ -1,6 +1,6 @@
 <img width="150px" height="150px" align="right" src="skrape.png"/>
 
-[![Documentation](https://img.shields.io/badge/skrape%7Bit%7D-docs-blue.svg)](https://docs.skrape.it)
+[![2.0 documentation](https://img.shields.io/badge/skrape%7Bit%7D-2.0%20docs-blue.svg)](#installation)
 [![maven central](https://img.shields.io/maven-central/v/it.skrape/skrapeit.svg?color=0)](https://search.maven.org/search?q=g:it.skrape%20AND%20a:skrapeit&skrapeit=gav)
 [![skrape-it @ kotlinlang.slack.com](https://img.shields.io/static/v1?label=kotlinlang&message=skrape-it&color=blue&logo=slack)](https://kotlinlang.slack.com/archives/CSPDWD4R4)
 [![License](https://img.shields.io/github/license/skrapeit/skrape.it.svg)](https://github.com/skrapeit/skrape.it/blob/master/LICENSE)
@@ -22,8 +22,11 @@ The shared API offers CSS selectors, a Kotlin DSL, assertions and suspending HTT
 
 The 2.0.0 line targets JVM 17+, Android API 26+, iOS devices and Apple Silicon simulators, and
 Kotlin/JS on Node.js and in browsers. In a browser, HTTP requests follow the host's CORS and
-header and cookie rules. JavaScript rendering is available separately on JVM through HtmlUnit.
-See the [2.0.0 target matrix](docs/decisions/0001-kmp-first-release.md).
+header and cookie rules. Optional backends execute page JavaScript on the JVM and in Android
+and iOS WebViews. The Remote backend brings the same Actions DSL to every supported target.
+See the [2.0.0 target matrix](docs/decisions/0001-kmp-first-release.md) and
+[release notes](docs/releases/2.0.0.md). The [1.x documentation](https://docs.skrape.it) covers
+the previous API.
 
 ## Installation
 
@@ -207,11 +210,14 @@ waits for background scripts within the request timeout. Inline `renderHtml` wai
 five seconds for background scripts. Script support depends on the selected engine.
 The [browser comparison](examples/browser-poc/README.md) includes additional adapters and their runtime trade-offs.
 
-### Remote browser rendering on KMP
+## Remote browser rendering on KMP
 
 Use the optional [`it.skrape:skrapeit-remote` module](browser/remote/README.md) to run
 the same Actions DSL from JVM, Android, iOS, Kotlin/JS in the browser or Node.
 The [container example](examples/playwright-jvm/README.md) can serve requests using its bundled Chromium runtime.
+
+To add a renderer, implement [`BrowserBackend`](browser/src/commonMain/kotlin/it/skrape/browser/BrowserBackend.kt)
+in an optional module. The browser DSL works with any implementation of that interface.
 
 ## JVM test integrations
 
@@ -226,6 +232,7 @@ The [container example](examples/playwright-jvm/README.md) can serve requests us
 | `extractIt<MyType>()` using reflection | Supply a factory such as `extractIt({ MyType() }) { value -> … }`. |
 | Public Jsoup nodes | Use `Doc` and `DocElement` for selections, text and attributes. |
 | Parser file and charset overloads | Read and decode the input before calling `htmlDocument` or `xmlDocument`. |
+| `BrowserFetcher` | Add `it.skrape:skrapeit-htmlunit` and use `it.skrape.browser.skrape(HtmlUnitBackend())` or the matching `skrapeBlocking` overload. |
 | `htmlDocument(html, jsExecution = true)` | Use `HtmlUnitBackend().renderHtml(html)` from the optional JVM module and parse the returned HTML. |
 | Per-request proxy and relaxed TLS options | Configure those options on a Ktor client you supply to `AsyncFetcher.withClient(client)`. |
 | Single-value response header map | Use `Result.headers` or `httpHeaderValues(name)` for lists of values. `httpHeader(name)` still returns the first value. |

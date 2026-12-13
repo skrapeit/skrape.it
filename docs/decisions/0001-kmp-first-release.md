@@ -8,11 +8,11 @@ The first multiplatform release targets JVM, Android, iOS and Kotlin/JS. JVM cov
 
 | Target and runtime | Parser, selectors and assertions | Fetcher and response DSL | Local I/O and blocking APIs | JavaScript rendering | Required release check |
 | --- | --- | --- | --- | --- | --- |
-| `jvm` (JDK 17+) | Shared | Ktor, with OkHttp as the default candidate | Application I/O and suspend entry points | Optional renderer per [#260](https://github.com/skrapeit/skrape.it/issues/260) | Run shared and JVM integration tests. Compile and run independent Gradle and Maven consumers on JDK 17. |
-| Android library (API 26+) | Shared | Ktor, with OkHttp as the default candidate | Application I/O and suspend entry points | Deferred pending platform validation | Resolve the AAR from a consumer's `commonMain`. Run parsing and real HTTP on an API 26 emulator and the current R8 release consumer. |
-| `iosArm64`, `iosSimulatorArm64` | Shared | Ktor, with Darwin as the default candidate | Deferred | Deferred | Resolve and link both published variants in an independent KMP consumer on macOS. Run parsing and real HTTP on the Apple Silicon simulator. |
-| `js`, Node.js | Shared | Ktor, using the Node.js runtime | Deferred | Deferred | Resolve and run the published consumer with Node against a local HTTP server. |
-| `js`, browser | Shared | Ktor, for same-origin or CORS-permitted requests | Deferred | Deferred | Run the published consumer in a real browser. Test parsing, same-origin HTTP and a CORS-permitted response. |
+| `jvm` (JDK 17+) | Shared | Ktor, with OkHttp as the default candidate | Application I/O and suspend entry points | Optional JVM HtmlUnit, Playwright, CDP and Lightpanda. Remote client also available. | Run shared and JVM integration tests. Compile and run independent Gradle and Maven consumers on JDK 17. |
+| Android library (API 26+) | Shared | Ktor, with OkHttp as the default candidate | Application I/O and suspend entry points | Optional Android WebView or Remote. | Resolve the AAR from a consumer's `commonMain`. Run parsing and real HTTP on an API 26 emulator and the current R8 release consumer. |
+| `iosArm64`, `iosSimulatorArm64` | Shared | Ktor, with Darwin as the default candidate | Deferred | Optional WKWebView or Remote. | Resolve and link both published variants in an independent KMP consumer on macOS. Run parsing and real HTTP on the Apple Silicon simulator. |
+| `js`, Node.js | Shared | Ktor, using the Node.js runtime | Deferred | Optional Remote. | Resolve and run the published consumer with Node against a local HTTP server. |
+| `js`, browser | Shared | Ktor, for same-origin or CORS-permitted requests | Deferred | Optional Remote. | Run the published consumer in a real browser. Test parsing, same-origin HTTP and a CORS-permitted response. |
 
 Ksoup core 0.2.6 publishes JVM, Android, iOS device and Apple Silicon simulator, and JS variants. The Ktor 3.6.2 client, its default engine bundle and its coroutine dependency publish JVM, iOS and JS variants. Android can use the JVM Ktor artifacts with OkHttp. These are checks on published metadata. The library's complete dependency graph and runtime behavior are verified in [#262](https://github.com/skrapeit/skrape.it/issues/262) and [#264](https://github.com/skrapeit/skrape.it/issues/264). [Ksoup metadata](https://repo.maven.apache.org/maven2/com/fleeksoft/ksoup/ksoup/0.2.6/ksoup-0.2.6.module) · [Ktor default engine metadata](https://repo.maven.apache.org/maven2/io/ktor/ktor-client-engine-defaults/3.6.2/ktor-client-engine-defaults-3.6.2.module)
 
@@ -44,7 +44,13 @@ Use the existing Kotlin 2.4.21, Gradle 9.7.1 and JDK 25 build toolchain for the 
 
 ## Rendering and earlier contributions
 
-The release matrix distinguishes HTML fetching and parsing from executing a page's JavaScript. Use HtmlUnit as a baseline while [#260](https://github.com/skrapeit/skrape.it/issues/260) evaluates modern headless backends. Require repeatable headless startup on supported clean hosts without manual installation of a display server, browser, driver or native packages. Verify provisioning, timing and cleanup before adding the optional renderer to the support matrix. Core previews can ship while this research and [#261](https://github.com/skrapeit/skrape.it/issues/261) advance.
+The release matrix distinguishes HTTP fetching and parsing from executing a page's JavaScript. The
+optional [browser backends](../../README.md#browser-rendering-on-jvm) use the shared Actions DSL.
+On the JVM, HtmlUnit runs in-process, Playwright and Lightpanda can provision their runtimes, and
+direct CDP takes a supplied executable. Chromium on Linux needs compatible system libraries.
+Android and iOS use their [system WebViews](../../browser/webview/README.md). Kotlin/JS can use
+the [Remote backend](../../browser/remote/README.md) with a JVM renderer. See the
+[headless rendering decision](0002-headless-rendering.md) for the comparison and its test environments.
 
 Use [#196](https://github.com/skrapeit/skrape.it/pull/196) and [#209](https://github.com/skrapeit/skrape.it/pull/209) as references for Gradle, source sets, tests and compatibility. Review each useful piece against the current build and Ksoup-backed shared parser design. Evaluate [Johan Oskarsson's Chrome fetcher in #237](https://github.com/skrapeit/skrape.it/pull/237) as part of the rendering research. Preserve original commit authorship or justified co-author attribution when incorporating substantial code.
 
