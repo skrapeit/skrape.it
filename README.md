@@ -201,6 +201,12 @@ waits for background scripts within the request timeout. Inline `renderHtml` wai
 five seconds for background scripts. Script support depends on the selected engine.
 The [browser comparison](examples/browser-poc/README.md) includes additional adapters and their runtime trade-offs.
 
+### Remote browser rendering on KMP
+
+Use the optional [`it.skrape:skrapeit-remote` module](browser/remote/README.md) to run
+the same Actions DSL from JVM, Android, iOS, Kotlin/JS in the browser or Node.
+The [container example](examples/playwright-jvm/README.md) can serve requests using its bundled Chromium runtime.
+
 ## JVM test integrations
 
 - [Ktor](ktor-extension/readme.md) parses HTML from a Ktor client response in `testApplication`.

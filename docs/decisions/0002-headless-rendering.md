@@ -47,3 +47,5 @@ The `js.html` and `es6.html` scenarios are already present in the browser module
 The [optional browser PoC](../../examples/browser-poc/README.md) compares the original HtmlUnit baseline, Lightpanda, Playwright, direct Chromium CDP, system WebViews, GeckoView and the remote protocol. Its results and trade-offs are recorded alongside the runnable example.
 
 The shared browser API and Actions DSL live in the optional KMP `browser` module. The optional JVM backends are HtmlUnit, [Playwright](../../browser/playwright/README.md), [direct CDP](../../browser/cdp/README.md) and [Lightpanda](../../browser/lightpanda/README.md). The comparison exercises the same modules.
+
+The [Remote backend](../../browser/remote/README.md) carries the same browser request and snapshot over HTTP. The JVM renderer accepts a `BrowserBackend`, so clients on the supported KMP targets can use any compatible server engine.
