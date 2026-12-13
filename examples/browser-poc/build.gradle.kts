@@ -39,6 +39,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.browser)
+            implementation(projects.browser.remote)
             implementation(projects.fetcher.asyncFetcher)
             implementation(libs.ktor.http)
             implementation(libs.kotlinx.coroutines.core)

@@ -23,15 +23,18 @@ def published_file(artifact, suffix):
     return path
 
 
-metadata = json.loads(published_file(root, ".module").read_text())
-redirects = {variant["available-at"]["module"] for variant in metadata["variants"] if "available-at" in variant}
-if redirects != targets.keys():
-    raise SystemExit(f"Expected target variants {sorted(targets)}, found {sorted(redirects)}")
+remote = f"{root}-remote"
+remote_targets = {artifact.replace(root, remote, 1): binary for artifact, binary in targets.items()}
+for artifact, variants in ((root, targets), (remote, remote_targets)):
+    metadata = json.loads(published_file(artifact, ".module").read_text())
+    redirects = {variant["available-at"]["module"] for variant in metadata["variants"] if "available-at" in variant}
+    if redirects != variants.keys():
+        raise SystemExit(f"{artifact}: expected target variants {sorted(variants)}, found {sorted(redirects)}")
 
 browser_backends = {
     f"{root}-{backend}": ".jar" for backend in ("htmlunit", "playwright", "cdp", "lightpanda")
 }
-for artifact, binary in {root: ".jar", **targets, **browser_backends}.items():
+for artifact, binary in {root: ".jar", remote: ".jar", **targets, **remote_targets, **browser_backends}.items():
     published_file(artifact, binary)
     published_file(artifact, "-sources.jar")
     published_file(artifact, "-javadoc.jar")
@@ -45,4 +48,5 @@ for backend in ("cdp", "lightpanda"):
         raise SystemExit(f"{backend} unexpectedly requires Playwright")
 
 print(f"Verified it.skrape:{root}:{version} and all {len(targets)} target publications")
+print(f"Verified it.skrape:{remote}:{version} and all {len(remote_targets)} target publications")
 print(f"Verified JVM browser backend publications for {version}: {', '.join(browser_backends)}")

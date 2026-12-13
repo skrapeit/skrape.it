@@ -51,7 +51,7 @@ actions {
 }
 ```
 
-HtmlUnit, Playwright, Lightpanda, direct CDP, Android WebView, WKWebView and GeckoView implement this action. GeckoView uses the bundled extension to run the script in the page context. A page policy that blocks `eval` results in a script error. The fixture-only remote endpoint rejects arbitrary script actions. [Firefox content scripts](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Content_scripts#using_eval_in_content_scripts)
+HtmlUnit, Playwright, Lightpanda, direct CDP, Android WebView, WKWebView and GeckoView implement this action. GeckoView uses the bundled extension to run the script in the page context. A page policy that blocks `eval` results in a script error. The authenticated remote fixture forwards the same action to its selected engine. [Firefox content scripts](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Content_scripts#using_eval_in_content_scripts)
 
 ## Run the desktop comparison
 
@@ -112,7 +112,7 @@ On macOS, boot an arm64 iOS simulator. The smoke test runs the Kotlin backend in
 
 ## Try the remote backend from Kotlin/JS
 
-With the chosen local browser configured, start the HTTP renderer on loopback. It accepts requests for the two local fixtures.
+With the chosen local browser configured, start the published [Remote renderer](../../browser/remote/README.md) on loopback. It accepts requests for the two local fixtures with bearer token `fixture`.
 
     java -cp 'examples/browser-poc/build/bundle/*' it.skrape.browserpoc.MainKt serve-remote lightpanda
 
@@ -130,7 +130,7 @@ Then run the Kotlin/JS test on Node from a second terminal. The test fetches the
 - GeckoView opens a headless GeckoSession with a per-request storage context. A bundled WebExtension implements the same DOM actions and returns HTML and URL. The current bridge does not expose navigation HTTP metadata or continue scripted steps across document replacement. [GeckoView WebExtensions](https://source.firefox.dev/docs/mobile/android/geckoview/consumer/web-extensions.html)
 - `HtmlUnitBackend` runs actions in one JVM `WebClient` session and returns the DOM, URL and HTTP metadata from the final page. It needs no separate browser executable. The same path handles render-only and interactive requests and preserves repeated navigation response headers.
 - Android WebView provides HTTP metadata on the HTTP error callback. For a successful load it returns the DOM and URL. WKWebView reads metadata from its navigation-response delegate. The mobile adapters use JavaScript DOM actions, which model form events and clicks without simulating a system input device.
-- The example uses explicit, local browser binaries and starts a fresh browser per request on the desktop. Cache provisioning, browser reuse and parallel workloads are separate experiments. The remote experiment exposes the same request and snapshot contract over a fixture-only HTTP endpoint.
+- The example uses explicit, local browser binaries and starts a fresh browser per request on the desktop. The remote fixture exposes the production request and snapshot contract for the two loopback pages.
 
 ## Observed results
 

@@ -25,7 +25,7 @@ class GeckoViewBackend(private val runtime: GeckoRuntime) : BrowserBackend {
     override suspend fun render(request: BrowserRequest): BrowserSnapshot = withContext(Dispatchers.Main) {
         request.validate()
         request.requireDomActions()
-        val message = JSONObject(request.encode(allowJavaScript = true).toString())
+        val message = JSONObject(request.encodeGeckoRequest().toString())
         withTimeoutOrNull(request.timeoutMillis.toLong()) {
             val extension = runtime.webExtensionController.ensureBuiltIn(
                 "resource://android/assets/skrape-gecko/", "browser-poc@skrape.it",

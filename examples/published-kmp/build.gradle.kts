@@ -46,6 +46,8 @@ kotlin {
             implementation("it.skrape:skrapeit:$version")
         }
         commonTest.dependencies {
+            val version = providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-SNAPSHOT")
+            implementation("it.skrape:skrapeit-remote:$version")
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
         }

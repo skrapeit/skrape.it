@@ -1,0 +1,119 @@
+package it.skrape.browser.remote
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpHandler
+import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.validate
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import java.net.HttpURLConnection
+import java.security.MessageDigest
+import java.util.concurrent.Semaphore
+
+/**
+ * An HTTP renderer for authenticated, trusted clients.
+ *
+ * [allowRequest] controls the initial request and its actions. The selected engine controls
+ * navigation, redirects and subresources after rendering starts.
+ */
+public class RemoteRenderer(
+    private val backend: BrowserBackend,
+    bearerToken: String,
+    private val allowRequest: (BrowserRequest) -> Boolean,
+    private val maxTimeoutMillis: Int = 30_000,
+    maxConcurrentRenders: Int = 2,
+) : HttpHandler {
+    private val authorization = "Bearer $bearerToken".encodeToByteArray()
+    private val slots = Semaphore(maxConcurrentRenders)
+
+    init {
+        require(bearerToken.isNotBlank()) { "Expected a non-empty renderer token" }
+        require(maxTimeoutMillis > 0) { "Expected a positive renderer timeout" }
+        require(maxConcurrentRenders > 0) { "Expected a positive concurrency limit" }
+    }
+
+    override fun handle(exchange: HttpExchange) {
+        exchange.use {
+            val status = when {
+                exchange.requestMethod != "POST" -> {
+                    exchange.responseHeaders.set("Allow", "POST")
+                    HttpURLConnection.HTTP_BAD_METHOD
+                }
+                !exchange.authorized() -> {
+                    exchange.responseHeaders.set("WWW-Authenticate", "Bearer")
+                    HttpURLConnection.HTTP_UNAUTHORIZED
+                }
+                !slots.tryAcquire() -> HttpURLConnection.HTTP_UNAVAILABLE
+                else -> null
+            }
+            if (status != null) {
+                exchange.reply(status)
+            } else {
+                try {
+                    val payload = exchange.requestBody.readNBytes(MAX_REQUEST_BYTES + 1)
+                    val result = if (payload.size > MAX_REQUEST_BYTES) {
+                        Reply(HttpURLConnection.HTTP_ENTITY_TOO_LARGE)
+                    } else {
+                        renderPayload(payload.decodeToString())
+                    }
+                    exchange.reply(result.status, result.body)
+                } finally {
+                    slots.release()
+                }
+            }
+        }
+    }
+
+    private fun HttpExchange.authorized(): Boolean = MessageDigest.isEqual(
+        authorization,
+        requestHeaders.getFirst("Authorization")?.encodeToByteArray() ?: ByteArray(0),
+    )
+
+    private fun renderPayload(payload: String): Reply {
+        val request = try {
+            decodeRequest(payload).also {
+                it.validate()
+                require(it.timeoutMillis <= maxTimeoutMillis)
+            }
+        } catch (_: IllegalArgumentException) {
+            return Reply(HttpURLConnection.HTTP_BAD_REQUEST)
+        }
+        return if (allowRequest(request.copy(steps = request.steps.toList()))) {
+            render(request)
+        } else {
+            Reply(HttpURLConnection.HTTP_FORBIDDEN)
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun render(request: BrowserRequest): Reply =
+        try {
+            val result = runBlocking {
+                withTimeoutOrNull(request.timeoutMillis.toLong()) { backend.render(request) }
+            }
+            if (result == null) Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
+            else Reply(HttpURLConnection.HTTP_OK, encodeSnapshot(result))
+        } catch (_: BrowserTimeout) {
+            Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
+        } catch (_: Exception) {
+            Reply(HttpURLConnection.HTTP_BAD_GATEWAY)
+        }
+}
+
+private data class Reply(val status: Int, val body: String? = null)
+
+private fun HttpExchange.reply(status: Int, body: String? = null) {
+    responseHeaders.set("Cache-Control", "no-store")
+    if (body == null) {
+        sendResponseHeaders(status, -1)
+    } else {
+        val bytes = body.encodeToByteArray()
+        responseHeaders.set("Content-Type", "application/json")
+        sendResponseHeaders(status, bytes.size.toLong())
+        responseBody.use { it.write(bytes) }
+    }
+}
+
+private const val MAX_REQUEST_BYTES = 64 * 1024

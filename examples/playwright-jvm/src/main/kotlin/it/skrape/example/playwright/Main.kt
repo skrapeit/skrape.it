@@ -4,12 +4,23 @@ import com.sun.net.httpserver.HttpServer
 import it.skrape.browser.Key
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.playwright.PlaywrightBackend
+import it.skrape.browser.remote.RemoteBackend
+import it.skrape.browser.remote.RemoteRenderer
 import it.skrape.browser.skrapeBlocking
 import java.net.InetSocketAddress
+import java.util.concurrent.Executors
+import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
-    val target = args.singleOrNull() ?: error("Usage: playwright-jvm <http(s) URL | --smoke>")
-    if (target == "--smoke") smoke() else println(title(target))
+    val target = args.singleOrNull() ?: error("Usage: playwright-jvm <http(s) URL | --smoke | --serve>")
+    when (target) {
+        "--smoke" -> {
+            smoke()
+            exitProcess(0)
+        }
+        "--serve" -> serve()
+        else -> println(title(target))
+    }
 }
 
 private fun title(url: String): String = skrapeBlocking(PlaywrightBackend()) {
@@ -22,6 +33,11 @@ private fun title(url: String): String = skrapeBlocking(PlaywrightBackend()) {
 
 private fun smoke() {
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    val workers = Executors.newFixedThreadPool(4)
+    server.executor = workers
+    val base = "http://127.0.0.1:${server.address.port}"
+    val token = "local-smoke-fixture"
+    server.createContext("/render", RemoteRenderer(PlaywrightBackend(), token, allowRequest = { it.url == "$base/page" }))
     server.createContext("/page") { exchange ->
         val html = """
             <!doctype html>
@@ -39,7 +55,7 @@ private fun smoke() {
         exchange.responseBody.use { it.write(html) }
     }
     server.createContext("/result") { exchange ->
-        check(exchange.requestURI.rawQuery == "q=Kotlin")
+        check(exchange.requestURI.rawQuery == "q=Kotlin+browser")
         val html = "<h1 id='result'>Kotlin</h1>".toByteArray()
         exchange.responseHeaders.set("Content-Type", "text/html; charset=UTF-8")
         exchange.responseHeaders.add("Set-Cookie", "first=1; Path=/")
@@ -49,28 +65,29 @@ private fun smoke() {
     }
     server.start()
     try {
-        val base = "http://127.0.0.1:${server.address.port}"
-        skrapeBlocking(PlaywrightBackend()) {
+        skrapeBlocking(RemoteBackend("$base/render", token)) {
             request {
                 url = "$base/page"
                 timeoutMillis = 20_000
                 actions {
                     waitFor("#ready")
                     fill("input", "Kotlin")
+                    javascript("document.querySelector('input').value += ' browser'")
                     press(Key.Enter)
                     waitFor("#result")
                 }
             }
             response {
-                check(url == "$base/result?q=Kotlin")
+                check(url == "$base/result?q=Kotlin+browser")
                 val http = checkNotNull(navigation)
                 check(http.responseUrl == url && http.status == 418)
                 check(http.cookiesFor(url).map { it.name }.toSet() == setOf("first", "second"))
                 check(htmlDocument { findFirst("#result").text } == "Kotlin")
             }
         }
-        println("Published Playwright backend rendered and submitted the JavaScript fixture")
+        println("Published Remote and Playwright backends rendered and submitted the JavaScript fixture")
     } finally {
         server.stop(0)
+        workers.shutdownNow()
     }
 }

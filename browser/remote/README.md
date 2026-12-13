@@ -1,0 +1,66 @@
+# Remote browser backend
+
+Use the optional KMP module on JVM, Android, iOS, Kotlin/JS in the browser or Node.
+Rendering and browser binaries run on the server. The client uses skrape.it's existing HTTP transport.
+
+```kotlin
+commonMain.dependencies {
+    implementation("it.skrape:skrapeit-remote:2.0.0")
+}
+```
+
+```kotlin
+import it.skrape.browser.Key
+import it.skrape.browser.htmlDocument
+import it.skrape.browser.remote.RemoteBackend
+import it.skrape.browser.skrape
+
+suspend fun title(endpoint: String, token: String): String = skrape(RemoteBackend(endpoint, token)) {
+    request {
+        url = "https://www.wikipedia.org/"
+        timeoutMillis = 15_000
+        actions {
+            waitFor("#searchInput")
+            fill("#searchInput", "Kotlin (programming language)")
+            press(Key.Enter)
+            waitFor("#firstHeading")
+        }
+    }
+    response { htmlDocument { findFirst("#firstHeading").text } }
+}
+```
+
+The renderer runs the configured engine's actions. It returns HTML, final URL and any navigation
+metadata the engine supplies. Repeated headers and reported cookies survive the HTTP round trip.
+An HTTP 504 from the renderer is reported as `BrowserTimeout`.
+
+## Run a renderer
+
+Use the [Chromium image example](../../examples/playwright-jvm/README.md#remote-renderer)
+or register `RemoteRenderer` as a JVM `HttpHandler` in your own process. It accepts a
+`BrowserBackend`, a bearer token and a policy for the requested URL and actions.
+The handler requires authentication and bounds request size, render time and concurrent renders.
+
+The shipped handler is intended for trusted clients on a loopback or private network. Its request
+policy covers the initial URL and the requested actions. The browser can still follow redirects
+and load resources from other origins. Apply network egress controls at the renderer when a
+deployment must restrict those connections. For browser-hosted clients, place the renderer behind
+your application's same-origin authenticated route and add the renderer token on the server.
+
+## Local rendering options
+
+- **Browser JavaScript** can inspect the current document or load a same-origin page in an iframe
+  when the target allows framing. CORS can permit reading a fetch response from another origin.
+  The iframe's DOM still follows the same-origin policy.
+  [MDN same-origin policy](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy)
+- **Node** can use jsdom or Happy DOM for trusted pages and supported DOM operations. Browser
+  navigation and CSS layout coverage differ from a browser. Their JavaScript evaluation comes
+  with Node's process privileges, so these are choices for trusted content.
+  [jsdom limitations](https://github.com/jsdom/jsdom#unimplemented-parts-of-the-web-platform)
+  · [Happy DOM JavaScript evaluation](https://github.com/capricorn86/happy-dom/blob/master/SECURITY.md)
+- **Mobile** can render in an Android WebView or WKWebView without attaching it to the app's
+  visible layout. The [mobile fixtures](../../examples/browser-poc/README.md#run-the-mobile-fixtures)
+  show how that works while the app process is active. The operating system decides when a
+  backgrounded app can keep running.
+  [Android background execution](https://developer.android.com/about/versions/oreo/background)
+  · [iOS background execution](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time)

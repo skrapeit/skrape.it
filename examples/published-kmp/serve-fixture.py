@@ -1,3 +1,4 @@
+import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -5,6 +6,52 @@ REDIRECTS = {"/redirect": "/redirected/hop", "/redirected/hop": "page"}
 
 
 class Handler(BaseHTTPRequestHandler):
+    def do_OPTIONS(self):
+        if self.path != "/render":
+            self.send_error(404)
+            return
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        self.end_headers()
+
+    def do_POST(self):
+        if self.path != "/render":
+            self.send_error(404)
+            return
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        expected = {
+            "version": 1,
+            "url": "https://example.test/form",
+            "timeoutMillis": 5000,
+            "steps": [
+                {"type": "fill", "selector": "input", "value": "Kotlin"},
+                {"type": "press", "key": "Enter"},
+            ],
+        }
+        if self.headers.get("Authorization") != "Bearer test-fixture" or payload != expected:
+            self.send_error(400)
+            return
+        url = "https://example.test/result"
+        body = json.dumps({
+            "version": 1,
+            "url": url,
+            "html": "<title>Remote rendered</title>",
+            "navigation": {
+                "status": 418,
+                "statusText": "Teapot",
+                "responseUrl": url,
+                "headers": [["Set-Cookie", "first=one; HttpOnly"], ["Set-Cookie", "second=two"]],
+            },
+        }).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         if self.path in REDIRECTS:
             self.send_response(302)

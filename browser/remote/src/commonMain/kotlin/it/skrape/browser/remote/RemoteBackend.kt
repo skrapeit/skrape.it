@@ -1,0 +1,73 @@
+package it.skrape.browser.remote
+
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserFailure
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.validate
+import it.skrape.fetcher.AsyncFetcher
+import it.skrape.fetcher.Method
+import it.skrape.fetcher.Request
+import it.skrape.fetcher.Result
+import kotlinx.coroutines.CancellationException
+
+/** Sends browser requests to a skrape.it renderer over HTTP. */
+public class RemoteBackend(
+    private val endpoint: String,
+    private val bearerToken: String? = null,
+) : BrowserBackend {
+    init {
+        BrowserRequest(endpoint).validate()
+        require(bearerToken == null || bearerToken.isNotBlank()) { "Expected a non-empty bearer token" }
+    }
+
+    override suspend fun render(request: BrowserRequest): BrowserSnapshot {
+        val input = request.copy(steps = request.steps.toList())
+        input.validate()
+        val response = execute(input)
+        return when (val status = response.responseStatus.code) {
+            HTTP_OK -> decodeResponse(response.responseBody)
+            HTTP_GATEWAY_TIMEOUT -> throw BrowserTimeout("Remote browser render timed out")
+            else -> throw BrowserFailure("Remote renderer returned HTTP $status")
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun execute(input: BrowserRequest): Result {
+        val timeout = minOf(input.timeoutMillis.toLong() + RESPONSE_GRACE_MILLIS, Int.MAX_VALUE.toLong())
+        val headers = buildMap {
+            put("Content-Type", "application/json")
+            bearerToken?.let { put("Authorization", "Bearer $it") }
+        }
+        return try {
+            AsyncFetcher.fetch(
+                Request(
+                    url = endpoint,
+                    method = Method.POST,
+                    body = encodeRequest(input),
+                    headers = headers,
+                    timeout = timeout.toInt(),
+                    followRedirects = false,
+                ),
+            )
+        } catch (error: Exception) {
+            throw when (error) {
+                is CancellationException -> error
+                is HttpRequestTimeoutException -> BrowserTimeout("Remote browser request timed out", error)
+                else -> BrowserFailure("Could not reach the remote browser renderer", error)
+            }
+        }
+    }
+}
+
+private fun decodeResponse(body: String): BrowserSnapshot = try {
+    decodeSnapshot(body)
+} catch (error: IllegalArgumentException) {
+    throw BrowserFailure("Remote renderer returned an invalid browser snapshot", error)
+}
+
+private const val RESPONSE_GRACE_MILLIS = 2_000
+private const val HTTP_OK = 200
+private const val HTTP_GATEWAY_TIMEOUT = 504

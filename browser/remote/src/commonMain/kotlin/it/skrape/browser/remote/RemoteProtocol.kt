@@ -1,0 +1,73 @@
+package it.skrape.browser.remote
+
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserStep
+import it.skrape.browser.Key
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+internal const val PROTOCOL_VERSION = 1
+
+internal fun encodeRequest(request: BrowserRequest): String = buildJsonObject {
+    put("version", PROTOCOL_VERSION)
+    put("url", request.url)
+    put("timeoutMillis", request.timeoutMillis)
+    put("steps", buildJsonArray { request.steps.forEach { add(it.encode()) } })
+}.toString()
+
+internal fun decodeRequest(body: String): BrowserRequest = parseEnvelope(body).run {
+    BrowserRequest(
+        url = string("url"),
+        steps = required("steps").jsonArray.map { it.jsonObject.decodeStep() },
+        timeoutMillis = required("timeoutMillis").jsonPrimitive.int,
+    )
+}
+
+private fun BrowserStep.encode(): JsonObject = buildJsonObject {
+    if (this@encode is BrowserStep.Element) put("selector", selector)
+    when (this@encode) {
+        is BrowserStep.WaitFor -> put("type", "wait")
+        is BrowserStep.Click -> put("type", "click")
+        is BrowserStep.Fill -> {
+            put("type", "fill")
+            put("value", value)
+        }
+        is BrowserStep.Press -> {
+            put("type", "press")
+            put("key", key.name)
+        }
+        is BrowserStep.JavaScript -> {
+            put("type", "javascript")
+            put("source", source)
+        }
+    }
+}
+
+private fun JsonObject.decodeStep(): BrowserStep = when (string("type")) {
+    "wait" -> BrowserStep.WaitFor(string("selector"))
+    "click" -> BrowserStep.Click(string("selector"))
+    "fill" -> BrowserStep.Fill(string("selector"), string("value"))
+    "press" -> BrowserStep.Press(Key.valueOf(string("key")))
+    "javascript" -> BrowserStep.JavaScript(string("source"))
+    else -> throw IllegalArgumentException("Unknown browser action")
+}
+
+internal fun parseEnvelope(body: String): JsonObject = Json.parseToJsonElement(body).jsonObject.also {
+    require(it.required("version").jsonPrimitive.int == PROTOCOL_VERSION) { "Unsupported browser protocol version" }
+}
+
+internal fun JsonObject.required(name: String): JsonElement = requireNotNull(get(name)) { "Missing field $name" }
+
+internal fun JsonObject.string(name: String): String = required(name).asString()
+
+internal fun JsonElement.asString(): String = jsonPrimitive.also {
+    require(it.isString) { "Expected a JSON string" }
+}.content
