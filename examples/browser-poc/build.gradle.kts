@@ -59,6 +59,7 @@ kotlin {
             dependencies {
                 implementation(libs.androidx.test.junit)
                 implementation(libs.androidx.test.runner)
+                implementation(libs.strikt.core)
             }
         }
         androidMain {

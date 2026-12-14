@@ -15,31 +15,35 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.util.concurrent.Executors
+import strikt.api.expectThat
+import strikt.api.expectThrows
+import strikt.assertions.contains
+import strikt.assertions.isA
+import strikt.assertions.isEqualTo
+import strikt.assertions.isFailure
+import strikt.assertions.isNotEmpty
+import strikt.assertions.isNotNull
+import strikt.assertions.isNull
+import strikt.assertions.isTrue
+import strikt.assertions.message
 
 class PlaywrightConfigurationTest {
     @Test
     fun rejectsInvalidExecutableBeforeStartingTheDriver() {
         val missing = Files.createTempDirectory("skrape-playwright-test")
         try {
-            val error = assertThrows<IllegalArgumentException> {
-                runBlocking {
-                    val backend = PlaywrightBackend(missing.resolve("missing"))
-                    backend.render(BrowserRequest("http://example.test/"))
-                }
-            }
-            assertTrue(error.message.orEmpty().contains("Chromium executable"))
+            expectThrows<IllegalArgumentException> {
+                val backend = PlaywrightBackend(missing.resolve("missing"))
+                backend.render(BrowserRequest("http://example.test/"))
+            }.message.isNotNull().contains("Chromium executable")
         } finally {
             Files.delete(missing)
         }
@@ -54,7 +58,7 @@ class PlaywrightBackendTest {
         @JvmStatic
         fun renderWithTheDefaultRuntime() = withFixture { fixture ->
             val page = PlaywrightBackend().render(BrowserRequest(fixture.url + "/page", timeoutMillis = 15_000))
-            assertTrue(page.html.contains("<title>Fixture</title>"))
+            expectThat(page.html).contains("<title>Fixture</title>")
         }
     }
 
@@ -84,15 +88,13 @@ class PlaywrightBackendTest {
         }
 
         val navigation = checkNotNull(snapshot.navigation)
-        assertEquals(fixture.url + "/result?q=Kotlin+browser", snapshot.url)
-        assertEquals(snapshot.url, navigation.responseUrl)
-        assertEquals(418, navigation.status)
-        assertEquals(
-            listOf("first", "second"),
-            navigation.headers.filter { it.first.equals("X-Trace", ignoreCase = true) }.map { it.second },
-        )
-        assertEquals(setOf("received", "session"), navigation.cookiesFor(snapshot.url).map { it.name }.toSet())
-        assertEquals("Kotlin browser", snapshot.htmlDocument { findFirst("#result").text })
+        expectThat(snapshot.url).isEqualTo(fixture.url + "/result?q=Kotlin+browser")
+        expectThat(navigation.responseUrl).isEqualTo(snapshot.url)
+        expectThat(navigation.status).isEqualTo(418)
+        expectThat(navigation.headers.filter { it.first.equals("X-Trace", ignoreCase = true) }.map { it.second })
+            .isEqualTo(listOf("first", "second"))
+        expectThat(navigation.cookiesFor(snapshot.url).map { it.name }.toSet()).isEqualTo(setOf("received", "session"))
+        expectThat(snapshot.htmlDocument { findFirst("#result").text }).isEqualTo("Kotlin browser")
     }
 
     @Test
@@ -108,9 +110,9 @@ class PlaywrightBackendTest {
                 }
             }
             response {
-                assertEquals(fixture.url + "/page", url)
-                assertEquals("Next", htmlDocument { findFirst("#next").text })
-                assertEquals(null, navigation)
+                expectThat(url).isEqualTo(fixture.url + "/page")
+                expectThat(htmlDocument { findFirst("#next").text }).isEqualTo("Next")
+                expectThat(navigation).isNull()
             }
         }
     }
@@ -136,8 +138,8 @@ class PlaywrightBackendTest {
         }
         val first = async { scrapeCookie("first") }
         val second = async { scrapeCookie("second") }
-        assertEquals(listOf("empty", "empty"), listOf(first.await(), second.await()))
-        assertEquals("empty", scrapeCookie("third"))
+        expectThat(listOf(first.await(), second.await())).isEqualTo(listOf("empty", "empty"))
+        expectThat(scrapeCookie("third")).isEqualTo("empty")
     }
 
     @Test
@@ -147,13 +149,15 @@ class PlaywrightBackendTest {
     fun timesOutJavaScriptThatDoesNotReturn() = checkActionTimeout { javascript("while (true) {}") }
 
     private fun checkActionTimeout(action: BrowserActions.() -> Unit) = withFixture { fixture ->
-        val error = runCatching {
+        val result = runCatching {
             PlaywrightBackend().render(BrowserRequest(fixture.url + "/page", timeoutMillis = 6_000).apply {
                 actions(action)
             })
-        }.exceptionOrNull()
-        assertTrue(error is BrowserTimeout, "Expected BrowserTimeout but got $error")
-        assertTrue(fixture.opened.isCompleted, "Chromium should reach the fixture before the action times out")
+        }
+        expectThat(result).isFailure().isA<BrowserTimeout>()
+        expectThat(fixture.opened.isCompleted)
+            .describedAs("Chromium should reach the fixture before the action times out")
+            .isTrue()
     }
 
     @Test
@@ -166,12 +170,12 @@ class PlaywrightBackendTest {
         }
         withTimeout(15_000) { fixture.opened.await() }
         val spawned = childProcesses().filter { it.pid() !in existing }
-        assertFalse(spawned.isEmpty(), "Expected an active Playwright process")
+        expectThat(spawned).describedAs("Expected an active Playwright process").isNotEmpty()
         withTimeout(7_000) {
             job.cancelAndJoin()
             while (spawned.any(ProcessHandle::isAlive)) delay(25)
         }
-        assertTrue(job.isCancelled)
+        expectThat(job.isCancelled).isTrue()
     }
 
     private fun childProcesses(): List<ProcessHandle> =

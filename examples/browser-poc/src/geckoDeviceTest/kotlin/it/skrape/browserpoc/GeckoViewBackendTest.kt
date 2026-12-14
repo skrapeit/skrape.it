@@ -9,42 +9,43 @@ import kotlinx.coroutines.withContext
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mozilla.geckoview.GeckoRuntime
-import kotlin.test.assertContains
-import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
+import strikt.api.expectThat
+import strikt.api.expectThrows
+import strikt.assertions.contains
+import strikt.assertions.isNotNull
+import strikt.assertions.isNull
+import strikt.assertions.message
 
 @RunWith(AndroidJUnit4::class)
 class GeckoViewBackendTest {
     @Test
-    fun renderAndInteract() = runBlocking {
+    fun renderAndInteract() = runBlocking<Unit> {
         val page = checkFormFixture(backend())
-        assertContains(page.html, "data-trusted-input=\"false\"")
-        assertContains(page.html, "data-trusted-click=\"false\"")
-        assertNull(page.navigation)
+        expectThat(page.html).contains("data-trusted-input=\"false\"")
+        expectThat(page.html).contains("data-trusted-click=\"false\"")
+        expectThat(page.navigation).isNull()
     }
 
     @Test
-    fun reportsScriptingPolicyFailure() = runBlocking {
-        val error = assertFailsWith<IllegalStateException> {
+    fun reportsScriptingPolicyFailure() {
+        expectThrows<IllegalStateException> {
             backend().render(
                 BrowserRequest(url = "http://127.0.0.1:38716/csp-page", timeoutMillis = 15_000).apply {
                     actions { javascript("document.title = 'changed'") }
                 },
             )
-        }
-        assertContains(error.message.orEmpty(), "blocked by CSP")
+        }.message.isNotNull().contains("blocked by CSP")
     }
 
     @Test
-    fun reportsValuesThrownByJavaScript() = runBlocking {
-        val error = assertFailsWith<IllegalStateException> {
+    fun reportsValuesThrownByJavaScript() {
+        expectThrows<IllegalStateException> {
             backend().render(
                 BrowserRequest(url = "http://127.0.0.1:38716/static", timeoutMillis = 15_000).apply {
                     actions { javascript("throw 'fixture script failed'") }
                 },
             )
-        }
-        assertContains(error.message.orEmpty(), "fixture script failed")
+        }.message.isNotNull().contains("fixture script failed")
     }
 
     private suspend fun backend(): GeckoViewBackend {

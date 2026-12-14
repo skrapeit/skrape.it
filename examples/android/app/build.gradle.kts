@@ -56,4 +56,5 @@ dependencies {
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.mockwebserver)
+    androidTestImplementation(libs.strikt.core)
 }

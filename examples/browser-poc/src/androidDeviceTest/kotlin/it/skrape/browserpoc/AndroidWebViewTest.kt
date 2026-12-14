@@ -6,18 +6,19 @@ import it.skrape.browser.webview.AndroidWebViewBackend
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.test.assertContains
-import kotlin.test.assertEquals
+import strikt.api.expectThat
+import strikt.assertions.contains
+import strikt.assertions.isEqualTo
 
 @RunWith(AndroidJUnit4::class)
 class AndroidWebViewTest {
     @Test
-    fun renderAndInteract() = runBlocking {
+    fun renderAndInteract() = runBlocking<Unit> {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val page = checkFormFixture(AndroidWebViewBackend(context))
-        assertContains(page.html, "data-trusted-input=\"false\"")
-        assertContains(page.html, "data-trusted-click=\"false\"")
-        assertEquals(418, page.navigation?.status)
+        expectThat(page.html).contains("data-trusted-input=\"false\"")
+        expectThat(page.html).contains("data-trusted-click=\"false\"")
+        expectThat(page.navigation?.status).isEqualTo(418)
     }
 
     @Test

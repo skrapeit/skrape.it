@@ -6,11 +6,13 @@ import it.skrape.browser.moli.MoliFetchBackend
 import it.skrape.browser.skrape
 import java.nio.file.Path
 import kotlinx.coroutines.runBlocking
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import strikt.api.expectThat
+import strikt.assertions.isA
+import strikt.assertions.isEqualTo
+import strikt.assertions.isFailure
 
 @Tag("moli-runtime")
 class MoliBrowserBackendTest {
@@ -20,30 +22,31 @@ class MoliBrowserBackendTest {
             val backend = MoliFetchBackend(cacheDirectory = cache)
             runBlocking {
                 val executable = backend.prepare()
-                assertEquals(executable, MoliFetchBackend(cacheDirectory = cache).prepare())
+                expectThat(MoliFetchBackend(cacheDirectory = cache).prepare()).isEqualTo(executable)
                 skrape(backend) {
                     request {
                         url = fixture.url + "/start"
                         actions { waitFor("#ready") }
                     }
                     response {
-                        assertEquals(fixture.url + "/form", url)
-                        assertEquals("ready", htmlDocument { findFirst("#ready").attribute("id") })
+                        expectThat(url).isEqualTo(fixture.url + "/form")
+                        expectThat(htmlDocument { findFirst("#ready").attribute("id") }).isEqualTo("ready")
                         val meta = checkNotNull(navigation)
-                        assertEquals(200, meta.status)
-                        assertEquals(setOf("initial", "visit"), meta.cookiesFor(url).map { it.name }.toSet())
+                        expectThat(meta.status).isEqualTo(200)
+                        expectThat(meta.cookiesFor(url).map { it.name }.toSet()).isEqualTo(setOf("initial", "visit"))
                     }
                 }
                 val resultUrl = fixture.url + "/result?q=Kotlin+browser"
                 val navigation = checkNotNull(backend.render(BrowserRequest(resultUrl)).navigation)
-                assertEquals(resultUrl, navigation.responseUrl)
-                assertEquals(418, navigation.status)
-                assertEquals(setOf("sent", "accepted"), navigation.cookiesFor(resultUrl).map { it.name }.toSet())
-                assertEquals(2, navigation.headers.count { it.first.equals("Set-Cookie", ignoreCase = true) })
+                expectThat(navigation.responseUrl).isEqualTo(resultUrl)
+                expectThat(navigation.status).isEqualTo(418)
+                expectThat(navigation.cookiesFor(resultUrl).map { it.name }.toSet())
+                    .isEqualTo(setOf("sent", "accepted"))
+                expectThat(navigation.headers.count { it.first.equals("Set-Cookie", ignoreCase = true) }).isEqualTo(2)
 
                 val missing = BrowserRequest(fixture.url + "/form", listOf(BrowserStep.WaitFor("#missing")), 800)
-                val error = runCatching { backend.render(missing) }.exceptionOrNull()
-                assertInstanceOf(BrowserTimeout::class.java, error)
+                val result = runCatching { backend.render(missing) }
+                expectThat(result).isFailure().isA<BrowserTimeout>()
             }
         }
     }

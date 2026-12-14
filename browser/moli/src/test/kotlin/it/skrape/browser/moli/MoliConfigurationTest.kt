@@ -8,17 +8,17 @@ import java.nio.file.Path
 import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlinx.coroutines.runBlocking
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
+import strikt.api.expectThat
+import strikt.api.expectThrows
+import strikt.assertions.isEqualTo
+import strikt.assertions.isFalse
 
 class MoliConfigurationTest {
     @ParameterizedTest
@@ -31,20 +31,20 @@ class MoliConfigurationTest {
         "Windows 11, amd64, moli-x86_64-pc-windows-msvc.zip",
     )
     fun selectsPublishedArchive(os: String, arch: String, archive: String) {
-        assertEquals(archive, MoliRelease.forPlatform(os, arch).archive)
+        expectThat(MoliRelease.forPlatform(os, arch).archive).isEqualTo(archive)
     }
 
     @Test
     fun rejectsAnUnsupportedPlatform() {
-        assertThrows<BrowserFailure> { MoliRelease.forPlatform("Linux", "riscv64") }
+        expectThrows<BrowserFailure> { MoliRelease.forPlatform("Linux", "riscv64") }
     }
 
     @Test
     fun explicitExecutableDoesNotFallBackToADownload(@TempDir directory: Path) {
         val cache = directory.resolve("cache")
         val backend = MoliFetchBackend(directory.resolve("missing"), cache)
-        assertThrows<IllegalArgumentException> { runBlocking { backend.prepare() } }
-        assertFalse(Files.exists(cache))
+        expectThrows<IllegalArgumentException> { backend.prepare() }
+        expectThat(Files.exists(cache)).isFalse()
     }
 
     @Test
@@ -56,11 +56,11 @@ class MoliConfigurationTest {
             listOf(BrowserStep.WaitFor("#first"), BrowserStep.WaitFor("#second")),
         )
         requests.forEach { steps ->
-            assertThrows<UnsupportedOperationException> {
-                runBlocking { backend.render(BrowserRequest("http://example.test/", steps)) }
+            expectThrows<UnsupportedOperationException> {
+                backend.render(BrowserRequest("http://example.test/", steps))
             }
         }
-        assertFalse(Files.exists(cache))
+        expectThat(Files.exists(cache)).isFalse()
     }
 
     @ParameterizedTest
@@ -86,7 +86,7 @@ class MoliConfigurationTest {
         }
         val binary = directory.resolve(release.executable)
         release.extract(source, binary)
-        assertEquals(expected, Files.readString(binary))
+        expectThat(Files.readString(binary)).isEqualTo(expected)
     }
 
     @Test
@@ -95,7 +95,7 @@ class MoliConfigurationTest {
         val hash = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
         verifyMoliArchive(archive, hash)
         Files.writeString(archive, "modified")
-        assertThrows<BrowserFailure> { verifyMoliArchive(archive, hash) }
+        expectThrows<BrowserFailure> { verifyMoliArchive(archive, hash) }
     }
 
     @Test
@@ -110,18 +110,18 @@ class MoliConfigurationTest {
             }
         """.trimIndent())
         val navigation = checkNotNull(page.navigation)
-        assertEquals("https://example.test/final", page.url)
-        assertEquals(page.url, navigation.responseUrl)
-        assertEquals(418, navigation.status)
-        assertEquals("<p>ready</p>", page.html)
-        assertEquals(listOf("first", "second"), navigation.cookiesFor(page.url).map { it.name })
-        assertEquals(2, navigation.headers.size)
+        expectThat(page.url).isEqualTo("https://example.test/final")
+        expectThat(navigation.responseUrl).isEqualTo(page.url)
+        expectThat(navigation.status).isEqualTo(418)
+        expectThat(page.html).isEqualTo("<p>ready</p>")
+        expectThat(navigation.cookiesFor(page.url).map { it.name }).isEqualTo(listOf("first", "second"))
+        expectThat(navigation.headers.size).isEqualTo(2)
     }
 
     @Test
     fun reportsInvalidOrNonHtmlOutput() {
         listOf("", "{}", """{"html":null}""").forEach { output ->
-            assertThrows<BrowserFailure> { parseMoliSnapshot(output) }
+            expectThrows<BrowserFailure> { parseMoliSnapshot(output) }
         }
     }
 }

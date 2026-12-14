@@ -15,13 +15,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
-import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD
 import org.junit.jupiter.params.ParameterizedTest
@@ -30,29 +27,35 @@ import java.net.InetSocketAddress
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import strikt.api.expectThat
+import strikt.api.expectThrows
+import strikt.assertions.isEqualTo
+import strikt.assertions.isNotEmpty
+import strikt.assertions.isNull
+import strikt.assertions.isTrue
 
 @Tag("native-browser-runtime")
 @Execution(SAME_THREAD)
 @TestInstance(PER_CLASS)
 class NativeBrowserBackendTest {
     @BeforeAll
-    fun renderWithTheConfiguredLightpandaRuntime() = NativeBrowserFixture().use { fixture ->
+    fun renderWithTheConfiguredLightpandaRuntime(): Unit = NativeBrowserFixture().use { fixture ->
         val page = runBlocking {
             backend("lightpanda").render(BrowserRequest(fixture.url + "/form", timeoutMillis = 15_000))
         }
-        assertEquals(200, page.navigation?.status)
+        expectThat(page.navigation?.status).isEqualTo(200)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
-    fun exposesFinalResponseForRenderOnly(name: String) = NativeBrowserFixture().use { fixture ->
+    fun exposesFinalResponseForRenderOnly(name: String): Unit = NativeBrowserFixture().use { fixture ->
         val snapshot = runBlocking {
             backend(name).render(BrowserRequest(fixture.url + "/start", timeoutMillis = 15_000))
         }
-        assertEquals(fixture.url + "/form", snapshot.url)
+        expectThat(snapshot.url).isEqualTo(fixture.url + "/form")
         val navigation = checkNotNull(snapshot.navigation)
-        assertEquals(snapshot.url, navigation.responseUrl)
-        assertEquals(setOf("initial", "visit"), navigation.cookiesFor(snapshot.url).map { it.name }.toSet())
+        expectThat(navigation.responseUrl).isEqualTo(snapshot.url)
+        expectThat(navigation.cookiesFor(snapshot.url).map { it.name }.toSet()).isEqualTo(setOf("initial", "visit"))
     }
 
     @ParameterizedTest
@@ -64,7 +67,7 @@ class NativeBrowserBackendTest {
     fun submitsByEnter(name: String) = checkForm(name) { press(Key.Enter) }
 
     private fun checkForm(name: String, submit: BrowserActions.() -> Unit) = NativeBrowserFixture().use { fixture ->
-        runBlocking {
+        runBlocking<Unit> {
             skrape(backend(name)) {
                 request {
                     url = fixture.url + "/start"
@@ -78,15 +81,15 @@ class NativeBrowserBackendTest {
                     }
                 }
                 response {
-                    assertEquals(fixture.url + "/result?q=Kotlin+browser", url)
-                    assertEquals("Kotlin browser", htmlDocument { findFirst("#result").text })
+                    expectThat(url).isEqualTo(fixture.url + "/result?q=Kotlin+browser")
+                    expectThat(htmlDocument { findFirst("#result").text }).isEqualTo("Kotlin browser")
                     if (name == "cdp") {
                         val http = checkNotNull(navigation)
-                        assertEquals(url, http.responseUrl)
-                        assertEquals(418, http.status)
-                        assertEquals(setOf("sent", "accepted"), http.cookiesFor(url).map { it.name }.toSet())
+                        expectThat(http.responseUrl).isEqualTo(url)
+                        expectThat(http.status).isEqualTo(418)
+                        expectThat(http.cookiesFor(url).map { it.name }.toSet()).isEqualTo(setOf("sent", "accepted"))
                     } else {
-                        assertEquals(null, navigation)
+                        expectThat(navigation).isNull()
                     }
                 }
             }
@@ -95,20 +98,20 @@ class NativeBrowserBackendTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
-    fun boundsAStalledJavaScriptAction(name: String) = NativeBrowserFixture().use { fixture ->
-        assertThrows<BrowserTimeout> {
-            runBlocking {
-                val request = BrowserRequest(fixture.url + "/form", timeoutMillis = 5_000)
-                request.actions { javascript("while (true) {}") }
-                backend(name).render(request)
-            }
+    fun boundsAStalledJavaScriptAction(name: String): Unit = NativeBrowserFixture().use { fixture ->
+        expectThrows<BrowserTimeout> {
+            val request = BrowserRequest(fixture.url + "/form", timeoutMillis = 5_000)
+            request.actions { javascript("while (true) {}") }
+            backend(name).render(request)
         }
-        assertTrue(fixture.opened.isCompleted, "The browser reached the fixture before timing out")
+        expectThat(fixture.opened.isCompleted)
+            .describedAs("The browser reached the fixture before timing out")
+            .isTrue()
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
-    fun reapsBrowserProcessesOnCancellation(name: String) = NativeBrowserFixture().use { fixture ->
+    fun reapsBrowserProcessesOnCancellation(name: String): Unit = NativeBrowserFixture().use { fixture ->
         runBlocking {
             val initial = childProcesses().map(ProcessHandle::pid).toSet()
             val request = BrowserRequest(fixture.url + "/form", timeoutMillis = 20_000)
@@ -116,12 +119,12 @@ class NativeBrowserBackendTest {
             val job = launch { backend(name).render(request) }
             withTimeout(12.seconds) { fixture.opened.await() }
             val started = childProcesses().filter { it.pid() !in initial }
-            assertTrue(started.isNotEmpty(), "Expected an active browser process")
+            expectThat(started).describedAs("Expected an active browser process").isNotEmpty()
             withTimeout(5.seconds) {
                 job.cancelAndJoin()
                 while (started.any(ProcessHandle::isAlive)) delay(25.milliseconds)
             }
-            assertTrue(job.isCancelled)
+            expectThat(job.isCancelled).isTrue()
         }
     }
 
