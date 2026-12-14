@@ -34,6 +34,29 @@ The shared aggregate exposes `assertions` and `fetcher/async` plus the core modu
 
 Use the existing Kotlin 2.5.0, Gradle 9.9.4 and JDK 25 build toolchain for the first implementation and preserve the Java 17 runtime baseline. Test the project's Kotlin version in external consumers before documenting any lower compiler baseline. Use the Android-KMP library plugin from the project's AGP line for the AAR, with the example app remaining a consumer. Align Ktor and coroutine versions when the HTTP path is migrated, including the JVM Ktor extension. [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
 
+### Ktor integration
+
+Keep `ktor-client-core` public at two boundaries. The aggregate re-exports the async fetcher.
+Its `AsyncFetcher.withClient(HttpClient)` accepts a caller-owned client so applications can
+reuse their engine and configure redirects, TLS, proxies and the timeout plugin. The caller
+closes this client. The separate `skrapeit-extension-ktor` module extends `HttpResponse`
+with `expectHtml` for Ktor applications and tests. Neither integration requires an import
+change. The default `skrape { … }` entry point needs no explicit client configuration.
+
+| Module | Implementation dependency | Purpose |
+| --- | --- | --- |
+| `fetcher/base` | `ktor-http` | URL parsing, query and form encoding |
+| `fetcher/async` | `ktor-client-engine-defaults` | Platform HTTP engines |
+| `browser` | `ktor-http` | Navigation cookie origins |
+| `browser/remote` | `fetcher/async` | Transport and timeout mapping through the fetcher |
+
+[Publication verification](../../examples/published-kmp/verify-publication.py) checks direct
+Ktor dependencies in Gradle metadata and Maven POMs. JVM, Android and JS separate API from
+runtime dependencies. KMP root metadata and Native link variants include implementation
+dependencies. A Native compile dependency alone does not make a type part of a public
+Kotlin signature. The root KMP POM uses runtime scope. Maven JVM clients select the
+`-jvm` POM, where client core has compile scope and engine defaults have runtime scope.
+
 ## Publication and migration
 
 - Publish `it.skrape:skrapeit:2.0.0` as the entry point for Gradle `commonMain`. Gradle selects the correct target variant from the root metadata. Maven JVM consumers use the published `it.skrape:skrapeit-jvm` artifact. [KMP publication structure](https://kotlinlang.org/docs/multiplatform/multiplatform-publish-lib-setup.html#structure-of-publications)

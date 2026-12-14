@@ -24,6 +24,40 @@ def published_file(artifact, suffix):
     return path
 
 
+def verify_ktor(artifact, metadata, pom):
+    module = metadata["component"]["module"]
+    client = {"ktor-client-core"} if module in {f"{root}-fetcher-async", f"{root}-extension-ktor"} else set()
+    internal = {
+        f"{root}-fetcher-async": {"ktor-client-engine-defaults"},
+        f"{root}-fetcher-base": {"ktor-http"},
+        browser: {"ktor-http"},
+    }.get(module, set())
+    native = artifact.endswith(("-iosarm64", "-iossimulatorarm64"))
+    # Kotlin metadata and Native link variants include implementation dependencies.
+    for variant in metadata["variants"]:
+        if "available-at" in variant or "sources" in variant["name"].lower():
+            continue
+        usage = variant["attributes"].get("org.gradle.usage", "")
+        expected = client if usage.endswith("-api") and not native else client | internal
+        actual = {d["module"] for d in variant.get("dependencies", []) if d["group"] == "io.ktor"}
+        if actual != expected:
+            raise SystemExit(f"{artifact} {variant['name']}: expected Ktor {expected}, found {actual}")
+
+    # The KMP root POM lists its dependencies at runtime. Android uses JVM Ktor coordinates.
+    target = artifact.removeprefix(module).replace("-android", "-jvm") if module in kmp_modules else "-jvm"
+    aggregate = module in kmp_modules and artifact == module
+    expected = {
+        (name + target, "compile" if native or (name in client and not aggregate) else "runtime")
+        for name in client | internal
+    }
+    actual = {
+        (d.findtext("{*}artifactId"), d.findtext("{*}scope", "compile"))
+        for d in pom.findall(".//{*}dependency") if d.findtext("{*}groupId") == "io.ktor"
+    }
+    if actual != expected:
+        raise SystemExit(f"{artifact} POM: expected Ktor {expected}, found {actual}")
+
+
 core_modules = (
     root,
     f"{root}-assertions",
@@ -54,6 +88,7 @@ for artifact, binary in artifacts.items():
     published_file(artifact, "-javadoc.jar")
     metadata = json.loads(published_file(artifact, ".module").read_text())
     pom = ElementTree.parse(published_file(artifact, ".pom"))
+    verify_ktor(artifact, metadata, pom)
     if metadata["component"]["module"] in core_modules:
         dependencies = {
             (dep["group"], dep["module"])
