@@ -1,9 +1,10 @@
 package it.skrape.fetcher
 
-import io.ktor.http.Url
 import io.ktor.http.HttpHeaders
+import io.ktor.http.Url
 import it.skrape.SkrapeItDsl
 import it.skrape.fetcher.request.BodyBuilder
+import it.skrape.fetcher.request.HeadersBuilder
 import it.skrape.fetcher.request.UrlBuilder
 
 @SkrapeItDsl
@@ -47,11 +48,15 @@ public data class Request(
         }.also(init).toString()
     }
 
+    /** Adds to the current headers. The last value for a name wins, ignoring case. */
+    public fun headers(init: HeadersBuilder.() -> Unit) {
+        headers = HeadersBuilder(headers).apply(init).build()
+    }
+
     public fun body(init: BodyBuilder.() -> Unit) {
         val invokedBody = BodyBuilder().also(init)
         body = invokedBody.data
-        headers = headers.filterKeys { !it.equals(HttpHeaders.ContentType, ignoreCase = true) } +
-            (HttpHeaders.ContentType to invokedBody.contentType)
+        headers { HttpHeaders.ContentType to invokedBody.contentType }
     }
 }
 

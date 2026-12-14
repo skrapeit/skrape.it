@@ -141,7 +141,9 @@ fun fetchTitleBlocking(pageUrl: String): String = skrapeBlocking {
 }
 ```
 
-Set request data inside the `request` block:
+Set request data inside the `request` block. Use `headers = mapOf(...)` to replace the
+header map or `headers { ... }` to add or update entries. The last value for a header name
+wins, ignoring case. This also applies to the content type set by `body { ... }`.
 
 ```kotlin
 import it.skrape.fetcher.Method
@@ -152,6 +154,10 @@ suspend fun submit(pageUrl: String): Int = skrape {
     request {
         url = pageUrl
         method = Method.POST
+        headers {
+            "Accept" to "application/json"
+            "Accept-Language" to "en"
+        }
         body { json("""{"name":"Kotlin"}""") }
     }
     response { responseStatus.code }
