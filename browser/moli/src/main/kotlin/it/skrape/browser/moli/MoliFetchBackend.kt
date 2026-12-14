@@ -42,11 +42,17 @@ public class MoliFetchBackend @JvmOverloads constructor(
         input.validate()
         val selector = input.steps.moliSelector()
         val binary = prepare()
-        val command = listOf(
-            binary.toAbsolutePath().toString(),
-            "fetch", "--dump", "json", "--wait", "domcontentloaded", "--redirect-wait-ms", "0",
-            "--timeout-ms", input.timeoutMillis.toString(),
-        ) + selector?.let { listOf("--wait-selector", it) }.orEmpty() + input.url
+        val command = buildList {
+            add(binary.toAbsolutePath().toString())
+            addAll(listOf("fetch", "--dump", "json", "--wait", "domcontentloaded", "--redirect-wait-ms", "0"))
+            add("--timeout-ms")
+            add(input.timeoutMillis.toString())
+            if (selector != null) {
+                add("--wait-selector")
+                add(selector)
+            }
+            add(input.url)
+        }
 
         return withTimeoutOrNull(input.timeoutMillis.milliseconds) {
             try {
