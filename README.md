@@ -173,6 +173,7 @@ Use the shared browser Actions DSL with these optional backends.
 | Playwright | `it.skrape:skrapeit-playwright` | Automatically prepares Headless Chromium on first use. [Setup and container example](browser/playwright/README.md) |
 | Direct CDP | `it.skrape:skrapeit-cdp` | Supplied Chromium with direct keyboard and mouse input. [Setup and selector support](browser/cdp/README.md) |
 | Lightpanda | `it.skrape:skrapeit-lightpanda` | Automatically prepares Lightpanda for JavaScript and common DOM workflows. [Setup and capabilities](browser/lightpanda/README.md) |
+| Moli Fetch | `it.skrape:skrapeit-moli` | Automatically prepares Moli on Linux, macOS and Windows for HTML rendering and a selector wait. [Setup](browser/moli/README.md) |
 | HtmlUnit | `it.skrape:skrapeit-htmlunit` | In-process JavaScript rendering and form interaction on Java 17 or newer. |
 
 ### HtmlUnit

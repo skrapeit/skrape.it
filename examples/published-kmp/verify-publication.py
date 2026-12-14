@@ -25,7 +25,7 @@ def published_file(artifact, suffix):
 
 kmp_modules = (root, f"{root}-remote", f"{root}-webview")
 browser_backends = {
-    f"{root}-{backend}": ".jar" for backend in ("htmlunit", "playwright", "cdp", "lightpanda")
+    f"{root}-{backend}": ".jar" for backend in ("htmlunit", "playwright", "cdp", "lightpanda", "moli")
 }
 artifacts = browser_backends.copy()
 for artifact in kmp_modules:
@@ -44,7 +44,7 @@ for artifact, binary in artifacts.items():
     published_file(artifact, ".module")
     ElementTree.parse(published_file(artifact, ".pom"))
 
-for backend in ("cdp", "lightpanda"):
+for backend in ("cdp", "lightpanda", "moli"):
     pom = ElementTree.parse(published_file(f"{root}-{backend}", ".pom"))
     dependencies = pom.findall(".//{*}dependency/{*}groupId")
     if any(group.text == "com.microsoft.playwright" for group in dependencies):

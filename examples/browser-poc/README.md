@@ -81,6 +81,22 @@ To run CDP with no Playwright driver files on the JVM classpath, use the smaller
     ./gradlew -PbrowserPoc=true :examples:browser-poc:bundleCdp
     java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.MainKt compare cdp
 
+## Compare Moli through CDP and fetch
+
+Build the CDP bundle and supply the [Moli v1.1.31 binary](https://github.com/lexmount/moli/releases/tag/v1.1.31).
+
+```sh
+./gradlew -PbrowserPoc=true :examples:browser-poc:bundleCdp
+export SKRAPE_MOLI=/absolute/path/to/moli
+export SKRAPE_MOLI_CDP="$PWD/examples/browser-poc/moli-cdp.sh"
+java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.MainKt compare moli-cdp moli-fetch
+```
+
+The launcher runs Moli through the existing CDP adapter. The
+[Moli fetch adapter](../../browser/moli/README.md) covers render-only requests
+and a single selector wait. The interactive scenarios exercise CDP's browser-dispatched
+input. Timings include process startup and are diagnostic.
+
 ## Run the mobile fixtures
 
 Keep the following JVM process running from the repository root. The server serves the fixture pages. The [WebView backends](../../browser/webview/README.md) execute JavaScript inside the test app's detached system WebView. The fixture verifies the changed form value server-side and returns a second HTML document for the adapter to read.

@@ -136,7 +136,7 @@ class NativeBrowserBackendTest {
         ProcessHandle.current().descendants().use { it.toList() }
 }
 
-private class NativeBrowserFixture : AutoCloseable {
+internal class NativeBrowserFixture : AutoCloseable {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val url: String get() = "http://127.0.0.1:${server.address.port}"
     val opened = CompletableDeferred<Unit>()

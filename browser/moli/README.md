@@ -1,0 +1,47 @@
+# Moli fetch backend
+
+Use the optional JVM artifact with Java 17 or newer. The adapter runs the
+[Moli](https://github.com/lexmount/moli) headless browser to render pages before
+skrape{it} parses them.
+
+```kotlin
+dependencies {
+    implementation("it.skrape:skrapeit-moli:2.0.0")
+}
+```
+
+```kotlin
+import it.skrape.browser.htmlDocument
+import it.skrape.browser.moli.MoliFetchBackend
+import it.skrape.browser.skrape
+
+suspend fun articleTitle(pageUrl: String): String = skrape(MoliFetchBackend()) {
+    request {
+        url = pageUrl
+        actions { waitFor("article h1") }
+    }
+    response { htmlDocument { findFirst("article h1").text } }
+}
+```
+
+The first render downloads [Moli v1.1.31](https://github.com/lexmount/moli/releases/tag/v1.1.31)
+for Linux (glibc), macOS or Windows on x86-64 or ARM64. The adapter verifies the
+archive's pinned SHA-256 and caches the executable in `~/.cache/skrape.it/moli`.
+Set `SKRAPE_MOLI_CACHE` or construct `MoliFetchBackend(cacheDirectory = path)`
+to use a different cache. Call `prepare()` to install the runtime before
+serving requests. Installation has a separate deadline from rendering.
+
+For an offline deployment, provision the binary yourself and pass it to
+`MoliFetchBackend(executable = path)`. Include any native libraries required
+by the upstream build on your target system.
+
+Each render starts a separate Moli process and returns HTML, final URL, HTTP
+status and response headers, including repeated headers. It captures the DOM
+after `DOMContentLoaded` by default. Use one `waitFor` to capture a DOM change
+that happens later. For multiple actions, form interactions or arbitrary page
+JavaScript, use an interactive [browser backend](../../README.md#browser-rendering-on-jvm).
+
+Use Moli on a JVM server with [`RemoteRenderer`](../remote/README.md#run-a-renderer)
+to render pages for Android, iOS or Kotlin/JS clients. The
+[browser fixture comparison](../../examples/browser-poc/README.md#compare-moli-through-cdp-and-fetch)
+also exercises Moli through the direct CDP adapter.

@@ -56,6 +56,10 @@ jobs:
         # Docker-backed tests are skipped on Windows, so its coverage is not comparable to Ubuntu.
         run: ./gradlew build dokkaGenerate --stacktrace "-PtestJavaVersion=${{ matrix.test-java-version }}" "-Pkover.verify.warn=${{ runner.os == 'Windows' }}"
 
+      - name: Run Moli browser fixtures
+        if: matrix.test-java-version == '17'
+        run: ./gradlew :integrationtests:test --tests MoliBrowserBackendTest -PmoliTests=true -PtestJavaVersion=17 --stacktrace
+
       - name: Add coverage report
         id: kover
         uses: mi-kas/kover-report@v2.7
@@ -126,6 +130,9 @@ jobs:
           ./gradlew :integrationtests:test --tests NativeBrowserBackendTest --rerun koverVerify \
             -PnativeBrowserTests=true -PtestJavaVersion=17 \
             '-Pkover.classes.includes=it.skrape.browser.cdp.*,it.skrape.browser.lightpanda.*' --stacktrace
+
+      - name: Run Moli browser fixtures
+        run: ./gradlew :integrationtests:test --tests MoliBrowserBackendTest -PmoliTests=true -PtestJavaVersion=17 --stacktrace
 
       - name: Test the independent published library consumer
         run: |

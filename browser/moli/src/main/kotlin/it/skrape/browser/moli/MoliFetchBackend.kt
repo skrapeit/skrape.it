@@ -1,0 +1,115 @@
+package it.skrape.browser.moli
+
+import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserFailure
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.Navigation
+import it.skrape.browser.validate
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit.MILLISECONDS
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration.Companion.milliseconds
+
+/** Renders HTML with Moli, with an optional CSS selector wait before taking the snapshot. */
+public class MoliFetchBackend @JvmOverloads constructor(
+    private val executable: Path? = null,
+    private val cacheDirectory: Path? = null,
+) : BrowserBackend {
+    /** Resolves the supplied executable or installs the pinned Moli release in the cache. */
+    public suspend fun prepare(): Path {
+        require(executable == null || executable.isRunnable()) { "Expected a runnable Moli executable at $executable" }
+        return executable ?: MoliInstall.prepare(cacheDirectory)
+    }
+
+    @Suppress("InjectDispatcher")
+    override suspend fun render(request: BrowserRequest): BrowserSnapshot {
+        val input = request.copy(steps = request.steps.toList())
+        input.validate()
+        val selector = input.steps.moliSelector()
+        val binary = prepare()
+        val command = listOf(
+            binary.toAbsolutePath().toString(),
+            "fetch", "--dump", "json", "--wait", "domcontentloaded", "--redirect-wait-ms", "0",
+            "--timeout-ms", input.timeoutMillis.toString(),
+        ) + (selector?.let { listOf("--wait-selector", it) } ?: emptyList()) + input.url
+
+        return withTimeoutOrNull(input.timeoutMillis.milliseconds) {
+            runInterruptible(Dispatchers.IO) {
+                try {
+                    execute(command)
+                } catch (error: IOException) {
+                    throw BrowserFailure("Could not run Moli from $binary", error)
+                }
+            }
+        } ?: throw BrowserTimeout("Moli fetch exceeded the request deadline")
+    }
+}
+
+private fun List<BrowserStep>.moliSelector(): String? {
+    if (isEmpty()) return null
+    return (singleOrNull() as? BrowserStep.WaitFor)?.selector
+        ?: throw UnsupportedOperationException("Moli fetch supports rendering with at most one selector wait")
+}
+
+private fun execute(command: List<String>): BrowserSnapshot {
+    val directory = Files.createTempDirectory("skrape-moli-fetch-")
+    val stdout = directory.resolve("stdout")
+    val stderr = directory.resolve("stderr")
+    try {
+        val process = ProcessBuilder(command)
+            .redirectOutput(stdout.toFile())
+            .redirectError(stderr.toFile())
+            .start()
+        try {
+            process.outputStream.close()
+            val exit = process.waitFor()
+            if (exit != 0) {
+                val reason = Files.readString(stderr).trim().lineSequence().lastOrNull().orEmpty()
+                if (reason.contains("timed out", ignoreCase = true)) throw BrowserTimeout(reason)
+                throw BrowserFailure("Moli fetch exited with code $exit: $reason")
+            }
+            return parseMoliSnapshot(Files.readString(stdout))
+        } finally {
+            if (process.isAlive) {
+                process.destroyForcibly()
+                process.waitFor(PROCESS_CLEANUP_MILLIS, MILLISECONDS)
+            }
+        }
+    } finally {
+        Files.deleteIfExists(stdout)
+        Files.deleteIfExists(stderr)
+        Files.deleteIfExists(directory)
+    }
+}
+
+internal fun parseMoliSnapshot(output: String): BrowserSnapshot = try {
+    val result = Json.parseToJsonElement(output).jsonObject
+    val html = result.getValue("html").jsonPrimitive.contentOrNull
+        ?: throw BrowserFailure("Moli fetch returned a non-HTML response")
+    val url = result.getValue("final_url").jsonPrimitive.content
+    val headers = result.getValue("headers").jsonArray.map { header ->
+        val fields = header.jsonObject
+        fields.getValue("name").jsonPrimitive.content to fields.getValue("value").jsonPrimitive.content
+    }
+    val navigation = Navigation(result.getValue("status").jsonPrimitive.int, headers = headers, responseUrl = url)
+    BrowserSnapshot(html, url, navigation)
+} catch (error: IllegalArgumentException) {
+    throw BrowserFailure("Moli fetch returned invalid JSON", error)
+} catch (error: NoSuchElementException) {
+    throw BrowserFailure("Moli fetch returned an incomplete snapshot", error)
+}
+
+private const val PROCESS_CLEANUP_MILLIS = 1_000L
