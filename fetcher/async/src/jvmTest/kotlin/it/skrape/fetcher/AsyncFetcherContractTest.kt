@@ -8,8 +8,34 @@ import org.junit.jupiter.params.provider.ValueSource
 import strikt.api.expectThat
 import strikt.assertions.isEqualTo
 import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicInteger
 
 class AsyncFetcherContractTest {
+    @Test
+    fun `reading status and body submits the POST only once`() = runBlocking<Unit> {
+        val calls = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val receipt = "${exchange.requestMethod}-${calls.incrementAndGet()}".toByteArray()
+            exchange.sendResponseHeaders(201, receipt.size.toLong())
+            exchange.responseBody.use { it.write(receipt) }
+        }
+        server.start()
+        try {
+            skrape {
+                request {
+                    url = "http://127.0.0.1:${server.address.port}/"
+                    method = Method.POST
+                }
+                expectThat(response { responseStatus.code }).isEqualTo(201)
+                expectThat(response { responseBody }).isEqualTo("POST-1")
+            }
+            expectThat(calls.get()).isEqualTo(1)
+        } finally {
+            server.stop(0)
+        }
+    }
+
     @Test
     fun `sends a single custom content type and decodes the response independently`() = runBlocking<Unit> {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
