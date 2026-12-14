@@ -41,7 +41,7 @@ public data class Request(
             host = formerUrl.host
             port = formerUrl.specifiedPort.takeIf { it != 0 } ?: -1
             path = formerUrl.encodedPath
-            fragment = formerUrl.encodedFragment.takeIf { it.isNotEmpty() }
+            fragment = formerUrl.encodedFragment.takeIf { '#' in this@Request.url }
             if (rawQuery.isNotEmpty() || formerUrl.trailingQuery) {
                 encodedQuery = rawQuery
             }

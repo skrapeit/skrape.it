@@ -21,8 +21,8 @@ class RequestEncodingContractTest {
                     queryParam {
                         "a&b" to value
                         "tag" to "one"
-                        "tag" to "two"
                         +"preview"
+                        "tag" to "two"
                     }
                 }
                 body {
@@ -37,8 +37,24 @@ class RequestEncodingContractTest {
         }
         val fields = listOf("a&b" to value, "tag" to "one", "tag" to "two")
         expectThat(decode(result.responseBody)).isEqualTo(fields)
-        expectThat(decode(requireNotNull(result.httpHeader("X-Query")))).isEqualTo(fields + ("preview" to null))
+        val query = decode(requireNotNull(result.httpHeader("X-Query")))
+        expectThat(query).isEqualTo(listOf("a&b" to value, "tag" to "one", "preview" to null, "tag" to "two"))
         expectThat(result.httpHeader("X-Type")).isEqualTo("application/x-www-form-urlencoded")
+    }
+
+    @Test
+    fun preservesRawValuesAndRepeatedFlags() = withEchoServer { endpoint ->
+        val encoded = "a=one%26two&b=%2B+%25"
+        val result = skrape {
+            request {
+                url = endpoint + "?flag&a=one%26two&flag"
+                method = Method.POST
+                body { form(encoded) }
+            }
+            response { this }
+        }
+        expectThat(result.httpHeader("X-Query")).isEqualTo("flag&a=one%26two&flag")
+        expectThat(result.responseBody).isEqualTo(encoded)
     }
 
     @Test

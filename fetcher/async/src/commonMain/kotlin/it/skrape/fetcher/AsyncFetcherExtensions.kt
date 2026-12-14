@@ -12,6 +12,7 @@ internal fun Request.toHttpRequest(): HttpRequestBuilder {
     return HttpRequestBuilder().apply {
         method = HttpMethod.parse(request.method.name)
         url(request.url)
+        url.preserveQueryOrder(request.url)
         headers {
             request.headers.forEach { [name, value] ->
                 if (request.body == null || !name.equals(HttpHeaders.ContentType, ignoreCase = true)) {
@@ -34,6 +35,16 @@ internal fun Request.toHttpRequest(): HttpRequestBuilder {
             requestTimeoutMillis = request.timeout.toLong()
         }
     }
+}
+
+private fun URLBuilder.preserveQueryOrder(original: String) {
+    val query = original.substringBefore('#').substringAfter('?', "")
+    if ('&' !in query || query.any { it <= ' ' } || query == build().encodedQuery) return
+
+    // Ktor groups values by key and drops repeated flags. Pass the already encoded
+    // query as a single valueless entry only when Ktor cannot round-trip it.
+    encodedParameters.clear()
+    encodedParameters.appendAll(query, emptyList())
 }
 
 internal suspend fun HttpResponse.toResult(responseUrl: Url = request.url): Result = Result(

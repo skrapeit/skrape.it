@@ -288,9 +288,13 @@ val search = Request(url = "https://example.test/search?lang=en").apply {
 In a query, `"key" to null` and `+"key"` both produce a flag. An empty string produces
 `key=`, and the string `"null"` produces `key=null`. A list produces one comma-separated
 value. To send repeated fields, supply the key more than once.
+When Ktor would regroup repeated names or discard flags, the HTTP adapter sends the
+encoded query as one unit. Custom Ktor plugins that inspect such requests should use
+`url.encodedQuery` on the built URL to see the original order.
 
 `body { form { "q" to "A&B + C" } }` produces `q=A%26B+%2B+C`. Form fields keep their
-order, including repeated names. A typed null form value retains its literal `null` text.
+order, including repeated names. An empty form field produces `key=`, and a typed null
+form value retains its literal `null` text.
 Use `form(encodedString)` or `json(serializedString)` for a body that is already encoded.
 
 ## Browser rendering on Android and iOS

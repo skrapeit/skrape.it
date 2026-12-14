@@ -52,17 +52,30 @@ class RequestEncodingTest {
     }
 
     @Test
+    fun keepsBothKeyOnlyParametersAndAnEmptyFragment() {
+        val request = Request(url = "https://example.test/a#")
+        request.url {
+            queryParam {
+                "aaa" to null
+                "dfd" to null
+            }
+        }
+        assertEquals("https://example.test/a?aaa&dfd#", request.url)
+    }
+
+    @Test
     fun distinguishesFlagsEmptyFieldsAndLiteralNull() {
         val request = Request()
         request.url {
             queryParam {
+                +"start"
                 "first" to null
                 +"second"
                 "empty" to ""
                 "literal" to "null"
             }
         }
-        assertEquals("http://localhost:8080?first&second&empty=&literal=null", request.url)
+        assertEquals("http://localhost:8080?start&first&second&empty=&literal=null", request.url)
     }
 
     @Test

@@ -89,30 +89,6 @@ class UrlBuilderTest {
     }
 
     @Test
-    fun `can build valid url with key only parameter shortcut`() {
-        val url = UrlBuilder().apply {
-            queryParam {
-                +"aaa"
-                "yyy" to "zzz"
-                +"bbb"
-                +"ccc"
-            }
-        }.toString()
-        expectThat(url).isEqualTo("http://localhost:8080?aaa&yyy=zzz&bbb&ccc")
-    }
-
-    @Test
-    fun `can build valid url with key only parameter`() {
-        val url = UrlBuilder().apply {
-            queryParam {
-                "aaa" to null
-                "dfd" to null
-            }
-        }.toString()
-        expectThat(url).isEqualTo("http://localhost:8080?aaa&dfd")
-    }
-
-    @Test
     fun `can build valid url with fragment`() {
         val url = UrlBuilder(fragment = "modal").toString()
         expectThat(url).isEqualTo("http://localhost:8080#modal")
