@@ -91,12 +91,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up build and test JDKs
+      - name: Set up build JDK
         uses: actions/setup-java@v6
         with:
-          java-version: |
-            17
-            25
+          java-version: "25"
           distribution: liberica
 
       - uses: gradle/actions/setup-gradle@v6
@@ -112,28 +110,52 @@ jobs:
       - name: Verify artifact names, platform variants and optional dependencies
         run: python3 examples/published-kmp/verify-publication.py build/maven-smoke-test 2.0.0-SNAPSHOT
 
-      - name: Test Playwright browser behavior
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
-        run: |
-          ./gradlew :browser:playwright:test --rerun koverVerify \
-            -PplaywrightTests=true -PtestJavaVersion=17 \
-            '-Pkover.classes.includes=it.skrape.browser.playwright.*' --stacktrace
+      - name: Share the staged Maven repository with all consumers
+        uses: actions/upload-artifact@v7
+        with:
+          name: staged-maven-repository
+          path: build/maven-smoke-test/
+          if-no-files-found: error
 
-      - name: Test direct CDP and Lightpanda browser behavior
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
-          SKRAPE_LIGHTPANDA_CACHE: ${{ runner.temp }}/skrape-lightpanda
-        run: |
-          export SKRAPE_CHROMIUM
-          SKRAPE_CHROMIUM=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
-          test -x "$SKRAPE_CHROMIUM"
-          ./gradlew :integrationtests:test --tests NativeBrowserBackendTest --rerun koverVerify \
-            -PnativeBrowserTests=true -PtestJavaVersion=17 \
-            '-Pkover.classes.includes=it.skrape.browser.cdp.*,it.skrape.browser.lightpanda.*' --stacktrace
+  published_consumer:
+    name: published_consumer (${{ matrix.target }})
+    needs: staged_publications
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: ios
+            os: macos-26
+          - target: portable
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
 
-      - name: Run Moli browser fixtures
-        run: ./gradlew :integrationtests:test --tests MoliBrowserBackendTest -PmoliTests=true -PtestJavaVersion=17 --stacktrace
+      - name: Set up build and test JDKs
+        uses: actions/setup-java@v6
+        with:
+          java-version: |
+            17
+            25
+          distribution: liberica
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up Android compile SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-37.0"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: staged-maven-repository
+          path: build/maven-smoke-test
 
       - name: Test the independent published library consumer
         run: |
@@ -142,21 +164,25 @@ jobs:
           trap 'kill "$fixture_pid"' EXIT
           curl --retry 5 --retry-connrefused --retry-delay 1 --fail --silent --show-error \
             http://127.0.0.1:18765/page > /dev/null
-          export CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-          ./gradlew -p examples/published-kmp jvmTest testAndroidHostTest linkDebugFrameworkIosArm64 \
-            iosSimulatorArm64Test jsNodeTest jsBrowserTest --stacktrace
+          if [[ "$TARGET" == ios ]]; then
+            ./gradlew -p examples/published-kmp linkDebugFrameworkIosArm64 iosSimulatorArm64Test --stacktrace
+          else
+            CHROME_BIN=$(command -v google-chrome)
+            export CHROME_BIN
+            ./gradlew -p examples/published-kmp jvmTest testAndroidHostTest jsNodeTest jsBrowserTest --stacktrace
+          fi
 
-      - name: Check that consumer tests ran on every runtime
+      - name: Check the test count on each selected runtime
         run: |
-          python3 - <<'PY'
+          python3 - "$TARGET" <<'PY'
+          import sys
           from pathlib import Path
           from xml.etree import ElementTree
 
           results = Path("examples/published-kmp/build/test-results")
-          expected_tests = {
+          expected_tests = {"iosSimulatorArm64Test": 7} if sys.argv[1] == "ios" else {
               "jvmTest": 8,
               "testAndroidHostTest": 7,
-              "iosSimulatorArm64Test": 7,
               "jsNodeTest": 9,
               "jsBrowserTest": 9,
           }
@@ -169,16 +195,54 @@ jobs:
               print(f"{task}: {tests} passed")
           PY
 
-      - name: Share the staged Maven repository with the Android job
-        uses: actions/upload-artifact@v7
+      # The hosted Ubuntu runner cannot launch the downloaded Headless Shell with
+      # Chromium sandboxing enabled. Reuse the Apple consumer runner for these fixtures.
+      - name: Test Playwright browser behavior
+        if: matrix.target == 'ios'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+        run: |
+          ./gradlew :browser:playwright:test --rerun koverVerify \
+            -PplaywrightTests=true -PtestJavaVersion=17 \
+            '-Pkover.classes.includes=it.skrape.browser.playwright.*' --stacktrace
+
+      - name: Test direct CDP and Lightpanda browser behavior
+        if: matrix.target == 'ios'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+          SKRAPE_LIGHTPANDA_CACHE: ${{ runner.temp }}/skrape-lightpanda
+        run: |
+          export SKRAPE_CHROMIUM
+          SKRAPE_CHROMIUM=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
+          test -x "$SKRAPE_CHROMIUM"
+          ./gradlew :integrationtests:test --tests NativeBrowserBackendTest --rerun koverVerify \
+            -PnativeBrowserTests=true -PtestJavaVersion=17 \
+            '-Pkover.classes.includes=it.skrape.browser.cdp.*,it.skrape.browser.lightpanda.*' --stacktrace
+
+      - name: Run Moli browser fixtures on macOS
+        if: matrix.target == 'ios'
+        run: ./gradlew :integrationtests:test --tests MoliBrowserBackendTest -PmoliTests=true -PtestJavaVersion=17 --stacktrace
+
+  maven_consumer:
+    needs: staged_publications
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "17"
+          distribution: liberica
+
+      - uses: actions/download-artifact@v8
         with:
           name: staged-maven-repository
-          path: build/maven-smoke-test/
-          if-no-files-found: error
+          path: build/maven-smoke-test
 
       - name: Verify the JVM POM with Maven and Java 17
         run: |
-          export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
           maven_repo="$RUNNER_TEMP/skrapeit-maven-java17"
           mkdir -p "$maven_repo/it"
           cp -R build/maven-smoke-test/it/skrape "$maven_repo/it/"
@@ -301,7 +365,14 @@ jobs:
             examples/android/app/build/outputs/mapping/release/
 
   snapshot_release:
-    needs: [build, staged_publications, android, playwright_container]
+    needs:
+      - build
+      - staged_publications
+      - published_consumer
+      - maven_consumer
+      - android
+      - playwright_container
+      - qodana
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: macos-26
     env:
