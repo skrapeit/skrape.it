@@ -202,7 +202,7 @@ jobs:
           name: staged-maven-repository
           path: build/maven-smoke-test
 
-      - name: Build a consumer against the staged Playwright module
+      - name: Build the consumer against staged skrapeit-browser-playwright and skrapeit-browser-remote
         run: ./gradlew -p examples/playwright-jvm installDist --stacktrace
 
       - name: Verify the Chromium runtime in a network-isolated container

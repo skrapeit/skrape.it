@@ -7,7 +7,11 @@ val rootProjectName = rootProject.name
 val sourceRevision = providers.environmentVariable("GITHUB_SHA").orElse("master")
 
 mavenPublishing {
-    val artifactId = if (project.name == rootProjectName) project.name else "${rootProjectName}-${project.name}"
+    val artifactId = when {
+        project == rootProject -> rootProjectName
+        project.path.startsWith(":browser:") -> "$rootProjectName-browser-${project.name}"
+        else -> "$rootProjectName-${project.name}"
+    }
 
     coordinates(artifactId = artifactId)
     pom {
