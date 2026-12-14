@@ -1,12 +1,12 @@
 # Local browser rendering on Android and iOS
 
-The optional `it.skrape:skrapeit-webview` module uses the device's web engine. Both backends
+The optional `it.skrape:skrapeit-browser-webview` module uses the device's web engine. Both backends
 create a WebView on the main thread, keep it outside the visible view hierarchy, and dispose
 of it after rendering. The page loads directly on the device.
 
 ```kotlin
 commonMain.dependencies {
-    implementation("it.skrape:skrapeit-webview:2.0.0")
+    implementation("it.skrape:skrapeit-browser-webview:2.0.0")
 }
 ```
 

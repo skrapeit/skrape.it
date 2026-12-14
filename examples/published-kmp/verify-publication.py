@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 repository, version = Path(sys.argv[1]), sys.argv[2]
 group_path = repository / "it" / "skrape"
 root = "skrapeit"
+browser = f"{root}-browser"
 targets = {
     "jvm": ".jar",
     "android": ".aar",
@@ -23,11 +24,12 @@ def published_file(artifact, suffix):
     return path
 
 
-kmp_modules = (root, f"{root}-remote", f"{root}-webview")
+kmp_modules = (root, browser, f"{browser}-remote", f"{browser}-webview", f"{root}-kotlinx-html")
 browser_backends = {
-    f"{root}-{backend}": ".jar" for backend in ("htmlunit", "playwright", "cdp", "lightpanda", "moli")
+    f"{browser}-{backend}": ".jar" for backend in ("htmlunit", "playwright", "cdp", "lightpanda", "moli")
 }
 artifacts = browser_backends.copy()
+artifacts.update({f"{root}-{name}": ".jar" for name in ("ktor-extension", "mock-mvc-extension")})
 for artifact in kmp_modules:
     variants = {f"{artifact}-{target}": binary for target, binary in targets.items()}
     metadata = json.loads(published_file(artifact, ".module").read_text())
@@ -42,10 +44,12 @@ for artifact, binary in artifacts.items():
     published_file(artifact, "-sources.jar")
     published_file(artifact, "-javadoc.jar")
     published_file(artifact, ".module")
-    ElementTree.parse(published_file(artifact, ".pom"))
+    artifact_id = ElementTree.parse(published_file(artifact, ".pom")).findtext("{*}artifactId")
+    if artifact_id != artifact:
+        raise SystemExit(f"{artifact}: unexpected POM artifactId {artifact_id!r}")
 
 for backend in ("cdp", "lightpanda", "moli"):
-    pom = ElementTree.parse(published_file(f"{root}-{backend}", ".pom"))
+    pom = ElementTree.parse(published_file(f"{browser}-{backend}", ".pom"))
     dependencies = pom.findall(".//{*}dependency/{*}groupId")
     if any(group.text == "com.microsoft.playwright" for group in dependencies):
         raise SystemExit(f"{backend} unexpectedly requires Playwright")

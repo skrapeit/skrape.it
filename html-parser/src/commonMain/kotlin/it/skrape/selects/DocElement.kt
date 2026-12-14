@@ -88,9 +88,7 @@ public class DocElement internal constructor(
      * returns a set of two elements "header", "gray".
      * @return Set<String> distinct classnames, empty if no class attribute
      */
-    public val classNames: Set<String> by lazy {
-        attribute("class").split(asciiWhitespaceRegex).filter { it.isNotEmpty() }.toSet()
-    }
+    public val classNames: Set<String> by lazy { classTokens(attribute("class")) }
 
     /**
      * Case-insensitive check if this element has a class.
@@ -203,6 +201,9 @@ public class DocElement internal constructor(
     internal companion object {
         // HTML class tokens are separated by exactly these five ASCII whitespace characters.
         private val asciiWhitespaceRegex = "[ \t\n\u000C\r]+".toRegex()
+
+        fun classTokens(value: String): Set<String> =
+            value.split(asciiWhitespaceRegex).filter { it.isNotEmpty() }.toSet()
 
         fun missing(relaxed: Boolean): DocElement = DocElement(Element("skrape-missing"), relaxed, found = false)
     }

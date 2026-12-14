@@ -138,7 +138,7 @@ Then run the Kotlin/JS test on Node from a second terminal. The test fetches the
 
 ## Backend differences
 
-`BrowserBackend` is the shared rendering and interaction interface. Concrete names such as `HtmlUnitBackend`, `LightpandaBackend`, `PlaywrightBackend` and `CdpBackend` make the runtime choice visible where the caller selects it. The same `skrape(browser)` DSL works with each. The shared API lives in `skrapeit-browser`, and the JVM HtmlUnit implementation lives in `skrapeit-htmlunit`.
+`BrowserBackend` is the shared rendering and interaction interface. Concrete names such as `HtmlUnitBackend`, `LightpandaBackend`, `PlaywrightBackend` and `CdpBackend` make the runtime choice visible where the caller selects it. The same `skrape(browser)` DSL works with each. The shared API lives in `skrapeit-browser`, and the JVM HtmlUnit implementation lives in `skrapeit-browser-htmlunit`.
 
 - The comparison uses the [Lightpanda module](../../browser/lightpanda/README.md). The render-only path exposes HTTP metadata. Interactive scripts return the final DOM and URL.
 - The comparison uses the [published Playwright module](../../browser/playwright/README.md). It returns the DOM and URL after the actions, with HTTP metadata for the resulting document when available.

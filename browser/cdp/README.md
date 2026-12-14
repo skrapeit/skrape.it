@@ -4,7 +4,7 @@ Use the optional JVM artifact with Java 17 or newer on Linux or macOS.
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-cdp:2.0.0")
+    implementation("it.skrape:skrapeit-browser-cdp:2.0.0")
 }
 ```
 

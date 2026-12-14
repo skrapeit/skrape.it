@@ -84,6 +84,33 @@ val link = htmlDocument(
 `xmlDocument("<Feed><Item /></Feed>")` from `it.skrape.core` to apply XML parsing rules.
 Use your platform's I/O to read and decode files or streams before parsing.
 
+### Match markup with kotlinx.html
+
+Add `it.skrape:skrapeit-kotlinx-html:2.0.0` to your test dependencies. Use `toMatchHtml`
+for the selected element or `toHaveInnerHtml` for its contents.
+
+```kotlin
+import it.skrape.core.htmlDocument
+import it.skrape.matchers.toHaveInnerHtml
+import it.skrape.matchers.toMatchHtml
+import kotlinx.html.div
+import kotlinx.html.id
+import kotlinx.html.span
+
+val card = htmlDocument("""<div class="bar foo" id="xx"><span>Hello</span></div>""").findFirst("div")
+card toMatchHtml {
+    div("foo bar") {
+        id = "xx"
+        span { +"Hello" }
+    }
+}
+card toHaveInnerHtml { span { +"Hello" } }
+```
+
+The matchers ignore attribute order and compare class names as a set. Child order, text
+including whitespace, and other attribute values must match. A missing selection fails
+even in relaxed mode.
+
 ## Fetch and extract
 
 ```kotlin
@@ -141,7 +168,9 @@ fun fetchTitleBlocking(pageUrl: String): String = skrapeBlocking {
 }
 ```
 
-Set request data inside the `request` block:
+Set request data inside the `request` block. Use `headers = mapOf(...)` to replace the
+header map or `headers { ... }` to add or update entries. The last value for a header name
+wins, ignoring case. This also applies to the content type set by `body { ... }`.
 
 ```kotlin
 import it.skrape.fetcher.Method
@@ -152,6 +181,10 @@ suspend fun submit(pageUrl: String): Int = skrape {
     request {
         url = pageUrl
         method = Method.POST
+        headers {
+            "Accept" to "application/json"
+            "Accept-Language" to "en"
+        }
         body { json("""{"name":"Kotlin"}""") }
     }
     response { responseStatus.code }
@@ -160,7 +193,7 @@ suspend fun submit(pageUrl: String): Int = skrape {
 
 ## Browser rendering on Android and iOS
 
-Use the optional [`it.skrape:skrapeit-webview` module](browser/webview/README.md) to
+Use the optional [`it.skrape:skrapeit-browser-webview` module](browser/webview/README.md) to
 render JavaScript and submit forms on the device with a detached Android WebView or WKWebView.
 Both backends implement the shared `BrowserBackend` contract.
 
@@ -170,15 +203,15 @@ Use the shared browser Actions DSL with these optional backends.
 
 | Backend | Artifact | Runtime |
 | --- | --- | --- |
-| Playwright | `it.skrape:skrapeit-playwright` | Automatically prepares Headless Chromium on first use. [Setup and container example](browser/playwright/README.md) |
-| Direct CDP | `it.skrape:skrapeit-cdp` | Supplied Chromium with direct keyboard and mouse input. [Setup and selector support](browser/cdp/README.md) |
-| Lightpanda | `it.skrape:skrapeit-lightpanda` | Automatically prepares Lightpanda for JavaScript and common DOM workflows. [Setup and capabilities](browser/lightpanda/README.md) |
-| Moli Fetch | `it.skrape:skrapeit-moli` | Automatically prepares Moli on Linux, macOS and Windows for HTML rendering and a selector wait. [Setup](browser/moli/README.md) |
-| HtmlUnit | `it.skrape:skrapeit-htmlunit` | In-process JavaScript rendering and form interaction on Java 17 or newer. |
+| Playwright | `it.skrape:skrapeit-browser-playwright` | Automatically prepares Headless Chromium on first use. [Setup and container example](browser/playwright/README.md) |
+| Direct CDP | `it.skrape:skrapeit-browser-cdp` | Supplied Chromium with direct keyboard and mouse input. [Setup and selector support](browser/cdp/README.md) |
+| Lightpanda | `it.skrape:skrapeit-browser-lightpanda` | Automatically prepares Lightpanda for JavaScript and common DOM workflows. [Setup and capabilities](browser/lightpanda/README.md) |
+| Moli Fetch | `it.skrape:skrapeit-browser-moli` | Automatically prepares Moli on Linux, macOS and Windows for HTML rendering and a selector wait. [Setup](browser/moli/README.md) |
+| HtmlUnit | `it.skrape:skrapeit-browser-htmlunit` | In-process JavaScript rendering and form interaction on Java 17 or newer. |
 
 ### HtmlUnit
 
-Add `it.skrape:skrapeit-htmlunit:2.0.0` for the optional JVM backend. It brings the
+Add `it.skrape:skrapeit-browser-htmlunit:2.0.0` for the optional JVM backend. It brings the
 shared `it.skrape:skrapeit-browser` API and runs on Java 17 or newer without a separate browser
 executable. HtmlUnit logs through Apache Commons Logging. The application can supply its own
 SLF4J provider or Log4j implementation and configure logging as usual.
@@ -213,7 +246,7 @@ The [browser comparison](examples/browser-poc/README.md) includes additional ada
 
 ## Remote browser rendering on KMP
 
-Use the optional [`it.skrape:skrapeit-remote` module](browser/remote/README.md) to run
+Use the optional [`it.skrape:skrapeit-browser-remote` module](browser/remote/README.md) to run
 the same Actions DSL from JVM, Android, iOS, Kotlin/JS in the browser or Node.
 The [container example](examples/playwright-jvm/README.md) can serve requests using its bundled Chromium runtime.
 
@@ -233,7 +266,7 @@ in an optional module. The browser DSL works with any implementation of that int
 | `extractIt<MyType>()` using reflection | Supply a factory such as `extractIt({ MyType() }) { value -> … }`. |
 | Public Jsoup nodes | Use `Doc` and `DocElement` for selections, text and attributes. |
 | Parser file and charset overloads | Read and decode the input before calling `htmlDocument` or `xmlDocument`. |
-| `BrowserFetcher` | Add `it.skrape:skrapeit-htmlunit` and use `it.skrape.browser.skrape(HtmlUnitBackend())` or the matching `skrapeBlocking` overload. |
+| `BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit` and use `it.skrape.browser.skrape(HtmlUnitBackend())` or the matching `skrapeBlocking` overload. |
 | `htmlDocument(html, jsExecution = true)` | Use `HtmlUnitBackend().renderHtml(html)` from the optional JVM module and parse the returned HTML. |
 | Per-request proxy and relaxed TLS options | Configure those options on a Ktor client you supply to `AsyncFetcher.withClient(client)`. |
 | Single-value response header map | Use `Result.headers` or `httpHeaderValues(name)` for lists of values. `httpHeader(name)` still returns the first value. |

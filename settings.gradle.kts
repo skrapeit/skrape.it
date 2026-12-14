@@ -71,6 +71,7 @@ kover {
 }
 
 include(":assertions")
+include(":kotlinx-html")
 include(":dsl")
 include(":examples:scraping")
 include(":fetcher:base-fetcher")

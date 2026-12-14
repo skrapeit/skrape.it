@@ -153,11 +153,11 @@ jobs:
 
           results = Path("examples/published-kmp/build/test-results")
           expected_tests = {
-              "jvmTest": 4,
-              "testAndroidHostTest": 4,
-              "iosSimulatorArm64Test": 4,
-              "jsNodeTest": 6,
-              "jsBrowserTest": 6,
+              "jvmTest": 5,
+              "testAndroidHostTest": 5,
+              "iosSimulatorArm64Test": 5,
+              "jsNodeTest": 7,
+              "jsBrowserTest": 7,
           }
           for task, expected in expected_tests.items():
               suites = [ElementTree.parse(path).getroot() for path in (results / task).glob("TEST-*.xml")]
@@ -209,7 +209,7 @@ jobs:
           name: staged-maven-repository
           path: build/maven-smoke-test
 
-      - name: Build a consumer against the staged Playwright module
+      - name: Build the consumer against staged skrapeit-browser-playwright and skrapeit-browser-remote
         run: ./gradlew -p examples/playwright-jvm installDist --stacktrace
 
       - name: Verify the Chromium runtime in a network-isolated container

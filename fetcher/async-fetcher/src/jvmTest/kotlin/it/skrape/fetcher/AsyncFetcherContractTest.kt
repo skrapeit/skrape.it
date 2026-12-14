@@ -11,6 +11,44 @@ import java.net.InetSocketAddress
 
 class AsyncFetcherContractTest {
     @Test
+    fun `sends a single custom content type and decodes the response independently`() = runBlocking<Unit> {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val html = """<a data-item href="/דלי-ריי/">שלום</a>"""
+        server.createContext("/") { exchange ->
+            exchange.responseHeaders.add("X-Types", exchange.requestHeaders["Content-Type"].orEmpty().joinToString())
+            exchange.responseHeaders.add("X-Trace", exchange.requestHeaders["X-Trace"].orEmpty().joinToString())
+            exchange.responseHeaders.add("Content-Type", "text/html; charset=UTF-8")
+            val bytes = html.toByteArray()
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val result = skrape {
+                request {
+                    url = "http://127.0.0.1:${server.address.port}/"
+                    method = Method.POST
+                    headers = mapOf("X-Trace" to "first")
+                    headers {
+                        "x-trace" to "second"
+                        "content-type" to "text/plain"
+                    }
+                    body {
+                        contentType = "text/html;charset=ISO-8859-1"
+                        data = "Grüße"
+                    }
+                }
+                response { this }
+            }
+            expectThat(result.httpHeader("X-Trace")).isEqualTo("second")
+            expectThat(result.httpHeader("X-Types")?.replace(" ", "")).isEqualTo("text/html;charset=ISO-8859-1")
+            expectThat(result.responseBody).isEqualTo(html)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun `sends request cookies and decodes the response charset`() = runBlocking<Unit> {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->

@@ -3,11 +3,28 @@ package it.skrape.consumer
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.AsyncFetcher
 import it.skrape.fetcher.Request
+import it.skrape.matchers.toHaveInnerHtml
+import it.skrape.matchers.toMatchHtml
 import kotlinx.coroutines.test.runTest
+import kotlinx.html.div
+import kotlinx.html.id
+import kotlinx.html.span
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PublishedLibraryTest {
+    @Test
+    fun matchesMarkupFromKotlinxHtml() {
+        val card = htmlDocument("""<div class="bar foo" id="xx"><span>Hello</span></div>""").findFirst("div")
+        card toMatchHtml {
+            div("foo bar") {
+                id = "xx"
+                span { +"Hello" }
+            }
+        }
+        card toHaveInnerHtml { span { +"Hello" } }
+    }
+
     @Test
     fun parsesHtml() {
         assertEquals("Published library", parseTitle("<title>Published library</title>"))

@@ -6,7 +6,7 @@ skrape{it} parses them.
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-moli:2.0.0")
+    implementation("it.skrape:skrapeit-browser-moli:2.0.0")
 }
 ```
 
