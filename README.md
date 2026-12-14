@@ -188,7 +188,9 @@ from `findFirstOrNull` to a matcher raises an assertion error, even for empty ex
 
 ```kotlin
 import it.skrape.core.htmlDocument
-import it.skrape.fetcher.extractIt
+import it.skrape.fetcher.AsyncFetcher
+import it.skrape.fetcher.NonBlockingFetcher
+import it.skrape.fetcher.Request
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
 import it.skrape.matchers.toBe
@@ -201,15 +203,31 @@ suspend fun fetchTitle(pageUrl: String): String = skrape {
     }
 }
 
-data class Article(var title: String = "")
+data class Article(val title: String, val author: String?)
 
-suspend fun fetchArticle(pageUrl: String): Article = skrape {
+suspend fun fetchArticle(
+    pageUrl: String,
+    fetcher: NonBlockingFetcher<Request> = AsyncFetcher,
+): Article = skrape(fetcher) {
     request { url = pageUrl }
-    extractIt({ Article() }) { article ->
-        article.title = htmlDocument { titleText }
+    response {
+        htmlDocument {
+            Article(
+                title = findFirst("h1").text,
+                author = findFirstOrNull(".author") { text },
+            )
+        }
     }
 }
 ```
+
+Return an immutable value directly from `response`. A missing author becomes `null`.
+A missing heading raises `ElementNotFoundException`. The [runnable example](examples/published-kmp)
+checks both cases against a local server.
+
+Keep `extractIt({ MyType() }) { value -> … }` when populating an existing mutable model
+or builder. Its factory creates a fresh object without reflection. To migrate to immutable
+properties, move construction inside `response` and pass the extracted fields to the constructor.
 
 In the HTTP DSL, finish configuring the request before reading the response. The first
 `response` or `extractIt` sends the request. Later blocks in the same `skrape` call share
@@ -403,7 +421,7 @@ in an optional module. The browser DSL works with any implementation of that int
 | `attribute(key)` with missing values | Returns `null`. Call `.orEmpty()` to treat missing and empty alike. The `eachAttribute` and `eachDataAttribute` properties now keep one map per element. |
 | Maps from `eachLink` and `eachImage` | [Distinct lists](#links-and-images) retain different URLs for the same text. Use `links` / `images` to keep duplicate pairs as well. |
 | `skrape(HttpFetcher)` and blocking extraction | Use `skrapeBlocking { ... }` on the JVM or `skrape { ... }` from a coroutine. |
-| `extractIt<MyType>()` using reflection | Supply a factory such as `extractIt({ MyType() }) { value -> … }`. |
+| `extractIt<MyType>()` using reflection | [Return `MyType` directly from `response`](#fetch-and-extract). For mutable models, supply a factory to `extractIt({ MyType() }) { value -> … }`. |
 | Public Jsoup nodes | Use `Doc` and `DocElement` for selections, text and attributes. |
 | Parser file and charset overloads | Read and decode the input before calling `htmlDocument` or `xmlDocument`. |
 | `BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit` and use `it.skrape.browser.skrape(HtmlUnitBackend())` or the matching `skrapeBlocking` overload. |

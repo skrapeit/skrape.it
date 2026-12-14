@@ -2,10 +2,12 @@ package it.skrape.consumer
 
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.AsyncFetcher
+import it.skrape.fetcher.NonBlockingFetcher
 import it.skrape.fetcher.Request
 import it.skrape.matchers.toBeNotPresent
 import it.skrape.matchers.toHaveInnerHtml
 import it.skrape.matchers.toMatchHtml
+import it.skrape.selects.ElementNotFoundException
 import it.skrape.selects.Image
 import it.skrape.selects.Link
 import it.skrape.selects.links
@@ -15,6 +17,7 @@ import kotlinx.html.id
 import kotlinx.html.span
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class PublishedLibraryTest {
     @Test
@@ -58,6 +61,24 @@ class PublishedLibraryTest {
     @Test
     fun fetchesHtml() = runTest {
         assertEquals("Published library", fetchTitle("http://127.0.0.1:18765/page"))
+    }
+
+    @Test
+    fun returnsAnImmutableArticleWithOneFetchPerExtraction() = runTest {
+        var calls = 0
+        val counting = object : NonBlockingFetcher<Request> by AsyncFetcher {
+            override suspend fun fetch(request: Request): it.skrape.fetcher.Result {
+                calls++
+                return AsyncFetcher.fetch(request)
+            }
+        }
+        val host = "http://127.0.0.1:18765"
+        assertEquals(Article("News", "Alex"), fetchArticle("$host/article", counting))
+        assertEquals(1, calls)
+        assertEquals(Article("News", null), fetchArticle("$host/anonymous", counting))
+        assertEquals(2, calls)
+        assertFailsWith<ElementNotFoundException> { fetchArticle("$host/page", counting) }
+        assertEquals(3, calls)
     }
 
     @Test

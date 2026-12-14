@@ -40,7 +40,10 @@ public suspend fun <R, T> skrape(fetcher: NonBlockingFetcher<R>, init: suspend S
 /** Read the latest outcome, fetching once on first use. Projections run outside the fetch lock. */
 public suspend fun <T> Scraper<*>.response(result: suspend Result.() -> T): T = execute(refresh = false).result()
 
-/** Create a value and populate it using the same response as [response]. */
+/**
+ * Populate a mutable model or builder created by [factory] using the same response as [response].
+ * For immutable values, call the constructor directly inside [response].
+ */
 public suspend fun <T : Any> Scraper<*>.extractIt(
     factory: () -> T,
     result: Result.(T) -> Unit,

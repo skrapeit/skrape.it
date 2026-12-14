@@ -8,6 +8,10 @@ The [parser example](src/commonTest/kotlin/it/skrape/consumer/PublishedLibraryTe
 required and optional selections, checks for an absent error message and compares all link
 and image occurrences with distinct pairs.
 
+The [article example](src/commonMain/kotlin/it/skrape/consumer/PublishedLibrary.kt) returns an
+immutable value from `response`. The test requests `/article` with an author, `/anonymous`
+without an author and `/page` without a required heading. Each extraction makes one HTTP call.
+
 On an Apple Silicon Mac with JDK 17, JDK 25, Xcode with an iOS simulator runtime, Android SDK 37 and Chrome, run these commands from the repository root:
 
 ```sh
