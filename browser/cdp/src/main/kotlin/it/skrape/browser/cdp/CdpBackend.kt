@@ -1,12 +1,16 @@
 package it.skrape.browser.cdp
 
+import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.validate
 import java.io.IOException
 import java.nio.file.Files
@@ -27,6 +31,12 @@ import kotlinx.serialization.json.put
 
 /** Controls a supplied Chromium executable over its private DevTools pipe on Linux and macOS. */
 public class CdpBackend(private val executable: Path) : BrowserBackend {
+    override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
+        backend = "Chromium CDP",
+        actions = BrowserAction.entries.toSet(),
+        navigation = NavigationCapabilities(BrowserSupport.CONDITIONAL),
+    )
+
     @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         val input = request.copy(steps = request.steps.toList())

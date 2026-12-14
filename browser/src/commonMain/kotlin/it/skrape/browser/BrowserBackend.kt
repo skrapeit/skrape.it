@@ -58,16 +58,33 @@ public data class BrowserSnapshot(val html: String, val url: String, val navigat
  * identify the corresponding HTTP response.
  */
 public fun interface BrowserBackend {
+    /** Inspect this mode without starting the browser. Custom backends can leave support unknown. */
+    public fun capabilities(steps: List<BrowserStep> = emptyList()): BrowserCapabilities =
+        BrowserCapabilities("Custom browser")
+
     public suspend fun render(request: BrowserRequest): BrowserSnapshot
 }
 
+/**
+ * Adapt an HTTP navigation to a fetch result. For conditional or unknown support the render
+ * may have side effects before [NavigationUnavailable] is thrown. Prefer [render] for HTML alone.
+ */
 public fun BrowserBackend.asFetcher(): NonBlockingFetcher<BrowserRequest> =
     object : NonBlockingFetcher<BrowserRequest> {
         override val requestBuilder: BrowserRequest get() = BrowserRequest()
 
         override suspend fun fetch(request: BrowserRequest): Result {
-            val (html, url, navigation) = render(request)
-            checkNotNull(navigation) { "This browser mode only returns HTML and a URL" }
+            val input = request.copy(steps = request.steps.toList())
+            val mode = capabilities(input.steps)
+            mode.validate(input.steps)
+            if (mode.navigation.status == BrowserSupport.UNSUPPORTED) {
+                throw NavigationUnavailable("${mode.backend} cannot report HTTP status for these steps. Use render().")
+            }
+            val (html, url, navigation) = render(input)
+            val origin = navigation?.responseUrl
+            if (navigation == null || (origin != null && origin.substringBefore('#') != url.substringBefore('#'))) {
+                throw NavigationUnavailable("${mode.backend} returned no matching HTTP response. Use render().")
+            }
             return Result(
                 responseBody = html,
                 responseStatus = Result.Status(navigation.status, navigation.statusText),

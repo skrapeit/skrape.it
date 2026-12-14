@@ -1,9 +1,11 @@
 package it.skrape.browser.webview
 
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.BrowserStep
 import it.skrape.browser.Navigation
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
@@ -27,6 +29,8 @@ import kotlin.coroutines.resumeWithException
 /** Renders in a detached WKWebView with a fresh in-memory website data store. */
 @OptIn(ExperimentalForeignApi::class)
 public class WkWebViewBackend : BrowserBackend {
+    override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = webViewCapabilities()
+
     override suspend fun render(request: BrowserRequest): BrowserSnapshot = renderWithWebView(request) { input ->
         val config = WKWebViewConfiguration().apply {
             websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore()

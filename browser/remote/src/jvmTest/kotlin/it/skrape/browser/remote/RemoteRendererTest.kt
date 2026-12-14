@@ -1,13 +1,18 @@
 package it.skrape.browser.remote
 
 import com.sun.net.httpserver.HttpServer
+import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
 import it.skrape.browser.Navigation
+import it.skrape.browser.UnsupportedBrowserAction
 import it.skrape.fetcher.Cookie
 import it.skrape.fetcher.Domain
 import it.skrape.fetcher.Expires
@@ -67,6 +72,33 @@ class RemoteRendererTest {
             page
         }) { endpoint ->
             expectThat(runBlocking { RemoteBackend(endpoint, TOKEN).render(request) }).isEqualTo(page)
+        }
+    }
+
+    @Test
+    fun serverChecksTheWholeSequenceBeforeRendering() {
+        var calls = 0
+        val backend = object : BrowserBackend {
+            override fun capabilities(steps: List<BrowserStep>) =
+                BrowserCapabilities("Fixture", actions = setOf(BrowserAction.CLICK))
+
+            override suspend fun render(request: BrowserRequest): BrowserSnapshot {
+                calls++
+                return BrowserSnapshot("done", request.url)
+            }
+        }
+        withRenderer(backend) { endpoint ->
+            val remote = RemoteBackend(endpoint, TOKEN)
+            expectThat(remote.capabilities().navigation.status).isEqualTo(BrowserSupport.UNKNOWN)
+            val request = BrowserRequest(TARGET).apply {
+                actions {
+                    click("button")
+                    press(Key.Enter)
+                }
+            }
+            expectThrows<UnsupportedBrowserAction> { remote.render(request) }
+                .message.isNotNull().contains("step 2 (PRESS)")
+            expectThat(calls).isEqualTo(0)
         }
     }
 

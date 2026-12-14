@@ -30,6 +30,13 @@ suspend fun title(endpoint: String, token: String): String = skrape(RemoteBacken
 }
 ```
 
+The client reports unknown action and navigation support. The authenticated server checks
+the entire sequence against its engine before rendering. If the engine rejects a step, the
+server replies with HTTP 422 and its zero-based index as a JSON integer. The client raises
+`UnsupportedBrowserAction` without echoing the form value or script. An invalid index or
+a generic error from an older server remains a `BrowserFailure`. A deadline remains a
+`BrowserTimeout`.
+
 The renderer runs the configured engine's actions. It returns HTML, final URL and any navigation
 metadata the engine supplies. Repeated headers and reported cookies survive the HTTP round trip.
 An HTTP 504 from the renderer is reported as `BrowserTimeout`.

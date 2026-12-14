@@ -10,13 +10,17 @@ import com.microsoft.playwright.TimeoutError
 import com.microsoft.playwright.options.LoadState
 import com.microsoft.playwright.options.WaitForSelectorState
 import com.microsoft.playwright.options.WaitUntilState
+import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Navigation
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.validate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -39,6 +43,12 @@ public class PlaywrightBackend @JvmOverloads constructor(
     private val executable: Path? = null,
     private val downloadIfMissing: Boolean = true,
 ) : BrowserBackend {
+    override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
+        backend = "Playwright",
+        actions = BrowserAction.entries.toSet(),
+        navigation = NavigationCapabilities(BrowserSupport.CONDITIONAL),
+    )
+
     /** Prepares Chromium ahead of the first render, for example before starting a server. */
     public suspend fun prepare() {
         require(executable == null || Files.isRegularFile(executable) && Files.isExecutable(executable)) {

@@ -3,6 +3,7 @@ import com.sun.net.httpserver.HttpServer
 import it.skrape.browser.BrowserActions
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
 import it.skrape.browser.cdp.CdpBackend
@@ -49,8 +50,11 @@ class NativeBrowserBackendTest {
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
     fun exposesFinalResponseForRenderOnly(name: String): Unit = NativeBrowserFixture().use { fixture ->
+        val engine = backend(name)
+        val expected = if (name == "cdp") BrowserSupport.CONDITIONAL else BrowserSupport.GUARANTEED
+        expectThat(engine.capabilities().navigation.status).isEqualTo(expected)
         val snapshot = runBlocking {
-            backend(name).render(BrowserRequest(fixture.url + "/start", timeoutMillis = 15_000))
+            engine.render(BrowserRequest(fixture.url + "/start", timeoutMillis = 15_000))
         }
         expectThat(snapshot.url).isEqualTo(fixture.url + "/form")
         val navigation = checkNotNull(snapshot.navigation)

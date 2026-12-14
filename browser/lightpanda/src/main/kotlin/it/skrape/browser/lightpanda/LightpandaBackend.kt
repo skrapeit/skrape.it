@@ -1,12 +1,16 @@
 package it.skrape.browser.lightpanda
 
+import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Navigation
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.validate
 import java.io.IOException
 import java.nio.file.Files
@@ -23,11 +27,21 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
+private fun List<BrowserStep>.usesFetch(): Boolean = isEmpty() || singleOrNull() is BrowserStep.WaitFor
+
 /** Uses a supplied Lightpanda executable or downloads the pinned release into the user cache. */
 public class LightpandaBackend @JvmOverloads constructor(
     private val executable: Path? = null,
     private val cacheDirectory: Path? = null,
 ) : BrowserBackend {
+    override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
+        backend = "Lightpanda",
+        actions = BrowserAction.entries.toSet(),
+        navigation = NavigationCapabilities(
+            if (steps.usesFetch()) BrowserSupport.GUARANTEED else BrowserSupport.UNSUPPORTED,
+        ),
+    )
+
     /** Resolves the runnable Lightpanda binary without rendering a page. */
     public suspend fun prepare(): Path {
         require(executable == null || executable.isRunnable()) {
@@ -44,7 +58,7 @@ public class LightpandaBackend @JvmOverloads constructor(
         return runInterruptible(Dispatchers.IO) {
             try {
                 val wait = input.steps.singleOrNull() as? BrowserStep.WaitFor
-                if (input.steps.isEmpty() || wait != null) {
+                if (input.steps.usesFetch()) {
                     fetch(binary, input, wait?.selector)
                 } else {
                     runActions(binary, input)

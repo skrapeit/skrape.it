@@ -1,12 +1,15 @@
 package it.skrape.browser.webview
 
+import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
 import it.skrape.browser.Navigation
+import it.skrape.browser.UnsupportedBrowserAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -79,11 +82,13 @@ class WebViewContractTest {
             }
             expectThat(timedOut).isFailure().isA<BrowserTimeout>()
 
+            expectThat(webViewCapabilities().navigation.status).isEqualTo(BrowserSupport.CONDITIONAL)
+            expectThat(webViewCapabilities().actions).isEqualTo(BrowserAction.entries.toSet() - BrowserAction.PRESS)
             request.actions { press(Key.Enter) }
             val unsupported = runCatching {
                 renderWithWebView(request) { error("The WebView was started") }
             }
-            expectThat(unsupported).isFailure().isA<UnsupportedOperationException>()
+            expectThat(unsupported).isFailure().isA<UnsupportedBrowserAction>()
         } finally {
             Dispatchers.resetMain()
         }
