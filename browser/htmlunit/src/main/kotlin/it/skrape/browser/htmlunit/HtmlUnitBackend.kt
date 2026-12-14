@@ -181,9 +181,9 @@ public class HtmlUnitBackend(
     private fun WebClient.fill(step: BrowserStep.Fill) {
         val element = awaitElement(step.selector)
         element.focus()
-        when {
-            element is HtmlInput && element.typeAttribute in textInputTypes -> element.value = step.value
-            element is HtmlTextArea -> element.text = step.value
+        when (element) {
+            is HtmlInput if element.typeAttribute in textInputTypes -> element.value = step.value
+            is HtmlTextArea -> element.text = step.value
             else -> throw BrowserFailure("Expected a text field at ${step.selector}")
         }
         element.fireEvent("input")
