@@ -22,8 +22,11 @@ public abstract class CssSelectable {
     /** Returns the current selection, or all elements when called on a document. */
     public fun findAll(): List<DocElement> = findAll("")
 
-    public fun findByIndex(index: Int, cssSelector: String = ""): DocElement =
-        findByIndexOrNull(index, cssSelector) ?: missing(cssSelector)
+    public fun findByIndex(index: Int, cssSelector: String = ""): DocElement {
+        val matches = findAll(cssSelector)
+        return matches.getOrNull(index)
+            ?: throw ElementNotFoundException(selectorPath(cssSelector), index, matches.size)
+    }
 
     public fun findByIndexOrNull(index: Int, cssSelector: String = ""): DocElement? =
         findAll(cssSelector).getOrNull(index)
@@ -37,7 +40,8 @@ public abstract class CssSelectable {
     public operator fun Regex.invoke(): List<DocElement> = findBySelectorMatching(this)
 
     /** Returns the first match or throws [ElementNotFoundException]. */
-    public infix fun findFirst(cssSelector: String): DocElement = findByIndex(0, cssSelector)
+    public infix fun findFirst(cssSelector: String): DocElement =
+        findFirstOrNull(cssSelector) ?: missing(cssSelector)
 
     public fun findFirst(): DocElement = findFirst("")
 
