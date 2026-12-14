@@ -33,10 +33,10 @@ public val List<DocElement>.eachImage: List<Image> get() = images.distinct()
 
 /** Visits every occurrence. Use [eachLink] for distinct pairs. */
 public fun List<DocElement>.forEachLink(init: (text: String, url: String) -> Unit) {
-    links.forEach { init(it.text, it.url) }
+    links.forEach { (text, url) -> init(text, url) }
 }
 
 /** Visits every occurrence. Use [eachImage] for distinct pairs. */
 public fun List<DocElement>.forEachImage(init: (altText: String?, url: String) -> Unit) {
-    images.forEach { init(it.altText, it.url) }
+    images.forEach { (altText, url) -> init(altText, url) }
 }
