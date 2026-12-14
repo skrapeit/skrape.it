@@ -15,7 +15,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.core)
 }
 
-val runNativeBrowserTests = providers.gradleProperty("nativeBrowserTests").map(String::toBoolean).orElse(false)
+val runNativeBrowserTests: Provider<Boolean> =
+    providers.gradleProperty("nativeBrowserTests").map(String::toBoolean).orElse(false)
 tasks.test {
     useJUnitPlatform {
         if (!runNativeBrowserTests.get()) excludeTags("native-browser-runtime")

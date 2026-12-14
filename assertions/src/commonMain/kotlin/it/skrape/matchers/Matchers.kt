@@ -28,7 +28,7 @@ public val String?.isNumeric: String
 public val String?.isInteger: String
     get() = this?.apply {
         generalAssertion(
-            this.matches("^-?\\d+?\$".toRegex()), "'$this'", "is an integer")
+            this.matches("""^-?\d+?$""".toRegex()), "'$this'", "is an integer")
     } ?: throw AssertionError("expect text to be an integer but it was 'null'")
 
 public val String?.isDecimal: String
@@ -89,7 +89,7 @@ public val List<DocElement>.toBeNotPresent: List<DocElement>
     }
 
 public val List<Any>.toBeEmpty: List<Any>
-    get() = this.apply { generalAssertion(size == 0, "list", "is empty") }
+    get() = this.apply { generalAssertion(isEmpty(), "list", "is empty") }
 
 public val List<Any>.toBeNotEmpty: List<Any>
-    get() = this.apply { generalAssertion(size > 0, "list", "is none empty") }
+    get() = this.apply { generalAssertion(isNotEmpty(), "list", "is none empty") }

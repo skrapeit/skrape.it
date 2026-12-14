@@ -37,7 +37,7 @@ public class RemoteRenderer(
 
     override fun handle(exchange: HttpExchange) {
         exchange.use {
-            val status = when {
+            val rejectionStatus = when {
                 exchange.requestMethod != "POST" -> {
                     exchange.responseHeaders.set("Allow", "POST")
                     HttpURLConnection.HTTP_BAD_METHOD
@@ -49,17 +49,17 @@ public class RemoteRenderer(
                 !slots.tryAcquire() -> HttpURLConnection.HTTP_UNAVAILABLE
                 else -> null
             }
-            if (status != null) {
-                exchange.reply(status)
+            if (rejectionStatus != null) {
+                exchange.reply(rejectionStatus)
             } else {
                 try {
                     val payload = exchange.requestBody.readNBytes(MAX_REQUEST_BYTES + 1)
-                    val result = if (payload.size > MAX_REQUEST_BYTES) {
+                    val (status, body) = if (payload.size > MAX_REQUEST_BYTES) {
                         Reply(HttpURLConnection.HTTP_ENTITY_TOO_LARGE)
                     } else {
                         renderPayload(payload.decodeToString())
                     }
-                    exchange.reply(result.status, result.body)
+                    exchange.reply(status, body)
                 } finally {
                     slots.release()
                 }
@@ -73,19 +73,17 @@ public class RemoteRenderer(
     )
 
     private fun renderPayload(payload: String): Reply {
-        val request = try {
-            decodeRequest(payload).also {
-                it.validate()
-                require(it.timeoutMillis <= maxTimeoutMillis)
-            }
+        val request: BrowserRequest
+        try {
+            request = decodeRequest(payload)
+            request.validate()
+            require(request.timeoutMillis <= maxTimeoutMillis)
         } catch (_: IllegalArgumentException) {
             return Reply(HttpURLConnection.HTTP_BAD_REQUEST)
         }
-        return if (allowRequest(request.copy(steps = request.steps.toList()))) {
-            render(request)
-        } else {
-            Reply(HttpURLConnection.HTTP_FORBIDDEN)
-        }
+
+        val policyRequest = request.copy(steps = request.steps.toList())
+        return if (allowRequest(policyRequest)) render(request) else Reply(HttpURLConnection.HTTP_FORBIDDEN)
     }
 
     @Suppress("TooGenericExceptionCaught")

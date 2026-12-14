@@ -26,15 +26,16 @@ public data class Cookie(
     val httpOnly: Boolean = false
 )
 
-/** Enum to represent different SameSite policies
- *  @property STRICT Policy where cookie is sent only to requests originating from the site that set it
- *  @property LAX Policy where cookie is withheld on cross-site requests (i.e. images), but sent on url navigation from external site. Default if no SameSite is specified
- *  @property NONE Policy where cookie is sent on both cross-site and same-site requests
- */
+/** SameSite policies for cookies. */
 public enum class SameSite {
+    /** Restricts the cookie to same-site requests. */
     STRICT,
+
+    /** Also allows the cookie on safe top-level cross-site navigations. The parser defaults to this policy. */
     LAX,
-    NONE
+
+    /** Allows the cookie on both same-site and cross-site requests. */
+    NONE,
 }
 
 public sealed class Expires {

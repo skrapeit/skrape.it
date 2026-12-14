@@ -34,7 +34,7 @@ dependencies {
     dokka(projects.mockMvcExtension)
 }
 
-val detektAll = tasks.register("detektAll") {
+val detektAll: TaskProvider<Task> = tasks.register("detektAll") {
     allprojects {
         dependsOn(tasks.withType<Detekt>())
     }

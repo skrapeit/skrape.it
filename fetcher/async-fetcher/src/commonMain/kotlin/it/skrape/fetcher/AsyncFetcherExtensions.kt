@@ -13,7 +13,7 @@ internal fun Request.toHttpRequest(): HttpRequestBuilder {
         method = HttpMethod.parse(request.method.name)
         url(request.url)
         headers {
-            request.headers.forEach { (name, value) ->
+            request.headers.forEach { [name, value] ->
                 if (request.body == null || !name.equals(HttpHeaders.ContentType, ignoreCase = true)) {
                     append(name, value)
                 }
@@ -23,10 +23,10 @@ internal fun Request.toHttpRequest(): HttpRequestBuilder {
                 if (!contains(HttpHeaders.Authorization)) append(HttpHeaders.Authorization, it.toHeaderValue())
             }
         }
-        request.cookies.forEach { (name, value) -> cookie(name, value) }
+        request.cookies.forEach { [name, value] -> cookie(name, value) }
         request.body?.let {
-            val type = request.headers.entries.firstOrNull { (name, _) ->
-                name.equals(HttpHeaders.ContentType, ignoreCase = true)
+            val type = request.headers.entries.firstOrNull { header ->
+                header.key.equals(HttpHeaders.ContentType, ignoreCase = true)
             }?.value?.let(HttpContentType::parse) ?: HttpContentType.Text.Plain
             setBody(TextContent(it, type))
         }
@@ -40,7 +40,7 @@ internal suspend fun HttpResponse.toResult(responseUrl: Url = request.url): Resu
     responseBody = bodyAsText(),
     responseStatus = Result.Status(status.value, status.description),
     contentType = contentType()?.toString()?.replace(" ", ""),
-    headers = headers.entries().associate { (name, values) -> name to values },
+    headers = headers.entries().associate { [name, values] -> name to values },
     cookies = headers.getAll(HttpHeaders.SetCookie).orEmpty().mapNotNull { it.toCookie(responseUrl.host) },
     baseUri = responseUrl.toString(),
 )

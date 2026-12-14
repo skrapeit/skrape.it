@@ -21,7 +21,7 @@ private val wiremock = Testcontainer.wiremock
 class ExperimentalDslTest {
 
     @Test
-    fun `can use latest features`() = runBlocking<Unit> {
+    fun `can use latest features`(): Unit = runBlocking {
         wiremock.setupStub(path = "/example")
 
         val myText = skrape(AsyncFetcher) {
@@ -73,6 +73,6 @@ class ExperimentalDslTest {
             }
         }
 
-        print(myText)
+        myText toBe "foo bar fizz buzz"
     }
 }
