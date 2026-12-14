@@ -1,7 +1,6 @@
 package it.skrape.fetcher
 
 import it.skrape.fetcher.request.UrlBuilder
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
@@ -99,11 +98,10 @@ class UrlBuilderTest {
                 +"ccc"
             }
         }.toString()
-        expectThat(url).isEqualTo("http://localhost:8080?yyy=zzz&aaa&bbb&ccc")
+        expectThat(url).isEqualTo("http://localhost:8080?aaa&yyy=zzz&bbb&ccc")
     }
 
     @Test
-    @Disabled("currently null values are ignored")
     fun `can build valid url with key only parameter`() {
         val url = UrlBuilder().apply {
             queryParam {
@@ -111,7 +109,7 @@ class UrlBuilderTest {
                 "dfd" to null
             }
         }.toString()
-        expectThat(url).isEqualTo("http://localhost:8080?aaa")
+        expectThat(url).isEqualTo("http://localhost:8080?aaa&dfd")
     }
 
     @Test

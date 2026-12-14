@@ -43,7 +43,7 @@ public data class Request(
             path = formerUrl.encodedPath
             fragment = formerUrl.encodedFragment.takeIf { it.isNotEmpty() }
             if (rawQuery.isNotEmpty() || formerUrl.trailingQuery) {
-                queryParam { +rawQuery }
+                encodedQuery = rawQuery
             }
         }.also(init).toString()
     }

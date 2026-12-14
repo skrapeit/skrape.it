@@ -258,11 +258,40 @@ suspend fun submit(pageUrl: String): Int = skrape {
             "Accept" to "application/json"
             "Accept-Language" to "en"
         }
-        body { json("""{"name":"Kotlin"}""") }
+        body { json { "name" to "Lena \"L\" Müller" } }
     }
     response { responseStatus.code }
 }
 ```
+
+### Query parameters and form fields
+
+Pass decoded keys and values to the builders. `queryParam` appends to the existing query,
+including repeated names. Use `replaceQuery { ... }` to replace it or `replaceQuery {}` to clear it.
+
+```kotlin
+import it.skrape.fetcher.Request
+
+val search = Request(url = "https://example.test/search?lang=en").apply {
+    url {
+        queryParam {
+            "q" to "A&B"
+            "tag" to "a"
+            "tag" to "b"
+            +"preview"
+        }
+    }
+}
+// https://example.test/search?lang=en&q=A%26B&tag=a&tag=b&preview
+```
+
+In a query, `"key" to null` and `+"key"` both produce a flag. An empty string produces
+`key=`, and the string `"null"` produces `key=null`. A list produces one comma-separated
+value. To send repeated fields, supply the key more than once.
+
+`body { form { "q" to "A&B + C" } }` produces `q=A%26B+%2B+C`. Form fields keep their
+order, including repeated names. A typed null form value retains its literal `null` text.
+Use `form(encodedString)` or `json(serializedString)` for a body that is already encoded.
 
 ## Browser rendering on Android and iOS
 

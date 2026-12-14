@@ -1,5 +1,6 @@
 package it.skrape.fetcher.request
 
+import io.ktor.http.encodeURLParameter
 import it.skrape.SkrapeItDsl
 
 @SkrapeItDsl
@@ -31,10 +32,19 @@ public data class UrlBuilder(
     var fragment: String? = null,
 ) {
 
-    private var queryParam: String = ""
+    internal var encodedQuery: String? = null
 
+    /** Append decoded parameters in order, preserving an existing encoded query. */
     public fun queryParam(init: QueryParam.() -> Unit) {
-        queryParam = QueryParam().also(init).toString()
+        val added = QueryParam().apply(init).encoded()
+        if (added.isNotEmpty()) {
+            encodedQuery = if (encodedQuery.isNullOrEmpty()) added else "$encodedQuery&$added"
+        }
+    }
+
+    /** Replace the entire query. An empty block removes it. */
+    public fun replaceQuery(init: QueryParam.() -> Unit) {
+        encodedQuery = QueryParam().apply(init).encoded().ifEmpty { null }
     }
 
     public enum class Protocol(public val value: String) {
@@ -52,40 +62,30 @@ public data class UrlBuilder(
         append(host)
         append(if (port < 0) "" else ":$port")
         append(if (path.isNotBlank() && !path.startsWith("/")) "/$path" else path)
-        append(queryParam)
+        encodedQuery?.let { append('?').append(it) }
         append(fragment?.let { "#$it" }.orEmpty())
     }
 }
 
 @SkrapeItDsl
 public class QueryParam {
-    private val params: MutableMap<String, String> = mutableMapOf()
+    private val parts = mutableListOf<String>()
 
-    @Suppress("ForbiddenComment")
+    /** Null adds a flag. Lists use commas between individually encoded values. */
     public infix fun String.to(value: Any?) {
-        // TODO: do not ignore entries with value null
-        params.getOrPut(this) {
-            when (value) {
-                null -> "null"
-                is List<*> -> value.joinToString(separator = ",")
-                else -> "$value"
-            }
+        val key = encodeURLParameter()
+        parts += when (value) {
+            null -> key
+            is List<*> -> key + "=" + value.joinToString(",") { it.toString().encodeURLParameter() }
+            else -> key + "=" + value.toString().encodeURLParameter()
         }
     }
 
-    private val keyOnlyParams: MutableList<String> = mutableListOf()
     public operator fun String.unaryPlus() {
-        keyOnlyParams += this
+        parts += encodeURLParameter()
     }
 
-    override fun toString(): String {
-        return buildString {
-            params.forEach { [key, value] ->
-                append("&$key=$value")
-            }
-            keyOnlyParams.forEach {
-                append("&$it")
-            }
-        }.replaceFirst("&", "?")
-    }
+    internal fun encoded(): String = parts.joinToString("&")
+
+    override fun toString(): String = if (parts.isEmpty()) "" else "?" + encoded()
 }

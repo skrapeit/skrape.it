@@ -7,6 +7,7 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.dsl)
             implementation(libs.ktor.http)
+            implementation(libs.kotlinx.serialization.json)
         }
         jvmMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
