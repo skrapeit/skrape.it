@@ -64,12 +64,11 @@ contents and uploads `staged-maven-repository`. All consumer jobs download this 
 from the same workflow run. They can start as soon as the upload finishes.
 
 - `published_consumer (ios)` links the device framework and runs simulator tests with
-  Xcode. It also retains the Moli runtime check on macOS.
+  Xcode. It reuses that runner for Playwright, CDP, Lightpanda and Moli. The hosted
+  Ubuntu runner cannot launch the downloaded Chromium Headless Shell with sandboxing enabled.
 - `published_consumer (portable)` runs JVM, Android host, Node.js and Chrome tests on Linux.
 - `maven_consumer`, `android` and `playwright_container` check the Java 17 POM, the two
   emulator versions and the isolated container independently.
-- `browser_fixtures` runs Playwright, CDP and Lightpanda with coverage on Linux directly
-  from source. It can start while the repository is being built.
 
 For a transient consumer failure, re-run the failed job in the original Actions run
 while its artifact is available. If staging failed or the artifact expired, re-run

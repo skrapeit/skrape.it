@@ -117,50 +117,6 @@ jobs:
           path: build/maven-smoke-test/
           if-no-files-found: error
 
-  browser_fixtures:
-    # These tests use the current source checkout and can run while macOS stages the artifacts.
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up build and test JDKs
-        uses: actions/setup-java@v6
-        with:
-          java-version: |
-            17
-            25
-          distribution: liberica
-
-      - uses: gradle/actions/setup-gradle@v6
-
-      - name: Set up Android compile SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: "platform-tools platforms;android-37.0"
-
-      - name: Test Playwright browser behavior
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
-        run: |
-          ./gradlew :browser:playwright:test --rerun koverVerify \
-            -PplaywrightTests=true -PtestJavaVersion=17 \
-            '-Pkover.classes.includes=it.skrape.browser.playwright.*' --stacktrace
-
-      - name: Test direct CDP and Lightpanda browser behavior
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
-          SKRAPE_LIGHTPANDA_CACHE: ${{ runner.temp }}/skrape-lightpanda
-        run: |
-          export SKRAPE_CHROMIUM
-          SKRAPE_CHROMIUM=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
-          test -x "$SKRAPE_CHROMIUM"
-          ./gradlew :integrationtests:test --tests NativeBrowserBackendTest --rerun koverVerify \
-            -PnativeBrowserTests=true -PtestJavaVersion=17 \
-            '-Pkover.classes.includes=it.skrape.browser.cdp.*,it.skrape.browser.lightpanda.*' --stacktrace
-
   published_consumer:
     name: published_consumer (${{ matrix.target }})
     needs: staged_publications
@@ -238,6 +194,30 @@ jobs:
                   raise SystemExit(f"{task}: expected at least {expected} passing tests, got {tests} tests and {failures} failures or skips")
               print(f"{task}: {tests} passed")
           PY
+
+      # The hosted Ubuntu runner cannot launch the downloaded Headless Shell with
+      # Chromium sandboxing enabled. Reuse the Apple consumer runner for these fixtures.
+      - name: Test Playwright browser behavior
+        if: matrix.target == 'ios'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+        run: |
+          ./gradlew :browser:playwright:test --rerun koverVerify \
+            -PplaywrightTests=true -PtestJavaVersion=17 \
+            '-Pkover.classes.includes=it.skrape.browser.playwright.*' --stacktrace
+
+      - name: Test direct CDP and Lightpanda browser behavior
+        if: matrix.target == 'ios'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+          SKRAPE_LIGHTPANDA_CACHE: ${{ runner.temp }}/skrape-lightpanda
+        run: |
+          export SKRAPE_CHROMIUM
+          SKRAPE_CHROMIUM=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
+          test -x "$SKRAPE_CHROMIUM"
+          ./gradlew :integrationtests:test --tests NativeBrowserBackendTest --rerun koverVerify \
+            -PnativeBrowserTests=true -PtestJavaVersion=17 \
+            '-Pkover.classes.includes=it.skrape.browser.cdp.*,it.skrape.browser.lightpanda.*' --stacktrace
 
       - name: Run Moli browser fixtures on macOS
         if: matrix.target == 'ios'
@@ -382,7 +362,6 @@ jobs:
     needs:
       - build
       - staged_publications
-      - browser_fixtures
       - published_consumer
       - maven_consumer
       - android
