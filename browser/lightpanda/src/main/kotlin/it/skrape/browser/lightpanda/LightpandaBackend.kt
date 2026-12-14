@@ -17,6 +17,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -54,17 +56,18 @@ public class LightpandaBackend @JvmOverloads constructor(
         val input = request.copy(steps = request.steps.toList())
         input.validate()
         val binary = prepare()
-        return runInterruptible(Dispatchers.IO) {
-            try {
+        return try {
+            runInterruptible(Dispatchers.IO) {
                 val wait = input.steps.singleOrNull() as? BrowserStep.WaitFor
                 if (input.steps.usesFetch()) {
                     fetch(binary, input, wait?.selector)
                 } else {
                     runActions(binary, input)
                 }
-            } catch (error: IOException) {
-                throw BrowserFailure("Could not run Lightpanda at $binary", error)
             }
+        } catch (error: IOException) {
+            currentCoroutineContext().ensureActive()
+            throw BrowserFailure("Could not run Lightpanda at $binary", error)
         }
     }
 

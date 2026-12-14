@@ -20,6 +20,8 @@ import java.util.concurrent.TimeoutException
 import kotlin.io.path.isExecutable
 import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -48,8 +50,10 @@ public class CdpBackend(private val executable: Path) : BrowserBackend {
         return try {
             runInterruptible(Dispatchers.IO) { renderInProcess(input) }
         } catch (error: TimeoutException) {
+            currentCoroutineContext().ensureActive()
             throw BrowserTimeout("Chromium CDP command timed out", error)
         } catch (error: IOException) {
+            currentCoroutineContext().ensureActive()
             throw BrowserFailure("Could not run Chromium at $executable", error)
         }
     }
