@@ -18,7 +18,8 @@ substitute the [snapshot version and repository](../../README.md#installation) o
 
 The tested Kotlin compiler is 2.5.0. Target JDK 17+, Android API 26+, iOS arm64 devices or
 Apple Silicon simulators, or Kotlin/JS on Node.js and in browsers. Browser requests follow
-CORS, header and cookie rules. See the [target matrix](../decisions/0001-kmp-first-release.md).
+CORS, header and cookie rules. For iOS, Node.js and browsers the project tests these targets
+without promising a minimum runtime version. See the [target matrix](../decisions/0001-kmp-first-release.md).
 
 ## Run the JVM quickstart
 
@@ -35,8 +36,12 @@ gradle run --args=https://example.org/
 
 The first command parses local HTML, checks the heading with `toBe` and prints
 `News by Anonymous` and `/news`. The second also fetches the given URL and prints its title.
-To try a local Maven repository, append both `-PskrapeitRepository=/absolute/path/to/repo`
-and `-PskrapeitVersion=2.0.0-SNAPSHOT`. CI runs the same files against a local HTTP fixture.
+Before the stable release, point Gradle at an existing [staged repository](../../examples/README.md#test-a-local-publication).
+CI runs the same files against a local HTTP fixture.
+
+```sh
+gradle run -PskrapeitRepository=/absolute/path/to/repo -PskrapeitVersion=2.0.0-SNAPSHOT
+```
 
 ## Extract data
 

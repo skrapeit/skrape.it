@@ -167,6 +167,7 @@ jobs:
           if [[ "$TARGET" == ios ]]; then
             ./gradlew -p examples/published-kmp linkDebugFrameworkIosArm64 iosSimulatorArm64Test --stacktrace
           else
+            set -o pipefail
             cp -R docs/2.0/quickstart "$RUNNER_TEMP/quickstart"
             ./gradlew -p "$RUNNER_TEMP/quickstart" run --args=http://127.0.0.1:18765/page \
               -PskrapeitRepository="$PWD/build/maven-smoke-test" -PskrapeitVersion=2.0.0-SNAPSHOT \
