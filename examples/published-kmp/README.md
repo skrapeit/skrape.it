@@ -1,5 +1,8 @@
 # Published Kotlin Multiplatform consumer
 
+[Follow the 1.x to 2.0 migration guide](../../docs/2.0/migration.md). The JVM tests also use the optional
+`skrapeit-browser-htmlunit` artifact to execute a script against the local fixture.
+
 This standalone project uses `it.skrape:skrapeit` in `commonMain` for parsing and HTTP calls.
 The main artifact pulls in `skrapeit-fetcher-base` and `skrapeit-fetcher-async`.
 Only `commonTest` adds `it.skrape:skrapeit-assertions-kotlinx-html` for the HTML matchers

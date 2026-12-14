@@ -3,7 +3,7 @@
 Parse a string locally, fetch an HTTP response or render a page that needs JavaScript.
 Start with the smallest option that gives you the content you need.
 
-[Moving from 1.x](../../README.md#moving-from-1x-to-200) · [2.0.0 release notes](../releases/2.0.0.md) · [1.x documentation](https://docs.skrape.it)
+[Moving from 1.x](migration.md) · [2.0.0 release notes](../releases/2.0.0.md) · [1.x documentation](https://docs.skrape.it)
 
 ## Install
 

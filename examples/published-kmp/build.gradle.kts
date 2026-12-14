@@ -41,15 +41,15 @@ kotlin {
     }
 
     sourceSets {
+        val version = providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-SNAPSHOT")
         commonMain.dependencies {
-            val version = providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-SNAPSHOT")
             implementation("it.skrape:skrapeit:$version")
         }
         jvmTest.dependencies {
             implementation(libs.strikt.core)
+            implementation("it.skrape:skrapeit-browser-htmlunit:$version")
         }
         commonTest.dependencies {
-            val version = providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-SNAPSHOT")
             implementation("it.skrape:skrapeit-assertions-kotlinx-html:$version")
             implementation("it.skrape:skrapeit-browser-remote:$version")
             implementation(kotlin("test"))

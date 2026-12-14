@@ -6,6 +6,7 @@ import it.skrape.fetcher.Fetcher
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
 import it.skrape.matchers.toBeNotPresent
+import it.skrape.matchers.toBePresent
 import it.skrape.matchers.toHaveInnerHtml
 import it.skrape.matchers.toMatchHtml
 import it.skrape.selects.ElementNotFoundException
@@ -19,6 +20,7 @@ import kotlinx.html.span
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class PublishedLibraryTest {
     @Test
@@ -28,7 +30,7 @@ class PublishedLibraryTest {
             <article>
               <h1>News</h1>
               <a href="/1">Read</a><a href="/2">Read</a><a href="/1">Read</a>
-              <img src="logo.png"><img src="logo.png">
+              <img alt="Logo" src="a.png"><img alt="Logo" src="b.png"><img alt="Logo" src="a.png">
             </article>
             """.trimIndent(),
         )
@@ -38,8 +40,19 @@ class PublishedLibraryTest {
         article.findAll(".error").toBeNotPresent
         assertEquals(listOf("/1", "/2", "/1"), doc.findAll("a").links.map { it.url })
         assertEquals(listOf(Link("Read", "/1"), Link("Read", "/2")), article.eachLink)
-        assertEquals(2, article.images.size)
-        assertEquals(listOf(Image(null, "logo.png")), article.eachImage)
+        assertEquals(listOf("a.png", "b.png", "a.png"), article.images.map { it.url })
+        assertEquals(listOf(Image("Logo", "a.png"), Image("Logo", "b.png")), article.eachImage)
+    }
+
+    @Test
+    fun distinguishesMissingElementsFromMissingAndEmptyAttributes() {
+        val page = htmlDocument("""<img src="logo.png"><img src="banner.png" alt="">""")
+        assertNull(page.findFirstOrNull(".missing"))
+        assertFailsWith<ElementNotFoundException> { page.findFirst(".missing") }
+        val logo = page.findFirstOrNull("img").toBePresent
+        assertNull(logo.attribute("alt"))
+        assertEquals("", page.findFirst("img[alt]").attribute("alt"))
+        assertEquals(listOf(Image(null, "logo.png"), Image("", "banner.png")), page.eachImage)
     }
 
     @Test
