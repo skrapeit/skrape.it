@@ -50,6 +50,7 @@ class BrowserActionsTest {
         val snapshot = skrapeBlocking(backend) {
             request {
                 this.url = url
+                timeoutMillis = SCRIPT_TEST_TIMEOUT_MILLIS
                 actions { javascript("history.pushState({}, '', '/local-route')") }
             }
             response { this }
