@@ -4,7 +4,7 @@ import it.skrape.core.htmlDocument
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DocTest {
@@ -70,49 +70,19 @@ class DocTest {
     }
 
     @Test
-    fun throwExceptionIfElementsCouldNotBeFoundByDefault() {
+    fun missingCollectionsAreEmptyAndRequiredElementsThrow() {
         val doc = aValidDocument()
-        assertFailsWith<ElementNotFoundException> {
-            doc findAll ".non-existent"
-        }
-    }
-
-    @Test
-    fun throwExceptionIfElementCouldNotBeFoundByDefault() {
-        val doc = aValidDocument()
-        assertFailsWith<ElementNotFoundException> {
-            doc findFirst ".non-existent"
-        }
-    }
-
-    @Test
-    fun willReturnEmptyListInRelaxedModeIfElementCouldNotBeFound() {
-        val doc = aValidDocument().apply { relaxed = true }
         assertTrue((doc findAll ".non-existent").isEmpty())
+        assertFailsWith<ElementNotFoundException> { doc findFirst ".non-existent" }
     }
 
     @Test
-    fun willReturnEmptyElementInRelaxedModeIfElementCouldNotBeFound() {
-        val doc = aValidDocument().apply { relaxed = true }
-        val missing = doc.findFirst(".non-existent")
-        assertFalse(missing.isPresent)
-        assertTrue(missing.allElements.isEmpty())
-        assertTrue(missing.text.isEmpty())
-    }
-
-    @Test
-    fun willThrowExceptionWhenNonRelaxedAndFindingOverDefaultedElement() {
+    fun nestedOptionalLookupsNeedNoModeOrExceptionHandler() {
         val doc = aValidDocument()
-        assertFailsWith<ElementNotFoundException> { doc.findFirst(".non-existent").findFirst(".non-existing") }
-    }
-
-    @Test
-    fun willReturnADefaultElementWhenRelaxedAndFindingOverADefaultedElement() {
-        val doc = aValidDocument().apply { relaxed = true }
-        val nested = doc.selection(".non-existent") {
-            findFirst { findFirst(".also-missing") }
-        }
-        assertFalse(nested.isPresent)
+        assertNull(doc.findFirstOrNull("p") { findFirstOrNull(".missing") { text } })
+        assertNull(doc.findFirstOrNull(".missing") { error("must not run") })
+        assertEquals("fallback", doc.findFirstOrNull("aside")?.text ?: "fallback")
+        assertFailsWith<ElementNotFoundException> { doc.findFirstOrNull("p") { findFirst("aside") } }
     }
 
     @Test

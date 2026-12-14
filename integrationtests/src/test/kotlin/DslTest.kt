@@ -414,20 +414,17 @@ class DslTest {
     }
 
     @Test
-    fun `will return empty list if element could not be found and Doc mode is relaxed`() = runBlocking<Unit> {
+    fun `missing selections work without exception handling`() = runBlocking<Unit> {
         skrape(AsyncFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
             response {
                 htmlDocument {
-                    relaxed = true
                     findAll(".nonExistent") {
                         toBeEmpty
                     }
-                    findFirst(".nonExistent") {
-                        // not throwing Exception
-                    }
+                    expectThat(findFirstOrNull(".nonExistent") { text }).isNull()
                 }
             }
         }
@@ -948,26 +945,18 @@ class DslTest {
     }
 
     @Test
-    fun `relaxed mode will not throw exception if element not exists`() = runBlocking<Unit> {
-        htmlDocument("""<span class="xxx"">hello</span>""") {
-            relaxed = true
+    fun `optional and required selections work in the same scope`() {
+        htmlDocument("""<span class="xxx">hello</span>""") {
             span {
                 withClass = "xxx"
-                findAll { toBeNotEmpty }
-                findFirst { text toBe "hello" }
+                findSingle { text toBe "hello" }
             }
             span {
                 withClass = "yyy"
-                /** in none relaxed mode it would throw an ElementNotFoundException
-                 when trying to find element without success **/
-                findAll { toBeEmpty }
-                findFirst { text toBe "" }
+                findAll { toBeNotPresent }
+                findFirstOrNull { text }.orEmpty() toBe ""
             }
-            "some.crazy selectorThat[doesnt] exists" {
-                /** in none relaxed mode it would throw an ElementNotFoundException
-                 * when trying to find element without success */
-                findAll { toBeEmpty }
-            }
+            "some.crazy selectorThat[doesnt] exists" { findAll { toBeEmpty } }
         }
     }
 

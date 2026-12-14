@@ -55,7 +55,7 @@ class CssSelectorTest {
             withAttributeKeys = listOf("key1", "key2"),
         ).toCssSelector
         assertEquals(
-            "div.foo span.foobar.foo.bar['key1']['key2'][foooo='  bar   '][fizz='buzz'][skrape='it']",
+            "div.foo span.foobar.foo.bar[key1][key2][foooo='  bar   '][fizz='buzz'][skrape='it']",
             cssSelector,
         )
     }

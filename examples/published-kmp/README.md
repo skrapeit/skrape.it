@@ -4,6 +4,9 @@ This standalone project uses `it.skrape:skrapeit` in `commonMain` for parsing an
 The main artifact pulls in `skrapeit-fetcher-base` and `skrapeit-fetcher-async`.
 Only `commonTest` adds `it.skrape:skrapeit-assertions-kotlinx-html` for the HTML matchers
 and `it.skrape:skrapeit-browser-remote` for the remote browser tests. The tests use a local HTTP server.
+The [parser example](src/commonTest/kotlin/it/skrape/consumer/PublishedLibraryTest.kt) mixes
+required and optional selections, checks for an absent error message and compares all link
+and image occurrences with distinct pairs.
 
 On an Apple Silicon Mac with JDK 17, JDK 25, Xcode with an iOS simulator runtime, Android SDK 37 and Chrome, run these commands from the repository root:
 

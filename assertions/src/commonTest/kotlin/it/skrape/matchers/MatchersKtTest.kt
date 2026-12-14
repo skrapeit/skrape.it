@@ -12,7 +12,7 @@ class MatchersKtTest {
     private val aNullableString: String? = null
 
     private fun matchingElements(count: Int): List<DocElement> =
-        htmlDocument("""<p class="foo">text</p>""".repeat(count)).apply { relaxed = true }.findAll(".foo")
+        htmlDocument("""<p class="foo">text</p>""".repeat(count)).findAll(".foo")
 
     @Test
     fun toBeIsWorkingTypeSafeForInt() {
@@ -112,7 +112,7 @@ class MatchersKtTest {
 
     @Test
     fun toBePresentIsThrowingExceptionIfNoElementMatches() {
-        val element = htmlDocument("").apply { relaxed = true }.findFirst(".foo")
+        val element = htmlDocument("").findFirstOrNull(".foo")
         assertFailsWith<AssertionError> {
             element.toBePresent
         }

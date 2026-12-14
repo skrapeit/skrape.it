@@ -9,7 +9,6 @@ import com.fleeksoft.ksoup.nodes.Element
 import it.skrape.core.htmlDocument
 import it.skrape.selects.html5.*
 import org.intellij.lang.annotations.Language
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.api.expectThrows
@@ -105,25 +104,10 @@ class DocElementKtTest {
     }
 
     @Test
-    fun `'isPresent' will return true if element is present`() {
-        expectThat(aValidElement.isPresent).isTrue()
-    }
-
-    @Test
-    fun `'isPresent' will return false if element is not present`() {
-        val docElement = htmlDocument("").apply { relaxed = true }.findFirst(".absent")
-        expectThat(docElement.isPresent).isFalse()
-    }
-
-    @Test
-    fun `'isNotPresent' will return false if element is present`() {
-        expectThat(aValidElement.isNotPresent).isFalse()
-    }
-
-    @Test
-    fun `'isNotPresent' will return true if element is not present`() {
-        val docElement = htmlDocument("").apply { relaxed = true }.findLast(".absent")
-        expectThat(docElement.isNotPresent).isTrue()
+    fun `single lookups represent a missing element with null`() {
+        val doc = htmlDocument("<p>present</p>")
+        expectThat(doc.findFirstOrNull("p")).isNotNull()
+        expectThat(doc.findLastOrNull(".absent")).isNull()
     }
 
     @Test
@@ -217,7 +201,7 @@ class DocElementKtTest {
             },
         )
         expectThat(elementWithId.ownCssSelector).isEqualTo(
-            "div#bazinga.clazz.klass['key-only-attr'][foo='bar'][fizz='buzz'][data-foo='foobar']",
+            "div#bazinga.clazz.klass[key-only-attr][foo='bar'][fizz='buzz'][data-foo='foobar']",
         )
     }
 
@@ -239,8 +223,8 @@ class DocElementKtTest {
     }
 
     @Test
-    fun `will return empty string on non existing attribute`() {
-        expectThat(aValidElement.attribute("non-existing")).isEmpty()
+    fun `will return null on non existing attribute`() {
+        expectThat(aValidElement.attribute("non-existing")).isNull()
     }
 
     @Test
@@ -291,16 +275,9 @@ class DocElementKtTest {
     }
 
     @Test
-    fun `can get all distinct attributes from a list of elements`() {
-        val someElements = listOf(aValidElement, aValidElement)
-        expectThat(someElements.eachAttribute).isEqualTo(
-            mapOf(
-                "class" to "clazz klass",
-                "foo" to "bar",
-                "fizz" to "buzz",
-                "data-foo" to "foobar",
-            ),
-        )
+    fun `keeps one attribute map per element`() {
+        val elements = listOf(aValidElement, aValidElement)
+        expectThat(elements.eachAttribute).containsExactly(aValidElement.attributes, aValidElement.attributes)
     }
 
     @Test
@@ -313,7 +290,8 @@ class DocElementKtTest {
     @Test
     fun `can get all data attributes from a list of elements`() {
         val someElements = listOf(aValidElement, aValidElement)
-        expectThat(someElements.eachDataAttribute).isEqualTo(
+        expectThat(someElements.eachDataAttribute).containsExactly(
+            mapOf("data-foo" to "foobar"),
             mapOf("data-foo" to "foobar"),
         )
     }
@@ -441,111 +419,19 @@ class DocElementKtTest {
     }
 
     @Test
-    fun `can conveniently iterate over all href values`() {
-        aValidDocument {
-            "[href]" {
-                findAll {
-                    forEachLink { text, url -> print("$text - $url") }
-                }
-            }
-        }
-    }
-
-    @Test
-    fun `can conveniently get all links as map of text and href from list of DocElement`() {
-        val links = aValidDocument(aValidMarkupWithLinks) {
-            a {
-                findAll {
-                    eachLink
-                }
-            }
-        }
-
-        expectThat(links).isEqualTo(
-            mapOf(
-                "foobar" to "http://foo.bar",
-                "relative link" to "/relative",
-                "modal" to "#modal",
-                "nested link" to "http://nested.link",
-                "i'm an anchor" to "http://some.link",
-            ),
+    fun `link selections include nested anchors once and preserve relative hrefs`() {
+        val doc = aValidDocument(aValidMarkupWithLinks)
+        val anchors = listOf(
+            Link("foobar", "http://foo.bar"),
+            Link("relative link", "/relative"),
+            Link("modal", "#modal"),
+            Link("nested link", "http://nested.link"),
+            Link("i'm an anchor", "http://some.link"),
         )
-    }
-
-    @Test
-    @Disabled("TODO: make eachLink also filter child notes")
-    fun `can conveniently get all links as map of text and href from list of DocElement and its children`() {
-        val links = aValidDocument(aValidMarkupWithLinks) {
-            div {
-                findAll {
-                    println(toString())
-                    eachLink
-                }
-            }
-        }
-
-        expectThat(links).isEqualTo(
-            mapOf(
-                "foobar" to "http://foo.bar",
-                "fizzbuzz" to "http://fizz.buzz",
-                "schnitzel" to "http://schnitzel.de",
-                "nested link" to "http://nested.link",
-                "i'm an anchor" to "http://some.link",
-            ),
-        )
-    }
-
-    @Test
-    fun `can conveniently get all links as map of text and href from DocElement`() {
-        val links = aValidDocument(aValidMarkupWithLinks) {
-            a {
-                findFirst {
-                    eachLink
-                }
-            }
-        }
-
-        expectThat(links).isEqualTo(mapOf("foobar" to "http://foo.bar"))
-    }
-
-    @Test
-    fun `can conveniently get all links as map of text and href from Doc`() {
-        val links = aValidDocument(aValidMarkupWithLinks) {
-            eachLink
-        }
-
-        expectThat(links).isEqualTo(
-            mapOf(
-                "" to "https://some.url/icon",
-                "foobar" to "http://foo.bar",
-                "relative link" to "/relative",
-                "modal" to "#modal",
-                "nested link" to "http://nested.link",
-                "i'm an anchor" to "http://some.link",
-            ),
-        )
-    }
-
-    @Test
-    fun `can conveniently iterate over all images values`() {
-        val images = mutableMapOf<String, String>()
-        aValidDocument(aValidMarkupWithPictures) {
-            img {
-                findAll {
-                    forEachImage { altText, url ->
-                        images.put(altText, url)
-                    }
-                }
-            }
-        }
-        expectThat(images.toMap()).isEqualTo(
-            mapOf(
-                "foobar" to "http://foo.bar",
-                "" to "http://fizz.buzz",
-                "yummi" to "http://schnitzel.de",
-                "nested" to "http://nested.image",
-            ),
-        )
+        expectThat(doc.eachLink).isEqualTo(listOf(Link("", "https://some.url/icon")) + anchors)
+        expectThat(doc.a { findAll { eachLink } }).isEqualTo(anchors)
+        expectThat(doc.findFirst("a").eachLink).containsExactly(anchors.first())
+        expectThat(doc.findAll("div").eachLink).contains(anchors[3])
     }
 
     @Test
@@ -618,91 +504,17 @@ class DocElementKtTest {
     }
 
     @Test
-    fun `can conveniently get all images as map of alt-text and src from list of DocElement`() {
-        val pictures = aValidDocument(aValidMarkupWithPictures) {
-            img {
-                findAll {
-                    eachImage
-                }
-            }
-        }
-
-        expectThat(pictures).isEqualTo(
-            mapOf(
-                "foobar" to "http://foo.bar",
-                "" to "http://fizz.buzz",
-                "yummi" to "http://schnitzel.de",
-                "nested" to "http://nested.image",
-            ),
+    fun `image selections include nested images and keep missing alt distinct`() {
+        val doc = aValidDocument(aValidMarkupWithPictures)
+        val expected = listOf(
+            Image("foobar", "http://foo.bar"),
+            Image(null, "http://fizz.buzz"),
+            Image("yummi", "http://schnitzel.de"),
+            Image("nested", "http://nested.image"),
         )
-    }
-
-    @Test
-    @Disabled("TODO: make eachImage also filter child notes")
-    fun `can conveniently get all images as map of alt-text and src from list of DocElement and its children`() {
-        val pictures = aValidDocument(aValidMarkupWithPictures) {
-            div {
-                findAll {
-                    eachImage
-                }
-            }
-        }
-
-        expectThat(pictures).isEqualTo(
-            mapOf(
-                "foobar" to "http://foo.bar",
-                "" to "http://fizz.buzz",
-                "yummi" to "http://schnitzel.de",
-                "nested" to "http://nested.image",
-            ),
-        )
-    }
-
-    @Test
-    fun `can conveniently get all images as map of alt-text and src from DocElement`() {
-        val pictures = aValidDocument(aValidMarkupWithPictures) {
-            img {
-                findFirst {
-                    eachImage
-                }
-            }
-        }
-
-        expectThat(pictures).isEqualTo(mapOf("foobar" to "http://foo.bar"))
-    }
-
-    @Test
-    fun `can conveniently get all pictures as map of alt-text and src from Doc`() {
-        val pictures = aValidDocument(aValidMarkupWithPictures) {
-            eachImage
-        }
-
-        expectThat(pictures).isEqualTo(
-            mapOf(
-                "foobar" to "http://foo.bar",
-                "" to "http://fizz.buzz",
-                "yummi" to "http://schnitzel.de",
-                "nested" to "http://nested.image",
-            ),
-        )
-    }
-
-    @Test
-    fun `children, parents, siblings and allElements of relaxed element are also relaxed`() {
-        htmlDocument("<div><a>skrape.it</a></div><div>sibling</div>") {
-            findFirst("div") {
-                expectThat(
-                    children[0].relaxed || parents[0].relaxed || siblings[0].relaxed || allElements[0].relaxed,
-                ).isEqualTo(false)
-            }
-
-            relaxed = true
-
-            findFirst("div") {
-                expectThat(
-                    children[0].relaxed && parents[0].relaxed && siblings[0].relaxed && allElements[0].relaxed,
-                ).isEqualTo(true)
-            }
-        }
+        expectThat(doc.eachImage).isEqualTo(expected)
+        expectThat(doc.img { findAll { eachImage } }).isEqualTo(expected)
+        expectThat(doc.findAll("div").images).isEqualTo(expected)
+        expectThat(doc.findFirst("img").eachImage).containsExactly(expected.first())
     }
 }

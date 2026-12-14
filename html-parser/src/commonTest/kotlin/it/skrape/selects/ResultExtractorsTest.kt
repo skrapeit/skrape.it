@@ -4,7 +4,7 @@ import it.skrape.core.htmlDocument
 import it.skrape.selects.html5.p
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class ResultExtractorsTest {
 
@@ -16,13 +16,8 @@ class ResultExtractorsTest {
     """.trimIndent()
 
     @Test
-    fun willThrowCustomExceptionIfElementCouldNotBeFoundViaElementFunction() {
-
-        assertFailsWith<ElementNotFoundException> {
-            htmlDocument(htmlSnippet) {
-                findAll(".nonExistent")
-            }
-        }
+    fun findAllRunsTheBlockOnAnEmptyList() {
+        assertTrue(htmlDocument(htmlSnippet) { findAll(".nonExistent") { isEmpty() } })
     }
 
     @Test

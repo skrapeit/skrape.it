@@ -33,13 +33,8 @@ class ElementExtractorsKtTest {
     }
 
     @Test
-    fun `can pick elements secondOccurrence`() {
-        val secondText = document.p {
-            findSecond {
-                text.also { expectThat(it).isEqualTo("i'm a second paragraph") }
-            }
-        }
-        expectThat(secondText).isEqualTo("i'm a second paragraph")
+    fun `can select an optional occurrence`() {
+        expectThat(document.p { findByIndexOrNull(1) { text } }).isEqualTo("i'm a second paragraph")
     }
 
     @Test
@@ -65,7 +60,7 @@ class ElementExtractorsKtTest {
     @Test
     fun `can pick elements thirdOccurrence`() {
         val thirdText = document.p {
-            findThird {
+            findByIndex(2) {
                 text.also { expectThat(it).isEqualTo("i'm a paragraph with word break") }
             }
         }
@@ -85,7 +80,7 @@ class ElementExtractorsKtTest {
     @Test
     fun `can pick elements secondlastOccurrence`() {
         val secondLastText = document.p {
-            findSecondLast {
+            findAll { get(lastIndex - 1) }.run {
                 text.also { expectThat(it).isEqualTo("i'm a paragraph with word break") }
             }
         }
@@ -98,7 +93,7 @@ class ElementExtractorsKtTest {
             tfoot {
                 tr {
                     td {
-                        findSecond {
+                        findByIndex(1) {
                             text.also { expectThat(it).isEqualTo("second foot td") }
                         }
                     }
@@ -129,7 +124,7 @@ class ElementExtractorsKtTest {
         val pickedElementText = document.table {
             tbody {
                 tr {
-                    findSecond {
+                    findByIndex(1) {
                         findFirst("td") {
                             text
                         }

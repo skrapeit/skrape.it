@@ -8,7 +8,6 @@ import it.skrape.SkrapeItDsl
 @SkrapeItDsl
 public class Doc internal constructor(
     private val document: Document,
-    override var relaxed: Boolean = false,
 ) : DomTreeElement() {
     override val element: Element
         get() = document
@@ -25,8 +24,4 @@ public class Doc internal constructor(
     public val titleText: String by lazy { document.title() }
 
     override val toCssSelector: String = ""
-
-    override fun makeDefault(cssSelector: String, relaxed: Boolean): DocElement {
-        return super.makeDefault(cssSelector, this.relaxed)
-    }
 }

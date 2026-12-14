@@ -7,11 +7,11 @@ import com.fleeksoft.ksoup.parser.Parser
 
 /** Compares this element and its contents, ignoring attribute order and the order of CSS classes. */
 public fun DocElement.matchesHtml(expected: String): Boolean =
-    isPresent && sameNodes(listOf(element), Parser.parseFragment(expected, element.parent(), element.baseUri()))
+    sameNodes(listOf(element), Parser.parseFragment(expected, element.parent(), element.baseUri()))
 
 /** Compares the children in this element's HTML context, including text and sibling order. */
 public fun DocElement.matchesInnerHtml(expected: String): Boolean =
-    isPresent && sameNodes(element.childNodes(), Parser.parseFragment(expected, element, element.baseUri()))
+    sameNodes(element.childNodes(), Parser.parseFragment(expected, element, element.baseUri()))
 
 private fun sameNodes(actual: List<Node>, expected: List<Node>): Boolean =
     actual.size == expected.size && actual.indices.all { actual[it].sameMarkupAs(expected[it]) }

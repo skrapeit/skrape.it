@@ -21,9 +21,6 @@ public class CssSelector(
     override fun applySelector(rawCssSelector: String): List<DocElement> =
         doc.applySelector("$this $rawCssSelector".trim())
 
-    override fun makeDefault(cssSelector: String, relaxed: Boolean): DocElement =
-        doc.makeDefault("$this $cssSelector".trim(), relaxed)
-
     override fun toString(): String = rawCssSelector.trim() + buildString {
         append(withId.toIdSelector())
         append(withClass.toClassesSelector())
@@ -40,7 +37,7 @@ public class CssSelector(
     private fun String?.toAttributeKeySelector() = this?.let { "[$it]" }.orEmpty().withoutSpaces()
 
     private fun List<String>?.toAttributesKeysSelector() =
-        this?.joinToString(prefix = "['", separator = "']['", postfix = "']").orEmpty().withoutSpaces()
+        this?.joinToString(separator = "") { it.toAttributeKeySelector() }.orEmpty()
 
     private fun Pair<String, String>?.toAttributeSelector() =
         this?.let { "[${it.first.withoutSpaces()}='${it.second}']" }.orEmpty()

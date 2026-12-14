@@ -15,6 +15,7 @@ Add the dependencies alongside your Spring test setup. Maven users can use the J
 
 ```kotlin
 import it.skrape.matchers.toBe
+import it.skrape.matchers.toBeNotPresent
 import it.skrape.mockmvc.andExpectHtml
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -23,9 +24,11 @@ fun assertHomePage(mockMvc: MockMvc) {
     mockMvc.perform(get("/")).andExpectHtml {
         titleText toBe "Welcome"
         "main h1" { findFirst { text toBe "Home" } }
+        findAll(".error").toBeNotPresent
     }
 }
 ```
 
 `andExpectHtml` returns the original `ResultActions` so you can keep chaining MockMvc checks.
-See the [main library guide](../../README.md) for parsing and selector examples.
+Use `findFirstOrNull(".subtitle") { text }` for optional content. This replaces the
+`relaxed` parameter. See [required and optional elements](../../README.md#required-and-optional-elements).
