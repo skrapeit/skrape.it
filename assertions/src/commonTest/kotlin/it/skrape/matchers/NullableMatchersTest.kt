@@ -35,6 +35,15 @@ class NullableMatchersTest {
     }
 
     @Test
+    fun numericMatchersDescribeTheExpectedShape() {
+        val missing: String? = null
+        val absent = assertFailsWith<AssertionError> { missing.isDecimal }
+        assertContains(absent.message.orEmpty(), "missing")
+        val invalid = assertFailsWith<AssertionError> { "abc".isInteger }
+        assertEquals("Expected an integer, found \"abc\"", invalid.message)
+    }
+
+    @Test
     fun allMediaTypeChecksRequireAContentTypeHeader() {
         val response = Result("", Result.Status(204, "No Content"), null, emptyMap(), cookies = emptyList())
         val failure = assertFailsWith<AssertionError> { response.contentType toBe ContentTypes.TEXT_HTML }

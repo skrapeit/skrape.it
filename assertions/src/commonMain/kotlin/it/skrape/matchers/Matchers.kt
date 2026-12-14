@@ -18,28 +18,22 @@ public infix fun String?.toNotContain(expected: String): String? =
         this.apply { generalAssertion(this?.contains(expected) == false, expected, "does not contain") }
 
 public val String?.isNumeric: String
-    get() = this?.apply {
-        generalAssertion(
-            this.matches("""^-?\d+(\.\d+)?$""".toRegex()), "'$this'", "is an integer or a decimal")
-    }?: throw AssertionError("expect text to be a numeric but it was 'null'")
+    get() = matching("""^-?\d+(\.\d+)?$""", "an integer or a decimal")
 
 public val String?.isInteger: String
-    get() = this?.apply {
-        generalAssertion(
-            this.matches("""^-?\d+?$""".toRegex()), "'$this'", "is an integer")
-    } ?: throw AssertionError("expect text to be an integer but it was 'null'")
+    get() = matching("""^-?\d+?$""", "an integer")
 
 public val String?.isDecimal: String
-    get() = this?.apply {
-        generalAssertion(
-            this.matches("""^\d+\.\d+$""".toRegex()), "'$this'", "is a decimal")
-    } ?: throw AssertionError("expect text to be a decimal but it was 'null'")
+    get() = matching("""^\d+\.\d+$""", "a decimal")
 
 public val String?.containsNumeric: String
-    get() = this?.apply {
-        generalAssertion(
-            this.matches(""".*-?\d+(\.\d+)?.*""".toRegex()), "'$this'", "contains an integer or a decimal")
-    }?: throw AssertionError("expect text to contain a numeric but it was 'null'")
+    get() = matching(""".*-?\d+(\.\d+)?.*""", "text containing a number")
+
+private fun String?.matching(pattern: String, expected: String): String {
+    if (this == null) throw AssertionError("Expected $expected, found a missing value")
+    if (!matches(pattern.toRegex())) throw AssertionError("Expected $expected, found \"$this\"")
+    return this
+}
 
 public infix fun List<Any>.toContain(expected: String): List<Any> =
         this.apply { generalAssertion(this.contains(expected), expected, "contains") }

@@ -168,7 +168,8 @@ subtree includes its root. Overlapping subtrees visit the same DOM node only onc
 
 Both `toContain` and `toNotContain` require text. The string `"null"` is ordinary text.
 Media type checks against `ContentTypes` also require a header, including `toBeNot`.
-Use `contentType toBe null` to check for an absent header. A mismatch raises an
+Use `contentType toBe null` to check for an absent header. A present but empty header
+passes `toBeNot` and fails `toBe` and `toContain` for any listed media type. A mismatch raises an
 `AssertionError`. The optional kotlinx.html matchers require an element even when
 checking for empty inner markup.
 
