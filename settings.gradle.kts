@@ -70,7 +70,6 @@ kover {
 include(":assertions")
 include(":dsl")
 include(":examples:scraping")
-include(":examples:use-published-1x")
 include(":fetcher:base-fetcher")
 include(":fetcher:async-fetcher")
 include(":browser:htmlunit")
