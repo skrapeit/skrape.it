@@ -1,6 +1,7 @@
 package it.skrape.browser.htmlunit
 
 import com.sun.net.httpserver.HttpServer
+import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSupport
 import it.skrape.browser.Key
@@ -12,6 +13,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.assertions.contains
+import strikt.assertions.isA
+import strikt.assertions.isNotNull
+import strikt.assertions.isSameInstanceAs
 import strikt.assertions.isEqualTo
 import strikt.assertions.isNull
 import java.net.InetSocketAddress
@@ -115,7 +119,17 @@ class BrowserActionsTest {
             }
         }.exceptionOrNull()
 
+        expectThat(error).isA<BrowserFailure>()
+        expectThat(error?.cause).isNotNull()
         expectThat(error?.message.orEmpty()).contains("test script failed")
+    }
+
+    @Test
+    fun `preserves exceptions from caller configuration`() {
+        val original = java.io.IOException("user callback")
+        val backend = HtmlUnitBackend { throw original }
+        val error = runCatching { runBlocking { backend.render(BrowserRequest("https://example.test/")) } }
+        expectThat(error.exceptionOrNull()).isSameInstanceAs(original)
     }
 
     private fun withPage(

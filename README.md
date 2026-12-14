@@ -308,6 +308,31 @@ Cancelling the calling coroutine stops the client call. A remote server may stil
 its actions before its deadline. A browser deadline raises
 `BrowserTimeout`. The [remote renderer](browser/remote/README.md) can enforce a lower limit.
 
+### Handling failures
+
+Use an optional lookup for expected missing content. An invalid selector still fails.
+The shared base type for operational failures is `it.skrape.SkrapeException`. Catch the
+more specific `it.skrape.SkrapeTimeoutException` first when handling deadlines separately.
+
+| Situation | What the caller receives |
+| --- | --- |
+| Required selection missing | `it.skrape.selects.ElementNotFoundException`, now a `SkrapeException` |
+| CSS rejected by the parser | `it.skrape.selects.InvalidSelectorException` with the selector and parser cause |
+| Several matches for `findSingle`, invalid arguments or an invalid timeout | `IllegalArgumentException` |
+| HTTP transport I/O failure | `it.skrape.fetcher.FetchException` with the original cause. By default an HTTP error status is a normal response. |
+| HTTP request, connect or socket timeout | `SkrapeTimeoutException` with the transport cause |
+| Unsupported browser step | `it.skrape.browser.UnsupportedBrowserAction`, a subtype of `UnsupportedOperationException` |
+| HTTP metadata unavailable for the fetcher adapter | `it.skrape.browser.NavigationUnavailable`, a subtype of `IllegalStateException` |
+| Browser driver failure | `it.skrape.browser.BrowserFailure`, now a `SkrapeException` |
+| Browser deadline | `it.skrape.browser.BrowserTimeout`, now a `SkrapeTimeoutException` |
+| Matcher mismatch | `AssertionError` |
+| Cancellation, including a caller's `withTimeout` | The coroutine's `CancellationException` |
+
+If you previously caught Ktor's `HttpRequestTimeoutException`, catch `SkrapeTimeoutException`
+instead. Existing catches for missing elements, browser failures and browser timeouts still work.
+Exceptions from selection and response callbacks propagate. Custom fetchers, browser engines
+and client plugins can report their own exceptions. See the [migration table](#moving-from-1x-to-200).
+
 ### Redirects and headers
 
 The default `HttpFetcher` uses the final response URL as the base for relative links, including
@@ -512,6 +537,7 @@ an earlier 2.0 snapshot, update these Kotlin imports. This Kotlin rename leaves 
 
 | Earlier snapshot | 2.0 Kotlin API |
 | --- | --- |
+| Engine-specific exceptions | [Catch the typed failures](#handling-failures) for transport errors, timeouts and invalid CSS. |
 | Integer `Request.timeout` and `BrowserRequest.timeoutMillis` | Use [`timeout = 5.seconds`](#request-timeouts) or `timeout = value.milliseconds` for either request. Use `maxTimeout` on `RemoteRenderer`. |
 | `it.skrape.fetcher.Result` | `it.skrape.fetcher.SkrapeResponse`. Use Kotlin's `Result<SkrapeResponse>` to represent success or failure. |
 | `it.skrape.fetcher.NonBlockingFetcher<T>` | Implement `it.skrape.fetcher.Fetcher<T>` with a suspending `fetch` function and a fresh request builder. |

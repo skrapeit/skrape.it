@@ -1,7 +1,9 @@
 package it.skrape.browser
 
 import io.ktor.http.Url
+import it.skrape.SkrapeException
 import it.skrape.SkrapeItDsl
+import it.skrape.SkrapeTimeoutException
 import it.skrape.fetcher.Cookie
 import it.skrape.fetcher.Fetcher
 import it.skrape.fetcher.SkrapeResponse
@@ -109,6 +111,6 @@ public fun BrowserRequest.validate() {
 }
 
 /** A browser driver or engine failed to complete the request. */
-public class BrowserFailure(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+public class BrowserFailure(message: String, cause: Throwable? = null) : SkrapeException(message, cause)
 
-public class BrowserTimeout(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+public class BrowserTimeout(message: String, cause: Throwable? = null) : SkrapeTimeoutException(message, cause)

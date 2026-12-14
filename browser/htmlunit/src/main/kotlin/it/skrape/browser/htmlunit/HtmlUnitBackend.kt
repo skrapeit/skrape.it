@@ -3,6 +3,7 @@ package it.skrape.browser.htmlunit
 import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserCapabilities
+import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserStep
@@ -20,6 +21,7 @@ import org.htmlunit.BrowserVersion
 import org.htmlunit.HttpMethod
 import org.htmlunit.NicelyResynchronizingAjaxController
 import org.htmlunit.Page
+import org.htmlunit.ScriptException
 import org.htmlunit.StringWebResponse
 import org.htmlunit.WebClient
 import org.htmlunit.WebRequest
@@ -31,6 +33,7 @@ import org.htmlunit.html.HtmlPage
 import org.htmlunit.html.HtmlTextArea
 import org.htmlunit.http.Cookie
 import org.htmlunit.util.WebConnectionWrapper
+import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.util.Collections
@@ -57,14 +60,12 @@ public class HtmlUnitBackend(
     @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         request.validate()
-        val timeoutMessage = "HtmlUnit request exceeded ${request.timeout}"
-        return try {
-            withTimeoutOrNull(request.timeout) {
-                runInterruptible(Dispatchers.IO) { renderPage(request) }
-            } ?: throw BrowserTimeout(timeoutMessage)
-        } catch (error: SocketTimeoutException) {
-            throw BrowserTimeout(timeoutMessage, error)
-        }
+        val navigation = Request(userAgent = BrowserVersion.BEST_SUPPORTED.userAgent)
+            .apply(configureNavigation)
+            .copy(url = request.url, timeout = request.timeout)
+        return withTimeoutOrNull(request.timeout) {
+            runInterruptible(Dispatchers.IO) { renderPage(request, navigation) }
+        } ?: throw BrowserTimeout("HtmlUnit request exceeded ${request.timeout}")
     }
 
     /** Renders supplied HTML in a fresh session and waits up to five seconds for background scripts. */
@@ -81,11 +82,20 @@ public class HtmlUnitBackend(
         page.asXml()
     }
 
-    private fun renderPage(request: BrowserRequest): BrowserSnapshot {
-        val navigation = Request(userAgent = BrowserVersion.BEST_SUPPORTED.userAgent)
-            .apply(configureNavigation)
-            .copy(url = request.url, timeout = request.timeout)
-        return WebClient(BrowserVersion.BEST_SUPPORTED).use { client ->
+    private fun renderPage(request: BrowserRequest, navigation: Request): BrowserSnapshot =
+        try {
+            loadPage(request, navigation)
+        } catch (error: IOException) {
+            throw when (error) {
+                is SocketTimeoutException -> BrowserTimeout("HtmlUnit request exceeded ${request.timeout}", error)
+                else -> BrowserFailure("HtmlUnit navigation failed", error)
+            }
+        } catch (error: ScriptException) {
+            throw BrowserFailure("HtmlUnit script failed: ${error.message}", error)
+        }
+
+    private fun loadPage(request: BrowserRequest, navigation: Request): BrowserSnapshot =
+        WebClient(BrowserVersion.BEST_SUPPORTED).use { client ->
             client.options.apply {
                 timeout = requestTimeoutMillis(navigation.timeout)
                 isRedirectEnabled = navigation.followRedirects
@@ -137,7 +147,6 @@ public class HtmlUnitBackend(
                 },
             )
         }
-    }
 
     private fun WebClient.perform(step: BrowserStep) {
         when (step) {
@@ -159,13 +168,14 @@ public class HtmlUnitBackend(
             is BrowserStep.Press -> {
                 val page = currentWindow.enclosedPage as? HtmlPage
                 val focused = page?.focusedElement as? HtmlElement
-                    ?: error("No focused HTML element for ${step.key}")
+                    ?: throw BrowserFailure("No focused HTML element for ${step.key}")
                 when (step.key) {
                     Key.Enter -> focused.type('\n')
                 }
             }
             is BrowserStep.JavaScript -> {
-                val page = currentWindow.enclosedPage as? HtmlPage ?: error("JavaScript requires an HTML page")
+                val page = currentWindow.enclosedPage as? HtmlPage
+                    ?: throw BrowserFailure("JavaScript requires an HTML page")
                 options.isThrowExceptionOnScriptError = true
                 try {
                     page.executeJavaScript("(function () {\n${step.source}\n})()")

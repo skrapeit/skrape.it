@@ -5,7 +5,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation(projects.dsl)
+            api(projects.dsl)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.http)
             implementation(libs.kotlinx.coroutines.core)

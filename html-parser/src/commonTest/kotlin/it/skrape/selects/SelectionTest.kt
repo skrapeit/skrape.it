@@ -6,7 +6,7 @@ import it.skrape.selects.html5.article
 import it.skrape.selects.html5.p
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFails
+import kotlin.test.assertNotNull
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -71,8 +71,9 @@ class SelectionTest {
             doc.findFirstOrNull("article") { error("invalid payload") }
         }
         val invalidCss = "article["
-        val error = assertFails { doc.findFirstOrNull(invalidCss) }
-        assertFalse(error is ElementNotFoundException)
+        val error = assertFailsWith<InvalidSelectorException> { doc.findFirstOrNull(invalidCss) }
+        assertEquals(invalidCss, error.selector)
+        assertNotNull(error.cause)
     }
 
     @Test

@@ -1,6 +1,6 @@
 package it.skrape.browser.remote
 
-import io.ktor.client.plugins.HttpRequestTimeoutException
+import it.skrape.SkrapeTimeoutException
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserFailure
@@ -64,7 +64,7 @@ public class RemoteBackend(
         } catch (error: Exception) {
             throw when (error) {
                 is CancellationException -> error
-                is HttpRequestTimeoutException -> BrowserTimeout("Remote browser request timed out", error)
+                is SkrapeTimeoutException -> BrowserTimeout("Remote browser request timed out", error)
                 else -> BrowserFailure("Could not reach the remote browser renderer", error)
             }
         }
