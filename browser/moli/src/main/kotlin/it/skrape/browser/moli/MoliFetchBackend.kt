@@ -44,7 +44,7 @@ public class MoliFetchBackend @JvmOverloads constructor(
             binary.toAbsolutePath().toString(),
             "fetch", "--dump", "json", "--wait", "domcontentloaded", "--redirect-wait-ms", "0",
             "--timeout-ms", input.timeoutMillis.toString(),
-        ) + (selector?.let { listOf("--wait-selector", it) } ?: emptyList()) + input.url
+        ) + selector?.let { listOf("--wait-selector", it) }.orEmpty() + input.url
 
         return withTimeoutOrNull(input.timeoutMillis.milliseconds) {
             runInterruptible(Dispatchers.IO) {
