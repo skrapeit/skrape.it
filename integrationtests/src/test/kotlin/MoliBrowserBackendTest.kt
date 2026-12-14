@@ -34,10 +34,11 @@ class MoliBrowserBackendTest {
                         assertEquals(setOf("initial", "visit"), meta.cookiesFor(url).map { it.name }.toSet())
                     }
                 }
-                val (_, url, navigation) = backend.render(BrowserRequest(fixture.url + "/result?q=Kotlin+browser"))
-                checkNotNull(navigation)
+                val resultUrl = fixture.url + "/result?q=Kotlin+browser"
+                val navigation = checkNotNull(backend.render(BrowserRequest(resultUrl)).navigation)
+                assertEquals(resultUrl, navigation.responseUrl)
                 assertEquals(418, navigation.status)
-                assertEquals(setOf("sent", "accepted"), navigation.cookiesFor(url).map { it.name }.toSet())
+                assertEquals(setOf("sent", "accepted"), navigation.cookiesFor(resultUrl).map { it.name }.toSet())
                 assertEquals(2, navigation.headers.count { it.first.equals("Set-Cookie", ignoreCase = true) })
 
                 val missing = BrowserRequest(fixture.url + "/form", listOf(BrowserStep.WaitFor("#missing")), 800)
