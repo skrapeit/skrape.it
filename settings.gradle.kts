@@ -56,6 +56,9 @@ kover {
         if (providers.gradleProperty("nativeBrowserTests").orNull != "true") {
             excludedProjects.addAll(":browser:cdp", ":browser:lightpanda")
         }
+        if (providers.gradleProperty("moliTests").orNull != "true") {
+            excludedProjects.add(":browser:moli")
+        }
         verify {
             rule {
                 bound {
@@ -77,6 +80,7 @@ include(":browser:htmlunit")
 include(":browser:playwright")
 include(":browser:cdp")
 include(":browser:lightpanda")
+include(":browser:moli")
 include(":browser:remote")
 include(":browser:webview")
 include(":html-parser")

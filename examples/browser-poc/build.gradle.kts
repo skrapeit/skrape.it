@@ -72,6 +72,7 @@ kotlin {
             implementation(projects.browser.cdp)
             implementation(projects.browser.htmlunit)
             implementation(projects.browser.lightpanda)
+            implementation(projects.browser.moli)
             implementation(projects.browser.playwright)
         }
     }

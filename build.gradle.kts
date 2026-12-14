@@ -28,6 +28,7 @@ dependencies {
     dokka(projects.browser.playwright)
     dokka(projects.browser.cdp)
     dokka(projects.browser.lightpanda)
+    dokka(projects.browser.moli)
     dokka(projects.browser.remote)
     dokka(projects.browser.webview)
     dokka(projects.htmlParser)
