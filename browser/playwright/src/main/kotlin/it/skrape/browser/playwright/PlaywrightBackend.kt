@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 /**
@@ -72,7 +73,7 @@ public class PlaywrightBackend @JvmOverloads constructor(
         driver: Playwright,
         request: BrowserRequest,
         deadline: RenderDeadline,
-    ): BrowserSnapshot = withTimeoutOrNull(deadline.remainingMillis()) {
+    ): BrowserSnapshot = withTimeoutOrNull(deadline.remainingMillis().milliseconds) {
         try {
             runInterruptible { render(driver, request, deadline) }
         } catch (error: PlaywrightException) {
