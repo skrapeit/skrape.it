@@ -57,7 +57,11 @@ class SelectionTest {
         val ambiguous = assertFailsWith<IllegalArgumentException> { doc.article { findSingle("p") } }
         assertTrue(ambiguous.message.orEmpty().contains("article p"))
         assertTrue(ambiguous.message.orEmpty().contains("2"))
-        assertFailsWith<ElementNotFoundException> { doc.findByIndex(2, "p") }
+        val indexed = assertFailsWith<ElementNotFoundException> { doc.article { findByIndex(3, "p") } }
+        val message = indexed.message.orEmpty()
+        assertTrue("article p" in message)
+        assertTrue("index 3" in message)
+        assertTrue("found 2" in message)
         assertFailsWith<ElementNotFoundException> { doc.findLast("aside") }
     }
 

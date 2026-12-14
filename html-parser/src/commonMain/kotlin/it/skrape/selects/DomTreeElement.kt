@@ -81,5 +81,9 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
     override fun toString(): String = element.toString()
 }
 
-public open class ElementNotFoundException(selector: String, tag: String = "") :
-    Exception("Could not find element \"$tag$selector\"")
+public open class ElementNotFoundException : Exception {
+    public constructor(selector: String, tag: String = "") : super("Could not find element \"$tag$selector\"")
+
+    internal constructor(selector: String, index: Int, count: Int) :
+        super("Could not find index $index for \"$selector\", found $count matches")
+}

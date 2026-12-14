@@ -1,0 +1,69 @@
+package it.skrape.matchers
+
+import it.skrape.core.htmlDocument
+import it.skrape.fetcher.Result
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+
+class NullableMatchersTest {
+    private val doc = htmlDocument("""<a href="" title="null"></a><a></a>""")
+
+    @Test
+    fun containmentRequiresTextEvenForANegatedMatch() {
+        val missing = doc.findLast("a").attribute("title")
+        val failure = assertFailsWith<AssertionError> { missing toContain "null" }
+        assertContains(failure.message.orEmpty(), "missing")
+        assertContains(failure.message.orEmpty(), "\"null\"")
+        assertFailsWith<AssertionError> { missing toContain "" }
+        assertFailsWith<AssertionError> { missing toNotContain "something" }
+        assertEquals("null", doc.findFirst("a").attribute("title") toContain "null")
+        assertEquals("", doc.findFirst("a").attribute("href") toNotContain "null")
+        assertFailsWith<AssertionError> { "" toContain "value" }
+    }
+
+    @Test
+    fun nullableEqualityDistinguishesLiteralNullAndEmptyStrings() {
+        val missing: String? = null
+        assertNull(missing toBe null)
+        assertNull(missing toBeNot "")
+        val error = assertFailsWith<AssertionError> { "null" toBe null }
+        assertContains(error.message.orEmpty(), "\"null\"")
+        assertContains(error.message.orEmpty(), "missing")
+    }
+
+    @Test
+    fun allMediaTypeChecksRequireAContentTypeHeader() {
+        val response = Result("", Result.Status(204, "No Content"), null, emptyMap(), cookies = emptyList())
+        val failure = assertFailsWith<AssertionError> { response.contentType toBe ContentTypes.TEXT_HTML }
+        assertContains(failure.message.orEmpty(), "Content-Type")
+        assertContains(failure.message.orEmpty(), "text/html")
+        assertContains(failure.message.orEmpty(), "missing")
+        assertFailsWith<AssertionError> { response.contentType toBeNot ContentTypes.TEXT_HTML }
+        assertFailsWith<AssertionError> { response.contentType toContain ContentTypes.TEXT_HTML }
+    }
+
+    @Test
+    fun checksRealHeaderValuesWithCaseWhitespaceAndParameters() {
+        val header = "Text/HTML; Charset=UTF-8"
+        assertEquals(header, header toBe ContentTypes.TEXT_HTML_UTF8)
+        assertEquals(header, header toContain ContentTypes.TEXT_HTML)
+        assertEquals(header, header toBeNot ContentTypes.APPLICATION_JSON)
+        assertFailsWith<AssertionError> { header toBe ContentTypes.TEXT_HTML }
+        assertFailsWith<AssertionError> { "" toContain ContentTypes.TEXT_HTML }
+        assertFailsWith<AssertionError> { "" toBe ContentTypes.TEXT_HTML }
+        assertEquals("", "" toBeNot ContentTypes.TEXT_HTML)
+    }
+
+    @Test
+    fun presenceErrorsReportCountsWithoutInventingASelector() {
+        val failure = assertFailsWith<AssertionError> { doc.findAll("a") toBePresentTimes 3 }
+        assertContains(failure.message.orEmpty(), "3")
+        assertContains(failure.message.orEmpty(), "found 2")
+        val empty = assertFailsWith<AssertionError> { doc.findFirstOrNull("img").toBePresent }
+        assertContains(empty.message.orEmpty(), "empty")
+        doc.findAll("img").toBeNotPresent
+    }
+}

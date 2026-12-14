@@ -29,15 +29,16 @@ public enum class ContentTypes(public val value: String) {
     IMAGE_SVG("image/svg");
 }
 
-public infix fun ContentType.toBe(expected: ContentTypes): ContentType /* = kotlin.String? */ =
-    this.apply { generalAssertion(raw() == expected.value, expected) }
+/** Media type checks require a Content-Type header, including negative checks. */
+public infix fun ContentType.toBe(expected: ContentTypes): ContentType =
+    apply { generalAssertion(normalized(expected) == expected.value, expected.value) }
 
-public infix fun ContentType.toBeNot(expected: ContentTypes): ContentType /* = kotlin.String? */ =
-    this.apply { generalAssertion(raw() != expected.value, expected) }
+public infix fun ContentType.toBeNot(expected: ContentTypes): ContentType =
+    apply { generalAssertion(normalized(expected) != expected.value, expected.value, "is not equal to") }
 
-public infix fun ContentType.toContain(expected: ContentTypes): ContentType /* = kotlin.String? */ =
-    this.apply { generalAssertion(raw().contains(expected.value), expected) }
+public infix fun ContentType.toContain(expected: ContentTypes): ContentType =
+    apply { generalAssertion(normalized(expected).contains(expected.value), expected.value, "contains") }
 
-private fun ContentType.raw() = (this as String)
-    .lowercase()
-    .replace("\\s".toRegex(), "")
+private fun ContentType.normalized(expected: ContentTypes): String =
+    this?.lowercase()?.filterNot { it.isWhitespace() }
+        ?: throw AssertionError("Cannot compare Content-Type with \"${expected.value}\" because the header is missing")

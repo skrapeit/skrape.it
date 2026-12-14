@@ -156,6 +156,22 @@ subtree includes its root. Overlapping subtrees visit the same DOM node only onc
 `forEachLink` and `forEachImage` visit all occurrences. For distinct pairs, use
 `page.eachLink.forEach { [text, url] -> println("$text — $url") }`.
 
+### Assertions on optional content
+
+| Expectation | Missing value | Present but empty |
+| --- | --- | --- |
+| `attribute("title") toBe null` | Passes | Fails |
+| `attribute("title") toBe ""` | Fails | Passes |
+| `attribute("title") toNotContain "draft"` | Fails | Passes |
+| `findFirstOrNull("p").toBePresent` | Fails | Passes for `<p></p>` |
+| `findAll(".error").toBeNotPresent` | Passes for zero matches | Fails even for an empty element |
+
+Both `toContain` and `toNotContain` require text. The string `"null"` is ordinary text.
+Media type checks against `ContentTypes` also require a header, including `toBeNot`.
+Use `contentType toBe null` to check for an absent header. A mismatch raises an
+`AssertionError`. The optional kotlinx.html matchers require an element even when
+checking for empty inner markup.
+
 ### Match markup with kotlinx.html
 
 Add `it.skrape:skrapeit-assertions-kotlinx-html:2.0.0` to your test dependencies.
