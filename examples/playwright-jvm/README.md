@@ -1,6 +1,6 @@
 # Playwright JVM consumer and Linux runtime
 
-This independent application uses the published `skrapeit-playwright` and `skrapeit-remote`
+This independent application uses the published `skrapeit-browser-playwright` and `skrapeit-browser-remote`
 coordinates. It reads the title of a URL, serves render requests and runs a loopback smoke test.
 
 From the skrape.it repository root, stage the Maven publications and package the application.

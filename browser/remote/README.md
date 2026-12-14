@@ -5,7 +5,7 @@ Rendering and browser binaries run on the server. The client uses skrape.it's ex
 
 ```kotlin
 commonMain.dependencies {
-    implementation("it.skrape:skrapeit-remote:2.0.0")
+    implementation("it.skrape:skrapeit-browser-remote:2.0.0")
 }
 ```
 
