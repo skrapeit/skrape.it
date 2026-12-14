@@ -69,8 +69,8 @@ class HtmlMatchersTest {
 
     @Test
     fun distinguishesEmptyContentFromAMissingSelection() {
-        val doc = htmlDocument("<div></div>").apply { relaxed = true }
+        val doc = htmlDocument("<div></div>")
         doc.findFirst("div") toHaveInnerHtml {}
-        assertFailsWith<AssertionError> { doc.findFirst("p") toHaveInnerHtml {} }
+        assertFailsWith<AssertionError> { doc.findFirstOrNull("p") toHaveInnerHtml {} }
     }
 }

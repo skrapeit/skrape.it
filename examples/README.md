@@ -2,7 +2,8 @@
 
 - [Published multiplatform consumer](published-kmp) uses skrape{it} from `commonMain`. Its tests parse HTML and fetch a loopback fixture on JVM, iOS Simulator, Kotlin/JS Node and browser. It also builds the Android consumer code and the iOS device framework.
 - [Android app](android) consumes the published Android library in a Jetpack Compose app. Its instrumentation tests exercise the minified release against loopback fixtures.
-- [Scraping](scraping) uses coroutines to fetch Kotlin Weekly issues concurrently and extract matching links.
+- [Scraping](scraping) uses coroutines to fetch Kotlin Weekly issues concurrently, collects
+  every anchor with `links` and applies `distinct()` to the text and URL pairs across issues.
 
 ## Test a local publication
 

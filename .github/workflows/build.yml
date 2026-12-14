@@ -154,11 +154,11 @@ jobs:
 
           results = Path("examples/published-kmp/build/test-results")
           expected_tests = {
-              "jvmTest": 5,
-              "testAndroidHostTest": 5,
-              "iosSimulatorArm64Test": 5,
-              "jsNodeTest": 7,
-              "jsBrowserTest": 7,
+              "jvmTest": 6,
+              "testAndroidHostTest": 6,
+              "iosSimulatorArm64Test": 6,
+              "jsNodeTest": 8,
+              "jsBrowserTest": 8,
           }
           for task, expected in expected_tests.items():
               suites = [ElementTree.parse(path).getroot() for path in (results / task).glob("TEST-*.xml")]

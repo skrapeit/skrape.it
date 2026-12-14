@@ -2,6 +2,7 @@ package it.skrape.selects
 
 import it.skrape.SkrapeItDsl
 
+/** Select elements with raw CSS or with the tag DSL. Only required lookups throw on a miss. */
 @Suppress("TooManyFunctions")
 @SkrapeItDsl
 public abstract class CssSelectable {
@@ -12,56 +13,66 @@ public abstract class CssSelectable {
     public fun <T> selection(cssSelector: String, init: CssSelector.() -> T): T =
         CssSelector(rawCssSelector = cssSelector, doc = this).init()
 
-    /**
-     * Will create a CssSelector scope to calculate a css selector
-     * @param init block for configuring the CSS-Selector that will be considered during calculation
-     * @return T
-     */
     public operator fun <T> String.invoke(init: CssSelector.() -> T): T =
         this@CssSelectable.selection(this, init)
 
-    public open fun makeDefault(cssSelector: String, relaxed: Boolean = false): DocElement {
-        return DocElement.missing(relaxed)
-    }
+    /** Returns all matches in document order, or an empty list. */
+    public infix fun findAll(cssSelector: String): List<DocElement> = applySelector(cssSelector)
 
-    /** Returns all elements matching [cssSelector]. */
-    public infix fun findAll(cssSelector: String): List<DocElement> =
-        this.applySelector(cssSelector)
+    /** Returns the current selection, or all elements when called on a document. */
+    public fun findAll(): List<DocElement> = findAll("")
 
     public fun findByIndex(index: Int, cssSelector: String = ""): DocElement =
-        findAll(cssSelector).getOrElse(index) { makeDefault(cssSelector) }
+        findByIndexOrNull(index, cssSelector) ?: missing(cssSelector)
+
+    public fun findByIndexOrNull(index: Int, cssSelector: String = ""): DocElement? =
+        findAll(cssSelector).getOrNull(index)
 
     public operator fun Int.invoke(cssSelector: String = ""): DocElement =
         findByIndex(this, cssSelector)
 
     public fun findBySelectorMatching(regex: Regex): List<DocElement> =
-        this@CssSelectable.findAll("*").filter { it.ownCssSelector.matches(regex) }
+        findAll("*").filter { it.ownCssSelector.matches(regex) }
 
-    public operator fun Regex.invoke(): List<DocElement> =
-        findBySelectorMatching(this)
+    public operator fun Regex.invoke(): List<DocElement> = findBySelectorMatching(this)
 
-    /** Returns the first element matching [cssSelector]. */
-    public infix fun findFirst(cssSelector: String): DocElement =
-        findByIndex(0, cssSelector)
+    /** Returns the first match or throws [ElementNotFoundException]. */
+    public infix fun findFirst(cssSelector: String): DocElement = findByIndex(0, cssSelector)
 
-    public fun findSecond(cssSelector: String = ""): DocElement =
-        findByIndex(1, cssSelector)
+    public fun findFirst(): DocElement = findFirst("")
 
-    public fun findThird(cssSelector: String = ""): DocElement =
-        findByIndex(2, cssSelector)
+    public fun findFirstOrNull(cssSelector: String = ""): DocElement? =
+        findAll(cssSelector).firstOrNull()
 
     public fun findLast(cssSelector: String = ""): DocElement =
-        findAll(cssSelector).lastOrNull() ?: makeDefault(cssSelector)
+        findLastOrNull(cssSelector) ?: missing(cssSelector)
 
-    public fun findSecondLast(cssSelector: String = ""): DocElement =
-        findAll(cssSelector).let { it.getOrElse(it.lastIndex - 1) { makeDefault(cssSelector) } }
+    public fun findLastOrNull(cssSelector: String = ""): DocElement? =
+        findAll(cssSelector).lastOrNull()
 
-    /** Runs [init] on the list of elements matching [cssSelector] and returns its result. */
+    /** Throws [ElementNotFoundException] for no matches and `IllegalArgumentException` for several. */
+    public fun findSingle(cssSelector: String = ""): DocElement {
+        val matches = findAll(cssSelector)
+        if (matches.isEmpty()) missing(cssSelector)
+        require(matches.size == 1) {
+            "Expected one element for \"${selectorPath(cssSelector)}\", found ${matches.size}"
+        }
+        return matches.single()
+    }
+
+    /** Returns null for both zero matches and multiple matches, like `List.singleOrNull()`. */
+    public fun findSingleOrNull(cssSelector: String = ""): DocElement? =
+        findAll(cssSelector).singleOrNull()
+
+    /** Runs [init] even when the selection is empty. */
     public fun <T> findAll(cssSelector: String = "", init: List<DocElement>.() -> T): T =
         findAll(cssSelector).init()
 
     public fun <T> findByIndex(index: Int, cssSelector: String = "", init: DocElement.() -> T): T =
         findByIndex(index, cssSelector).init()
+
+    public fun <T> findByIndexOrNull(index: Int, cssSelector: String = "", init: DocElement.() -> T): T? =
+        findByIndexOrNull(index, cssSelector)?.init()
 
     public operator fun <T> Int.invoke(cssSelector: String = "", init: DocElement.() -> T): T =
         this(cssSelector).init()
@@ -69,22 +80,29 @@ public abstract class CssSelectable {
     public fun <T> findBySelectorMatching(regex: Regex, init: List<DocElement>.() -> T): T =
         findBySelectorMatching(regex).init()
 
-    public operator fun <T> Regex.invoke(init: List<DocElement>.() -> T): T =
-        this().init()
+    public operator fun <T> Regex.invoke(init: List<DocElement>.() -> T): T = this().init()
 
-    /** Runs [init] on the first element matching [cssSelector] and returns its result. */
     public fun <T> findFirst(cssSelector: String = "", init: DocElement.() -> T): T =
         findFirst(cssSelector).init()
 
-    public fun <T> findSecond(cssSelector: String = "", init: DocElement.() -> T): T =
-        findSecond(cssSelector).init()
-
-    public fun <T> findThird(cssSelector: String = "", init: DocElement.() -> T): T =
-        findThird(cssSelector).init()
+    /** Skips [init] on a miss. Exceptions from the selector or [init] still propagate. */
+    public fun <T> findFirstOrNull(cssSelector: String = "", init: DocElement.() -> T): T? =
+        findFirstOrNull(cssSelector)?.init()
 
     public fun <T> findLast(cssSelector: String = "", init: DocElement.() -> T): T =
         findLast(cssSelector).init()
 
-    public fun <T> findSecondLast(cssSelector: String = "", init: DocElement.() -> T): T =
-        findSecondLast(cssSelector).init()
+    public fun <T> findLastOrNull(cssSelector: String = "", init: DocElement.() -> T): T? =
+        findLastOrNull(cssSelector)?.init()
+
+    public fun <T> findSingle(cssSelector: String = "", init: DocElement.() -> T): T =
+        findSingle(cssSelector).init()
+
+    public fun <T> findSingleOrNull(cssSelector: String = "", init: DocElement.() -> T): T? =
+        findSingleOrNull(cssSelector)?.init()
+
+    private fun selectorPath(cssSelector: String): String = "$toCssSelector $cssSelector".trim()
+
+    private fun missing(cssSelector: String): Nothing =
+        throw ElementNotFoundException(selectorPath(cssSelector))
 }

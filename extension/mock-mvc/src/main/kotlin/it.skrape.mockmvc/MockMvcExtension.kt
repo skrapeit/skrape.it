@@ -12,10 +12,9 @@ import org.springframework.test.web.servlet.ResultActions
  * @return this ResultActions to support MockMvc's fluent api.
  */
 public fun ResultActions.andExpectHtml(
-    relaxed: Boolean = true,
     init: Doc.() -> Unit
 ): ResultActions {
     val responseBody = this.andReturn().response.contentAsString
-    htmlDocument(responseBody).apply { this.relaxed = relaxed }.init()
+    htmlDocument(responseBody, init = init)
     return this
 }

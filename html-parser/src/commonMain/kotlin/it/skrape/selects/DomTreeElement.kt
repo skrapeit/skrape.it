@@ -1,11 +1,10 @@
 package it.skrape.selects
 
 import com.fleeksoft.ksoup.nodes.Element
+import com.fleeksoft.ksoup.select.Elements
 
-public abstract class DomTreeElement internal constructor(internal val found: Boolean = true) : CssSelectable() {
+public abstract class DomTreeElement internal constructor() : CssSelectable() {
     internal abstract val element: Element
-
-    public abstract val relaxed: Boolean
 
     /**
      * Gets the combined text of this element and all its children. Whitespace is normalized and trimmed.
@@ -40,7 +39,7 @@ public abstract class DomTreeElement internal constructor(internal val found: Bo
      * @return List<DocElement>
      */
     public val allElements: List<DocElement> by lazy {
-        if (found) element.getAllElements().map { DocElement(it, relaxed) } else emptyList()
+        element.getAllElements().map(::DocElement)
     }
 
     /**
@@ -48,7 +47,7 @@ public abstract class DomTreeElement internal constructor(internal val found: Bo
      * @return List<DocElement> of child elements. If this element has no children, returns an empty list.
      */
     public val children: List<DocElement> by lazy {
-        element.children().map { DocElement(it, this.relaxed) }
+        element.children().map(::DocElement)
     }
 
     /**
@@ -57,43 +56,27 @@ public abstract class DomTreeElement internal constructor(internal val found: Bo
      */
     public fun <T> children(init: List<DocElement>.() -> T): T = children.init()
 
-    public fun eachAttribute(attributeKey: String): List<String> =
-        allElements.map { it attribute attributeKey }
-            .filter { it.isNotEmpty() }
+    /** Returns present values, including empty values, in document order. */
+    public fun eachAttribute(attributeKey: String): List<String> = allElements.eachAttribute(attributeKey)
 
-    public val eachHref: List<String> by lazy { eachAttribute("href").filter { it.isNotEmpty() } }
+    public val eachHref: List<String> by lazy { eachAttribute("href") }
 
-    public val eachSrc: List<String> by lazy { eachAttribute("src").filter { it.isNotEmpty() } }
+    public val eachSrc: List<String> by lazy { eachAttribute("src") }
 
-    public val eachLink: Map<String, String>
-        get(): Map<String, String> =
-            allElements.filter { it.hasAttribute("href") }
-                .associate { it.text to it.attribute("href") }
+    /** Every element with an href, including this element, in document order. */
+    public val links: List<Link> get() = Elements(element).collectLinks()
 
-    public val eachImage: Map<String, String>
-        get(): Map<String, String> =
-            allElements.filter { it.tagName == "img" }
-                .filter { it.hasAttribute("src") }
-                .associate { it.attribute("alt") to it.attribute("src") }
+    /** Every img with a src, including this element, in document order. */
+    public val images: List<Image> get() = Elements(element).collectImages()
 
-    public open fun makeDefaultElement(cssSelector: String): DocElement {
-        return super.makeDefault(cssSelector, this.relaxed)
-    }
+    /** Distinct text and URL pairs in first occurrence order. */
+    public val eachLink: List<Link> get() = links.distinct()
 
-    override fun makeDefault(cssSelector: String, relaxed: Boolean): DocElement {
-        return if (relaxed) makeDefaultElement(cssSelector) else throw ElementNotFoundException(cssSelector)
-    }
+    /** Distinct alt text and URL pairs in first occurrence order. */
+    public val eachImage: List<Image> get() = images.distinct()
 
-    override fun applySelector(rawCssSelector: String): List<DocElement> {
-        if (rawCssSelector.isEmpty()) {
-            return allElements
-        }
-
-        val queried = element.children().select(rawCssSelector).map { DocElement(it, relaxed) }
-        val selected = queried.takeIf { it.isNotEmpty() }
-
-        return if (relaxed) selected.orEmpty() else selected ?: throw ElementNotFoundException(rawCssSelector)
-    }
+    override fun applySelector(rawCssSelector: String): List<DocElement> =
+        if (rawCssSelector.isEmpty()) allElements else element.children().select(rawCssSelector).map(::DocElement)
 
     override fun toString(): String = element.toString()
 }

@@ -88,6 +88,74 @@ val link = htmlDocument(
 `xmlDocument("<Feed><Item /></Feed>")` from `it.skrape.core` to apply XML parsing rules.
 Use your platform's I/O to read and decode files or streams before parsing.
 
+### Required and optional elements
+
+Choose how to handle missing content at each lookup. For example, an article can require a
+headline, have an optional author and contain any number of tags.
+
+```kotlin
+import it.skrape.core.htmlDocument
+import it.skrape.matchers.toBeNotPresent
+
+val article = htmlDocument("<article><h1>News</h1></article>").findSingle("article")
+val headline = article.findFirst("h1").text                   // "News"
+val author = article.findFirstOrNull(".author") { text } ?: "Unknown"
+val tags = article.findAll(".tag").map { it.text }           // emptyList()
+val date = article.findFirstOrNull("time")?.attribute("datetime")
+article.findAll(".error").toBeNotPresent
+```
+
+| Lookup | No matches | Several matches |
+| --- | --- | --- |
+| `findAll` | Empty list | All matches in document order |
+| `findFirst` / `findLast` | `ElementNotFoundException` | First / last match |
+| `findFirstOrNull` / `findLastOrNull` | `null` | First / last match |
+| `findSingle` | `ElementNotFoundException` | `IllegalArgumentException` |
+| `findSingleOrNull` | `null` | `null` |
+
+These lookups also work in tag and CSS blocks, for example
+`article.selection(".author") { findFirstOrNull { text } }`. An optional lookup skips its
+block when there is no match. Invalid selectors and errors inside the block still surface.
+Use `findByIndexOrNull(1, "p")` for the optional second paragraph or `findByIndex(1, "p")`
+when it is required. `parentOrNull` handles elements without a parent.
+
+`attribute("title")` returns `null` for a missing attribute and `""` for `title=""`.
+HTML attribute names are case-insensitive. XML preserves case.
+
+### Links and images
+
+Use `links` and `images` for every occurrence. Use `eachLink` and `eachImage` for distinct
+pairs, keeping the first occurrence of each pair.
+
+```kotlin
+import it.skrape.core.htmlDocument
+import it.skrape.selects.links
+
+val page = htmlDocument(
+    """
+    <a href="/1">Read</a><a href="/2">Read</a><a href="/1">Read</a>
+    <img alt="Logo" src="a.png"><img alt="Logo" src="b.png"><img alt="Logo" src="a.png">
+    """.trimIndent(),
+)
+val allUrls = page.links.map { it.url }             // [/1, /2, /1]
+val uniqueLinks = page.eachLink                     // Read + /1, Read + /2
+val allImages = page.images                         // three occurrences
+val uniqueImages = page.eachImage                   // Logo + a.png, Logo + b.png
+val byUrl = page.findAll("a[href]").links.distinctBy { it.url }
+```
+
+`Link(text, url)` uses visible text and the original `href` on any element with that
+attribute, including `<link>`. Select `a[href]` to limit the result to anchors.
+`Image(altText, url)` uses `img[src]` and distinguishes missing alt text (`null`) from an
+empty alt (`""`). Relative URLs stay relative. Use `absoluteUrl("href")` or
+`absoluteUrl("src")` on the element to resolve them against the document base URI.
+
+The same properties work on a document, an element and a list of selected elements.
+For lists, import the corresponding extensions from `it.skrape.selects`. Each selected
+subtree includes its root. Overlapping subtrees visit the same DOM node only once.
+`forEachLink` and `forEachImage` visit all occurrences. For distinct pairs, use
+`page.eachLink.forEach { [text, url] -> println("$text — $url") }`.
+
 ### Match markup with kotlinx.html
 
 Add `it.skrape:skrapeit-assertions-kotlinx-html:2.0.0` to your test dependencies.
@@ -113,8 +181,8 @@ card toHaveInnerHtml { span { +"Hello" } }
 ```
 
 The matchers ignore attribute order and compare class names as a set. Child order, text
-including whitespace, and other attribute values must match. A missing selection fails
-even in relaxed mode.
+including whitespace, and other attribute values must match. Passing a missing element
+from `findFirstOrNull` to a matcher raises an assertion error, even for empty expected content.
 
 ## Fetch and extract
 
@@ -269,6 +337,11 @@ in an optional module. The browser DSL works with any implementation of that int
 
 | In 1.x | In 2.0.0 |
 | --- | --- |
+| `relaxed = true` on a document or framework extension | Use [optional lookups](#required-and-optional-elements). `findAll` always returns a list. For the former empty-text fallback use `findFirstOrNull(selector)?.text.orEmpty()`. |
+| Single-element `isPresent` / `isNotPresent` | Check the nullable result against `null`. For assertions, use `findFirstOrNull(selector).toBePresent` or `findAll(selector).toBeNotPresent`. |
+| `findSecond`, `findThird`, `findSecondLast` | Use `findByIndex(1)`, `findByIndex(2)` or `findAll { get(lastIndex - 1) }` in a selector block. |
+| `attribute(key)` with missing values | Returns `null`. Call `.orEmpty()` to treat missing and empty alike. The `eachAttribute` and `eachDataAttribute` properties now keep one map per element. |
+| Maps from `eachLink` and `eachImage` | [Distinct lists](#links-and-images) retain different URLs for the same text. Use `links` / `images` to keep duplicate pairs as well. |
 | `skrape(HttpFetcher)` and blocking extraction | Use `skrapeBlocking { ... }` on the JVM or `skrape { ... }` from a coroutine. |
 | `extractIt<MyType>()` using reflection | Supply a factory such as `extractIt({ MyType() }) { value -> … }`. |
 | Public Jsoup nodes | Use `Doc` and `DocElement` for selections, text and attributes. |

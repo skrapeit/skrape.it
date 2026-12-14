@@ -3,8 +3,12 @@ package it.skrape.consumer
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.AsyncFetcher
 import it.skrape.fetcher.Request
+import it.skrape.matchers.toBeNotPresent
 import it.skrape.matchers.toHaveInnerHtml
 import it.skrape.matchers.toMatchHtml
+import it.skrape.selects.Image
+import it.skrape.selects.Link
+import it.skrape.selects.links
 import kotlinx.coroutines.test.runTest
 import kotlinx.html.div
 import kotlinx.html.id
@@ -13,6 +17,27 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PublishedLibraryTest {
+    @Test
+    fun extractsOptionalContentAndDistinctPairs() {
+        val doc = htmlDocument(
+            """
+            <article>
+              <h1>News</h1>
+              <a href="/1">Read</a><a href="/2">Read</a><a href="/1">Read</a>
+              <img src="logo.png"><img src="logo.png">
+            </article>
+            """.trimIndent(),
+        )
+        val article = doc.findSingle("article")
+        assertEquals("News", article.findFirst("h1").text)
+        assertEquals("Unknown", article.findFirstOrNull(".author") { text } ?: "Unknown")
+        article.findAll(".error").toBeNotPresent
+        assertEquals(listOf("/1", "/2", "/1"), doc.findAll("a").links.map { it.url })
+        assertEquals(listOf(Link("Read", "/1"), Link("Read", "/2")), article.eachLink)
+        assertEquals(2, article.images.size)
+        assertEquals(listOf(Image(null, "logo.png")), article.eachImage)
+    }
+
     @Test
     fun matchesMarkupFromKotlinxHtml() {
         val card = htmlDocument("""<div class="bar foo" id="xx"><span>Hello</span></div>""").findFirst("div")

@@ -14,6 +14,7 @@ import strikt.api.expectThat
 import strikt.assertions.isEmpty
 import strikt.assertions.isEqualTo
 import strikt.assertions.isNotEmpty
+import strikt.assertions.isNull
 
 internal class KtorExtensionTest {
 
@@ -62,6 +63,7 @@ internal class KtorExtensionTest {
             }
 
             ".not-existing" {
+                expectThat(findFirstOrNull()).isNull()
                 findAll {
                     expectThat(this).isEmpty()
                 }

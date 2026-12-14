@@ -70,14 +70,9 @@ public val List<DocElement>.toBePresentExactlyOnce: List<DocElement>
 public val List<DocElement>.toBePresentExactlyTwice: List<DocElement>
     get() = this toBePresentTimes 2
 
-public val DocElement.toBePresent: DocElement
-    get() = this.apply {
-        generalAssertion(
-                isPresent,
-                "element '$toCssSelector'",
-                "is present"
-        )
-    }
+/** Asserts that an optional lookup found a match and returns the element. */
+public val DocElement?.toBePresent: DocElement
+    get() = this ?: throw AssertionError("Expected an element, but the selection was empty")
 
 public val List<DocElement>.toBeNotPresent: List<DocElement>
     get() = this.apply {

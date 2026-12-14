@@ -1,6 +1,7 @@
 package it.skrape.mockmvc
 
 import it.skrape.matchers.toBe
+import it.skrape.matchers.toBeNotPresent
 import it.skrape.selects.html5.head
 import it.skrape.selects.html5.title
 import org.junit.jupiter.api.Test
@@ -22,6 +23,8 @@ class MockMvcExtensionTest {
             .andExpect(status().isOk)
             .andExpectHtml {
                 titleText toBe "i'm the title"
+                findAll(".error").toBeNotPresent
+                findFirstOrNull("h2") { text } toBe null
                 head { title { findFirst { text toBe "i'm the title" } } }
             }
     }

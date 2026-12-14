@@ -19,16 +19,19 @@ import io.ktor.client.request.get
 import io.ktor.server.testing.testApplication
 import it.skrape.ktor.expectHtml
 import it.skrape.matchers.toBe
+import it.skrape.matchers.toBeNotPresent
 
 fun assertHomePage() = testApplication {
     application { module() }
     client.get("/").expectHtml {
         titleText toBe "Welcome"
         "main h1" { findFirst { text toBe "Home" } }
+        findAll(".error").toBeNotPresent
     }
 }
 ```
 
 Replace `module()` with the application module that installs your routes. `expectHtml` is a
-suspending extension on `HttpResponse` and returns the parsed `Doc`.
-See the [main library guide](../../README.md) for parsing and selector examples.
+suspending extension on `HttpResponse` and returns the parsed `Doc`. Use
+`findFirstOrNull(".subtitle") { text }` for optional content. This replaces the
+`relaxed` parameter. See [required and optional elements](../../README.md#required-and-optional-elements).
