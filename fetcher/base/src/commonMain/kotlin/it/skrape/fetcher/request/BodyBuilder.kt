@@ -1,6 +1,12 @@
 package it.skrape.fetcher.request
 
+import io.ktor.http.formUrlEncode
 import it.skrape.SkrapeItDsl
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 @SkrapeItDsl
 public class BodyBuilder {
@@ -43,42 +49,45 @@ public class BodyBuilder {
 
 @SkrapeItDsl
 public class Json {
-    private val elements = mutableListOf<Pair<String, String>>()
+    private val elements = linkedMapOf<String, JsonElement>()
 
     @Suppress("MemberNameEqualsClassName")
     public fun json(init: Json.() -> Unit): Json = Json().also(init)
 
     public infix fun String.to(list: List<*>) {
-        val value = list.joinToString(separator = ",", prefix = "[", postfix = "]") {
-            when (it) {
-                null -> "null"
-                is Number, is Json, is Boolean -> it.toString()
-                else -> """"$it""""
-            }
-        }
-        elements += Pair(this, value)
+        elements[this] = element(list)
     }
 
     public infix fun String.to(string: String?) {
-        elements += if (string == null) Pair(this, "null") else Pair(this, """"$string"""")
+        elements[this] = JsonPrimitive(string)
     }
 
     public infix fun String.to(number: Number?) {
-        elements += Pair(this, number.toString())
+        elements[this] = element(number)
     }
 
     public infix fun String.to(json: Json?) {
-        elements += Pair(this, json.toString())
+        elements[this] = element(json)
     }
 
     public infix fun String.to(boolean: Boolean?) {
-        elements += Pair(this, boolean.toString())
+        elements[this] = JsonPrimitive(boolean)
     }
 
-    override fun toString(): String =
-        elements.joinToString(separator = ",", prefix = "{", postfix = "}") { [key, value] ->
-            """"$key":$value"""
+    private fun element(value: Any?): JsonElement = when (value) {
+        null -> JsonNull
+        is Boolean -> JsonPrimitive(value)
+        is Number -> {
+            require(value !is Double || value.isFinite()) { "JSON requires finite numbers" }
+            require(value !is Float || value.isFinite()) { "JSON requires finite numbers" }
+            JsonPrimitive(value)
         }
+        is Json -> JsonObject(value.elements.toMap())
+        is List<*> -> JsonArray(value.map(::element))
+        else -> JsonPrimitive(value.toString())
+    }
+
+    override fun toString(): String = JsonObject(elements).toString()
 }
 
 @SkrapeItDsl
@@ -97,10 +106,7 @@ public class Form {
         elements += Pair(this, boolean.toString())
     }
 
-    override fun toString(): String =
-        elements.joinToString(separator = "&") { [key, value] ->
-            """$key=$value"""
-        }
+    override fun toString(): String = elements.formUrlEncode()
 }
 
 private const val JSON = "application/json"

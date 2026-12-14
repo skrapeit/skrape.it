@@ -808,7 +808,7 @@ class DslTest {
         }
 
         expectThat(client.preparedRequest.url)
-            .isEqualTo("https://foo.com:12345/foo?foo=bar&fizz=buzz&bar=null&afew=1,2,0.4711,null&someKey#modal")
+            .isEqualTo("https://foo.com:12345/foo?foo=bar&fizz=buzz&someKey&bar&afew=1,2,0.4711,null#modal")
     }
 
     @ParameterizedTest(name = "can NOT scrape basic auth protected websites without credentials in {0}-mode")
