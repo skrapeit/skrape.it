@@ -93,9 +93,12 @@ Replace `skrape(BrowserFetcher) { … }` with the [JVM HtmlUnit example](../../e
 The browser DSL has its own `it.skrape.browser.skrapeBlocking` and `it.skrape.browser.htmlDocument` imports.
 
 ```kotlin
+import kotlin.time.Duration.Companion.seconds
+
 val title = skrapeBlocking(HtmlUnitBackend()) {
     request {
         url = pageUrl
+        timeout = 15.seconds
         actions { javascript("document.title += ' rendered'") }
     }
     response { htmlDocument { titleText } }
