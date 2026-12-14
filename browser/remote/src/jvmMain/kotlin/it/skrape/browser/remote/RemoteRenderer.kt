@@ -11,6 +11,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.net.HttpURLConnection
 import java.security.MessageDigest
 import java.util.concurrent.Semaphore
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * An HTTP renderer for authenticated, trusted clients.
@@ -91,7 +92,7 @@ public class RemoteRenderer(
     private fun render(request: BrowserRequest): Reply =
         try {
             val result = runBlocking {
-                withTimeoutOrNull(request.timeoutMillis.toLong()) { backend.render(request) }
+                withTimeoutOrNull(request.timeoutMillis.milliseconds) { backend.render(request) }
             }
             if (result == null) Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
             else Reply(HttpURLConnection.HTTP_OK, encodeSnapshot(result))

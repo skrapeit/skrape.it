@@ -46,7 +46,7 @@ public class HtmlUnitBackend(
         request.validate()
         val timeoutMessage = "HtmlUnit request exceeded ${request.timeoutMillis} ms"
         return try {
-            withTimeoutOrNull(request.timeoutMillis.toLong()) {
+            withTimeoutOrNull(request.timeoutMillis.milliseconds) {
                 runInterruptible(Dispatchers.IO) { renderPage(request) }
             } ?: throw BrowserTimeout(timeoutMessage)
         } catch (error: SocketTimeoutException) {
@@ -119,7 +119,7 @@ public class HtmlUnitBackend(
     private fun WebClient.perform(step: BrowserStep) {
         when (step) {
             is BrowserStep.WaitFor -> awaitElement(step.selector)
-            is BrowserStep.Click -> awaitElement(step.selector).click<Page>()
+            is BrowserStep.Click -> awaitElement(step.selector).click()
             is BrowserStep.Fill -> {
                 val element = awaitElement(step.selector)
                 element.focus()
