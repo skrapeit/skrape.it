@@ -40,8 +40,8 @@ Keep `ktor-client-core` public at two boundaries. The aggregate re-exports the a
 Its `HttpFetcher.withClient(HttpClient)` accepts a caller-owned client so applications can
 reuse their engine and configure redirects, TLS, proxies and the timeout plugin. The caller
 closes this client. The separate `skrapeit-extension-ktor` module extends `HttpResponse`
-with `expectHtml` for Ktor applications and tests. Neither integration requires an import
-change. The default `skrape { … }` entry point needs no explicit client configuration.
+with `expectHtml` for Ktor applications and tests. The Ktor imports stay the same.
+Earlier snapshot users must switch the skrape.it import from `AsyncFetcher` to `HttpFetcher`. The default `skrape { … }` entry point needs no explicit client configuration.
 
 | Module | Implementation dependency | Purpose |
 | --- | --- | --- |

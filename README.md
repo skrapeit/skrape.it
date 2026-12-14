@@ -485,7 +485,7 @@ in an optional module. The browser DSL works with any implementation of that int
 ## Moving from 1.x to 2.0.0
 
 The 2.0 HTTP API uses `it.skrape.fetcher` for requests, responses and fetchers. If you tried
-an earlier 2.0 snapshot, update these Kotlin imports. The Maven artifact names are unchanged.
+an earlier 2.0 snapshot, update these Kotlin imports. This Kotlin rename leaves the current Maven coordinates unchanged.
 
 | Earlier snapshot | 2.0 Kotlin API |
 | --- | --- |
