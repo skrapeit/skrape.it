@@ -113,6 +113,35 @@ staging and its dependent jobs. Snapshot publication waits for all these checks.
 
 ## Release
 
+### Rehearse 2.0.0-rc.1
+
+After reviewing the intended commit on `master`, copy its full SHA. In **CI**, choose
+**Run workflow** on `master` and enter that SHA in `candidate_commit`. An empty field
+runs the ordinary snapshot checks. The candidate run verifies the checkout and exact
+version before staging. Its separate concurrency group keeps the regular push build running.
+Manual CI never tags a commit or uploads to Maven Central.
+
+Check the run named `Rehearse 2.0.0-rc.1 at <sha>` and the staging summary. The isolated
+repository contains `it.skrape:skrapeit:2.0.0-rc.1`, `it.skrape:skrapeit-jvm:2.0.0-rc.1`
+and all module variants at the same version. The regular CI checks use that repository
+for the JVM quickstart, Gradle and Maven consumers, Android R8 app and emulators,
+iOS device link and simulator, Node.js, Chrome, HtmlUnit, Remote and Playwright.
+Record the SHA, run URL, results and remaining blockers in [#315](https://github.com/skrapeit/skrape.it/issues/315).
+If master advances, run the rehearsal again for the new commit.
+
+Publishing a candidate requires a separate decision. Only then select **Release**,
+choose the exact `2.0.0-rc.1` option and supply the same SHA. The release workflow
+checks the matching successful manual CI run, stages again, publishes and tags the
+selected commit. The generic `rc` increment follows the previous tag's version line
+and cannot jump from 1.x to 2.0.0-rc.1.
+
+While 2.0.0 is a release candidate, keep publishing `2.0.0-SNAPSHOT`. With
+`2.0.0-rc.1` as the previous tag, the `rc` increment gives `2.0.0-rc.2`, `stable` gives
+`2.0.0` and `minor` gives `2.1.0`. After the final release, the next minor snapshot
+is `2.1.0-SNAPSHOT`.
+
+### Publish the final release
+
 Run the **Release** GitHub Actions workflow on `master` and select `2.0.0` for the first
 multiplatform release. Later releases can derive their version from conventional commits or use a
 selected release type. The workflow requires successful CI for the selected commit, stages the

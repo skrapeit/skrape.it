@@ -76,7 +76,10 @@ artifacts.update({f"{root}-extension-{name}": ".jar" for name in ("ktor", "mock-
 for artifact in kmp_modules:
     variants = {f"{artifact}-{target}": binary for target, binary in targets.items()}
     metadata = json.loads(published_file(artifact, ".module").read_text())
-    redirects = {variant["available-at"]["module"] for variant in metadata["variants"] if "available-at" in variant}
+    destinations = [variant["available-at"] for variant in metadata["variants"] if "available-at" in variant]
+    if any((target["group"], target["version"]) != ("it.skrape", version) for target in destinations):
+        raise SystemExit(f"{artifact}: expected all variant redirects to use it.skrape at {version}")
+    redirects = {target["module"] for target in destinations}
     if redirects != variants.keys():
         raise SystemExit(f"{artifact}: expected target variants {sorted(variants)}, found {sorted(redirects)}")
     artifacts[artifact] = ".jar"
@@ -88,6 +91,11 @@ for artifact, binary in artifacts.items():
     published_file(artifact, "-javadoc.jar")
     metadata = json.loads(published_file(artifact, ".module").read_text())
     pom = ElementTree.parse(published_file(artifact, ".pom"))
+    component = metadata["component"]
+    if (component["group"], component["version"]) != ("it.skrape", version):
+        raise SystemExit(f"{artifact}: unexpected Gradle module coordinates")
+    if (pom.findtext("{*}groupId"), pom.findtext("{*}version")) != ("it.skrape", version):
+        raise SystemExit(f"{artifact}: expected it.skrape:{artifact}:{version} in the POM")
     if pom.findtext("{*}url") != "https://github.com/skrapeit/skrape.it/tree/master/docs/2.0":
         raise SystemExit(f"{artifact}: expected the versioned 2.0 documentation in the POM")
     verify_ktor(artifact, metadata, pom)

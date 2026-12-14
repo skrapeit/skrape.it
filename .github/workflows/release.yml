@@ -4,11 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       release_type:
-        description: 'Select the initial 2.0.0 release or determine the next version from the release type.'
+        description: 'Choose the exact 2.0 candidate, the final release or a version increment.'
         type: choice
         required: true
         default: automatic
         options:
+          - "2.0.0-rc.1"
           - "2.0.0"
           - automatic
           - major
@@ -19,6 +20,10 @@ on:
           - pre
           - rc
           - stable
+      candidate_commit:
+        description: "For 2.0.0-rc.1 only, enter the full master SHA from the successful CI rehearsal."
+        type: string
+        required: false
 
 concurrency:
   group: release
@@ -57,7 +62,7 @@ jobs:
           fallbackTag: 0.0.0
 
       - name: Get next version from selected release type
-        if: inputs.release_type != 'automatic' && inputs.release_type != '2.0.0'
+        if: inputs.release_type != 'automatic' && inputs.release_type != '2.0.0' && inputs.release_type != '2.0.0-rc.1'
         id: version_by_fragment
         uses: christian-draeger/increment-semantic-version@1.2.3
         with:
@@ -67,9 +72,14 @@ jobs:
       - name: Validate release version before publishing
         id: release_version
         env:
+          CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
           PREVIOUS_VERSION: ${{ steps.previous_tag.outputs.tag }}
-          NEXT_VERSION: ${{ inputs.release_type == '2.0.0' && '2.0.0' || steps.version_by_conventional_commit.outputs.nextStrict || steps.version_by_fragment.outputs.next-version }}
+          NEXT_VERSION: ${{ (inputs.release_type == '2.0.0' || inputs.release_type == '2.0.0-rc.1') && inputs.release_type || steps.version_by_conventional_commit.outputs.nextStrict || steps.version_by_fragment.outputs.next-version }}
         run: |
+          if [[ -n "$CANDIDATE_COMMIT" && "$NEXT_VERSION" != 2.0.0-rc.1 ]]; then
+            echo "A candidate SHA can only be used with 2.0.0-rc.1." >&2
+            exit 1
+          fi
           if [[ -z "$NEXT_VERSION" || "$NEXT_VERSION" == "${PREVIOUS_VERSION#v}" ]]; then
             echo "No new release version; nothing will be published." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -84,6 +94,20 @@ jobs:
           fi
           echo "version=$NEXT_VERSION" >> "$GITHUB_OUTPUT"
           echo "Release $NEXT_VERSION from commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Require a successful rehearsal for exactly this candidate
+        if: steps.release_version.outputs.version == '2.0.0-rc.1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
+          CANDIDATE_VERSION: ${{ steps.release_version.outputs.version }}
+        run: |
+          bash .github/scripts/check-candidate.sh
+          set -o pipefail
+          title="Rehearse $CANDIDATE_VERSION at $GITHUB_SHA"
+          gh run list --workflow build.yml --event workflow_dispatch --branch master --commit "$GITHUB_SHA" \
+            --json displayTitle,conclusion | jq -e --arg title "$title" \
+            '[.[] | select(.displayTitle == $title)][0].conclusion == "success"'
 
       - name: Require successful CI for the selected commit
         if: steps.release_version.outputs.version != ''
