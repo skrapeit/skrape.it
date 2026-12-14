@@ -232,9 +232,11 @@ suspend fun submit(urlToPost: String) = skrape {
 }
 ```
 
-Call `scrape()` explicitly to send the same request again and replace the stored outcome.
+Call `scrape()` explicitly to send the current request and replace the stored outcome.
 After the first fetch, another `request { ... }` throws `IllegalStateException`.
-Start a new `skrape` block for a different request.
+Start a new `skrape` block for a different request. Directly editing a mutable
+`preparedRequest` does not invalidate the response. Only an explicit `scrape()` picks
+up such edits. Never mutate the request during a fetch.
 
 `skrape { ... }` uses the shared `AsyncFetcher`, which selects the default Ktor engine for
 the current target. To use your own client, call `skrape(AsyncFetcher.withClient(client))`

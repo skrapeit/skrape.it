@@ -47,6 +47,17 @@ class ScraperTest {
     }
 
     @Test
+    fun directEditsOnlyAffectAnExplicitFetch() = runTest {
+        skrape(fetcher { reply(it.url) }) {
+            request { url = "https://example.test/first" }
+            assertEquals("https://example.test/first", response { responseBody })
+            preparedRequest.url = "https://example.test/next"
+            assertEquals("https://example.test/first", response { responseBody })
+            assertEquals("https://example.test/next", scrape().responseBody)
+        }
+    }
+
+    @Test
     fun concurrentGetReadersShareTheSameResponse() = runTest {
         var calls = 0
         val started = CompletableDeferred<Unit>()
