@@ -45,4 +45,4 @@ dependencies {
 }
 ```
 
-Declare `android.permission.INTERNET` in the manifest and call `skrape(AsyncFetcher)` from a coroutine.
+Declare `android.permission.INTERNET` in the manifest and call `skrape(HttpFetcher)` from a coroutine.

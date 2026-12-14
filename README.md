@@ -172,7 +172,7 @@ subtree includes its root. Overlapping subtrees visit the same DOM node only onc
 | `findAll(".error").toBeNotPresent` | Passes for zero matches | Fails even for an empty element |
 
 Both `toContain` and `toNotContain` require text. The string `"null"` is ordinary text.
-Media type checks against `ContentTypes` also require a header, including `toBeNot`.
+Media type checks against `ContentType` also require a header, including `toBeNot`.
 Use `contentType toBe null` to check for an absent header. A present but empty header
 passes `toBeNot` and fails `toBe` and `toContain` for any listed media type. A mismatch raises an
 `AssertionError`. The optional kotlinx.html matchers require an element even when
@@ -210,8 +210,8 @@ from `findFirstOrNull` to a matcher raises an assertion error, even for empty ex
 
 ```kotlin
 import it.skrape.core.htmlDocument
-import it.skrape.fetcher.AsyncFetcher
-import it.skrape.fetcher.NonBlockingFetcher
+import it.skrape.fetcher.HttpFetcher
+import it.skrape.fetcher.Fetcher
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
@@ -229,7 +229,7 @@ data class Article(val title: String, val author: String?)
 
 suspend fun fetchArticle(
     pageUrl: String,
-    fetcher: NonBlockingFetcher<Request> = AsyncFetcher,
+    fetcher: Fetcher<Request> = HttpFetcher,
 ): Article = skrape(fetcher) {
     request { url = pageUrl }
     response {
@@ -278,8 +278,8 @@ Start a new `skrape` block for a different request. Directly editing a mutable
 `preparedRequest` does not invalidate the response. Only an explicit `scrape()` picks
 up such edits. Never mutate the request during a fetch.
 
-`skrape { ... }` uses the shared `AsyncFetcher`, which selects the default Ktor engine for
-the current target. To use your own client, call `skrape(AsyncFetcher.withClient(client))`
+`skrape { ... }` uses the shared `HttpFetcher`, which selects the default Ktor engine for
+the current target. To use your own client, call `skrape(HttpFetcher.withClient(client))`
 and close the client when your application is done with it. Set proxies, TLS, redirects and
 timeout support in that client. For example, install Ktor's `HttpTimeout` plugin to enable request timeouts.
 A supplied client controls redirects even if `Request.followRedirects` differs. You can reuse the
@@ -287,13 +287,13 @@ client after a request times out. The [published JVM consumer](examples/publishe
 exercises this contract. The [module decision](docs/decisions/0001-kmp-first-release.md#ktor-integration)
 lists the two public Ktor integration points.
 
-The default `AsyncFetcher` uses the final response URL as the base for relative links, including
+The default `HttpFetcher` uses the final response URL as the base for relative links, including
 on Node and in browsers. With `followRedirects = false`, Node exposes the redirect status and
 `Location`, while browser Fetch produces status `0` with empty headers and body. A client
 supplied through `withClient` uses the response URL reported by that client. [Ktor JavaScript
 engine](https://ktor.io/docs/client-engines.html#js) · [Fetch redirect behavior](https://developer.mozilla.org/en-US/docs/Web/API/Response/type)
 
-`Result.headers` maps each header name to a list of values. Use `httpHeaderValues(name)` to
+`SkrapeResponse.headers` maps each header name to a list of values. Use `httpHeaderValues(name)` to
 look up all available values case-insensitively or `httpHeader(name)` for the first value.
 Fetch can combine repeated headers into a single comma-separated value. Browsers also hide
 `Set-Cookie` from JavaScript. [Fetch response headers](https://developer.mozilla.org/en-US/docs/Web/API/Headers/getSetCookie)
@@ -484,6 +484,17 @@ in an optional module. The browser DSL works with any implementation of that int
 
 ## Moving from 1.x to 2.0.0
 
+The 2.0 HTTP API uses `it.skrape.fetcher` for requests, responses and fetchers. If you tried
+an earlier 2.0 snapshot, update these Kotlin imports. The Maven artifact names are unchanged.
+
+| Earlier snapshot | 2.0 Kotlin API |
+| --- | --- |
+| `it.skrape.fetcher.Result` | `it.skrape.fetcher.SkrapeResponse`. Use Kotlin's `Result<SkrapeResponse>` to represent success or failure. |
+| `it.skrape.fetcher.NonBlockingFetcher<T>` | Implement `it.skrape.fetcher.Fetcher<T>` with a suspending `fetch` function and a fresh request builder. |
+| `it.skrape.fetcher.AsyncFetcher` | `it.skrape.fetcher.HttpFetcher` in `skrapeit-fetcher-async`. Its calls suspend, including when a client is supplied. |
+| `it.skrape.fetcher.ContentType` | The raw header is a nullable `String?`. Use `SkrapeResponse.contentType` directly. |
+| `it.skrape.matchers.ContentTypes` | Import `it.skrape.matchers.ContentType` for typed checks such as `contentType toBe ContentType.TEXT_HTML`. |
+
 | In 1.x | In 2.0.0 |
 | --- | --- |
 | `relaxed = true` on a document or framework extension | Use [optional lookups](#required-and-optional-elements). `findAll` always returns a list. For the former empty-text fallback use `findFirstOrNull(selector)?.text.orEmpty()`. |
@@ -493,14 +504,14 @@ in an optional module. The browser DSL works with any implementation of that int
 | Maps from `eachLink` and `eachImage` | [Distinct lists](#links-and-images) retain different URLs for the same text. Use `links` / `images` to keep duplicate pairs as well. |
 | `import it.skrape.skrape` | Import `it.skrape.fetcher.skrape` for default HTTP and custom fetchers. On the JVM, import `it.skrape.fetcher.skrapeBlocking` for blocking calls. |
 | Parser and fetcher modules used together | For response parsing add the main artifact. Keep `it.skrape.core.document` and `it.skrape.core.htmlDocument`, or pass the body and base URI to the standalone parser. |
-| `skrape(HttpFetcher)` and blocking extraction | Use `skrapeBlocking { ... }` on the JVM or `skrape { ... }` from a coroutine. |
+| `skrape(HttpFetcher)` and blocking extraction | The new `HttpFetcher` suspends. Use `skrapeBlocking { ... }` on the JVM or `skrape { ... }` from a coroutine. |
 | `extractIt<MyType>()` using reflection | [Return `MyType` directly from `response`](#fetch-and-extract). For mutable models, supply a factory to `extractIt({ MyType() }) { value -> … }`. |
 | Public Jsoup nodes | Use `Doc` and `DocElement` for selections, text and attributes. |
 | Parser file and charset overloads | Read and decode the input before calling `htmlDocument` or `xmlDocument`. |
 | `BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit` and use `it.skrape.browser.skrape(HtmlUnitBackend())` or the matching `skrapeBlocking` overload. |
 | `htmlDocument(html, jsExecution = true)` | Use `HtmlUnitBackend().renderHtml(html)` from the optional JVM module and parse the returned HTML. |
-| Per-request proxy and relaxed TLS options | Configure those options on a Ktor client you supply to `AsyncFetcher.withClient(client)`. |
-| Single-value response header map | Use `Result.headers` or `httpHeaderValues(name)` for lists of values. `httpHeader(name)` still returns the first value. |
+| Per-request proxy and relaxed TLS options | Configure those options on a Ktor client you supply to `HttpFetcher.withClient(client)`. |
+| Single-value response header map | Use `SkrapeResponse.headers` or `httpHeaderValues(name)` for lists of values. `httpHeader(name)` still returns the first value. |
 | Maven artifact `skrapeit` | Use `it.skrape:skrapeit-jvm` for Maven JVM projects. |
 
 ## Get in touch

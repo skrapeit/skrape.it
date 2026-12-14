@@ -11,10 +11,10 @@ import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.UnsupportedBrowserAction
 import it.skrape.browser.action
 import it.skrape.browser.validate
-import it.skrape.fetcher.AsyncFetcher
+import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.Method
 import it.skrape.fetcher.Request
-import it.skrape.fetcher.Result
+import it.skrape.fetcher.SkrapeResponse
 import kotlinx.coroutines.CancellationException
 
 /** Sends browser requests to a skrape.it renderer over HTTP. */
@@ -42,14 +42,14 @@ public class RemoteBackend(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun execute(input: BrowserRequest): Result {
+    private suspend fun execute(input: BrowserRequest): SkrapeResponse {
         val timeout = minOf(input.timeoutMillis.toLong() + RESPONSE_GRACE_MILLIS, Int.MAX_VALUE.toLong())
         val headers = buildMap {
             put("Content-Type", "application/json")
             bearerToken?.let { put("Authorization", "Bearer $it") }
         }
         return try {
-            AsyncFetcher.fetch(
+            HttpFetcher.fetch(
                 Request(
                     url = endpoint,
                     method = Method.POST,

@@ -2,7 +2,7 @@
 
 package it.skrape.matchers
 
-import it.skrape.fetcher.Result
+import it.skrape.fetcher.SkrapeResponse
 
 @Suppress("EnumNaming", "MagicNumber", "unused")
 public enum class HttpStatus(public val code: Int, public val message: String) {
@@ -81,15 +81,15 @@ public enum class HttpStatus(public val code: Int, public val message: String) {
     `511_Network_Authentication_Required`(511, "Network Authentication Required"),
     ;
 
-    public fun toStatus(): Result.Status = Result.Status(code, message)
+    public fun toStatus(): SkrapeResponse.Status = SkrapeResponse.Status(code, message)
 }
 
-/** Matches the HTTP status code or code family. [Result.Status.message] can be checked separately. */
-public infix fun Result.Status.toBe(expected: HttpStatus): Result.Status =
+/** Matches the HTTP status code or code family. [SkrapeResponse.Status.message] can be checked separately. */
+public infix fun SkrapeResponse.Status.toBe(expected: HttpStatus): SkrapeResponse.Status =
     also { code.generalAssertion(expected.matches(code), expected, "matches status") }
 
 /** Rejects the HTTP status code or code family regardless of the response's reason phrase. */
-public infix fun Result.Status.toBeNot(expected: HttpStatus): Result.Status =
+public infix fun SkrapeResponse.Status.toBeNot(expected: HttpStatus): SkrapeResponse.Status =
     also { code.generalAssertion(!expected.matches(code), expected, "does not match status") }
 
 @Suppress("MagicNumber")

@@ -1,7 +1,7 @@
 @file:Suppress("MagicNumber")
 
 import it.skrape.core.htmlDocument
-import it.skrape.fetcher.AsyncFetcher
+import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
 import it.skrape.selects.Link
@@ -26,7 +26,7 @@ public class KotlinWeekly {
     }
 
     private suspend fun scrape(issueNumber: Int) =
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 url = "https://mailchi.mp/kotlinweekly/kotlin-weekly-$issueNumber"
             }.also { println("call ${it.preparedRequest.url} at ${LocalDateTime.now()}") }

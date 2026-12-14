@@ -1,15 +1,15 @@
 package it.skrape.core
 
-import it.skrape.fetcher.Result
+import it.skrape.fetcher.SkrapeResponse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ResponseParsingTest {
     @Test
     fun usesTheResponseBaseUriWhenParsingAResult() {
-        val response = Result(
+        val response = SkrapeResponse(
             responseBody = """<a href="next.html">Next</a>""",
-            responseStatus = Result.Status(200, "OK"),
+            responseStatus = SkrapeResponse.Status(200, "OK"),
             contentType = "text/html",
             headers = emptyMap(),
             baseUri = "https://example.test/results/current.html",

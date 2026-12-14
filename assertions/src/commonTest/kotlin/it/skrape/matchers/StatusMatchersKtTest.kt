@@ -1,6 +1,6 @@
 package it.skrape.matchers
 
-import it.skrape.fetcher.Result
+import it.skrape.fetcher.SkrapeResponse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -22,7 +22,7 @@ class StatusMatchersKtTest {
     fun failsWhenTheStatusCodeDiffers() {
         for (status in specificStatuses) {
             assertFailsWith<AssertionError>(status.name) {
-                Result.Status(status.code + 1, status.message) toBe status
+                SkrapeResponse.Status(status.code + 1, status.message) toBe status
             }
         }
     }
@@ -31,7 +31,7 @@ class StatusMatchersKtTest {
     fun treatsTheReasonPhraseAsIndependentFromTheStatusCode() {
         val expected = HttpStatus.`200_OK`
         for (message in listOf("", "Different reason phrase")) {
-            val actual = Result.Status(200, message)
+            val actual = SkrapeResponse.Status(200, message)
 
             assertEquals(actual, actual toBe expected)
             assertFailsWith<AssertionError> { actual toBeNot expected }
@@ -42,17 +42,17 @@ class StatusMatchersKtTest {
     fun matchesStatusFamiliesByTheirHundredsDigit() {
         for (status in HttpStatus.entries.filter { "xx" in it.name }) {
             val first = status.code * 100
-            Result.Status(first, "") toBe status
-            Result.Status(first + 99, "") toBe status
-            Result.Status(status.code, "") toBeNot status
-            Result.Status(first * 10, "") toBeNot status
+            SkrapeResponse.Status(first, "") toBe status
+            SkrapeResponse.Status(first + 99, "") toBe status
+            SkrapeResponse.Status(status.code, "") toBeNot status
+            SkrapeResponse.Status(first * 10, "") toBeNot status
         }
     }
 
     @Test
     fun distinguishesInformationalStatusCodes() {
-        Result.Status(102, "") toBe HttpStatus.`102_Processing`
-        Result.Status(102, "") toBeNot HttpStatus.`103_Early_Hints`
-        Result.Status(103, "") toBe HttpStatus.`103_Early_Hints`
+        SkrapeResponse.Status(102, "") toBe HttpStatus.`102_Processing`
+        SkrapeResponse.Status(102, "") toBeNot HttpStatus.`103_Early_Hints`
+        SkrapeResponse.Status(103, "") toBe HttpStatus.`103_Early_Hints`
     }
 }

@@ -4,7 +4,7 @@ The optional KMP example uses one request and action model for HtmlUnit, Lightpa
 
 ## Browser actions DSL
 
-Select a browser backend and put ordered actions in `request`. The `response` block receives the rendered snapshot and can use the existing selector DSL. It also exposes the final URL and optional navigation metadata. Check [the capability matrix](../../README.md#choose-a-browser-before-rendering) before using `asFetcher()`. Only a matching HTTP response can produce a `Result`. Use the snapshot directly for HTML-only workflows.
+Select a browser backend and put ordered actions in `request`. The `response` block receives the rendered snapshot and can use the existing selector DSL. It also exposes the final URL and optional navigation metadata. Check [the capability matrix](../../README.md#choose-a-browser-before-rendering) before using `asFetcher()`. Only a matching HTTP response can produce a `SkrapeResponse`. Use the snapshot directly for HTML-only workflows.
 
 ```kotlin
 val title = skrape(HtmlUnitBackend()) {

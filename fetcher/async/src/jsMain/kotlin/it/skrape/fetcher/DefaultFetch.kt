@@ -8,7 +8,7 @@ import io.ktor.client.request.request
 import io.ktor.client.statement.request
 import io.ktor.http.Url
 
-internal actual fun defaultFetch(followsRedirects: Boolean): suspend (Request) -> Result {
+internal actual fun defaultFetch(followsRedirects: Boolean): suspend (Request) -> SkrapeResponse {
     val calls = FetchCalls()
     val client = HttpClient(Js) {
         configureDefaultClient(followsRedirects)
@@ -32,7 +32,7 @@ internal actual fun defaultFetch(followsRedirects: Boolean): suspend (Request) -
         }
         val response = client.request(builder)
         val url = call.responseUrl.takeIf { it.isNotEmpty() }?.let(::Url) ?: response.request.url
-        response.toResult(url)
+        response.toSkrapeResponse(url)
     }
 }
 

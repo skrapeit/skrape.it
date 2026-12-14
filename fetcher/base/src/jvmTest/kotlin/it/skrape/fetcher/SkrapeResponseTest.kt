@@ -4,12 +4,12 @@ import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.assertions.isEqualTo
 
-class ResultTest {
+class SkrapeResponseTest {
 
-    private val aValidResult = Result(
+    private val aValidResult = SkrapeResponse(
             headers = mapOf("X-Foo" to listOf("bar", "baz"), "x-foo" to listOf("qux")),
             responseBody = "",
-            responseStatus = Result.Status(0, ""),
+            responseStatus = SkrapeResponse.Status(0, ""),
             contentType = "foo",
             cookies = listOfNotNull(
                     "foo=bar".toCookie("skrape.it"),

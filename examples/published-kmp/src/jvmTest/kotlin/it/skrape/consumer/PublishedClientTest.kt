@@ -4,7 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
-import it.skrape.fetcher.AsyncFetcher
+import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.Request
 import kotlin.test.Test
 import kotlinx.coroutines.runBlocking
@@ -21,7 +21,7 @@ class PublishedClientTest {
             install(HttpTimeout)
         }
         try {
-            val fetcher = AsyncFetcher.withClient(client)
+            val fetcher = HttpFetcher.withClient(client)
             val redirect = Request(url = "$server/redirect")
             val status = runBlocking { fetcher.fetch(redirect).responseStatus.code }
             expectThat(status).isEqualTo(302)

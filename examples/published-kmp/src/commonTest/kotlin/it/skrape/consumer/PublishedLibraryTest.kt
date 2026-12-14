@@ -1,9 +1,10 @@
 package it.skrape.consumer
 
 import it.skrape.core.htmlDocument
-import it.skrape.fetcher.AsyncFetcher
-import it.skrape.fetcher.NonBlockingFetcher
+import it.skrape.fetcher.HttpFetcher
+import it.skrape.fetcher.Fetcher
 import it.skrape.fetcher.Request
+import it.skrape.fetcher.SkrapeResponse
 import it.skrape.matchers.toBeNotPresent
 import it.skrape.matchers.toHaveInnerHtml
 import it.skrape.matchers.toMatchHtml
@@ -66,10 +67,10 @@ class PublishedLibraryTest {
     @Test
     fun returnsAnImmutableArticleWithOneFetchPerExtraction() = runTest {
         var calls = 0
-        val counting = object : NonBlockingFetcher<Request> by AsyncFetcher {
-            override suspend fun fetch(request: Request): it.skrape.fetcher.Result {
+        val counting = object : Fetcher<Request> by HttpFetcher {
+            override suspend fun fetch(request: Request): SkrapeResponse {
                 calls++
-                return AsyncFetcher.fetch(request)
+                return HttpFetcher.fetch(request)
             }
         }
         val host = "http://127.0.0.1:18765"
@@ -83,7 +84,7 @@ class PublishedLibraryTest {
 
     @Test
     fun usesTheFinalUrlForRelativeLinksAfterRedirects() = runTest {
-        val result = AsyncFetcher.fetch(Request(url = "http://127.0.0.1:18765/redirect"))
+        val result = HttpFetcher.fetch(Request(url = "http://127.0.0.1:18765/redirect"))
 
         assertEquals(200, result.responseStatus.code)
         assertEquals("http://127.0.0.1:18765/redirected/page", result.baseUri)

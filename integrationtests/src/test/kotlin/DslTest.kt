@@ -8,7 +8,7 @@ import it.skrape.core.htmlDocument
 import it.skrape.fetcher.*
 import it.skrape.fetcher.request.UrlBuilder
 import it.skrape.matchers.*
-import it.skrape.matchers.ContentTypes.*
+import it.skrape.matchers.ContentType.*
 import it.skrape.selects.*
 import it.skrape.selects.html5.*
 import kotlinx.coroutines.delay
@@ -41,7 +41,7 @@ class DslTest {
     @Test
     fun `dsl can skrape by url`() = runBlocking<Unit> {
         wiremock.setupStub(path = "/example")
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/example"
             }
@@ -83,7 +83,7 @@ class DslTest {
     fun `dsl can assert content-type in highly readable way`() = runBlocking<Unit> {
         wiremock.setupStub(path = "/example")
 
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/example"
             }
@@ -108,7 +108,7 @@ class DslTest {
     fun `dsl will not follow redirects if configured`() = runBlocking<Unit> {
         wiremock.setupRedirect()
 
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 followRedirects = false
                 url = "${wiremock.httpUrl}/"
@@ -127,7 +127,7 @@ class DslTest {
     fun `dsl can check certain header`() = runBlocking<Unit> {
         wiremock.setupStub()
 
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -149,7 +149,7 @@ class DslTest {
     fun `dsl can check headers`() = runBlocking<Unit> {
         wiremock.setupStub()
 
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -167,7 +167,7 @@ class DslTest {
     fun `dsl can get body`() = runBlocking<Unit> {
         wiremock.setupStub()
 
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -187,7 +187,7 @@ class DslTest {
     fun `dsl will follow redirect by default`() = runBlocking<Unit> {
         wiremock.setupRedirect()
 
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -204,7 +204,7 @@ class DslTest {
     fun `dsl can fetch url and use HTTP verb POST`() = runBlocking<Unit> {
         wiremock.setupPostStub()
 
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
                 method = Method.POST
@@ -235,7 +235,7 @@ class DslTest {
         wiremock.setupStub(delay = 3000)
 
         expectThrows<HttpRequestTimeoutException> {
-            skrape(AsyncFetcher) {
+            skrape(HttpFetcher) {
                 request {
                     url = "${wiremock.httpUrl}/"
                     timeout = 2000
@@ -256,7 +256,7 @@ class DslTest {
     fun `dsl can fetch url and extract to inferred type`() = runBlocking<Unit> {
         wiremock.setupStub()
 
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -278,7 +278,7 @@ class DslTest {
     fun `dsl can fetch url and extract using it`() = runBlocking<Unit> {
         wiremock.setupStub()
 
-        val extracted = skrape(AsyncFetcher) {
+        val extracted = skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -294,7 +294,7 @@ class DslTest {
     fun `dsl can fetch url and extract using it in DSL-ish fashion`() = runBlocking<Unit> {
         wiremock.setupStub()
 
-        val extracted = skrape(AsyncFetcher) {
+        val extracted = skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -333,7 +333,7 @@ class DslTest {
     fun `dsl can fetch url and extract to data class`() = runBlocking<Unit> {
         wiremock.setupStub()
 
-        val extracted = skrape(AsyncFetcher) {
+        val extracted = skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -372,7 +372,7 @@ class DslTest {
     fun `dsl can fetch url and extract to data class without defaults`() = runBlocking<Unit> {
         wiremock.setupStub()
 
-        val extracted = skrape(AsyncFetcher) {
+        val extracted = skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -400,7 +400,7 @@ class DslTest {
     @Test
     fun `will throw custom exception if element could not be found via lambda`() = runBlocking<Unit> {
         expectThrows<ElementNotFoundException> {
-            skrape(AsyncFetcher) {
+            skrape(HttpFetcher) {
                 request {
                     url = "${wiremock.httpUrl}/"
                 }
@@ -415,7 +415,7 @@ class DslTest {
 
     @Test
     fun `missing selections work without exception handling`() = runBlocking<Unit> {
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -433,7 +433,7 @@ class DslTest {
     @Test
     fun `will throw custom exception if element called by dsl could not be found`() = runBlocking<Unit> {
         expectThrows<ElementNotFoundException> {
-            skrape(AsyncFetcher) {
+            skrape(HttpFetcher) {
                 request {
                     url = "${wiremock.httpUrl}/"
                 }
@@ -458,7 +458,7 @@ class DslTest {
     fun `dsl can fetch url and extract from skrape`() = runBlocking<Unit> {
         wiremock.setupStub()
 
-        val extracted = skrape(AsyncFetcher) {
+        val extracted = skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -680,7 +680,7 @@ class DslTest {
         wiremock.setupStub(fileName = "example.html")
         wiremock.setupStub(fileName = "example.html", path = "/relative-link")
 
-        val interestingLink = skrape(AsyncFetcher) {
+        val interestingLink = skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
@@ -735,7 +735,7 @@ class DslTest {
             runBlocking {
                 repeat(5) {
                     launch {
-                        skrape(AsyncFetcher) {
+                        skrape(HttpFetcher) {
                             request {
                                 url = "${wiremock.httpUrl}/delayed"
                                 timeout = 20_000
@@ -761,7 +761,7 @@ class DslTest {
 
         val sequentialExecTimeInMillis = measureTimeMillis {
             repeat(5) {
-                skrape(AsyncFetcher) {
+                skrape(HttpFetcher) {
                     request {
                         url = "${wiremock.httpUrl}/delayed"
                         timeout = 15_000
@@ -786,7 +786,7 @@ class DslTest {
 
     @Test
     fun `can build url via dsl`() = runBlocking<Unit> {
-        val client = skrape(AsyncFetcher) {
+        val client = skrape(HttpFetcher) {
             request {
                 method = Method.POST // defaults to GET
                 url = "https://foo.com:12345/foo#bar?xxx"
@@ -964,7 +964,7 @@ class DslTest {
     fun `dsl can can suspend in request and response methods`() = runBlocking<Unit> {
         wiremock.setupStub()
 
-        skrape(AsyncFetcher) {
+        skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
                 delay(10)
@@ -977,8 +977,8 @@ class DslTest {
 }
 
 @Suppress("unused")
-enum class FetchersTestEnum(val fetch: suspend (Request) -> Result) {
-    HTTP(AsyncFetcher::fetch),
+enum class FetchersTestEnum(val fetch: suspend (Request) -> SkrapeResponse) {
+    HTTP(HttpFetcher::fetch),
     BROWSER({ request ->
         HtmlUnitBackend { authentication = request.authentication }
             .asFetcher().fetch(BrowserRequest(request.url, timeoutMillis = request.timeout))

@@ -1,7 +1,7 @@
 package it.skrape.matchers
 
 import it.skrape.core.htmlDocument
-import it.skrape.fetcher.Result
+import it.skrape.fetcher.SkrapeResponse
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -45,25 +45,31 @@ class NullableMatchersTest {
 
     @Test
     fun allMediaTypeChecksRequireAContentTypeHeader() {
-        val response = Result("", Result.Status(204, "No Content"), null, emptyMap(), cookies = emptyList())
-        val failure = assertFailsWith<AssertionError> { response.contentType toBe ContentTypes.TEXT_HTML }
+        val response = SkrapeResponse(
+            responseBody = "",
+            responseStatus = SkrapeResponse.Status(204, "No Content"),
+            contentType = null,
+            headers = emptyMap(),
+            cookies = emptyList(),
+        )
+        val failure = assertFailsWith<AssertionError> { response.contentType toBe ContentType.TEXT_HTML }
         assertContains(failure.message.orEmpty(), "Content-Type")
         assertContains(failure.message.orEmpty(), "text/html")
         assertContains(failure.message.orEmpty(), "missing")
-        assertFailsWith<AssertionError> { response.contentType toBeNot ContentTypes.TEXT_HTML }
-        assertFailsWith<AssertionError> { response.contentType toContain ContentTypes.TEXT_HTML }
+        assertFailsWith<AssertionError> { response.contentType toBeNot ContentType.TEXT_HTML }
+        assertFailsWith<AssertionError> { response.contentType toContain ContentType.TEXT_HTML }
     }
 
     @Test
     fun checksRealHeaderValuesWithCaseWhitespaceAndParameters() {
         val header = "Text/HTML; Charset=UTF-8"
-        assertEquals(header, header toBe ContentTypes.TEXT_HTML_UTF8)
-        assertEquals(header, header toContain ContentTypes.TEXT_HTML)
-        assertEquals(header, header toBeNot ContentTypes.APPLICATION_JSON)
-        assertFailsWith<AssertionError> { header toBe ContentTypes.TEXT_HTML }
-        assertFailsWith<AssertionError> { "" toContain ContentTypes.TEXT_HTML }
-        assertFailsWith<AssertionError> { "" toBe ContentTypes.TEXT_HTML }
-        assertEquals("", "" toBeNot ContentTypes.TEXT_HTML)
+        assertEquals(header, header toBe ContentType.TEXT_HTML_UTF8)
+        assertEquals(header, header toContain ContentType.TEXT_HTML)
+        assertEquals(header, header toBeNot ContentType.APPLICATION_JSON)
+        assertFailsWith<AssertionError> { header toBe ContentType.TEXT_HTML }
+        assertFailsWith<AssertionError> { "" toContain ContentType.TEXT_HTML }
+        assertFailsWith<AssertionError> { "" toBe ContentType.TEXT_HTML }
+        assertEquals("", "" toBeNot ContentType.TEXT_HTML)
     }
 
     @Test

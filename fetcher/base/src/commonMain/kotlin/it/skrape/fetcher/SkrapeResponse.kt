@@ -3,19 +3,15 @@ package it.skrape.fetcher
 import it.skrape.SkrapeItDsl
 
 /**
- * This object is representing the result of an request
- * @param responseBody - the response responseBody
- * @param responseStatus - the http responses status code and message
- * @param contentType - the http responses content type
- * @param headers response header values as exposed by the HTTP engine
- * @param cookies - the http response's cookies
+ * The HTTP response, including the final URL used to resolve relative links.
+ * [contentType] is null when the response has no Content-Type header.
  */
 @Suppress("LongParameterList")
 @SkrapeItDsl
-public class Result(
+public class SkrapeResponse(
     public val responseBody: String,
     public val responseStatus: Status,
-    public val contentType: ContentType,
+    public val contentType: String?,
     public val headers: Map<String, List<String>>,
     public val baseUri: String = "",
     public val cookies: List<Cookie>,
@@ -52,5 +48,3 @@ public class Result(
         val message: String,
     )
 }
-
-public typealias ContentType = String?

@@ -1,8 +1,8 @@
 package it.skrape.matchers
 
-import it.skrape.fetcher.Result
+import it.skrape.fetcher.SkrapeResponse
 
-public fun Result.Status.statusAssertion(value: Boolean, status: Result.Status): Result.Status {
+public fun SkrapeResponse.Status.statusAssertion(value: Boolean, status: SkrapeResponse.Status): SkrapeResponse.Status {
     return this.also { generalAssertion(value, status) }
 }
 

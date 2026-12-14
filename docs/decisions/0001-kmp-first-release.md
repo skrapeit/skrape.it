@@ -30,14 +30,14 @@ Defer `wasmJs`, desktop Native, `iosX64` and other targets until they have an ex
 | `fetcher/async` | Shared Ktor request/response mapping and execution. Evaluate Ktor's default engine bundle first and use explicit target dependencies when needed for predictable selection or configuration. Support an injected client, define who closes it and test engine-specific options. Browser headers, cookies, proxies and TLS are limited by the runtime. |
 | `browser`, `browser/htmlunit`, `extension/ktor`, `extension/mock-mvc` | Optional rendering and framework integrations. Keep them out of the main artifact's dependency graph. Use the suspend-based HTTP API in place of the blocking `http-fetcher`. |
 
-The shared aggregate exposes `assertions` and `fetcher/async` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `fetcher/base`. `html-parser` depends only on `dsl` and Ksoup. The aggregate provides `Result.document` and `Result.htmlDocument` so parsing strings never requires `fetcher/base` or Ktor. `fetcher/async` depends on `fetcher/base` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
+The shared aggregate exposes `assertions` and `fetcher/async` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `fetcher/base`. `html-parser` depends only on `dsl` and Ksoup. The aggregate provides `SkrapeResponse.document` and `SkrapeResponse.htmlDocument` so parsing strings never requires `fetcher/base` or Ktor. `fetcher/async` depends on `fetcher/base` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
 
 Use the existing Kotlin 2.5.0, Gradle 9.9.4 and JDK 25 build toolchain for the first implementation and preserve the Java 17 runtime baseline. Test the project's Kotlin version in external consumers before documenting any lower compiler baseline. Use the Android-KMP library plugin from the project's AGP line for the AAR, with the example app remaining a consumer. Align Ktor and coroutine versions when the HTTP path is migrated, including the JVM Ktor extension. [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
 
 ### Ktor integration
 
 Keep `ktor-client-core` public at two boundaries. The aggregate re-exports the async fetcher.
-Its `AsyncFetcher.withClient(HttpClient)` accepts a caller-owned client so applications can
+Its `HttpFetcher.withClient(HttpClient)` accepts a caller-owned client so applications can
 reuse their engine and configure redirects, TLS, proxies and the timeout plugin. The caller
 closes this client. The separate `skrapeit-extension-ktor` module extends `HttpResponse`
 with `expectHtml` for Ktor applications and tests. Neither integration requires an import
