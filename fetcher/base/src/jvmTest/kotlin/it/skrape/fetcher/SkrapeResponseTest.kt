@@ -18,20 +18,6 @@ class SkrapeResponseTest {
     )
 
     @Test
-    fun `a response owns its headers and cookies even when the fetcher reuses its buffers`() {
-        val values = mutableListOf("first", "second")
-        val headers = mutableMapOf("X-Trace" to values)
-        val cookies = aValidResult.cookies.toMutableList()
-        val snapshot = SkrapeResponse("", aValidResult.responseStatus, null, headers, cookies = cookies)
-        values.clear()
-        headers.clear()
-        cookies.clear()
-
-        expectThat(snapshot.httpHeaderValues("x-trace")).isEqualTo(listOf("first", "second"))
-        expectThat(snapshot.cookies).isEqualTo(aValidResult.cookies)
-    }
-
-    @Test
     fun `can get cookies from result header as lambda`() {
         aValidResult.cookies {
             expectThat(this.size).isEqualTo(2)

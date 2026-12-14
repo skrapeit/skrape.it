@@ -551,6 +551,7 @@ an earlier 2.0 snapshot, update these Kotlin imports. This Kotlin rename leaves 
 | Direct construction of `Scraper` or access to `Scraper.fetcher` | Pass the fetcher to `skrape(fetcher) { … }`. Keep your own reference to the fetcher. |
 | Direct `CssSelector` construction or `CssSelector.doc` | Keep a reference to the document and create a scoped selector with `selection("article") { … }`. |
 | Constructing or copying request builders | Use `url { queryParam { … } }` and `body { json { … } }` in a request. Use `Request.copy()` to retain the encoded request. |
+| Destructuring or comparing `UrlBuilder` instances | Read `protocol`, `host`, `port`, `path` and `fragment` directly. Builders now use identity equality. Compare the rendered URLs for value equality. |
 | `generalAssertion` or `statusAssertion` | Use the typed matchers, or raise `AssertionError` in your own matcher. |
 | Integer `Request.timeout` and `BrowserRequest.timeoutMillis` | Use [`timeout = 5.seconds`](#request-timeouts) or `timeout = value.milliseconds` for either request. Use `maxTimeout` on `RemoteRenderer`. |
 | `it.skrape.fetcher.Result` | `it.skrape.fetcher.SkrapeResponse`. Use Kotlin's `Result<SkrapeResponse>` to represent success or failure. |
