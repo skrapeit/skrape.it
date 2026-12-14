@@ -43,6 +43,30 @@ Detekt flags JUnit and `kotlin.test` assertion imports in the JVM test source se
 Use `kotlin.test` assertions in `commonTest` and on non-JVM targets because Strikt is JVM-only.
 Keep portable tests in `commonTest` so they also run on iOS and JavaScript.
 
+### Reviewing public API changes
+
+All 17 published modules enable [Kotlin ABI validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
+through the two library conventions. The ten multiplatform modules each track separate JVM
+and Android signatures plus a KLIB dump covering JS, iOS device and Apple Silicon simulator.
+The seven JVM adapters and integrations each track JVM signatures. The aggregate artifact
+has a baseline of its own. Examples, test utilities and integration test projects have none.
+
+Run `./gradlew checkKotlinAbi` to compare compiled public signatures with the versioned
+`api/` files in each module. CI runs this alongside staging on macOS, where all targets
+compile. On other hosts Kotlin may infer unsupported targets. Use the complete macOS run
+before accepting an update. The dumps describe compiler outputs, including public inline
+dependencies. They do not verify final packaging, every Kotlin source change (such as
+named arguments), runtime behavior or the Swift interface. The independent Gradle, Maven
+and Android samples compile representative source against staged artifacts. They also
+exercise JVM, Android, JS and iOS, including linking the device framework. Review source
+changes and any exported Swift interface separately.
+
+When a signature diff is intentional, first check existing call sites and migration impact.
+Run `./gradlew updateKotlinAbi` on macOS, inspect every changed declaration with
+`git diff` and include new files under `api/` as well. Commit the reviewed dumps with
+the implementation, consumer tests and migration notes. Rerun `./gradlew checkKotlinAbi`.
+CI only compares the dumps. Regenerating a baseline does not make a breaking change safe.
+
 ### local static analysis with qodana
 
 ```shell

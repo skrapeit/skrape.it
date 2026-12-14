@@ -1,0 +1,14 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <it.skrape:remote>
+final class it.skrape.browser.remote/RemoteBackend : it.skrape.browser/BrowserBackend { // it.skrape.browser.remote/RemoteBackend|null[0]
+    constructor <init>(kotlin/String, kotlin/String? = ...) // it.skrape.browser.remote/RemoteBackend.<init>|<init>(kotlin.String;kotlin.String?){}[0]
+
+    final fun capabilities(kotlin.collections/List<it.skrape.browser/BrowserStep>): it.skrape.browser/BrowserCapabilities // it.skrape.browser.remote/RemoteBackend.capabilities|capabilities(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
+    final suspend fun render(it.skrape.browser/BrowserRequest): it.skrape.browser/BrowserSnapshot // it.skrape.browser.remote/RemoteBackend.render|render(it.skrape.browser.BrowserRequest){}[0]
+}

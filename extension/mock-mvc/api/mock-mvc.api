@@ -1,0 +1,4 @@
+public final class it/skrape/mockmvc/MockMvcExtensionKt {
+	public static final fun andExpectHtml (Lorg/springframework/test/web/servlet/ResultActions;Lkotlin/jvm/functions/Function1;)Lorg/springframework/test/web/servlet/ResultActions;
+}
+

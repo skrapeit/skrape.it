@@ -1,0 +1,6 @@
+public final class it/skrape/browser/webview/AndroidWebViewBackend : it/skrape/browser/BrowserBackend {
+	public fun <init> (Landroid/content/Context;)V
+	public fun capabilities (Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
+	public fun render (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

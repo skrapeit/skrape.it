@@ -1,0 +1,4 @@
+public final class it/skrape/ktor/KtorExtensionKt {
+	public static final fun expectHtml (Lio/ktor/client/statement/HttpResponse;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

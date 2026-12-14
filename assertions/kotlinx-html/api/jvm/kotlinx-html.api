@@ -1,0 +1,5 @@
+public final class it/skrape/matchers/HtmlMatchersKt {
+	public static final fun toHaveInnerHtml (Lit/skrape/selects/DocElement;Lkotlin/jvm/functions/Function1;)Lit/skrape/selects/DocElement;
+	public static final fun toMatchHtml (Lit/skrape/selects/DocElement;Lkotlin/jvm/functions/Function1;)Lit/skrape/selects/DocElement;
+}
+

@@ -1,0 +1,17 @@
+public final class it/skrape/fetcher/FetchException : it/skrape/SkrapeException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+}
+
+public final class it/skrape/fetcher/HttpFetcher : it/skrape/fetcher/Fetcher {
+	public static final field INSTANCE Lit/skrape/fetcher/HttpFetcher;
+	public fun fetch (Lit/skrape/fetcher/Request;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public synthetic fun fetch (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun getRequestBuilder ()Lit/skrape/fetcher/Request;
+	public synthetic fun getRequestBuilder ()Ljava/lang/Object;
+	public final fun withClient (Lio/ktor/client/HttpClient;)Lit/skrape/fetcher/Fetcher;
+}
+
+public final class it/skrape/fetcher/HttpScraperKt {
+	public static final fun skrape (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

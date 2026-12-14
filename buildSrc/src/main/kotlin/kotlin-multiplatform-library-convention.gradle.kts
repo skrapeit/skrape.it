@@ -20,6 +20,8 @@ version = providers.gradleProperty("VERSION_NAME").get()
 
 extensions.configure<KotlinMultiplatformExtension> {
     explicitApi()
+    @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
+    abiValidation()
     jvmToolchain(25)
 
     jvm {

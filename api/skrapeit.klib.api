@@ -1,0 +1,12 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <it.skrape:skrapeit>
+final val it.skrape.core/document // it.skrape.core/document|@it.skrape.fetcher.SkrapeResponse{}document[0]
+    final fun (it.skrape.fetcher/SkrapeResponse).<get-document>(): it.skrape.selects/Doc // it.skrape.core/document.<get-document>|<get-document>@it.skrape.fetcher.SkrapeResponse(){}[0]
+
+final fun <#A: kotlin/Any?> (it.skrape.fetcher/SkrapeResponse).it.skrape.core/htmlDocument(kotlin/Function1<it.skrape.selects/Doc, #A>): #A // it.skrape.core/htmlDocument|htmlDocument@it.skrape.fetcher.SkrapeResponse(kotlin.Function1<it.skrape.selects.Doc,0:0>){0§<kotlin.Any?>}[0]

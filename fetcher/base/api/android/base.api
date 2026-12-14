@@ -1,0 +1,268 @@
+public abstract interface class it/skrape/fetcher/Authentication {
+	public abstract fun toHeaderValue ()Ljava/lang/String;
+}
+
+public final class it/skrape/fetcher/AuthenticationKt {
+	public static final fun basic (Lkotlin/jvm/functions/Function1;)Lit/skrape/fetcher/Authentication;
+	public static final fun bearer (Ljava/lang/String;)Lit/skrape/fetcher/Authentication;
+}
+
+public final class it/skrape/fetcher/BasicAuth : it/skrape/fetcher/Authentication {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getPassword ()Ljava/lang/String;
+	public final fun getUsername ()Ljava/lang/String;
+	public final fun setPassword (Ljava/lang/String;)V
+	public final fun setUsername (Ljava/lang/String;)V
+	public fun toHeaderValue ()Ljava/lang/String;
+}
+
+public final class it/skrape/fetcher/BearerAuth : it/skrape/fetcher/Authentication {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getToken ()Ljava/lang/String;
+	public fun toHeaderValue ()Ljava/lang/String;
+}
+
+public final class it/skrape/fetcher/Cookie {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lit/skrape/fetcher/Expires;Ljava/lang/Integer;Lit/skrape/fetcher/Domain;Ljava/lang/String;Lit/skrape/fetcher/SameSite;ZZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lit/skrape/fetcher/Expires;Ljava/lang/Integer;Lit/skrape/fetcher/Domain;Ljava/lang/String;Lit/skrape/fetcher/SameSite;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lit/skrape/fetcher/Expires;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Lit/skrape/fetcher/Domain;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Lit/skrape/fetcher/SameSite;
+	public final fun component8 ()Z
+	public final fun component9 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lit/skrape/fetcher/Expires;Ljava/lang/Integer;Lit/skrape/fetcher/Domain;Ljava/lang/String;Lit/skrape/fetcher/SameSite;ZZ)Lit/skrape/fetcher/Cookie;
+	public static synthetic fun copy$default (Lit/skrape/fetcher/Cookie;Ljava/lang/String;Ljava/lang/String;Lit/skrape/fetcher/Expires;Ljava/lang/Integer;Lit/skrape/fetcher/Domain;Ljava/lang/String;Lit/skrape/fetcher/SameSite;ZZILjava/lang/Object;)Lit/skrape/fetcher/Cookie;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDomain ()Lit/skrape/fetcher/Domain;
+	public final fun getExpires ()Lit/skrape/fetcher/Expires;
+	public final fun getHttpOnly ()Z
+	public final fun getMaxAge ()Ljava/lang/Integer;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getSameSite ()Lit/skrape/fetcher/SameSite;
+	public final fun getSecure ()Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/fetcher/CookieKt {
+	public static final fun toCookie (Ljava/lang/String;Ljava/lang/String;)Lit/skrape/fetcher/Cookie;
+}
+
+public final class it/skrape/fetcher/Domain {
+	public fun <init> (Ljava/lang/String;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/String;Z)Lit/skrape/fetcher/Domain;
+	public static synthetic fun copy$default (Lit/skrape/fetcher/Domain;Ljava/lang/String;ZILjava/lang/Object;)Lit/skrape/fetcher/Domain;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDomain ()Ljava/lang/String;
+	public final fun getIncludesSubdomains ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class it/skrape/fetcher/Expires {
+}
+
+public final class it/skrape/fetcher/Expires$Date : it/skrape/fetcher/Expires {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lit/skrape/fetcher/Expires$Date;
+	public static synthetic fun copy$default (Lit/skrape/fetcher/Expires$Date;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/fetcher/Expires$Date;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDate ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/fetcher/Expires$Session : it/skrape/fetcher/Expires {
+	public static final field INSTANCE Lit/skrape/fetcher/Expires$Session;
+}
+
+public abstract interface class it/skrape/fetcher/Fetcher {
+	public abstract fun fetch (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getRequestBuilder ()Ljava/lang/Object;
+}
+
+public final class it/skrape/fetcher/Method : java/lang/Enum {
+	public static final field DELETE Lit/skrape/fetcher/Method;
+	public static final field GET Lit/skrape/fetcher/Method;
+	public static final field HEAD Lit/skrape/fetcher/Method;
+	public static final field PATCH Lit/skrape/fetcher/Method;
+	public static final field POST Lit/skrape/fetcher/Method;
+	public static final field PUT Lit/skrape/fetcher/Method;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/fetcher/Method;
+	public static fun values ()[Lit/skrape/fetcher/Method;
+}
+
+public final class it/skrape/fetcher/Request {
+	public fun <init> ()V
+	public synthetic fun <init> (Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun body (Lkotlin/jvm/functions/Function1;)V
+	public final fun component1 ()Lit/skrape/fetcher/Method;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/Map;
+	public final fun component5 ()Ljava/util/Map;
+	public final fun component6-UwyO8pc ()J
+	public final fun component7 ()Z
+	public final fun component8 ()Lit/skrape/fetcher/Authentication;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy-Tu6dINM (Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;)Lit/skrape/fetcher/Request;
+	public static synthetic fun copy-Tu6dINM$default (Lit/skrape/fetcher/Request;Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/fetcher/Request;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuthentication ()Lit/skrape/fetcher/Authentication;
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getCookies ()Ljava/util/Map;
+	public final fun getFollowRedirects ()Z
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getMethod ()Lit/skrape/fetcher/Method;
+	public final fun getTimeout-UwyO8pc ()J
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getUserAgent ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun headers (Lkotlin/jvm/functions/Function1;)V
+	public final fun setAuthentication (Lit/skrape/fetcher/Authentication;)V
+	public final fun setBody (Ljava/lang/String;)V
+	public final fun setCookies (Ljava/util/Map;)V
+	public final fun setFollowRedirects (Z)V
+	public final fun setHeaders (Ljava/util/Map;)V
+	public final fun setMethod (Lit/skrape/fetcher/Method;)V
+	public final fun setTimeout-LRDsOJo (J)V
+	public final fun setUrl (Ljava/lang/String;)V
+	public final fun setUserAgent (Ljava/lang/String;)V
+	public fun toString ()Ljava/lang/String;
+	public final fun url (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class it/skrape/fetcher/RequestKt {
+	public static final fun requestTimeoutMillis-LRDsOJo (J)I
+}
+
+public final class it/skrape/fetcher/SameSite : java/lang/Enum {
+	public static final field LAX Lit/skrape/fetcher/SameSite;
+	public static final field NONE Lit/skrape/fetcher/SameSite;
+	public static final field STRICT Lit/skrape/fetcher/SameSite;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/fetcher/SameSite;
+	public static fun values ()[Lit/skrape/fetcher/SameSite;
+}
+
+public final class it/skrape/fetcher/Scraper {
+	public final fun getPreparedRequest ()Ljava/lang/Object;
+	public final fun request (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun scrape (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class it/skrape/fetcher/ScraperKt {
+	public static final fun extractIt (Lit/skrape/fetcher/Scraper;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun response (Lit/skrape/fetcher/Scraper;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun skrape (Lit/skrape/fetcher/Fetcher;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class it/skrape/fetcher/SkrapeResponse {
+	public fun <init> (Ljava/lang/String;Lit/skrape/fetcher/SkrapeResponse$Status;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Lit/skrape/fetcher/SkrapeResponse$Status;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun cookies (Lkotlin/jvm/functions/Function1;)Ljava/util/List;
+	public final fun getBaseUri ()Ljava/lang/String;
+	public final fun getContentType ()Ljava/lang/String;
+	public final fun getCookies ()Ljava/util/List;
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getResponseBody ()Ljava/lang/String;
+	public final fun getResponseStatus ()Lit/skrape/fetcher/SkrapeResponse$Status;
+	public final fun httpHeader (Ljava/lang/String;)Ljava/lang/String;
+	public final fun httpHeader (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
+	public final fun httpHeaderValues (Ljava/lang/String;)Ljava/util/List;
+	public final fun httpHeaders (Lkotlin/jvm/functions/Function1;)Ljava/util/Map;
+	public final fun status (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+}
+
+public final class it/skrape/fetcher/SkrapeResponse$Status {
+	public fun <init> (ILjava/lang/String;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (ILjava/lang/String;)Lit/skrape/fetcher/SkrapeResponse$Status;
+	public static synthetic fun copy$default (Lit/skrape/fetcher/SkrapeResponse$Status;ILjava/lang/String;ILjava/lang/Object;)Lit/skrape/fetcher/SkrapeResponse$Status;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()I
+	public final fun getMessage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/fetcher/request/BodyBuilder {
+	public final fun form (Ljava/lang/String;)V
+	public final fun form (Lkotlin/jvm/functions/Function1;)V
+	public final fun getContentType ()Ljava/lang/String;
+	public final fun getData ()Ljava/lang/String;
+	public final fun json (Ljava/lang/String;)V
+	public final fun json (Lkotlin/jvm/functions/Function1;)V
+	public final fun setContentType (Ljava/lang/String;)V
+	public final fun setData (Ljava/lang/String;)V
+	public final fun xml (Ljava/lang/String;)V
+}
+
+public final class it/skrape/fetcher/request/Form {
+	public final fun to (Ljava/lang/String;Ljava/lang/Boolean;)V
+	public final fun to (Ljava/lang/String;Ljava/lang/Number;)V
+	public final fun to (Ljava/lang/String;Ljava/lang/String;)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/fetcher/request/HeadersBuilder {
+	public final fun to (Ljava/lang/String;Ljava/lang/String;)V
+}
+
+public final class it/skrape/fetcher/request/Json {
+	public final fun json (Lkotlin/jvm/functions/Function1;)Lit/skrape/fetcher/request/Json;
+	public final fun to (Ljava/lang/String;Lit/skrape/fetcher/request/Json;)V
+	public final fun to (Ljava/lang/String;Ljava/lang/Boolean;)V
+	public final fun to (Ljava/lang/String;Ljava/lang/Number;)V
+	public final fun to (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun to (Ljava/lang/String;Ljava/util/List;)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/fetcher/request/QueryParam {
+	public final fun to (Ljava/lang/String;Ljava/lang/Object;)V
+	public fun toString ()Ljava/lang/String;
+	public final fun unaryPlus (Ljava/lang/String;)V
+}
+
+public final class it/skrape/fetcher/request/UrlBuilder {
+	public final fun getFragment ()Ljava/lang/String;
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getPort ()I
+	public final fun getProtocol ()Lit/skrape/fetcher/request/UrlBuilder$Protocol;
+	public final fun queryParam (Lkotlin/jvm/functions/Function1;)V
+	public final fun replaceQuery (Lkotlin/jvm/functions/Function1;)V
+	public final fun setFragment (Ljava/lang/String;)V
+	public final fun setHost (Ljava/lang/String;)V
+	public final fun setPath (Ljava/lang/String;)V
+	public final fun setPort (I)V
+	public final fun setProtocol (Lit/skrape/fetcher/request/UrlBuilder$Protocol;)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/fetcher/request/UrlBuilder$Protocol : java/lang/Enum {
+	public static final field FILE Lit/skrape/fetcher/request/UrlBuilder$Protocol;
+	public static final field FTP Lit/skrape/fetcher/request/UrlBuilder$Protocol;
+	public static final field HTTP Lit/skrape/fetcher/request/UrlBuilder$Protocol;
+	public static final field HTTPS Lit/skrape/fetcher/request/UrlBuilder$Protocol;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getValue ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/fetcher/request/UrlBuilder$Protocol;
+	public static fun values ()[Lit/skrape/fetcher/request/UrlBuilder$Protocol;
+}
+

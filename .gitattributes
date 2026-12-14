@@ -1,0 +1,2 @@
+# Kotlin's generated ABI dumps end JVM declarations with an empty line.
+*.api text eol=lf whitespace=-blank-at-eof

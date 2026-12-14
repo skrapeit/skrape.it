@@ -1,0 +1,16 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js]
+// Alias: ios => [iosArm64, iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <it.skrape:webview>
+// Targets: [ios]
+final class it.skrape.browser.webview/WkWebViewBackend : it.skrape.browser/BrowserBackend { // it.skrape.browser.webview/WkWebViewBackend|null[0]
+    constructor <init>() // it.skrape.browser.webview/WkWebViewBackend.<init>|<init>(){}[0]
+
+    final fun capabilities(kotlin.collections/List<it.skrape.browser/BrowserStep>): it.skrape.browser/BrowserCapabilities // it.skrape.browser.webview/WkWebViewBackend.capabilities|capabilities(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
+    final suspend fun render(it.skrape.browser/BrowserRequest): it.skrape.browser/BrowserSnapshot // it.skrape.browser.webview/WkWebViewBackend.render|render(it.skrape.browser.BrowserRequest){}[0]
+}
