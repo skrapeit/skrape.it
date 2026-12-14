@@ -359,6 +359,51 @@ Use the shared browser Actions DSL with these optional backends.
 | Moli Fetch | `it.skrape:skrapeit-browser-moli` | Automatically prepares Moli on Linux, macOS and Windows for HTML rendering and a selector wait. [Setup](browser/moli/README.md) |
 | HtmlUnit | `it.skrape:skrapeit-browser-htmlunit` | In-process JavaScript rendering and form interaction on Java 17 or newer. |
 
+### Choose a browser before rendering
+
+Call `capabilities(steps)` with the exact action list. This does not start the browser or
+download a runtime. A null action set means support is unknown. Use `maxWaits` to check a
+limit on CSS waits. For example, choose an engine that can submit a form with Enter.
+
+```kotlin
+import it.skrape.browser.BrowserAction
+import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserStep
+import it.skrape.browser.Key
+
+fun keyboardBackend(engines: List<BrowserBackend>): BrowserBackend? {
+    val steps = listOf(BrowserStep.Fill("input", "Kotlin"), BrowserStep.Press(Key.Enter))
+    return engines.firstOrNull { engine ->
+        val actions = engine.capabilities(steps).actions.orEmpty()
+        BrowserAction.FILL in actions && BrowserAction.PRESS in actions
+    }
+}
+```
+
+| Backend and action mode | Actions | HTTP metadata on success |
+| --- | --- | --- |
+| Moli Fetch | No action or one CSS wait | Guaranteed |
+| Lightpanda with no action or one CSS wait | Render or wait | Guaranteed |
+| Lightpanda with other actions | All five actions | Unsupported |
+| HtmlUnit, Playwright, direct CDP | Wait, fill, click, press and JavaScript | Conditional on a matching document response |
+| Android WebView | All except press | Conditional on a main-document HTTP error |
+| WKWebView | All except press | Conditional on a matching WebKit response |
+| Remote or custom backend without a declaration | Unknown | Unknown |
+
+`capabilities(steps).navigation` describes `status`, `headers`, `cookies` and `responseUrl`
+separately. Headers and cookies reflect what the engine exposes and can be empty. Browser
+cookie storage can contain additional values. The DSL checks the entire sequence before
+rendering. An `UnsupportedBrowserAction` names the backend, action and step. It is separate
+from a runtime failure or timeout. A remote client learns about unsupported steps from the
+[server](browser/remote/README.md).
+
+Use `val page = backend.render(request)` to read `page.html`, `page.url` and
+`page.navigation?.status`. A history change can leave the final URL without a matching
+response. `backend.asFetcher()` requires an HTTP status. It throws `NavigationUnavailable`
+before starting a known HTML-only mode. Conditional and unknown modes can execute actions
+before that exception if the response is absent or belongs to a different URL. After a URL
+change, the adapter requires a matching `responseUrl`. A fragment change alone keeps the same document. Avoid retrying actions automatically.
+
 ### HtmlUnit
 
 Add `it.skrape:skrapeit-browser-htmlunit:2.0.0` for the optional JVM backend. It brings the

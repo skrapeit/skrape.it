@@ -1,12 +1,16 @@
 package it.skrape.browser.moli
 
+import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Navigation
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.validate
 import java.io.IOException
 import java.nio.file.Path
@@ -31,6 +35,13 @@ public class MoliFetchBackend @JvmOverloads constructor(
     private val executable: Path? = null,
     private val cacheDirectory: Path? = null,
 ) : BrowserBackend {
+    override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
+        backend = "Moli Fetch",
+        actions = setOf(BrowserAction.WAIT_FOR),
+        maxWaits = 1,
+        navigation = NavigationCapabilities(BrowserSupport.GUARANTEED),
+    )
+
     /** Resolves the supplied executable or installs the pinned Moli release in the cache. */
     public suspend fun prepare(): Path {
         require(executable == null || executable.isRunnable()) { "Expected a runnable Moli executable at $executable" }
@@ -40,7 +51,8 @@ public class MoliFetchBackend @JvmOverloads constructor(
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         val input = request.copy(steps = request.steps.toList())
         input.validate()
-        val selector = input.steps.moliSelector()
+        capabilities(input.steps).validate(input.steps)
+        val selector = (input.steps.singleOrNull() as? BrowserStep.WaitFor)?.selector
         val binary = prepare()
         val command = buildList {
             add(binary.toAbsolutePath().toString())
@@ -63,12 +75,6 @@ public class MoliFetchBackend @JvmOverloads constructor(
             }
         } ?: throw BrowserTimeout("Moli fetch exceeded the request deadline")
     }
-}
-
-private fun List<BrowserStep>.moliSelector(): String? {
-    if (isEmpty()) return null
-    return (singleOrNull() as? BrowserStep.WaitFor)?.selector
-        ?: throw UnsupportedOperationException("Moli fetch supports rendering with at most one selector wait")
 }
 
 @Suppress("InjectDispatcher")

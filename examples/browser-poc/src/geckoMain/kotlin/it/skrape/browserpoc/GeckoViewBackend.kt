@@ -1,10 +1,14 @@
 package it.skrape.browserpoc
 
+import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.skrape
 import it.skrape.browser.validate
 import java.util.UUID
@@ -23,11 +27,15 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.WebExtension
 
 class GeckoViewBackend(private val runtime: GeckoRuntime) : BrowserBackend {
+    override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
+        backend = "GeckoView",
+        actions = BrowserAction.entries.toSet() - BrowserAction.PRESS,
+        navigation = NavigationCapabilities(BrowserSupport.UNSUPPORTED),
+    )
+
     override suspend fun render(request: BrowserRequest): BrowserSnapshot = withContext(Dispatchers.Main) {
         request.validate()
-        if (request.steps.any { it is BrowserStep.Press }) {
-            throw UnsupportedOperationException("GeckoView does not support keyboard actions")
-        }
+        capabilities(request.steps).validate(request.steps)
         val message = JSONObject(request.encodeGeckoRequest().toString())
         withTimeoutOrNull(request.timeoutMillis.toLong()) {
             val extension = runtime.webExtensionController.ensureBuiltIn(

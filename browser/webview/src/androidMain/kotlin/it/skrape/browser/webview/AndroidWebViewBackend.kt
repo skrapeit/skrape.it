@@ -10,8 +10,10 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.BrowserStep
 import it.skrape.browser.Navigation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
@@ -20,6 +22,8 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /** Renders in a detached Android WebView using the device's WebView provider. */
 public class AndroidWebViewBackend(context: Context) : BrowserBackend {
+    override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = webViewCapabilities()
+
     private val appContext = context.applicationContext
 
     @SuppressLint("SetJavaScriptEnabled")

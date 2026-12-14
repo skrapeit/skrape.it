@@ -1,15 +1,35 @@
 package it.skrape.browser.lightpanda
 
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserSupport
+import it.skrape.browser.NavigationCapabilities
+import it.skrape.browser.NavigationUnavailable
+import it.skrape.browser.asFetcher
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import strikt.api.expectThat
 import strikt.api.expectThrows
+import strikt.assertions.isEqualTo
 import strikt.assertions.isFalse
 
 class LightpandaConfigurationTest {
+    @Test
+    fun checksTheRequestedModeBeforeProvisioning(@TempDir directory: Path) {
+        val backend = LightpandaBackend(directory.resolve("missing"))
+        val wait = BrowserStep.WaitFor("#ready")
+        val steps = listOf(wait, BrowserStep.Click("button"))
+        expectThat(backend.capabilities(listOf(wait)).navigation)
+            .isEqualTo(NavigationCapabilities(BrowserSupport.GUARANTEED))
+        expectThat(backend.capabilities(steps).navigation)
+            .isEqualTo(NavigationCapabilities(BrowserSupport.UNSUPPORTED))
+        expectThrows<NavigationUnavailable> {
+            backend.asFetcher().fetch(BrowserRequest("https://example.test/", steps))
+        }
+    }
+
     @Test
     fun explicitExecutableDoesNotFallBackToADownload(@TempDir directory: Path) {
         val cache = directory.resolve("cache")

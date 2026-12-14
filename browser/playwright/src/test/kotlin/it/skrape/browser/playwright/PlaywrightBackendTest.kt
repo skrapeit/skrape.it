@@ -4,8 +4,10 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import it.skrape.browser.BrowserActions
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.skrape
 import kotlinx.coroutines.CompletableDeferred
@@ -57,7 +59,10 @@ class PlaywrightBackendTest {
         @BeforeAll
         @JvmStatic
         fun renderWithTheDefaultRuntime() = withFixture { fixture ->
-            val page = PlaywrightBackend().render(BrowserRequest(fixture.url + "/page", timeoutMillis = 15_000))
+            val backend = PlaywrightBackend()
+            expectThat(backend.capabilities().navigation)
+                .isEqualTo(NavigationCapabilities(BrowserSupport.CONDITIONAL))
+            val page = backend.render(BrowserRequest(fixture.url + "/page", timeoutMillis = 15_000))
             expectThat(page.html).contains("<title>Fixture</title>")
         }
     }

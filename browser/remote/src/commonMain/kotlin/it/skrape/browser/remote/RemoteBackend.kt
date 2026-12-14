@@ -2,10 +2,14 @@ package it.skrape.browser.remote
 
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.UnsupportedBrowserAction
+import it.skrape.browser.action
 import it.skrape.browser.validate
 import it.skrape.fetcher.AsyncFetcher
 import it.skrape.fetcher.Method
@@ -23,12 +27,15 @@ public class RemoteBackend(
         require(bearerToken == null || bearerToken.isNotBlank()) { "Expected a non-empty bearer token" }
     }
 
+    override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities("Remote renderer")
+
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         val input = request.copy(steps = request.steps.toList())
         input.validate()
         val response = execute(input)
         return when (val status = response.responseStatus.code) {
             HTTP_OK -> decodeResponse(response.responseBody)
+            HTTP_UNSUPPORTED_ACTION -> rejectAction(input, response.responseBody)
             HTTP_GATEWAY_TIMEOUT -> throw BrowserTimeout("Remote browser render timed out")
             else -> throw BrowserFailure("Remote renderer returned HTTP $status")
         }
@@ -62,6 +69,13 @@ public class RemoteBackend(
     }
 }
 
+private fun rejectAction(request: BrowserRequest, body: String): Nothing {
+    val index = body.toIntOrNull()
+    val action = index?.let { request.steps.getOrNull(it)?.action }
+    if (action == null) throw BrowserFailure("Remote renderer returned an invalid step index")
+    throw UnsupportedBrowserAction("Remote renderer", index, action, "sequence unsupported by server engine")
+}
+
 private fun decodeResponse(body: String): BrowserSnapshot = try {
     decodeSnapshot(body)
 } catch (error: IllegalArgumentException) {
@@ -69,5 +83,6 @@ private fun decodeResponse(body: String): BrowserSnapshot = try {
 }
 
 private const val RESPONSE_GRACE_MILLIS = 2_000
+internal const val HTTP_UNSUPPORTED_ACTION = 422
 private const val HTTP_OK = 200
 private const val HTTP_GATEWAY_TIMEOUT = 504

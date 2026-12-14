@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpHandler
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.UnsupportedBrowserAction
 import it.skrape.browser.validate
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -89,11 +90,14 @@ public class RemoteRenderer(
     @Suppress("TooGenericExceptionCaught")
     private fun render(request: BrowserRequest): Reply =
         try {
+            backend.capabilities(request.steps).validate(request.steps)
             val result = runBlocking {
                 withTimeoutOrNull(request.timeoutMillis.milliseconds) { backend.render(request) }
             }
             if (result == null) Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
             else Reply(HttpURLConnection.HTTP_OK, encodeSnapshot(result))
+        } catch (error: UnsupportedBrowserAction) {
+            Reply(HTTP_UNSUPPORTED_ACTION, error.stepIndex.toString())
         } catch (_: BrowserTimeout) {
             Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
         } catch (_: Exception) {

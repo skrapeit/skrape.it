@@ -1,8 +1,12 @@
 package it.skrape.browser.moli
 
+import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserSupport
+import it.skrape.browser.NavigationCapabilities
+import it.skrape.browser.UnsupportedBrowserAction
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.GZIPOutputStream
@@ -51,12 +55,16 @@ class MoliConfigurationTest {
     fun rejectsUnsupportedActionsBeforeProvisioning(@TempDir directory: Path) {
         val cache = directory.resolve("cache")
         val backend = MoliFetchBackend(cacheDirectory = cache)
+        expectThat(backend.capabilities().actions).isEqualTo(setOf(BrowserAction.WAIT_FOR))
+        expectThat(backend.capabilities().maxWaits).isEqualTo(1)
+        expectThat(backend.capabilities().navigation)
+            .isEqualTo(NavigationCapabilities(BrowserSupport.GUARANTEED))
         val requests = listOf(
             listOf(BrowserStep.Click("button")),
             listOf(BrowserStep.WaitFor("#first"), BrowserStep.WaitFor("#second")),
         )
         requests.forEach { steps ->
-            expectThrows<UnsupportedOperationException> {
+            expectThrows<UnsupportedBrowserAction> {
                 backend.render(BrowserRequest("http://example.test/", steps))
             }
         }

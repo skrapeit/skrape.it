@@ -1,12 +1,16 @@
 package it.skrape.browser.htmlunit
 
+import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
 import it.skrape.browser.Navigation
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.validate
 import it.skrape.fetcher.Request
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +33,8 @@ import org.htmlunit.http.Cookie
 import org.htmlunit.util.WebConnectionWrapper
 import java.net.SocketTimeoutException
 import java.net.URI
+import java.util.Collections
+import java.util.WeakHashMap
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -41,6 +47,12 @@ import kotlin.time.TimeSource
 public class HtmlUnitBackend(
     private val configureNavigation: Request.() -> Unit = {},
 ) : BrowserBackend {
+    override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
+        backend = "HtmlUnit",
+        actions = BrowserAction.entries.toSet(),
+        navigation = NavigationCapabilities(BrowserSupport.CONDITIONAL),
+    )
+
     @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         request.validate()
@@ -95,6 +107,12 @@ public class HtmlUnitBackend(
                 navigation.headers.forEach { (name, value) -> setAdditionalHeader(name, value) }
                 navigation.body?.let { requestBody = it }
             }
+            // HtmlUnit mutates the WebRequest URL on pushState and replaceState.
+            val origins = Collections.synchronizedMap(WeakHashMap<WebResponse, String>())
+            client.webConnection = object : WebConnectionWrapper(client.webConnection) {
+                override fun getResponse(request: WebRequest): WebResponse =
+                    super.getResponse(request).also { origins[it] = request.url.toExternalForm() }
+            }
             val initialPage = client.getPage<Page>(initialRequest)
             if (request.steps.isEmpty() && initialPage is HtmlPage) {
                 client.awaitBackgroundScripts(request.timeoutMillis.toLong())
@@ -103,15 +121,19 @@ public class HtmlUnitBackend(
 
             val page = client.currentWindow.enclosedPage
             val response = page.webResponse
+            val finalUrl = page.url.toExternalForm()
+            val origin = origins[response]?.takeIf { it.substringBefore('#') == finalUrl.substringBefore('#') }
             BrowserSnapshot(
                 if (page is HtmlPage) page.asXml() else response.contentAsString,
-                page.url.toExternalForm(),
-                Navigation(
-                    response.statusCode,
-                    response.statusMessage,
-                    response.responseHeaders.map { it.name to it.value },
-                    responseUrl = page.url.toExternalForm(),
-                ),
+                finalUrl,
+                origin?.let { responseUrl ->
+                    Navigation(
+                        response.statusCode,
+                        response.statusMessage,
+                        response.responseHeaders.map { it.name to it.value },
+                        responseUrl = responseUrl,
+                    )
+                },
             )
         }
     }

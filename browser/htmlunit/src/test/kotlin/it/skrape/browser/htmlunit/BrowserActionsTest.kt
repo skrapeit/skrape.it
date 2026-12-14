@@ -2,7 +2,9 @@ package it.skrape.browser.htmlunit
 
 import com.sun.net.httpserver.HttpServer
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.Key
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.asFetcher
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.skrapeBlocking
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.assertions.contains
 import strikt.assertions.isEqualTo
+import strikt.assertions.isNull
 import java.net.InetSocketAddress
 
 private const val SCRIPT_TEST_TIMEOUT_MILLIS = 15_000
@@ -38,6 +41,23 @@ class BrowserActionsTest {
             expectThat(result.baseUri).isEqualTo(url)
             expectThat(result.httpHeaderValues("x-trace")).isEqualTo(listOf("first", "second"))
         }
+
+    @Test
+    fun `history changes do not inherit stale HTTP details`() = withPage { url ->
+        val backend = HtmlUnitBackend()
+        expectThat(backend.capabilities().navigation)
+            .isEqualTo(NavigationCapabilities(BrowserSupport.CONDITIONAL))
+        val snapshot = skrapeBlocking(backend) {
+            request {
+                this.url = url
+                timeoutMillis = SCRIPT_TEST_TIMEOUT_MILLIS
+                actions { javascript("history.pushState({}, '', '/local-route')") }
+            }
+            response { this }
+        }
+        expectThat(snapshot.url).isEqualTo("${url}local-route")
+        expectThat(snapshot.navigation).isNull()
+    }
 
     @Test
     fun `fills a field and submits the form with Enter`() = withPage(
