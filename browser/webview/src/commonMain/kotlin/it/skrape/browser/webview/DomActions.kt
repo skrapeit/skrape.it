@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration.Companion.milliseconds
 
 internal suspend fun renderDom(
     steps: List<BrowserStep>,
@@ -48,13 +49,13 @@ private suspend fun performElementAction(step: BrowserStep.Element, evaluate: su
     """.trimIndent()
     var result = evaluate(script)
     while (result == "waiting") {
-        delay(SELECTOR_POLL_MILLIS)
+        delay(SELECTOR_POLL_INTERVAL)
         result = evaluate(script)
     }
     if (result != "ok") throw BrowserFailure("WebView could not execute the selector action")
 }
 
-private const val SELECTOR_POLL_MILLIS = 40L
+private val SELECTOR_POLL_INTERVAL = 40.milliseconds
 private val SNAPSHOT_SCRIPT = """
     JSON.stringify({
         url: location.href,

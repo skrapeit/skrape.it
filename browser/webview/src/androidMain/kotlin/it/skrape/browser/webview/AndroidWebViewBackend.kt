@@ -37,7 +37,7 @@ public class AndroidWebViewBackend(context: Context) : BrowserBackend {
             view.loadUrl(input.url)
             val page = renderDom(input.steps) { script ->
                 client.session.awaitPage()
-                view.evaluate(script)
+                evaluate(view, script)
             }
             client.session.withNavigation(page)
         } finally {
@@ -96,8 +96,8 @@ private class AndroidNavigationClient(val session: WebViewSession) : WebViewClie
     }
 }
 
-private suspend fun WebView.evaluate(script: String): String? = suspendCancellableCoroutine { continuation ->
-    evaluateJavascript(script) { result ->
+private suspend fun evaluate(view: WebView, script: String): String? = suspendCancellableCoroutine { continuation ->
+    view.evaluateJavascript(script) { result ->
         if (continuation.isActive) {
             continuation.resumeWith(runCatching {
                 result?.let { Json.parseToJsonElement(it).jsonPrimitive.contentOrNull }

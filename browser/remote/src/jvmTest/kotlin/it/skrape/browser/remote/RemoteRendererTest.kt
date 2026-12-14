@@ -82,6 +82,37 @@ class RemoteRendererTest {
     }
 
     @Test
+    fun rendersTheValidatedRequestEvenIfThePolicyModifiesItsCopy() {
+        val request = BrowserRequest(TARGET).apply { actions { click("button") } }
+        withRenderer(
+            backend = { received ->
+                assertEquals(request, received)
+                BrowserSnapshot("ok", received.url)
+            },
+            allowRequest = {
+                it.url = "https://other.example"
+                it.steps = emptyList()
+                true
+            },
+        ) { endpoint ->
+            val page = runBlocking { RemoteBackend(endpoint, TOKEN).render(request) }
+            assertEquals(TARGET, page.url)
+        }
+    }
+
+    @Test
+    fun acceptsTheTimeoutLimitAndRejectsLongerTimeouts() =
+        withRenderer({ BrowserSnapshot("ok", it.url) }) { endpoint ->
+            val client = RemoteBackend(endpoint, TOKEN)
+            val request = BrowserRequest(TARGET, timeoutMillis = 30_000)
+            assertEquals("ok", runBlocking { client.render(request) }.html)
+            val failure = assertThrows<BrowserFailure> {
+                runBlocking { client.render(request.copy(timeoutMillis = 30_001)) }
+            }
+            assertTrue(failure.message.orEmpty().contains("400"))
+        }
+
+    @Test
     fun rendererEnforcesTheDeadlineForCooperativeBackends() = withRenderer({
         delay(10_000)
         error("The renderer must cancel this backend")
@@ -105,9 +136,13 @@ class RemoteRendererTest {
             }
         }
 
-    private fun withRenderer(backend: BrowserBackend, block: (String) -> Unit) {
+    private fun withRenderer(
+        backend: BrowserBackend,
+        allowRequest: (BrowserRequest) -> Boolean = { it.url == TARGET },
+        block: (String) -> Unit,
+    ) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/render", RemoteRenderer(backend, TOKEN, allowRequest = { it.url == TARGET }))
+        server.createContext("/render", RemoteRenderer(backend, TOKEN, allowRequest))
         server.start()
         try {
             block("http://127.0.0.1:${server.address.port}/render")

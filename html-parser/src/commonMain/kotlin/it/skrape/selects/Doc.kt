@@ -10,7 +10,7 @@ public class Doc internal constructor(
     private val document: Document,
     override var relaxed: Boolean = false,
 ) : DomTreeElement() {
-    internal override val element: Element
+    override val element: Element
         get() = document
 
     /**

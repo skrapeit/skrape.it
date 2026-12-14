@@ -28,6 +28,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.net.InetSocketAddress
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @Tag("native-browser-runtime")
 @Execution(SAME_THREAD)
@@ -112,12 +114,12 @@ class NativeBrowserBackendTest {
             val request = BrowserRequest(fixture.url + "/form", timeoutMillis = 20_000)
             request.actions { waitFor("#ready"); waitFor("#never") }
             val job = launch { backend(name).render(request) }
-            withTimeout(12_000) { fixture.opened.await() }
+            withTimeout(12.seconds) { fixture.opened.await() }
             val started = childProcesses().filter { it.pid() !in initial }
             assertTrue(started.isNotEmpty(), "Expected an active browser process")
-            withTimeout(5_000) {
+            withTimeout(5.seconds) {
                 job.cancelAndJoin()
-                while (started.any(ProcessHandle::isAlive)) delay(25)
+                while (started.any(ProcessHandle::isAlive)) delay(25.milliseconds)
             }
             assertTrue(job.isCancelled)
         }

@@ -46,7 +46,7 @@ internal class CdpNavigation(private val session: String, private val frame: Str
             Navigation(
                 status,
                 document.text("statusText").orEmpty(),
-                headers.entries.flatMap { (name, value) ->
+                headers.entries.flatMap { [name, value] ->
                     value.jsonPrimitive.content.split('\n').map { name to it }
                 },
                 responseUrl = responseUrl,
