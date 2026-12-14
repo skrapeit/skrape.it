@@ -15,6 +15,8 @@ import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.validate
 import it.skrape.fetcher.Request
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 import org.htmlunit.BrowserVersion
@@ -57,14 +59,13 @@ public class HtmlUnitBackend(
         navigation = NavigationCapabilities(BrowserSupport.CONDITIONAL),
     )
 
-    @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         request.validate()
         val navigation = Request(userAgent = BrowserVersion.BEST_SUPPORTED.userAgent)
             .apply(configureNavigation)
             .copy(url = request.url, timeout = request.timeout)
         return withTimeoutOrNull(request.timeout) {
-            runInterruptible(Dispatchers.IO) { renderPage(request, navigation) }
+            renderPage(request, navigation)
         } ?: throw BrowserTimeout("HtmlUnit request exceeded ${request.timeout}")
     }
 
@@ -82,15 +83,18 @@ public class HtmlUnitBackend(
         page.asXml()
     }
 
-    private fun renderPage(request: BrowserRequest, navigation: Request): BrowserSnapshot =
+    @Suppress("InjectDispatcher")
+    private suspend fun renderPage(request: BrowserRequest, navigation: Request): BrowserSnapshot =
         try {
-            loadPage(request, navigation)
+            runInterruptible(Dispatchers.IO) { loadPage(request, navigation) }
         } catch (error: IOException) {
+            currentCoroutineContext().ensureActive()
             throw when (error) {
                 is SocketTimeoutException -> BrowserTimeout("HtmlUnit request exceeded ${request.timeout}", error)
                 else -> BrowserFailure("HtmlUnit navigation failed", error)
             }
         } catch (error: ScriptException) {
+            currentCoroutineContext().ensureActive()
             throw BrowserFailure("HtmlUnit script failed: ${error.message}", error)
         }
 
@@ -152,19 +156,7 @@ public class HtmlUnitBackend(
         when (step) {
             is BrowserStep.WaitFor -> awaitElement(step.selector)
             is BrowserStep.Click -> awaitElement(step.selector).click()
-            is BrowserStep.Fill -> {
-                val element = awaitElement(step.selector)
-                element.focus()
-                when (element) {
-                    is HtmlInput -> {
-                        require(element.typeAttribute in textInputTypes) { "Expected a text field at ${step.selector}" }
-                        element.value = step.value
-                    }
-                    is HtmlTextArea -> element.text = step.value
-                    else -> error("Expected a text field at ${step.selector}")
-                }
-                element.fireEvent("input")
-            }
+            is BrowserStep.Fill -> fill(step)
             is BrowserStep.Press -> {
                 val page = currentWindow.enclosedPage as? HtmlPage
                 val focused = page?.focusedElement as? HtmlElement
@@ -184,6 +176,17 @@ public class HtmlUnitBackend(
                 }
             }
         }
+    }
+
+    private fun WebClient.fill(step: BrowserStep.Fill) {
+        val element = awaitElement(step.selector)
+        element.focus()
+        when {
+            element is HtmlInput && element.typeAttribute in textInputTypes -> element.value = step.value
+            element is HtmlTextArea -> element.text = step.value
+            else -> throw BrowserFailure("Expected a text field at ${step.selector}")
+        }
+        element.fireEvent("input")
     }
 
     private fun WebClient.awaitElement(selector: String): DomElement {

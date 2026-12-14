@@ -12,6 +12,7 @@ import it.skrape.browser.skrapeBlocking
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
+import strikt.api.expectThrows
 import strikt.assertions.contains
 import strikt.assertions.isA
 import strikt.assertions.isNotNull
@@ -131,6 +132,17 @@ class BrowserActionsTest {
         val error = runCatching { runBlocking { backend.render(BrowserRequest("https://example.test/")) } }
         expectThat(error.exceptionOrNull()).isSameInstanceAs(original)
     }
+
+    @Test
+    fun `reports all non-text targets as browser failures`() =
+        withPage(html = """<input type="checkbox"><button>Submit</button>""") { url ->
+            for (selector in listOf("input", "button")) {
+                val request = BrowserRequest(url, timeout = SCRIPT_TEST_TIMEOUT).apply {
+                    actions { fill(selector, "value") }
+                }
+                expectThrows<BrowserFailure> { HtmlUnitBackend().render(request) }
+            }
+        }
 
     private fun withPage(
         html: String = "<!doctype html><html><body><input id='query'></body></html>",
