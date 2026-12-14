@@ -211,6 +211,33 @@ suspend fun fetchArticle(pageUrl: String): Article = skrape {
 }
 ```
 
+In the HTTP DSL, finish configuring the request before reading the response. The first
+`response` or `extractIt` sends the request. Later blocks in the same `skrape` call share
+that outcome, including a failure or cancellation. For example, reading the status and
+body separately sends a POST only once.
+
+```kotlin
+import it.skrape.fetcher.Method
+import it.skrape.fetcher.response
+import it.skrape.fetcher.skrape
+
+suspend fun submit(urlToPost: String) = skrape {
+    request {
+        url = urlToPost
+        method = Method.POST
+    }
+    val status = response { responseStatus.code }
+    val body = response { responseBody }
+    status to body
+}
+```
+
+Call `scrape()` explicitly to send the current request and replace the stored outcome.
+After the first fetch, another `request { ... }` throws `IllegalStateException`.
+Start a new `skrape` block for a different request. Directly editing a mutable
+`preparedRequest` does not invalidate the response. Only an explicit `scrape()` picks
+up such edits. Never mutate the request during a fetch.
+
 `skrape { ... }` uses the shared `AsyncFetcher`, which selects the default Ktor engine for
 the current target. To use your own client, call `skrape(AsyncFetcher.withClient(client))`
 and close the client when your application is done with it. Set proxies, TLS, redirects and

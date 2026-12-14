@@ -8,8 +8,6 @@ kotlin {
             implementation(projects.dsl)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.http)
-        }
-        jvmMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
