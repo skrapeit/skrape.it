@@ -68,11 +68,16 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
 
-        if self.path not in ("/page", "/redirected/page"):
+        if self.path in ("/page", "/redirected/page"):
+            body = b'<title>Published library</title><a href="article">Article</a>'
+        elif self.path == "/article":
+            body = b'<h1>News</h1><p class="author">Alex</p>'
+        elif self.path == "/anonymous":
+            body = b'<h1>News</h1>'
+        else:
             self.send_error(404)
             return
 
-        body = b'<title>Published library</title><a href="article">Article</a>'
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
