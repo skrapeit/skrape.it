@@ -72,6 +72,12 @@ exact version for validation, publishes every target from macOS, and tags the pu
 
 Local builds default to `2.0.0-SNAPSHOT`. Set `-PVERSION_NAME` to stage a particular version.
 
+The root artifact is `it.skrape:skrapeit`. Published subprojects use the full Gradle path with
+hyphens, so `:fetcher:async` becomes `skrapeit-fetcher-async` and `:extension:ktor` becomes
+`skrapeit-extension-ktor`. Keep optional dependencies in their own modules, such as
+`:assertions:kotlinx-html`. Update the [publication checks](examples/published-kmp/verify-publication.py)
+when adding a published module.
+
 Publishing keeps using the existing GitHub repository secrets. The workflows map them to the
 property names expected by the Maven Central publishing plugin:
 

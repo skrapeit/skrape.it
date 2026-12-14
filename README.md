@@ -61,6 +61,10 @@ Releases are distributed via Maven Central. For development snapshots, also add
 [latest successful snapshot job](https://github.com/skrapeit/skrape.it/actions/workflows/build.yml).
 To build against a local publication, see the [consumer examples](examples).
 
+The main artifact includes `skrapeit-fetcher-base` for request and response types and
+`skrapeit-fetcher-async` for HTTP calls. Add the HTML matchers and framework integrations
+separately when you need them.
+
 ## Parse and assert
 
 ```kotlin
@@ -86,8 +90,9 @@ Use your platform's I/O to read and decode files or streams before parsing.
 
 ### Match markup with kotlinx.html
 
-Add `it.skrape:skrapeit-kotlinx-html:2.0.0` to your test dependencies. Use `toMatchHtml`
-for the selected element or `toHaveInnerHtml` for its contents.
+Add `it.skrape:skrapeit-assertions-kotlinx-html:2.0.0` to your test dependencies.
+This optional module brings in the kotlinx.html DSL. Use `toMatchHtml` for the selected
+element or `toHaveInnerHtml` for its contents.
 
 ```kotlin
 import it.skrape.core.htmlDocument
@@ -255,8 +260,10 @@ in an optional module. The browser DSL works with any implementation of that int
 
 ## JVM test integrations
 
-- [Ktor](ktor-extension/readme.md) parses HTML from a Ktor client response in `testApplication`.
-- [Spring MockMvc](mock-mvc-extension/README.md) adds HTML assertions to a MockMvc test.
+| Integration | Test dependency | Use |
+| --- | --- | --- |
+| [Ktor](extension/ktor/README.md) | `it.skrape:skrapeit-extension-ktor:2.0.0` | Parse a client response in `testApplication` with `expectHtml`. |
+| [Spring MockMvc](extension/mock-mvc/README.md) | `it.skrape:skrapeit-extension-mock-mvc:2.0.0` | Assert HTML in a MockMvc test with `andExpectHtml`. |
 
 ## Moving from 1.x to 2.0.0
 

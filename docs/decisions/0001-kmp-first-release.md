@@ -8,7 +8,7 @@ The first multiplatform release targets JVM, Android, iOS and Kotlin/JS. JVM cov
 
 | Target and runtime | Parser, selectors and assertions | Fetcher and response DSL | Local I/O and blocking APIs | JavaScript rendering | Required release check |
 | --- | --- | --- | --- | --- | --- |
-| `jvm` (JDK 17+) | Shared | Ktor, with OkHttp as the default candidate | Application I/O and suspend entry points | Optional JVM HtmlUnit, Playwright, CDP and Lightpanda. Remote client also available. | Run shared and JVM integration tests. Compile and run independent Gradle and Maven consumers on JDK 17. |
+| `jvm` (JDK 17+) | Shared | Ktor, with OkHttp as the default candidate | Application I/O and suspend entry points | Optional JVM HtmlUnit, Playwright, CDP, Lightpanda and Moli. Remote client also available. | Run shared and JVM integration tests. Compile and run independent Gradle and Maven consumers on JDK 17. |
 | Android library (API 26+) | Shared | Ktor, with OkHttp as the default candidate | Application I/O and suspend entry points | Optional Android WebView or Remote. | Resolve the AAR from a consumer's `commonMain`. Run parsing and real HTTP on an API 26 emulator and the current R8 release consumer. |
 | `iosArm64`, `iosSimulatorArm64` | Shared | Ktor, with Darwin as the default candidate | Deferred | Optional WKWebView or Remote. | Resolve and link both published variants in an independent KMP consumer on macOS. Run parsing and real HTTP on the Apple Silicon simulator. |
 | `js`, Node.js | Shared | Ktor, using the Node.js runtime | Deferred | Optional Remote. | Resolve and run the published consumer with Node against a local HTTP server. |
@@ -23,13 +23,14 @@ Defer `wasmJs`, desktop Native, `iosX64` and other targets until they have an ex
 | Module | Responsibility |
 | --- | --- |
 | `dsl` | Shared DSL markers. Use this module to establish reusable KMP build conventions. |
-| `base-fetcher` | Shared request and response models, suspend-based fetching and factory-based extraction. Use Kotlin's standard library for Base64 and invariant comparisons. Reuse Ktor's URL utilities for encoding and resolution. |
+| `fetcher/base` | Shared request and response models, suspend-based fetching and factory-based extraction. Use Kotlin's standard library for Base64 and invariant comparisons. Reuse Ktor's URL utilities for encoding and resolution. |
 | `html-parser` | Shared Ksoup-backed HTML/XML parsing, CSS selectors, `Doc` and `DocElement`. Encapsulate the parser's raw nodes. Keep `Result.htmlDocument` with the parser using the shared response model. Parse decoded strings. Evaluate shared byte/source I/O when a caller needs it. |
 | `assertions` | Shared DOM and HTTP assertions using the parser DSL and response models. |
-| `async-fetcher` | Shared Ktor request/response mapping and execution. Evaluate Ktor's default engine bundle first and use explicit target dependencies when needed for predictable selection or configuration. Support an injected client, define who closes it and test engine-specific options. Browser headers, cookies, proxies and TLS are limited by the runtime. |
-| `browser`, `htmlunit`, `ktor-extension`, `mock-mvc-extension` | Optional rendering and framework integrations. Keep them out of the main artifact's dependency graph. Use the suspend-based HTTP API in place of the blocking `http-fetcher`. |
+| `assertions/kotlinx-html` | Optional HTML matchers for all KMP targets. The module depends on `assertions` and exposes the kotlinx.html DSL only to consumers that select it. |
+| `fetcher/async` | Shared Ktor request/response mapping and execution. Evaluate Ktor's default engine bundle first and use explicit target dependencies when needed for predictable selection or configuration. Support an injected client, define who closes it and test engine-specific options. Browser headers, cookies, proxies and TLS are limited by the runtime. |
+| `browser`, `browser/htmlunit`, `extension/ktor`, `extension/mock-mvc` | Optional rendering and framework integrations. Keep them out of the main artifact's dependency graph. Use the suspend-based HTTP API in place of the blocking `http-fetcher`. |
 
-The shared aggregate exposes `assertions` and `async-fetcher` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `base-fetcher`. `html-parser` depends on `dsl`, the shared `base-fetcher` and Ksoup. `async-fetcher` depends on `base-fetcher` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
+The shared aggregate exposes `assertions` and `fetcher/async` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `fetcher/base`. `html-parser` depends on `dsl`, the shared `fetcher/base` and Ksoup. `fetcher/async` depends on `fetcher/base` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
 
 Use the existing Kotlin 2.5.0, Gradle 9.9.4 and JDK 25 build toolchain for the first implementation and preserve the Java 17 runtime baseline. Test the project's Kotlin version in external consumers before documenting any lower compiler baseline. Use the Android-KMP library plugin from the project's AGP line for the AAR, with the example app remaining a consumer. Align Ktor and coroutine versions when the HTTP path is migrated, including the JVM Ktor extension. [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
 
@@ -46,8 +47,9 @@ Use the existing Kotlin 2.5.0, Gradle 9.9.4 and JDK 25 build toolchain for the f
 
 The release matrix distinguishes HTTP fetching and parsing from executing a page's JavaScript. The
 optional [browser backends](../../README.md#browser-rendering-on-jvm) use the shared Actions DSL.
-On the JVM, HtmlUnit runs in-process, Playwright and Lightpanda can provision their runtimes, and
-direct CDP takes a supplied executable. Chromium on Linux needs compatible system libraries.
+On the JVM, HtmlUnit runs in-process and direct CDP takes a supplied executable. Playwright,
+Lightpanda and [Moli](../../browser/moli/README.md) can provision their runtimes.
+Chromium on Linux needs compatible system libraries.
 Android and iOS use their [system WebViews](../../browser/webview/README.md). Kotlin/JS can use
 the [Remote backend](../../browser/remote/README.md) with a JVM renderer. See the
 [headless rendering decision](0002-headless-rendering.md) for the comparison and its test environments.

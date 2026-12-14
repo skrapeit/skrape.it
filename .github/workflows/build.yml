@@ -107,9 +107,10 @@ jobs:
           packages: "platform-tools platforms;android-37.0"
 
       - name: Stage complete publications
-        run: |
-          ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
-          python3 examples/published-kmp/verify-publication.py build/maven-smoke-test 2.0.0-SNAPSHOT
+        run: ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
+
+      - name: Verify artifact names, platform variants and optional dependencies
+        run: python3 examples/published-kmp/verify-publication.py build/maven-smoke-test 2.0.0-SNAPSHOT
 
       - name: Test Playwright browser behavior
         env:

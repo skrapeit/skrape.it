@@ -6,7 +6,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.browser)
-            implementation(projects.fetcher.asyncFetcher)
+            implementation(projects.fetcher.async)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
         }

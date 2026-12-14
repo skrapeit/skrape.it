@@ -29,7 +29,11 @@ for Linux (glibc), macOS or Windows on x86-64 or ARM64. The adapter verifies the
 archive's pinned SHA-256 and caches the executable in `~/.cache/skrape.it/moli`.
 Set `SKRAPE_MOLI_CACHE` or construct `MoliFetchBackend(cacheDirectory = path)`
 to use a different cache. Call `prepare()` to install the runtime before
-serving requests. Installation has a separate deadline from rendering.
+serving requests. Navigation and the optional selector wait share the request
+deadline. Installation has a separate deadline.
+
+CI checks archive selection for all six OS and architecture combinations.
+It runs the browser tests on Linux x86-64, Windows x86-64 and macOS ARM64.
 
 For an offline deployment, provision the binary yourself and pass it to
 `MoliFetchBackend(executable = path)`. Include any native libraries required

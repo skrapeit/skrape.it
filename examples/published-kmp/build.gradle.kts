@@ -47,7 +47,7 @@ kotlin {
         }
         commonTest.dependencies {
             val version = providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-SNAPSHOT")
-            implementation("it.skrape:skrapeit-kotlinx-html:$version")
+            implementation("it.skrape:skrapeit-assertions-kotlinx-html:$version")
             implementation("it.skrape:skrapeit-browser-remote:$version")
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)

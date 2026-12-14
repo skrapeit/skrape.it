@@ -5,7 +5,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(projects.fetcher.baseFetcher)
+            api(projects.fetcher.base)
             implementation(projects.dsl)
             implementation(libs.ksoup)
         }
