@@ -12,6 +12,7 @@ import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
 import it.skrape.browser.Navigation
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.UnsupportedBrowserAction
 import it.skrape.fetcher.Cookie
 import it.skrape.fetcher.Domain
@@ -89,7 +90,8 @@ class RemoteRendererTest {
         }
         withRenderer(backend) { endpoint ->
             val remote = RemoteBackend(endpoint, TOKEN)
-            expectThat(remote.capabilities().navigation.status).isEqualTo(BrowserSupport.UNKNOWN)
+            expectThat(remote.capabilities().navigation)
+                .isEqualTo(NavigationCapabilities(BrowserSupport.UNKNOWN))
             val request = BrowserRequest(TARGET).apply {
                 actions {
                     click("button")

@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSupport
 import it.skrape.browser.Key
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.asFetcher
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.skrapeBlocking
@@ -44,7 +45,8 @@ class BrowserActionsTest {
     @Test
     fun `history changes do not inherit stale HTTP details`() = withPage { url ->
         val backend = HtmlUnitBackend()
-        expectThat(backend.capabilities().navigation.status).isEqualTo(BrowserSupport.CONDITIONAL)
+        expectThat(backend.capabilities().navigation)
+            .isEqualTo(NavigationCapabilities(BrowserSupport.CONDITIONAL))
         val snapshot = skrapeBlocking(backend) {
             request {
                 this.url = url

@@ -324,8 +324,8 @@ Use `val page = backend.render(request)` to read `page.html`, `page.url` and
 `page.navigation?.status`. A history change can leave the final URL without a matching
 response. `backend.asFetcher()` requires an HTTP status. It throws `NavigationUnavailable`
 before starting a known HTML-only mode. Conditional and unknown modes can execute actions
-before that exception if the response is absent or belongs to a different URL. A fragment
-change alone keeps the same document. Avoid retrying actions automatically.
+before that exception if the response is absent or belongs to a different URL. After a URL
+change, the adapter requires a matching `responseUrl`. A fragment change alone keeps the same document. Avoid retrying actions automatically.
 
 ### HtmlUnit
 

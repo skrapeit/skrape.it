@@ -67,7 +67,7 @@ public fun interface BrowserBackend {
 
 /**
  * Adapt an HTTP navigation to a fetch result. For conditional or unknown support the render
- * may have side effects before [NavigationUnavailable] is thrown. Prefer [render] for HTML alone.
+ * may have side effects before [NavigationUnavailable] is thrown. Prefer [BrowserBackend.render] for HTML alone.
  */
 public fun BrowserBackend.asFetcher(): NonBlockingFetcher<BrowserRequest> =
     object : NonBlockingFetcher<BrowserRequest> {
@@ -80,9 +80,10 @@ public fun BrowserBackend.asFetcher(): NonBlockingFetcher<BrowserRequest> =
             if (mode.navigation.status == BrowserSupport.UNSUPPORTED) {
                 throw NavigationUnavailable("${mode.backend} cannot report HTTP status for these steps. Use render().")
             }
+            val requestedUrl = input.url
             val (html, url, navigation) = render(input)
-            val origin = navigation?.responseUrl
-            if (navigation == null || (origin != null && origin.substringBefore('#') != url.substringBefore('#'))) {
+            val origin = navigation?.responseUrl ?: requestedUrl
+            if (navigation == null || origin.substringBefore('#') != url.substringBefore('#')) {
                 throw NavigationUnavailable("${mode.backend} returned no matching HTTP response. Use render().")
             }
             return Result(

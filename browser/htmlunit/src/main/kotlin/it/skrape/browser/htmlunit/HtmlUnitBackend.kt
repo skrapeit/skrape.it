@@ -33,7 +33,8 @@ import org.htmlunit.http.Cookie
 import org.htmlunit.util.WebConnectionWrapper
 import java.net.SocketTimeoutException
 import java.net.URI
-import java.util.concurrent.ConcurrentHashMap
+import java.util.Collections
+import java.util.WeakHashMap
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -107,7 +108,7 @@ public class HtmlUnitBackend(
                 navigation.body?.let { requestBody = it }
             }
             // HtmlUnit mutates the WebRequest URL on pushState and replaceState.
-            val origins = ConcurrentHashMap<WebResponse, String>()
+            val origins = Collections.synchronizedMap(WeakHashMap<WebResponse, String>())
             client.webConnection = object : WebConnectionWrapper(client.webConnection) {
                 override fun getResponse(request: WebRequest): WebResponse =
                     super.getResponse(request).also { origins[it] = request.url.toExternalForm() }

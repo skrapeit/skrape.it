@@ -3,6 +3,7 @@ package it.skrape.browser.lightpanda
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserSupport
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.NavigationUnavailable
 import it.skrape.browser.asFetcher
 import org.junit.jupiter.api.Test
@@ -20,8 +21,10 @@ class LightpandaConfigurationTest {
         val backend = LightpandaBackend(directory.resolve("missing"))
         val wait = BrowserStep.WaitFor("#ready")
         val steps = listOf(wait, BrowserStep.Click("button"))
-        expectThat(backend.capabilities(listOf(wait)).navigation.status).isEqualTo(BrowserSupport.GUARANTEED)
-        expectThat(backend.capabilities(steps).navigation.status).isEqualTo(BrowserSupport.UNSUPPORTED)
+        expectThat(backend.capabilities(listOf(wait)).navigation)
+            .isEqualTo(NavigationCapabilities(BrowserSupport.GUARANTEED))
+        expectThat(backend.capabilities(steps).navigation)
+            .isEqualTo(NavigationCapabilities(BrowserSupport.UNSUPPORTED))
         expectThrows<NavigationUnavailable> {
             backend.asFetcher().fetch(BrowserRequest("https://example.test/", steps))
         }

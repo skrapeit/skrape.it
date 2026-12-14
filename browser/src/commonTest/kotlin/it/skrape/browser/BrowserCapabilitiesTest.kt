@@ -47,13 +47,17 @@ class BrowserCapabilitiesTest {
         var calls = 0
         val backend = BrowserBackend {
             calls++
-            val navigation = if (calls == 1) null else Navigation(200, responseUrl = url)
+            val navigation = when (calls) {
+                1 -> null
+                2 -> Navigation(200, responseUrl = url)
+                else -> Navigation(200)
+            }
             BrowserSnapshot("changed", "${url}new", navigation)
         }
         assertNull(backend.capabilities().actions)
         assertEquals(BrowserSupport.UNKNOWN, backend.capabilities().navigation.status)
-        repeat(2) { assertFailsWith<NavigationUnavailable> { backend.asFetcher().fetch(BrowserRequest(url)) } }
-        assertEquals(2, calls)
+        repeat(3) { assertFailsWith<NavigationUnavailable> { backend.asFetcher().fetch(BrowserRequest(url)) } }
+        assertEquals(3, calls)
     }
 
     @Test

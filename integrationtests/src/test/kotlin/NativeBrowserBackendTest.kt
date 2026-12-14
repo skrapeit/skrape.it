@@ -6,6 +6,7 @@ import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
+import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.cdp.CdpBackend
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.lightpanda.LightpandaBackend
@@ -52,7 +53,8 @@ class NativeBrowserBackendTest {
     fun exposesFinalResponseForRenderOnly(name: String): Unit = NativeBrowserFixture().use { fixture ->
         val engine = backend(name)
         val expected = if (name == "cdp") BrowserSupport.CONDITIONAL else BrowserSupport.GUARANTEED
-        expectThat(engine.capabilities().navigation.status).isEqualTo(expected)
+        expectThat(engine.capabilities().navigation)
+            .isEqualTo(NavigationCapabilities(expected))
         val snapshot = runBlocking {
             engine.render(BrowserRequest(fixture.url + "/start", timeoutMillis = 15_000))
         }
