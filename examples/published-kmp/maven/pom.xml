@@ -6,11 +6,12 @@
   <version>1.0</version>
   <properties>
     <skrapeit.version>2.0.0-SNAPSHOT</skrapeit.version>
+    <skrapeit.artifact>skrapeit-jvm</skrapeit.artifact>
   </properties>
   <dependencies>
     <dependency>
       <groupId>it.skrape</groupId>
-      <artifactId>skrapeit-jvm</artifactId>
+      <artifactId>${skrapeit.artifact}</artifactId>
       <version>${skrapeit.version}</version>
     </dependency>
   </dependencies>

@@ -64,6 +64,10 @@ for artifact, binary in artifacts.items():
             for dep in pom.findall(".//{*}dependency")
         )
         for group, name in dependencies:
+            if metadata["component"]["module"] == f"{root}-html-parser" and (
+                (group == "it.skrape" and name.startswith(f"{root}-fetcher-")) or group == "io.ktor"
+            ):
+                raise SystemExit(f"{artifact}: unexpected HTTP dependency on {group}:{name}")
             if (group == "it.skrape" and name.startswith(html_matchers)) or (
                 group == "org.jetbrains.kotlinx" and name.startswith("kotlinx-html")
             ):

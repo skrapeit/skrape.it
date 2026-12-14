@@ -5,10 +5,7 @@ plugins {
 dependencies {
     testImplementation(libs.jetbrains.annotations)
     testImplementation(projects.testUtils)
-    testImplementation(projects.htmlParser)
-    testImplementation(projects.assertions)
-    testImplementation(projects.fetcher.base)
-    testImplementation(projects.fetcher.async)
+    testImplementation(rootProject)
     testImplementation(projects.browser.cdp)
     testImplementation(projects.browser.htmlunit)
     testImplementation(projects.browser.lightpanda)

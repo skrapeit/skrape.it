@@ -182,12 +182,18 @@ jobs:
           maven_repo="$RUNNER_TEMP/skrapeit-maven-java17"
           mkdir -p "$maven_repo/it"
           cp -R build/maven-smoke-test/it/skrape "$maven_repo/it/"
-          mvn -B -f examples/published-kmp/maven/pom.xml \
-            -Dmaven.repo.local="$maven_repo" \
-            org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
-            -Dmdep.outputFile="$RUNNER_TEMP/skrapeit-maven-classpath"
-          "$JAVA_HOME/bin/java" --class-path "$(cat "$RUNNER_TEMP/skrapeit-maven-classpath")" \
-            examples/published-kmp/maven/ParseTitle.java
+          for artifact in skrapeit-jvm skrapeit-html-parser-jvm; do
+            mvn -B -f examples/published-kmp/maven/pom.xml \
+              -Dmaven.repo.local="$maven_repo" -Dskrapeit.artifact="$artifact" \
+              org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
+              -Dmdep.outputFile="$RUNNER_TEMP/$artifact-classpath"
+            classpath="$(cat "$RUNNER_TEMP/$artifact-classpath")"
+            if [[ "$artifact" == skrapeit-html-parser-jvm && "$classpath" =~ skrapeit-fetcher-|/io/ktor/ ]]; then
+              echo "Standalone parser resolved an HTTP dependency"
+              exit 1
+            fi
+            "$JAVA_HOME/bin/java" --class-path "$classpath" examples/published-kmp/maven/ParseTitle.java
+          done
 
   playwright_container:
     needs: staged_publications
