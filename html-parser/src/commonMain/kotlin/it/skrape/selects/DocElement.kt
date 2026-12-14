@@ -180,7 +180,7 @@ public class DocElement internal constructor(
 
 // Ksoup's attr() folds case even for XML and returns an empty string on a miss.
 internal fun Element.attributeOrNull(key: String): String? {
-    val attributes = attributes()
+    val attributes = this.attributes()
     return when {
         attributes.hasKey(key) -> attributes[key]
         !attributes.hasKeyIgnoreCase(key) -> null

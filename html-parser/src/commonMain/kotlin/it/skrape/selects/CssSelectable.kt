@@ -50,7 +50,7 @@ public abstract class CssSelectable {
     public fun findLastOrNull(cssSelector: String = ""): DocElement? =
         findAll(cssSelector).lastOrNull()
 
-    /** Throws [ElementNotFoundException] for no matches and [IllegalArgumentException] for several. */
+    /** Throws [ElementNotFoundException] for no matches and `IllegalArgumentException` for several. */
     public fun findSingle(cssSelector: String = ""): DocElement {
         val matches = findAll(cssSelector)
         if (matches.isEmpty()) missing(cssSelector)
@@ -60,7 +60,7 @@ public abstract class CssSelectable {
         return matches.single()
     }
 
-    /** Returns null for both zero matches and multiple matches, like [List.singleOrNull]. */
+    /** Returns null for both zero matches and multiple matches, like `List.singleOrNull()`. */
     public fun findSingleOrNull(cssSelector: String = ""): DocElement? =
         findAll(cssSelector).singleOrNull()
 

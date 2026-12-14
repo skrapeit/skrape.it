@@ -12,7 +12,7 @@ import kotlinx.coroutines.coroutineScope
 import java.time.LocalDateTime
 
 public suspend fun main() {
-    KotlinWeekly().search("skrape.it").forEach { (text, url) ->
+    KotlinWeekly().search("skrape.it").forEach { [text, url] ->
         println("$text — $url")
     }
 }

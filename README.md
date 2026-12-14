@@ -154,7 +154,7 @@ The same properties work on a document, an element and a list of selected elemen
 For lists, import the corresponding extensions from `it.skrape.selects`. Each selected
 subtree includes its root. Overlapping subtrees visit the same DOM node only once.
 `forEachLink` and `forEachImage` visit all occurrences. For distinct pairs, use
-`page.eachLink.forEach { (text, url) -> println("$text — $url") }`.
+`page.eachLink.forEach { [text, url] -> println("$text — $url") }`.
 
 ### Match markup with kotlinx.html
 
