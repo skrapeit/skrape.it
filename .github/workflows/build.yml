@@ -167,6 +167,13 @@ jobs:
           if [[ "$TARGET" == ios ]]; then
             ./gradlew -p examples/published-kmp linkDebugFrameworkIosArm64 iosSimulatorArm64Test --stacktrace
           else
+            cp -R docs/2.0/quickstart "$RUNNER_TEMP/quickstart"
+            ./gradlew -p "$RUNNER_TEMP/quickstart" run --args=http://127.0.0.1:18765/page \
+              -PskrapeitRepository="$PWD/build/maven-smoke-test" -PskrapeitVersion=2.0.0-SNAPSHOT \
+              --stacktrace | tee "$RUNNER_TEMP/quickstart.log"
+            grep -Fx "News by Anonymous" "$RUNNER_TEMP/quickstart.log"
+            grep -Fx "/news" "$RUNNER_TEMP/quickstart.log"
+            grep -Fx "Published library" "$RUNNER_TEMP/quickstart.log"
             CHROME_BIN=$(command -v google-chrome)
             export CHROME_BIN
             ./gradlew -p examples/published-kmp jvmTest testAndroidHostTest jsNodeTest jsBrowserTest --stacktrace
