@@ -264,6 +264,10 @@ up such edits. Never mutate the request during a fetch.
 the current target. To use your own client, call `skrape(AsyncFetcher.withClient(client))`
 and close the client when your application is done with it. Set proxies, TLS, redirects and
 timeout support in that client. For example, install Ktor's `HttpTimeout` plugin to enable request timeouts.
+A supplied client controls redirects even if `Request.followRedirects` differs. You can reuse the
+client after a request times out. The [published JVM consumer](examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedClientTest.kt)
+exercises this contract. The [module decision](docs/decisions/0001-kmp-first-release.md#ktor-integration)
+lists the two public Ktor integration points.
 
 The default `AsyncFetcher` uses the final response URL as the base for relative links, including
 on Node and in browsers. With `followRedirects = false`, Node exposes the redirect status and
