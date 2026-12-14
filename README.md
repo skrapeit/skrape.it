@@ -304,7 +304,8 @@ Set `timeout` inside `request { … }` to override the default. Built-in fetcher
 accept 1 through 2,147,483,647 whole milliseconds. They reject zero, negative, infinite,
 fractional-millisecond and larger values with `IllegalArgumentException` before sending.
 Custom engines can use `requestTimeoutMillis(timeout)` for the same checked conversion.
-Cancelling the calling coroutine cancels the operation. A browser deadline raises
+Cancelling the calling coroutine stops the client call. A remote server may still finish
+its actions before its deadline. A browser deadline raises
 `BrowserTimeout`. The [remote renderer](browser/remote/README.md) can enforce a lower limit.
 
 ### Redirects and headers

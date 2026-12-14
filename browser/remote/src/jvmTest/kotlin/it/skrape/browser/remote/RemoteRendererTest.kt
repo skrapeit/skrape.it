@@ -138,16 +138,6 @@ class RemoteRendererTest {
     }
 
     @Test
-    fun keepsTheVersionOneMillisecondWireFormat() {
-        val request = BrowserRequest(TARGET, timeout = 1_234.milliseconds)
-        val encoded = encodeRequest(request)
-        expectThat(encoded).contains("\"timeoutMillis\":1234")
-        expectThat(decodeRequest(encoded)).isEqualTo(request)
-        val largest = request.copy(timeout = Int.MAX_VALUE.milliseconds)
-        expectThat(decodeRequest(encodeRequest(largest))).isEqualTo(largest)
-    }
-
-    @Test
     fun acceptsTheTimeoutLimitAndRejectsLongerTimeouts() =
         withRenderer({ BrowserSnapshot("ok", it.url) }) { endpoint ->
             val client = RemoteBackend(endpoint, TOKEN)

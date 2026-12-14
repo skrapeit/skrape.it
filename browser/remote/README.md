@@ -34,7 +34,8 @@ suspend fun title(endpoint: String, token: String): String = skrape(RemoteBacken
 The request uses Kotlin `timeout` and the renderer accepts a `maxTimeout` of `30.seconds` by
 default. Protocol version 1 still sends `timeoutMillis` as a positive JSON integer. The HTTP
 transport allows an additional two seconds for the reply, capped at `Int.MAX_VALUE` milliseconds.
-This does not extend the server-side render deadline.
+This does not extend the server-side render deadline. Cancelling the client call does not
+cancel a render already accepted by the server. It can still submit a form or run a script.
 
 The client reports unknown action and navigation support. The authenticated server checks
 the entire sequence against its engine before rendering. If the engine rejects a step, the
