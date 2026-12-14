@@ -8,7 +8,7 @@ The first multiplatform release targets JVM, Android, iOS and Kotlin/JS. JVM cov
 
 | Target and runtime | Parser, selectors and assertions | Fetcher and response DSL | Local I/O and blocking APIs | JavaScript rendering | Required release check |
 | --- | --- | --- | --- | --- | --- |
-| `jvm` (JDK 17+) | Shared | Ktor, with OkHttp as the default candidate | Application I/O and suspend entry points | Optional JVM HtmlUnit, Playwright, CDP and Lightpanda. Remote client also available. | Run shared and JVM integration tests. Compile and run independent Gradle and Maven consumers on JDK 17. |
+| `jvm` (JDK 17+) | Shared | Ktor, with OkHttp as the default candidate | Application I/O and suspend entry points | Optional JVM HtmlUnit, Playwright, CDP, Lightpanda and Moli. Remote client also available. | Run shared and JVM integration tests. Compile and run independent Gradle and Maven consumers on JDK 17. |
 | Android library (API 26+) | Shared | Ktor, with OkHttp as the default candidate | Application I/O and suspend entry points | Optional Android WebView or Remote. | Resolve the AAR from a consumer's `commonMain`. Run parsing and real HTTP on an API 26 emulator and the current R8 release consumer. |
 | `iosArm64`, `iosSimulatorArm64` | Shared | Ktor, with Darwin as the default candidate | Deferred | Optional WKWebView or Remote. | Resolve and link both published variants in an independent KMP consumer on macOS. Run parsing and real HTTP on the Apple Silicon simulator. |
 | `js`, Node.js | Shared | Ktor, using the Node.js runtime | Deferred | Optional Remote. | Resolve and run the published consumer with Node against a local HTTP server. |
@@ -47,8 +47,9 @@ Use the existing Kotlin 2.5.0, Gradle 9.9.4 and JDK 25 build toolchain for the f
 
 The release matrix distinguishes HTTP fetching and parsing from executing a page's JavaScript. The
 optional [browser backends](../../README.md#browser-rendering-on-jvm) use the shared Actions DSL.
-On the JVM, HtmlUnit runs in-process, Playwright and Lightpanda can provision their runtimes, and
-direct CDP takes a supplied executable. Chromium on Linux needs compatible system libraries.
+On the JVM, HtmlUnit runs in-process and direct CDP takes a supplied executable. Playwright,
+Lightpanda and [Moli](../../browser/moli/README.md) can provision their runtimes.
+Chromium on Linux needs compatible system libraries.
 Android and iOS use their [system WebViews](../../browser/webview/README.md). Kotlin/JS can use
 the [Remote backend](../../browser/remote/README.md) with a JVM renderer. See the
 [headless rendering decision](0002-headless-rendering.md) for the comparison and its test environments.
