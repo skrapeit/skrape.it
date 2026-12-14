@@ -49,7 +49,6 @@ public class WkWebViewBackend : BrowserBackend {
     }
 }
 
-@OptIn(ExperimentalForeignApi::class)
 private class WkNavigationDelegate(val session: WebViewSession) : NSObject(), WKNavigationDelegateProtocol {
     @ObjCSignatureOverride
     override fun webView(webView: WKWebView, didStartProvisionalNavigation: WKNavigation?) {
@@ -96,7 +95,6 @@ private class WkNavigationDelegate(val session: WebViewSession) : NSObject(), WK
     }
 }
 
-@OptIn(ExperimentalForeignApi::class)
 private suspend fun WKWebView.evaluate(script: String): String? = suspendCancellableCoroutine { continuation ->
     evaluateJavaScript(script) { value, error ->
         if (continuation.isActive) {
