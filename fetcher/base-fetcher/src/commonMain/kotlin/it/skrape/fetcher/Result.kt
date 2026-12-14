@@ -20,19 +20,13 @@ public class Result(
     public val baseUri: String = "",
     public val cookies: List<Cookie>,
 ) {
-    @Suppress("MaxLineLength")
-    /**
-     * Will return a certain response headers value
-     * @see <a href="https://developer.mozilla.org/en-US/docs/Glossary/Response_header">Explanation about response headers.</a>
-     * @param name that represents the
-     * @return String with value of a certain response header or null
-     */
+    /** Returns the first value of the header matching [name] case-insensitively, or null if absent. */
     public infix fun httpHeader(name: String): String? =
         httpHeaderValues(name).firstOrNull()
 
     /** Returns all available values for a header, matching its name case-insensitively. */
     public fun httpHeaderValues(name: String): List<String> =
-        headers.entries.filter { (key, _) -> key.equals(name, ignoreCase = true) }.flatMap { it.value }
+        headers.entries.filter { it.key.equals(name, ignoreCase = true) }.flatMap { it.value }
 
     public fun httpHeaders(init: Map<String, List<String>>.() -> Unit): Map<String, List<String>> {
         headers.apply(init)

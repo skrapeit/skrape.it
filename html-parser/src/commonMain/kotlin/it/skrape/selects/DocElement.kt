@@ -6,7 +6,7 @@ import it.skrape.SkrapeItDsl
 @Suppress("TooManyFunctions")
 @SkrapeItDsl
 public class DocElement internal constructor(
-    internal override val element: Element,
+    override val element: Element,
     override val relaxed: Boolean = false,
     found: Boolean = true,
 ) : DomTreeElement(found) {
@@ -183,18 +183,16 @@ public class DocElement internal constructor(
     }
 
     public val ownCssSelector: String by lazy {
-        fun String.orNull(): String? = if (isBlank()) null else this
-        fun List<String>.orNull(): List<String>? = if (isEmpty()) null else this
         CssSelector(
             rawCssSelector = tagName,
-            withClass = classNames.joinToString(separator = ".").orNull(),
-            withId = id.orNull(),
+            withClass = classNames.joinToString(separator = ".").ifBlank { null },
+            withId = id.ifBlank { null },
             withAttributes = attributes
                 .filterNot { it.key == "id" }
                 .filterNot { it.key == "class" }
                 .filterNot { it.value.isBlank() }
                 .toList(),
-            withAttributeKeys = attributes.filterValues { it.isBlank() }.map { it.key }.orNull(),
+            withAttributeKeys = attributes.filterValues { it.isBlank() }.map { it.key }.ifEmpty { null },
         ).toString()
     }
 
@@ -217,7 +215,7 @@ public val List<DocElement>.html: String
     get(): String = joinToString(separator = "\n") { it.outerHtml }
 
 public val List<DocElement>.isPresent: Boolean
-    get(): Boolean = size > 0
+    get(): Boolean = isNotEmpty()
 
 public val List<DocElement>.isNotPresent: Boolean
     get(): Boolean = !isPresent

@@ -24,13 +24,7 @@ public abstract class CssSelectable {
         return DocElement.missing(relaxed)
     }
 
-    @Suppress("MaxLineLength")
-    /**
-     * Will pick all occurrences of elements that are matching the CSS-Selector
-     * @see <a href="https://www.w3schools.com/cssref/css_selectors.asp">Overview of CSS-Selectors for further information.</a>
-     * @param cssSelector that represents an CSS-Selector
-     * @return T
-     */
+    /** Returns all elements matching [cssSelector]. */
     public infix fun findAll(cssSelector: String): List<DocElement> =
         this.applySelector(cssSelector)
 
@@ -46,14 +40,7 @@ public abstract class CssSelectable {
     public operator fun Regex.invoke(): List<DocElement> =
         findBySelectorMatching(this)
 
-    @Suppress("MaxLineLength")
-    /**
-     * Will pick the first occurrence of an element that
-     * is matching the CSS-Selector from a parsed document and invoke it to a lambda function.
-     * @see <a href="https://www.w3schools.com/cssref/css_selectors.asp">Overview of CSS-Selectors for further information.</a>
-     * @param cssSelector that represents an CSS-Selector
-     * @return T
-     */
+    /** Returns the first element matching [cssSelector]. */
     public infix fun findFirst(cssSelector: String): DocElement =
         findByIndex(0, cssSelector)
 
@@ -69,13 +56,7 @@ public abstract class CssSelectable {
     public fun findSecondLast(cssSelector: String = ""): DocElement =
         findAll(cssSelector).let { it.getOrElse(it.lastIndex - 1) { makeDefault(cssSelector) } }
 
-    @Suppress("MaxLineLength")
-    /**
-     * Will pick all occurrences of elements that are matching the CSS-Selector
-     * @see <a href="https://www.w3schools.com/cssref/css_selectors.asp">Overview of CSS-Selectors for further information.</a>
-     * @param cssSelector that represents an CSS-Selector
-     * @return T
-     */
+    /** Runs [init] on the list of elements matching [cssSelector] and returns its result. */
     public fun <T> findAll(cssSelector: String = "", init: List<DocElement>.() -> T): T =
         findAll(cssSelector).init()
 
@@ -91,14 +72,7 @@ public abstract class CssSelectable {
     public operator fun <T> Regex.invoke(init: List<DocElement>.() -> T): T =
         this().init()
 
-    @Suppress("MaxLineLength")
-    /**
-     * Will pick the first occurrence of an element that
-     * is matching the CSS-Selector from a parsed document and invoke it to a lambda function.
-     * @see <a href="https://www.w3schools.com/cssref/css_selectors.asp">Overview of CSS-Selectors for further information.</a>
-     * @param cssSelector that represents an CSS-Selector
-     * @return T
-     */
+    /** Runs [init] on the first element matching [cssSelector] and returns its result. */
     public fun <T> findFirst(cssSelector: String = "", init: DocElement.() -> T): T =
         findFirst(cssSelector).init()
 

@@ -33,7 +33,7 @@ private fun Navigation.encode(): JsonObject = buildJsonObject {
     put("statusText", statusText)
     responseUrl?.let { put("responseUrl", it) }
     put("headers", buildJsonArray {
-        headers.forEach { (name, value) ->
+        headers.forEach { [name, value] ->
             add(buildJsonArray {
                 add(JsonPrimitive(name))
                 add(JsonPrimitive(value))

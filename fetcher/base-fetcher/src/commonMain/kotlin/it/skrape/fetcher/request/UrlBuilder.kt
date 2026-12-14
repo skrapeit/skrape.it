@@ -1,7 +1,6 @@
 package it.skrape.fetcher.request
 
 import it.skrape.SkrapeItDsl
-import it.skrape.fetcher.request.UrlBuilder.Protocol
 
 @SkrapeItDsl
 public data class UrlBuilder(
@@ -45,7 +44,7 @@ public data class UrlBuilder(
         FILE("file"),
         ;
 
-        internal fun findOrDefault(value: String): Protocol = values().find { it.value == value } ?: HTTP
+        internal fun findOrDefault(value: String): Protocol = entries.find { it.value == value } ?: HTTP
     }
 
     override fun toString(): String = buildString {
@@ -81,7 +80,7 @@ public class QueryParam {
 
     override fun toString(): String {
         return buildString {
-            params.forEach { (key, value) ->
+            params.forEach { [key, value] ->
                 append("&$key=$value")
             }
             keyOnlyParams.forEach {

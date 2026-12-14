@@ -76,7 +76,7 @@ public class Json {
     }
 
     override fun toString(): String =
-        elements.joinToString(separator = ",", prefix = "{", postfix = "}") { (key, value) ->
+        elements.joinToString(separator = ",", prefix = "{", postfix = "}") { [key, value] ->
             """"$key":$value"""
         }
 }
@@ -86,7 +86,7 @@ public class Form {
     private val elements = mutableListOf<Pair<String, String>>()
 
     public infix fun String.to(string: String?) {
-        elements += if (string == null) Pair(this, "null") else Pair(this, """$string""")
+        elements += Pair(this, string.toString())
     }
 
     public infix fun String.to(number: Number?) {
@@ -98,7 +98,7 @@ public class Form {
     }
 
     override fun toString(): String =
-        elements.joinToString(separator = "&") { (key, value) ->
+        elements.joinToString(separator = "&") { [key, value] ->
             """$key=$value"""
         }
 }

@@ -43,8 +43,8 @@ public data class Navigation(
 ) {
     public fun cookiesFor(url: String): List<Cookie> {
         val host = Url(responseUrl ?: url).host
-        return cookies ?: headers.filter { (name, _) -> name.equals("Set-Cookie", ignoreCase = true) }
-            .mapNotNull { (_, value) -> value.toCookie(host) }
+        return cookies ?: headers.filter { [name, _] -> name.equals("Set-Cookie", ignoreCase = true) }
+            .mapNotNull { [_, value] -> value.toCookie(host) }
     }
 }
 
@@ -66,17 +66,17 @@ public fun BrowserBackend.asFetcher(): NonBlockingFetcher<BrowserRequest> =
         override val requestBuilder: BrowserRequest get() = BrowserRequest()
 
         override suspend fun fetch(request: BrowserRequest): Result {
-            val page = render(request)
-            val navigation = checkNotNull(page.navigation) { "This browser mode only returns HTML and a URL" }
+            val (html, url, navigation) = render(request)
+            checkNotNull(navigation) { "This browser mode only returns HTML and a URL" }
             return Result(
-                responseBody = page.html,
+                responseBody = html,
                 responseStatus = Result.Status(navigation.status, navigation.statusText),
-                contentType = navigation.headers.firstOrNull { (name, _) ->
+                contentType = navigation.headers.firstOrNull { [name, _] ->
                     name.equals("Content-Type", ignoreCase = true)
                 }?.second,
                 headers = navigation.headers.groupBy({ it.first.lowercase() }, { it.second }),
-                baseUri = page.url,
-                cookies = navigation.cookiesFor(page.url),
+                baseUri = url,
+                cookies = navigation.cookiesFor(url),
             )
         }
     }

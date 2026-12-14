@@ -8,7 +8,8 @@ dependencies {
     implementation(libs.playwright)
 }
 
-val runBrowserTests = providers.gradleProperty("playwrightTests").map(String::toBoolean).orElse(false)
+val runBrowserTests: Provider<Boolean> =
+    providers.gradleProperty("playwrightTests").map(String::toBoolean).orElse(false)
 tasks.test {
     useJUnitPlatform {
         if (!runBrowserTests.get()) excludeTags("playwright-runtime")
