@@ -19,6 +19,7 @@ kotlin {
 
 dependencies {
     dokka(projects.assertions)
+    dokka(projects.kotlinxHtml)
     dokka(projects.dsl)
     dokka(projects.fetcher.asyncFetcher)
     dokka(projects.fetcher.baseFetcher)
