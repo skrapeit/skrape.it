@@ -9,6 +9,7 @@ dependencies {
 ```
 
 ```kotlin
+import kotlin.time.Duration.Companion.seconds
 import it.skrape.browser.Key
 import it.skrape.browser.cdp.CdpBackend
 import it.skrape.browser.htmlDocument
@@ -19,7 +20,7 @@ val browser = CdpBackend(Path.of("/opt/chromium/chrome-headless-shell"))
 val heading = skrapeBlocking(browser) {
     request {
         url = "https://www.wikipedia.org/"
-        timeoutMillis = 15_000
+        timeout = 15.seconds
         actions {
             waitFor("#searchInput")
             fill("#searchInput", "Kotlin (programming language)")

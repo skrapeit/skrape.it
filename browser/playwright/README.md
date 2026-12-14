@@ -9,6 +9,7 @@ dependencies {
 ```
 
 ```kotlin
+import kotlin.time.Duration.Companion.seconds
 import it.skrape.browser.Key
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.playwright.PlaywrightBackend
@@ -17,7 +18,7 @@ import it.skrape.browser.skrape
 suspend fun wikipediaTitle(): String = skrape(PlaywrightBackend()) {
     request {
         url = "https://www.wikipedia.org/"
-        timeoutMillis = 15_000
+        timeout = 15.seconds
         actions {
             waitFor("#searchInput")
             fill("#searchInput", "Kotlin (programming language)")

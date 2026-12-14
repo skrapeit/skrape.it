@@ -43,7 +43,7 @@ class NativeBrowserBackendTest {
     @BeforeAll
     fun renderWithTheConfiguredLightpandaRuntime(): Unit = NativeBrowserFixture().use { fixture ->
         val page = runBlocking {
-            backend("lightpanda").render(BrowserRequest(fixture.url + "/form", timeoutMillis = 15_000))
+            backend("lightpanda").render(BrowserRequest(fixture.url + "/form", timeout = 15.seconds))
         }
         expectThat(page.navigation?.status).isEqualTo(200)
     }
@@ -56,7 +56,7 @@ class NativeBrowserBackendTest {
         expectThat(engine.capabilities().navigation)
             .isEqualTo(NavigationCapabilities(expected))
         val snapshot = runBlocking {
-            engine.render(BrowserRequest(fixture.url + "/start", timeoutMillis = 15_000))
+            engine.render(BrowserRequest(fixture.url + "/start", timeout = 15.seconds))
         }
         expectThat(snapshot.url).isEqualTo(fixture.url + "/form")
         val navigation = checkNotNull(snapshot.navigation)
@@ -77,7 +77,7 @@ class NativeBrowserBackendTest {
             skrape(backend(name)) {
                 request {
                     url = fixture.url + "/start"
-                    timeoutMillis = 15_000
+                    timeout = 15.seconds
                     actions {
                         waitFor("#ready")
                         fill("input", "Kotlin")
@@ -106,7 +106,7 @@ class NativeBrowserBackendTest {
     @ValueSource(strings = ["cdp", "lightpanda"])
     fun boundsAStalledJavaScriptAction(name: String): Unit = NativeBrowserFixture().use { fixture ->
         expectThrows<BrowserTimeout> {
-            val request = BrowserRequest(fixture.url + "/form", timeoutMillis = 5_000)
+            val request = BrowserRequest(fixture.url + "/form", timeout = 5.seconds)
             request.actions { javascript("while (true) {}") }
             backend(name).render(request)
         }
@@ -120,7 +120,7 @@ class NativeBrowserBackendTest {
     fun reapsBrowserProcessesOnCancellation(name: String): Unit = NativeBrowserFixture().use { fixture ->
         runBlocking {
             val initial = childProcesses().map(ProcessHandle::pid).toSet()
-            val request = BrowserRequest(fixture.url + "/form", timeoutMillis = 20_000)
+            val request = BrowserRequest(fixture.url + "/form", timeout = 20.seconds)
             request.actions { waitFor("#ready"); waitFor("#never") }
             val job = launch { backend(name).render(request) }
             withTimeout(12.seconds) { fixture.opened.await() }

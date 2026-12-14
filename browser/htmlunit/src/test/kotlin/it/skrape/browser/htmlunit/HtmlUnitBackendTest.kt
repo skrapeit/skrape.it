@@ -26,6 +26,7 @@ import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.contains
 import strikt.assertions.isEqualTo
+import kotlin.time.Duration.Companion.seconds
 
 private val wiremock = Testcontainer.wiremock
 private val httpBin = Testcontainer.httpBin
@@ -200,7 +201,7 @@ class HtmlUnitBackendTest {
         wiremock.setupStub(delay = 6000)
 
         expectThrows<BrowserTimeout> {
-            render(baseRequest.copy(timeout = 1_000))
+            render(baseRequest.copy(timeout = 1.seconds))
         }
     }
 
@@ -209,7 +210,7 @@ class HtmlUnitBackendTest {
         followRedirects = request.followRedirects
         body = request.body
         headers = request.headers
-    }.asFetcher().fetch(BrowserRequest(request.url, timeoutMillis = request.timeout))
+    }.asFetcher().fetch(BrowserRequest(request.url, timeout = request.timeout))
 
     private fun getMarkupFromFile(file: String) = javaClass.getResource("/__files/$file").readText()
 }

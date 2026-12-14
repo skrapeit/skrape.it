@@ -36,6 +36,7 @@ import strikt.assertions.isNotNull
 import strikt.assertions.isNull
 import strikt.assertions.isTrue
 import strikt.assertions.message
+import kotlin.time.Duration.Companion.seconds
 
 class PlaywrightConfigurationTest {
     @Test
@@ -62,7 +63,7 @@ class PlaywrightBackendTest {
             val backend = PlaywrightBackend()
             expectThat(backend.capabilities().navigation)
                 .isEqualTo(NavigationCapabilities(BrowserSupport.CONDITIONAL))
-            val page = backend.render(BrowserRequest(fixture.url + "/page", timeoutMillis = 15_000))
+            val page = backend.render(BrowserRequest(fixture.url + "/page", timeout = 15.seconds))
             expectThat(page.html).contains("<title>Fixture</title>")
         }
     }
@@ -77,7 +78,7 @@ class PlaywrightBackendTest {
         val snapshot = skrape(PlaywrightBackend()) {
             request {
                 url = fixture.url + "/start"
-                timeoutMillis = 20_000
+                timeout = 20.seconds
                 actions {
                     waitFor("#ready")
                     fill("input", "Kotlin")
@@ -107,7 +108,7 @@ class PlaywrightBackendTest {
         skrape(PlaywrightBackend()) {
             request {
                 url = fixture.url + "/page"
-                timeoutMillis = 20_000
+                timeout = 20.seconds
                 actions {
                     click("a")
                     waitFor("#next")
@@ -128,7 +129,7 @@ class PlaywrightBackendTest {
         suspend fun scrapeCookie(value: String): String = skrape(backend) {
             request {
                 url = fixture.url + "/page"
-                timeoutMillis = 20_000
+                timeout = 20.seconds
                 actions {
                     javascript("""
                         const seen = document.createElement('p')
@@ -155,7 +156,7 @@ class PlaywrightBackendTest {
 
     private fun checkActionTimeout(action: BrowserActions.() -> Unit) = withFixture { fixture ->
         val result = runCatching {
-            PlaywrightBackend().render(BrowserRequest(fixture.url + "/page", timeoutMillis = 6_000).apply {
+            PlaywrightBackend().render(BrowserRequest(fixture.url + "/page", timeout = 6.seconds).apply {
                 actions(action)
             })
         }
@@ -169,7 +170,7 @@ class PlaywrightBackendTest {
     fun reapsBrowserProcessesWhenTheCallerCancels() = withFixture { fixture ->
         val existing = childProcesses().map(ProcessHandle::pid).toSet()
         val job = launch {
-            PlaywrightBackend().render(BrowserRequest(fixture.url + "/page", timeoutMillis = 20_000).apply {
+            PlaywrightBackend().render(BrowserRequest(fixture.url + "/page", timeout = 20.seconds).apply {
                 actions { waitFor("#never") }
             })
         }

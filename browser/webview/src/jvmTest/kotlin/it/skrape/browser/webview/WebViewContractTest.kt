@@ -27,6 +27,7 @@ import strikt.assertions.isA
 import strikt.assertions.isEqualTo
 import strikt.assertions.isFailure
 import strikt.assertions.isNull
+import kotlin.time.Duration.Companion.milliseconds
 
 @Execution(SAME_THREAD)
 class WebViewContractTest {
@@ -74,7 +75,7 @@ class WebViewContractTest {
     fun accountsForTheDeadlineAndRejectsUnsupportedActionsBeforeLoading() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            val request = BrowserRequest("https://example.test/", timeoutMillis = 100)
+            val request = BrowserRequest("https://example.test/", timeout = 100.milliseconds)
             val timedOut = runCatching {
                 renderWithWebView(request) {
                     delay(1_000)

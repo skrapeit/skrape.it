@@ -13,13 +13,15 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import it.skrape.fetcher.requestTimeoutMillis
+import kotlin.time.Duration.Companion.milliseconds
 
 internal const val PROTOCOL_VERSION = 1
 
 internal fun encodeRequest(request: BrowserRequest): String = buildJsonObject {
     put("version", PROTOCOL_VERSION)
     put("url", request.url)
-    put("timeoutMillis", request.timeoutMillis)
+    put("timeoutMillis", requestTimeoutMillis(request.timeout))
     put("steps", buildJsonArray { request.steps.forEach { add(it.encode()) } })
 }.toString()
 
@@ -27,7 +29,7 @@ internal fun decodeRequest(body: String): BrowserRequest = parseEnvelope(body).r
     BrowserRequest(
         url = string("url"),
         steps = required("steps").jsonArray.map { it.jsonObject.decodeStep() },
-        timeoutMillis = required("timeoutMillis").jsonPrimitive.int,
+        timeout = required("timeoutMillis").jsonPrimitive.int.milliseconds,
     )
 }
 

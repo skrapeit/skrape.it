@@ -4,6 +4,7 @@ import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.skrape
+import kotlin.time.Duration.Companion.seconds
 
 internal suspend fun checkFormFixture(
     backend: BrowserBackend,
@@ -11,7 +12,7 @@ internal suspend fun checkFormFixture(
 ): BrowserSnapshot = skrape(backend) {
     request {
         url = "http://127.0.0.1:38716/start"
-        timeoutMillis = 15_000
+        timeout = 15.seconds
         actions {
             waitFor("#ready")
             fill("input[name=name]", "mobile")

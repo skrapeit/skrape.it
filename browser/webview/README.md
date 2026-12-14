@@ -15,6 +15,7 @@ The Android artifact declares the `INTERNET` permission. On iOS, create
 `it.skrape.browser.webview.WkWebViewBackend()` in `iosMain`.
 
 ```kotlin
+import kotlin.time.Duration.Companion.seconds
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.skrape
@@ -22,7 +23,7 @@ import it.skrape.browser.skrape
 suspend fun lookUp(backend: BrowserBackend, portal: String): String = skrape(backend) {
     request {
         url = portal
-        timeoutMillis = 15_000
+        timeout = 15.seconds
         actions {
             waitFor("input[name=q]")
             fill("input[name=q]", "Kotlin")

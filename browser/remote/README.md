@@ -10,6 +10,7 @@ commonMain.dependencies {
 ```
 
 ```kotlin
+import kotlin.time.Duration.Companion.seconds
 import it.skrape.browser.Key
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.remote.RemoteBackend
@@ -18,7 +19,7 @@ import it.skrape.browser.skrape
 suspend fun title(endpoint: String, token: String): String = skrape(RemoteBackend(endpoint, token)) {
     request {
         url = "https://www.wikipedia.org/"
-        timeoutMillis = 15_000
+        timeout = 15.seconds
         actions {
             waitFor("#searchInput")
             fill("#searchInput", "Kotlin (programming language)")
@@ -29,6 +30,11 @@ suspend fun title(endpoint: String, token: String): String = skrape(RemoteBacken
     response { htmlDocument { findFirst("#firstHeading").text } }
 }
 ```
+
+The request uses Kotlin `timeout` and the renderer accepts a `maxTimeout` of `30.seconds` by
+default. Protocol version 1 still sends `timeoutMillis` as a positive JSON integer. The HTTP
+transport allows an additional two seconds for the reply, capped at `Int.MAX_VALUE` milliseconds.
+This does not extend the server-side render deadline.
 
 The client reports unknown action and navigation support. The authenticated server checks
 the entire sequence against its engine before rendering. If the engine rejects a step, the

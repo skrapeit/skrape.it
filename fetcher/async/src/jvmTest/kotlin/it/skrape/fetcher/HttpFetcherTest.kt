@@ -18,6 +18,7 @@ import strikt.api.expectThrows
 import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import kotlin.time.Duration.Companion.milliseconds
 
 private val wiremock = Testcontainer.wiremock
 private val httpBin = Testcontainer.httpBin
@@ -44,7 +45,7 @@ class HttpFetcherTest {
 
     @Test
     fun `will not throw exception on non existing url`() {
-        val request = baseRequest.copy(url = "${wiremock.httpUrl}/not-existing", timeout = 9999999)
+        val request = baseRequest.copy(url = "${wiremock.httpUrl}/not-existing", timeout = 9999999.milliseconds)
 
         val fetched = runBlocking { HttpFetcher.fetch(request) }
 

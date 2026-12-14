@@ -9,7 +9,7 @@ import kotlinx.serialization.json.put
 
 internal fun BrowserRequest.encodeGeckoRequest(): JsonObject = buildJsonObject {
     put("url", url)
-    put("timeout", timeoutMillis)
+    put("timeout", timeout.inWholeMilliseconds)
     put("steps", buildJsonArray {
         steps.forEach { step ->
             add(buildJsonObject {

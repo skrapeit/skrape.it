@@ -16,6 +16,8 @@ import it.skrape.fetcher.Method
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
 import kotlinx.coroutines.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** Sends browser requests to a skrape.it renderer over HTTP. */
 public class RemoteBackend(
@@ -43,7 +45,7 @@ public class RemoteBackend(
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun execute(input: BrowserRequest): SkrapeResponse {
-        val timeout = minOf(input.timeoutMillis.toLong() + RESPONSE_GRACE_MILLIS, Int.MAX_VALUE.toLong())
+        val timeout = minOf(input.timeout + RESPONSE_GRACE, Int.MAX_VALUE.milliseconds)
         val headers = buildMap {
             put("Content-Type", "application/json")
             bearerToken?.let { put("Authorization", "Bearer $it") }
@@ -55,7 +57,7 @@ public class RemoteBackend(
                     method = Method.POST,
                     body = encodeRequest(input),
                     headers = headers,
-                    timeout = timeout.toInt(),
+                    timeout = timeout,
                     followRedirects = false,
                 ),
             )
@@ -82,7 +84,7 @@ private fun decodeResponse(body: String): BrowserSnapshot = try {
     throw BrowserFailure("Remote renderer returned an invalid browser snapshot", error)
 }
 
-private const val RESPONSE_GRACE_MILLIS = 2_000
+private val RESPONSE_GRACE = 2.seconds
 internal const val HTTP_UNSUPPORTED_ACTION = 422
 private const val HTTP_OK = 200
 private const val HTTP_GATEWAY_TIMEOUT = 504

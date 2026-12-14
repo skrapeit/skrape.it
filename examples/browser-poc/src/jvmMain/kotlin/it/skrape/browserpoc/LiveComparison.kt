@@ -13,6 +13,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlin.time.TimeSource
+import kotlin.time.Duration.Companion.seconds
 
 private data class LiveScenario(
     val id: String,
@@ -142,7 +143,7 @@ private suspend fun runLiveScenario(backend: BrowserBackend, scenario: LiveScena
     return try {
         val finalUrl = skrape(backend) {
             request {
-                timeoutMillis = 15_000
+                timeout = 15.seconds
                 scenario.request(this)
             }
             response {

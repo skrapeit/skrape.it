@@ -287,6 +287,28 @@ client after a request times out. The [published JVM consumer](examples/publishe
 exercises this contract. The [module decision](docs/decisions/0001-kmp-first-release.md#ktor-integration)
 lists the two public Ktor integration points.
 
+### Request timeouts
+
+Use Kotlin `Duration` for both HTTP and browser requests. Both default to `5.seconds`.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.fetcher.Request
+import kotlin.time.Duration.Companion.seconds
+
+val http = Request(url = "https://example.org/", timeout = 5.seconds)
+val browser = BrowserRequest(url = http.url, timeout = 15.seconds)
+```
+
+Set `timeout` inside `request { … }` to override the default. Built-in fetchers and backends
+accept 1 through 2,147,483,647 whole milliseconds. They reject zero, negative, infinite,
+fractional-millisecond and larger values with `IllegalArgumentException` before sending.
+Custom engines can use `requestTimeoutMillis(timeout)` for the same checked conversion.
+Cancelling the calling coroutine cancels the operation. A browser deadline raises
+`BrowserTimeout`. The [remote renderer](browser/remote/README.md) can enforce a lower limit.
+
+### Redirects and headers
+
 The default `HttpFetcher` uses the final response URL as the base for relative links, including
 on Node and in browsers. With `followRedirects = false`, Node exposes the redirect status and
 `Location`, while browser Fetch produces status `0` with empty headers and body. A client
@@ -489,6 +511,7 @@ an earlier 2.0 snapshot, update these Kotlin imports. This Kotlin rename leaves 
 
 | Earlier snapshot | 2.0 Kotlin API |
 | --- | --- |
+| Integer `Request.timeout` and `BrowserRequest.timeoutMillis` | Use [`timeout = 5.seconds`](#request-timeouts) or `timeout = value.milliseconds` for either request. Use `maxTimeout` on `RemoteRenderer`. |
 | `it.skrape.fetcher.Result` | `it.skrape.fetcher.SkrapeResponse`. Use Kotlin's `Result<SkrapeResponse>` to represent success or failure. |
 | `it.skrape.fetcher.NonBlockingFetcher<T>` | Implement `it.skrape.fetcher.Fetcher<T>` with a suspending `fetch` function and a fresh request builder. |
 | `it.skrape.fetcher.AsyncFetcher` | `it.skrape.fetcher.HttpFetcher` in `skrapeit-fetcher-async`. Its calls suspend, including when a client is supplied. |

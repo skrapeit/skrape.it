@@ -32,6 +32,8 @@ import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 import strikt.assertions.isNotNull
 import strikt.assertions.message
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class RemoteRendererTest {
     @Test
@@ -136,13 +138,23 @@ class RemoteRendererTest {
     }
 
     @Test
+    fun keepsTheVersionOneMillisecondWireFormat() {
+        val request = BrowserRequest(TARGET, timeout = 1_234.milliseconds)
+        val encoded = encodeRequest(request)
+        expectThat(encoded).contains("\"timeoutMillis\":1234")
+        expectThat(decodeRequest(encoded)).isEqualTo(request)
+        val largest = request.copy(timeout = Int.MAX_VALUE.milliseconds)
+        expectThat(decodeRequest(encodeRequest(largest))).isEqualTo(largest)
+    }
+
+    @Test
     fun acceptsTheTimeoutLimitAndRejectsLongerTimeouts() =
         withRenderer({ BrowserSnapshot("ok", it.url) }) { endpoint ->
             val client = RemoteBackend(endpoint, TOKEN)
-            val request = BrowserRequest(TARGET, timeoutMillis = 30_000)
+            val request = BrowserRequest(TARGET, timeout = 30.seconds)
             expectThat(runBlocking { client.render(request) }.html).isEqualTo("ok")
             expectThrows<BrowserFailure> {
-                client.render(request.copy(timeoutMillis = 30_001))
+                client.render(request.copy(timeout = 30_001.milliseconds))
             }.message.isNotNull().contains("400")
         }
 
@@ -152,7 +164,7 @@ class RemoteRendererTest {
         error("The renderer must cancel this backend")
     }) { endpoint ->
         expectThrows<BrowserTimeout> {
-            RemoteBackend(endpoint, TOKEN).render(BrowserRequest(TARGET, timeoutMillis = 100))
+            RemoteBackend(endpoint, TOKEN).render(BrowserRequest(TARGET, timeout = 100.milliseconds))
         }
     }
 

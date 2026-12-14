@@ -15,6 +15,7 @@ import strikt.assertions.contains
 import strikt.assertions.isNotNull
 import strikt.assertions.isNull
 import strikt.assertions.message
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(AndroidJUnit4::class)
 class GeckoViewBackendTest {
@@ -30,7 +31,7 @@ class GeckoViewBackendTest {
     fun reportsScriptingPolicyFailure() {
         expectThrows<IllegalStateException> {
             backend().render(
-                BrowserRequest(url = "http://127.0.0.1:38716/csp-page", timeoutMillis = 15_000).apply {
+                BrowserRequest(url = "http://127.0.0.1:38716/csp-page", timeout = 15.seconds).apply {
                     actions { javascript("document.title = 'changed'") }
                 },
             )
@@ -41,7 +42,7 @@ class GeckoViewBackendTest {
     fun reportsValuesThrownByJavaScript() {
         expectThrows<IllegalStateException> {
             backend().render(
-                BrowserRequest(url = "http://127.0.0.1:38716/static", timeoutMillis = 15_000).apply {
+                BrowserRequest(url = "http://127.0.0.1:38716/static", timeout = 15.seconds).apply {
                     actions { javascript("throw 'fixture script failed'") }
                 },
             )

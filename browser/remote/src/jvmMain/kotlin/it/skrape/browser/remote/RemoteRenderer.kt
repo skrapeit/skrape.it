@@ -12,7 +12,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.net.HttpURLConnection
 import java.security.MessageDigest
 import java.util.concurrent.Semaphore
-import kotlin.time.Duration.Companion.milliseconds
+import it.skrape.fetcher.requestTimeoutMillis
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * An HTTP renderer for authenticated, trusted clients.
@@ -24,7 +26,7 @@ public class RemoteRenderer(
     private val backend: BrowserBackend,
     bearerToken: String,
     private val allowRequest: (BrowserRequest) -> Boolean,
-    private val maxTimeoutMillis: Int = 30_000,
+    private val maxTimeout: Duration = 30.seconds,
     maxConcurrentRenders: Int = 2,
 ) : HttpHandler {
     private val authorization = "Bearer $bearerToken".encodeToByteArray()
@@ -32,7 +34,7 @@ public class RemoteRenderer(
 
     init {
         require(bearerToken.isNotBlank()) { "Expected a non-empty renderer token" }
-        require(maxTimeoutMillis > 0) { "Expected a positive renderer timeout" }
+        requestTimeoutMillis(maxTimeout)
         require(maxConcurrentRenders > 0) { "Expected a positive concurrency limit" }
     }
 
@@ -78,7 +80,7 @@ public class RemoteRenderer(
         try {
             request = decodeRequest(payload)
             request.validate()
-            require(request.timeoutMillis <= maxTimeoutMillis)
+            require(request.timeout <= maxTimeout)
         } catch (_: IllegalArgumentException) {
             return Reply(HttpURLConnection.HTTP_BAD_REQUEST)
         }
@@ -92,7 +94,7 @@ public class RemoteRenderer(
         try {
             backend.capabilities(request.steps).validate(request.steps)
             val result = runBlocking {
-                withTimeoutOrNull(request.timeoutMillis.milliseconds) { backend.render(request) }
+                withTimeoutOrNull(request.timeout) { backend.render(request) }
             }
             if (result == null) Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
             else Reply(HttpURLConnection.HTTP_OK, encodeSnapshot(result))
