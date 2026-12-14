@@ -8,6 +8,11 @@ The [parser example](src/commonTest/kotlin/it/skrape/consumer/PublishedLibraryTe
 required and optional selections, checks for an absent error message and compares all link
 and image occurrences with distinct pairs.
 
+The [import test](src/commonTest/kotlin/it/skrape/consumer/PublishedImportsTest.kt) compiles the
+default and explicit fetcher overloads with both wildcard imports. CI also runs
+[ParseTitle.java](maven/ParseTitle.java) twice on Java 17, once with `skrapeit-jvm` and once with
+only `skrapeit-html-parser-jvm`. The latter classpath must be free of fetchers and Ktor.
+
 On an Apple Silicon Mac with JDK 17, JDK 25, Xcode with an iOS simulator runtime, Android SDK 37 and Chrome, run these commands from the repository root:
 
 ```sh

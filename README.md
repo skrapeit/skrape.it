@@ -65,6 +65,11 @@ The main artifact includes `skrapeit-fetcher-base` for request and response type
 `skrapeit-fetcher-async` for HTTP calls. Add the HTML matchers and framework integrations
 separately when you need them.
 
+For HTML and XML strings alone, use `it.skrape:skrapeit-html-parser` in Gradle or
+`it.skrape:skrapeit-html-parser-jvm` in Maven. This module has no HTTP dependency.
+Use `it.skrape:skrapeit` for the response extensions `document` and `htmlDocument { … }`.
+They resolve relative links against the final URL after redirects.
+
 ## Parse and assert
 
 ```kotlin
@@ -464,6 +469,8 @@ in an optional module. The browser DSL works with any implementation of that int
 | `findSecond`, `findThird`, `findSecondLast` | Use `findByIndex(1)`, `findByIndex(2)` or `findAll { get(lastIndex - 1) }` in a selector block. |
 | `attribute(key)` with missing values | Returns `null`. Call `.orEmpty()` to treat missing and empty alike. The `eachAttribute` and `eachDataAttribute` properties now keep one map per element. |
 | Maps from `eachLink` and `eachImage` | [Distinct lists](#links-and-images) retain different URLs for the same text. Use `links` / `images` to keep duplicate pairs as well. |
+| `import it.skrape.skrape` | Import `it.skrape.fetcher.skrape` for default HTTP and custom fetchers. On the JVM, import `it.skrape.fetcher.skrapeBlocking` for blocking calls. |
+| Parser and fetcher modules used together | For response parsing add the main artifact. Keep `it.skrape.core.document` and `it.skrape.core.htmlDocument`, or pass the body and base URI to the standalone parser. |
 | `skrape(HttpFetcher)` and blocking extraction | Use `skrapeBlocking { ... }` on the JVM or `skrape { ... }` from a coroutine. |
 | `extractIt<MyType>()` using reflection | Supply a factory such as `extractIt({ MyType() }) { value -> … }`. |
 | Public Jsoup nodes | Use `Doc` and `DocElement` for selections, text and attributes. |

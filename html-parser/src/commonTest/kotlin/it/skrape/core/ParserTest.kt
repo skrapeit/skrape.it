@@ -1,6 +1,5 @@
 package it.skrape.core
 
-import it.skrape.fetcher.Result
 import it.skrape.selects.eachText
 import it.skrape.selects.html5.button
 import kotlin.test.Test
@@ -35,21 +34,6 @@ class ParserTest {
         assertEquals("../article?one=1&two=2", link.attribute("href"))
         assertEquals("https://example.test/article?one=1&two=2", link.absoluteUrl("href"))
         assertEquals("", link.absoluteUrl("src"))
-    }
-
-    @Test
-    fun usesTheResponseBaseUriWhenParsingAResult() {
-        val response = Result(
-            responseBody = """<a href="next.html">Next</a>""",
-            responseStatus = Result.Status(200, "OK"),
-            contentType = "text/html",
-            headers = emptyMap(),
-            baseUri = "https://example.test/results/current.html",
-            cookies = emptyList(),
-        )
-
-        assertEquals("https://example.test/results/next.html", response.document.findFirst("a").absoluteUrl("href"))
-        assertEquals("Next", response.htmlDocument { findFirst("a").text })
     }
 
     @Test

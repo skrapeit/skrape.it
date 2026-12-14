@@ -5,8 +5,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(projects.fetcher.base)
-            implementation(projects.dsl)
+            api(projects.dsl)
             implementation(libs.ksoup)
         }
         jvmTest.dependencies {
