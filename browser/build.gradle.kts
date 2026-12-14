@@ -5,7 +5,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(projects.fetcher.baseFetcher)
+            api(projects.fetcher.base)
             api(projects.htmlParser)
             implementation(projects.dsl)
             implementation(libs.ktor.http)

@@ -13,7 +13,7 @@ kotlin {
         named("iosMain") { dependsOn(nonJsMain) }
 
         commonMain.dependencies {
-            api(projects.fetcher.baseFetcher)
+            api(projects.fetcher.base)
             api(libs.ktor.client.core)
             implementation(libs.ktor.client.engine.defaults)
         }

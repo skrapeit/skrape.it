@@ -24,12 +24,21 @@ def published_file(artifact, suffix):
     return path
 
 
-kmp_modules = (root, browser, f"{browser}-remote", f"{browser}-webview", f"{root}-kotlinx-html")
+core_modules = (
+    root,
+    f"{root}-assertions",
+    f"{root}-dsl",
+    f"{root}-fetcher-base",
+    f"{root}-fetcher-async",
+    f"{root}-html-parser",
+)
+html_matchers = f"{root}-assertions-kotlinx-html"
+kmp_modules = (*core_modules, html_matchers, browser, f"{browser}-remote", f"{browser}-webview")
 browser_backends = {
     f"{browser}-{backend}": ".jar" for backend in ("htmlunit", "playwright", "cdp", "lightpanda", "moli")
 }
 artifacts = browser_backends.copy()
-artifacts.update({f"{root}-{name}": ".jar" for name in ("ktor-extension", "mock-mvc-extension")})
+artifacts.update({f"{root}-extension-{name}": ".jar" for name in ("ktor", "mock-mvc")})
 for artifact in kmp_modules:
     variants = {f"{artifact}-{target}": binary for target, binary in targets.items()}
     metadata = json.loads(published_file(artifact, ".module").read_text())
@@ -43,8 +52,23 @@ for artifact, binary in artifacts.items():
     published_file(artifact, binary)
     published_file(artifact, "-sources.jar")
     published_file(artifact, "-javadoc.jar")
-    published_file(artifact, ".module")
-    artifact_id = ElementTree.parse(published_file(artifact, ".pom")).findtext("{*}artifactId")
+    metadata = json.loads(published_file(artifact, ".module").read_text())
+    pom = ElementTree.parse(published_file(artifact, ".pom"))
+    if metadata["component"]["module"] in core_modules:
+        dependencies = {
+            (dep["group"], dep["module"])
+            for variant in metadata["variants"] for dep in variant.get("dependencies", [])
+        }
+        dependencies.update(
+            (dep.findtext("{*}groupId"), dep.findtext("{*}artifactId"))
+            for dep in pom.findall(".//{*}dependency")
+        )
+        for group, name in dependencies:
+            if (group == "it.skrape" and name.startswith(html_matchers)) or (
+                group == "org.jetbrains.kotlinx" and name.startswith("kotlinx-html")
+            ):
+                raise SystemExit(f"{artifact}: unexpected dependency on {group}:{name}")
+    artifact_id = pom.findtext("{*}artifactId")
     if artifact_id != artifact:
         raise SystemExit(f"{artifact}: unexpected POM artifactId {artifact_id!r}")
 

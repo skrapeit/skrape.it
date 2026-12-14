@@ -45,7 +45,7 @@ kotlin {
             api(projects.browser)
             implementation(projects.browser.remote)
             implementation(projects.browser.webview)
-            implementation(projects.fetcher.asyncFetcher)
+            implementation(projects.fetcher.async)
             implementation(libs.ktor.http)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)

@@ -9,8 +9,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.assertions)
-            api(projects.fetcher.asyncFetcher)
-            api(projects.fetcher.baseFetcher)
+            api(projects.fetcher.async)
+            api(projects.fetcher.base)
             api(projects.dsl)
             api(projects.htmlParser)
         }
@@ -19,10 +19,10 @@ kotlin {
 
 dependencies {
     dokka(projects.assertions)
-    dokka(projects.kotlinxHtml)
+    dokka(projects.assertions.kotlinxHtml)
     dokka(projects.dsl)
-    dokka(projects.fetcher.asyncFetcher)
-    dokka(projects.fetcher.baseFetcher)
+    dokka(projects.fetcher.async)
+    dokka(projects.fetcher.base)
     dokka(projects.browser)
     dokka(projects.browser.htmlunit)
     dokka(projects.browser.playwright)
@@ -32,8 +32,8 @@ dependencies {
     dokka(projects.browser.remote)
     dokka(projects.browser.webview)
     dokka(projects.htmlParser)
-    dokka(projects.ktorExtension)
-    dokka(projects.mockMvcExtension)
+    dokka(projects.extension.ktor)
+    dokka(projects.extension.mockMvc)
 }
 
 val detektAll: TaskProvider<Task> = tasks.register("detektAll") {

@@ -23,13 +23,14 @@ Defer `wasmJs`, desktop Native, `iosX64` and other targets until they have an ex
 | Module | Responsibility |
 | --- | --- |
 | `dsl` | Shared DSL markers. Use this module to establish reusable KMP build conventions. |
-| `base-fetcher` | Shared request and response models, suspend-based fetching and factory-based extraction. Use Kotlin's standard library for Base64 and invariant comparisons. Reuse Ktor's URL utilities for encoding and resolution. |
+| `fetcher/base` | Shared request and response models, suspend-based fetching and factory-based extraction. Use Kotlin's standard library for Base64 and invariant comparisons. Reuse Ktor's URL utilities for encoding and resolution. |
 | `html-parser` | Shared Ksoup-backed HTML/XML parsing, CSS selectors, `Doc` and `DocElement`. Encapsulate the parser's raw nodes. Keep `Result.htmlDocument` with the parser using the shared response model. Parse decoded strings. Evaluate shared byte/source I/O when a caller needs it. |
 | `assertions` | Shared DOM and HTTP assertions using the parser DSL and response models. |
-| `async-fetcher` | Shared Ktor request/response mapping and execution. Evaluate Ktor's default engine bundle first and use explicit target dependencies when needed for predictable selection or configuration. Support an injected client, define who closes it and test engine-specific options. Browser headers, cookies, proxies and TLS are limited by the runtime. |
-| `browser`, `htmlunit`, `ktor-extension`, `mock-mvc-extension` | Optional rendering and framework integrations. Keep them out of the main artifact's dependency graph. Use the suspend-based HTTP API in place of the blocking `http-fetcher`. |
+| `assertions/kotlinx-html` | Optional HTML matchers for all KMP targets. The module depends on `assertions` and exposes the kotlinx.html DSL only to consumers that select it. |
+| `fetcher/async` | Shared Ktor request/response mapping and execution. Evaluate Ktor's default engine bundle first and use explicit target dependencies when needed for predictable selection or configuration. Support an injected client, define who closes it and test engine-specific options. Browser headers, cookies, proxies and TLS are limited by the runtime. |
+| `browser`, `browser/htmlunit`, `extension/ktor`, `extension/mock-mvc` | Optional rendering and framework integrations. Keep them out of the main artifact's dependency graph. Use the suspend-based HTTP API in place of the blocking `http-fetcher`. |
 
-The shared aggregate exposes `assertions` and `async-fetcher` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `base-fetcher`. `html-parser` depends on `dsl`, the shared `base-fetcher` and Ksoup. `async-fetcher` depends on `base-fetcher` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
+The shared aggregate exposes `assertions` and `fetcher/async` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `fetcher/base`. `html-parser` depends on `dsl`, the shared `fetcher/base` and Ksoup. `fetcher/async` depends on `fetcher/base` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
 
 Use the existing Kotlin 2.5.0, Gradle 9.9.4 and JDK 25 build toolchain for the first implementation and preserve the Java 17 runtime baseline. Test the project's Kotlin version in external consumers before documenting any lower compiler baseline. Use the Android-KMP library plugin from the project's AGP line for the AAR, with the example app remaining a consumer. Align Ktor and coroutine versions when the HTTP path is migrated, including the JVM Ktor extension. [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
 

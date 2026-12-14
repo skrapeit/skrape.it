@@ -1,6 +1,9 @@
 # Published Kotlin Multiplatform consumer
 
-This standalone project builds against the published `it.skrape:skrapeit` artifact. It keeps both the parser and the suspending HTTP call in `commonMain`. The tests use a local HTTP server and exercise `it.skrape:skrapeit-browser-remote` on every target.
+This standalone project uses `it.skrape:skrapeit` in `commonMain` for parsing and HTTP calls.
+The main artifact pulls in `skrapeit-fetcher-base` and `skrapeit-fetcher-async`.
+Only `commonTest` adds `it.skrape:skrapeit-assertions-kotlinx-html` for the HTML matchers
+and `it.skrape:skrapeit-browser-remote` for the remote browser tests. The tests use a local HTTP server.
 
 On an Apple Silicon Mac with JDK 17, JDK 25, Xcode with an iOS simulator runtime, Android SDK 37 and Chrome, run these commands from the repository root:
 

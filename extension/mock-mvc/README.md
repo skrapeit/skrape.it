@@ -1,12 +1,12 @@
 # skrape{it} MockMvc extension
 
-Use skrape{it}'s HTML assertions in Spring MockMvc tests on the JVM. The extension's current
+Use skrape{it}'s HTML assertions in Spring MockMvc tests on the JVM.
 The integration uses Spring Framework 7.1 and Jakarta Servlet 6.1.
 
 ```kotlin
 dependencies {
     testImplementation("it.skrape:skrapeit:2.0.0")
-    testImplementation("it.skrape:skrapeit-mock-mvc-extension:2.0.0")
+    testImplementation("it.skrape:skrapeit-extension-mock-mvc:2.0.0")
 }
 ```
 
@@ -28,4 +28,4 @@ fun assertHomePage(mockMvc: MockMvc) {
 ```
 
 `andExpectHtml` returns the original `ResultActions` so you can keep chaining MockMvc checks.
-See the [main library guide](../README.md) for parsing and selector examples.
+See the [main library guide](../../README.md) for parsing and selector examples.

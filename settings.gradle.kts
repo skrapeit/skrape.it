@@ -71,11 +71,11 @@ kover {
 }
 
 include(":assertions")
-include(":kotlinx-html")
+include(":assertions:kotlinx-html")
 include(":dsl")
 include(":examples:scraping")
-include(":fetcher:base-fetcher")
-include(":fetcher:async-fetcher")
+include(":fetcher:base")
+include(":fetcher:async")
 include(":browser:htmlunit")
 include(":browser:playwright")
 include(":browser:cdp")
@@ -85,8 +85,8 @@ include(":browser:remote")
 include(":browser:webview")
 include(":html-parser")
 include(":integrationtests")
-include(":ktor-extension")
-include(":mock-mvc-extension")
+include(":extension:ktor")
+include(":extension:mock-mvc")
 include(":test-utils")
 
 if (providers.gradleProperty("browserPoc").orNull == "true") {

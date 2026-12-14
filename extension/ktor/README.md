@@ -6,7 +6,7 @@ supplied by Ktor's `testApplication`.
 ```kotlin
 dependencies {
     testImplementation("it.skrape:skrapeit:2.0.0")
-    testImplementation("it.skrape:skrapeit-ktor-extension:2.0.0")
+    testImplementation("it.skrape:skrapeit-extension-ktor:2.0.0")
     testImplementation("io.ktor:ktor-server-test-host:3.6.2")
 }
 ```
@@ -31,4 +31,4 @@ fun assertHomePage() = testApplication {
 
 Replace `module()` with the application module that installs your routes. `expectHtml` is a
 suspending extension on `HttpResponse` and returns the parsed `Doc`.
-See the [main library guide](../README.md) for parsing and selector examples.
+See the [main library guide](../../README.md) for parsing and selector examples.
