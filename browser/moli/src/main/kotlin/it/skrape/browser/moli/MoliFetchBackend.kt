@@ -9,11 +9,14 @@ import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Navigation
 import it.skrape.browser.validate
 import java.io.IOException
-import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -34,7 +37,6 @@ public class MoliFetchBackend @JvmOverloads constructor(
         return executable ?: MoliInstall.prepare(cacheDirectory)
     }
 
-    @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         val input = request.copy(steps = request.steps.toList())
         input.validate()
@@ -47,12 +49,11 @@ public class MoliFetchBackend @JvmOverloads constructor(
         ) + selector?.let { listOf("--wait-selector", it) }.orEmpty() + input.url
 
         return withTimeoutOrNull(input.timeoutMillis.milliseconds) {
-            runInterruptible(Dispatchers.IO) {
-                try {
-                    execute(command)
-                } catch (error: IOException) {
-                    throw BrowserFailure("Could not run Moli from $binary", error)
-                }
+            try {
+                execute(command)
+            } catch (error: IOException) {
+                currentCoroutineContext().ensureActive()
+                throw BrowserFailure("Could not run Moli from $binary", error)
             }
         } ?: throw BrowserTimeout("Moli fetch exceeded the request deadline")
     }
@@ -64,34 +65,26 @@ private fun List<BrowserStep>.moliSelector(): String? {
         ?: throw UnsupportedOperationException("Moli fetch supports rendering with at most one selector wait")
 }
 
-private fun execute(command: List<String>): BrowserSnapshot {
-    val directory = Files.createTempDirectory("skrape-moli-fetch-")
-    val stdout = directory.resolve("stdout")
-    val stderr = directory.resolve("stderr")
+@Suppress("InjectDispatcher")
+private suspend fun execute(command: List<String>): BrowserSnapshot = withContext(Dispatchers.IO) {
+    val process = ProcessBuilder(command).start()
     try {
-        val process = ProcessBuilder(command)
-            .redirectOutput(stdout.toFile())
-            .redirectError(stderr.toFile())
-            .start()
-        try {
-            process.outputStream.close()
-            val exit = process.waitFor()
-            if (exit != 0) {
-                val reason = Files.readString(stderr).trim().lineSequence().lastOrNull().orEmpty()
-                if (reason.contains("timed out", ignoreCase = true)) throw BrowserTimeout(reason)
-                throw BrowserFailure("Moli fetch exited with code $exit: $reason")
-            }
-            return parseMoliSnapshot(Files.readString(stdout))
-        } finally {
-            if (process.isAlive) {
-                process.destroyForcibly()
-                process.waitFor(PROCESS_CLEANUP_MILLIS, MILLISECONDS)
-            }
+        process.outputStream.close()
+        // Drain both pipes while Moli runs. Windows can keep redirected files locked after a timeout.
+        val stdout = async { process.inputStream.bufferedReader().use { it.readText() } }
+        val stderr = async { process.errorStream.bufferedReader().use { it.readText() } }
+        val exit = runInterruptible { process.waitFor() }
+        if (exit != 0) {
+            val reason = stderr.await().trim().lineSequence().lastOrNull().orEmpty()
+            if (reason.contains("timed out", ignoreCase = true)) throw BrowserTimeout(reason)
+            throw BrowserFailure("Moli fetch exited with code $exit: $reason")
         }
+        parseMoliSnapshot(stdout.await())
     } finally {
-        Files.deleteIfExists(stdout)
-        Files.deleteIfExists(stderr)
-        Files.deleteIfExists(directory)
+        if (process.isAlive) {
+            process.destroyForcibly()
+            process.waitFor(PROCESS_CLEANUP_MILLIS, MILLISECONDS)
+        }
     }
 }
 
