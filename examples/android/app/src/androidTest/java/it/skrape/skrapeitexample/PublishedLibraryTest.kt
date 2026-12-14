@@ -2,6 +2,7 @@ package it.skrape.skrapeitexample
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.net.InetAddress
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.Test
@@ -20,8 +21,10 @@ class PublishedLibraryTest {
     fun fetchesAndParsesHttpResponse() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse.Builder().body(HTML).build())
-            server.start()
-            expectThat(LibrarySmokeProbe.fetch(server.url("/").toString())).isEqualTo("Local fixture")
+            // The emulator can start before its resolver knows the localhost name.
+            val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+            server.start(loopback, 0)
+            expectThat(LibrarySmokeProbe.fetch("http://127.0.0.1:${server.port}/")).isEqualTo("Local fixture")
         }
     }
 

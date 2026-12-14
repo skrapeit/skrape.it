@@ -57,6 +57,23 @@ builds a minified release and tests parsing and HTTP on API 26 and 36 emulators 
 The [published KMP consumer](examples/published-kmp/README.md) runs against the same staged
 publication and checks JVM, Android host tests, iOS and Kotlin/JS.
 
+### Publication checks in CI
+
+`staged_publications` builds the complete Maven repository on macOS, verifies its
+contents and uploads `staged-maven-repository`. All consumer jobs download this artifact
+from the same workflow run. They can start as soon as the upload finishes.
+
+- `published_consumer (ios)` links the device framework and runs simulator tests with
+  Xcode. It reuses that runner for Playwright, CDP, Lightpanda and Moli. The hosted
+  Ubuntu runner cannot launch the downloaded Chromium Headless Shell with sandboxing enabled.
+- `published_consumer (portable)` runs JVM, Android host, Node.js and Chrome tests on Linux.
+- `maven_consumer`, `android` and `playwright_container` check the Java 17 POM, the two
+  emulator versions and the isolated container independently.
+
+For a transient consumer failure, re-run the failed job in the original Actions run
+while its artifact is available. If staging failed or the artifact expired, re-run
+staging and its dependent jobs. Snapshot publication waits for all these checks.
+
 ### check if all dependencies are up-to-date
 
 ```shell
