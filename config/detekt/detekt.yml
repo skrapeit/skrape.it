@@ -1,6 +1,24 @@
 style:
   AbstractClassCanBeInterface:
     ignoreSealedClasses: true
+  ForbiddenImport:
+    active: true
+    includes: ['**/src/test/**', '**/src/jvmTest/**', '**/src/android*Test/**']
+    forbiddenImports:
+      - value: 'org.junit.Assert*'
+        reason: 'Use Strikt for assertions.'
+      - value: 'org.junit.jupiter.api.Assertions*'
+        reason: 'Use Strikt for assertions.'
+      - value: 'org.junit.jupiter.api.assert*'
+        reason: 'Use Strikt for assertions.'
+      - value: 'org.junit.jupiter.api.fail'
+        reason: 'Use Strikt for assertions.'
+      - value: 'kotlin.test.assert*'
+        reason: 'Use Strikt for assertions in JVM tests.'
+      - value: 'kotlin.test.fail'
+        reason: 'Use Strikt for assertions in JVM tests.'
+      - value: 'kotlin.test.expect'
+        reason: 'Use Strikt for assertions in JVM tests.'
   WildcardImport:
     active: false
 

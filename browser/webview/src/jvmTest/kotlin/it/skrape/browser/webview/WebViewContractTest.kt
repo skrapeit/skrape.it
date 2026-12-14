@@ -15,12 +15,14 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD
+import strikt.api.expectThat
+import strikt.assertions.contains
+import strikt.assertions.isA
+import strikt.assertions.isEqualTo
+import strikt.assertions.isFailure
+import strikt.assertions.isNull
 
 @Execution(SAME_THREAD)
 class WebViewContractTest {
@@ -32,15 +34,15 @@ class WebViewContractTest {
         tracker.navigation = Navigation(status = 418, responseUrl = start.url)
         tracker.finished()
         tracker.awaitPage()
-        assertEquals(418, tracker.withNavigation(start).navigation?.status)
-        assertNull(tracker.withNavigation(result).navigation)
+        expectThat(tracker.withNavigation(start).navigation?.status).isEqualTo(418)
+        expectThat(tracker.withNavigation(result).navigation).isNull()
         tracker.started()
         tracker.navigation = Navigation(status = 400, responseUrl = result.url)
         tracker.finished()
         tracker.awaitPage()
-        assertEquals(400, tracker.withNavigation(result).navigation?.status)
+        expectThat(tracker.withNavigation(result).navigation?.status).isEqualTo(400)
         tracker.failed("WebView renderer exited")
-        assertFailsWith<BrowserFailure> { tracker.awaitPage() }
+        expectThat(runCatching { tracker.awaitPage() }).isFailure().isA<BrowserFailure>()
     }
 
     @Test
@@ -57,10 +59,10 @@ class WebViewContractTest {
             calls.add(it)
             replies.removeFirst()
         }
-        assertTrue(calls[2].contains("Kotlin"))
-        assertTrue(calls[3].contains("Updated"))
-        assertTrue(calls[4].contains("element.click()"))
-        assertEquals(BrowserSnapshot("<title>Updated</title>", "https://example.test/"), result)
+        expectThat(calls[2]).contains("Kotlin")
+        expectThat(calls[3]).contains("Updated")
+        expectThat(calls[4]).contains("element.click()")
+        expectThat(result).isEqualTo(BrowserSnapshot("<title>Updated</title>", "https://example.test/"))
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -69,16 +71,19 @@ class WebViewContractTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val request = BrowserRequest("https://example.test/", timeoutMillis = 100)
-            assertFailsWith<BrowserTimeout> {
+            val timedOut = runCatching {
                 renderWithWebView(request) {
                     delay(1_000)
                     error("The browser operation exceeded the deadline")
                 }
             }
+            expectThat(timedOut).isFailure().isA<BrowserTimeout>()
+
             request.actions { press(Key.Enter) }
-            assertFailsWith<UnsupportedOperationException> {
+            val unsupported = runCatching {
                 renderWithWebView(request) { error("The WebView was started") }
             }
+            expectThat(unsupported).isFailure().isA<UnsupportedOperationException>()
         } finally {
             Dispatchers.resetMain()
         }

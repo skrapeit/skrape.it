@@ -3,7 +3,8 @@ package it.skrape.browser
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrapeBlocking
 import kotlin.test.Test
-import kotlin.test.assertEquals
+import strikt.api.expectThat
+import strikt.assertions.isEqualTo
 
 class BrowserBackendTest {
     @Test
@@ -24,6 +25,6 @@ class BrowserBackendTest {
             response { httpHeaderValues("X-Trace") }
         }
 
-        assertEquals(listOf("first", "second"), values)
+        expectThat(values).isEqualTo(listOf("first", "second"))
     }
 }

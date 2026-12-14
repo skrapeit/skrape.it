@@ -36,6 +36,13 @@ Shared production code lives in `commonMain`. Use `commonTest` for portable beha
 `jvmTest` for tests that require the JVM or Docker. The optional HtmlUnit renderer
 and framework integrations are tested separately from the main artifact.
 
+Use [Strikt](https://strikt.io/) for assertions in JVM and Android tests. Keep JUnit for
+test discovery, parameterization and lifecycle hooks. For example, write
+`expectThat(navigation.status).isEqualTo(200)` or `expectThrows<BrowserTimeout> { backend.render(request) }`.
+Detekt flags JUnit and `kotlin.test` assertion imports in the JVM test source sets it checks.
+Use `kotlin.test` assertions in `commonTest` and on non-JVM targets because Strikt is JVM-only.
+Keep portable tests in `commonTest` so they also run on iOS and JavaScript.
+
 ### local static analysis with qodana
 
 ```shell

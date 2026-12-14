@@ -15,14 +15,17 @@ import it.skrape.fetcher.SameSite
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import java.net.InetSocketAddress
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import strikt.api.expectThat
+import strikt.api.expectThrows
+import strikt.assertions.contains
+import strikt.assertions.isEqualTo
+import strikt.assertions.isNotNull
+import strikt.assertions.message
 
 class RemoteRendererTest {
     @Test
@@ -60,25 +63,23 @@ class RemoteRendererTest {
             ),
         )
         withRenderer({ received ->
-            assertEquals(request, received)
+            expectThat(received).isEqualTo(request)
             page
         }) { endpoint ->
-            assertEquals(page, runBlocking { RemoteBackend(endpoint, TOKEN).render(request) })
+            expectThat(runBlocking { RemoteBackend(endpoint, TOKEN).render(request) }).isEqualTo(page)
         }
     }
 
     @Test
     fun rejectsUnauthorizedAndForbiddenRequests() = withRenderer({ error("This backend must not run") }) { endpoint ->
         val request = BrowserRequest(TARGET)
-        val unauthorized = assertThrows<BrowserFailure> {
-            runBlocking { RemoteBackend(endpoint).render(request) }
-        }
-        assertTrue(unauthorized.message.orEmpty().contains("401"))
+        expectThrows<BrowserFailure> {
+            RemoteBackend(endpoint).render(request)
+        }.message.isNotNull().contains("401")
 
-        val forbidden = assertThrows<BrowserFailure> {
-            runBlocking { RemoteBackend(endpoint, TOKEN).render(request.copy(url = "https://other.example")) }
-        }
-        assertTrue(forbidden.message.orEmpty().contains("403"))
+        expectThrows<BrowserFailure> {
+            RemoteBackend(endpoint, TOKEN).render(request.copy(url = "https://other.example"))
+        }.message.isNotNull().contains("403")
     }
 
     @Test
@@ -86,7 +87,7 @@ class RemoteRendererTest {
         val request = BrowserRequest(TARGET).apply { actions { click("button") } }
         withRenderer(
             backend = { received ->
-                assertEquals(request, received)
+                expectThat(received).isEqualTo(request)
                 BrowserSnapshot("ok", received.url)
             },
             allowRequest = {
@@ -96,7 +97,7 @@ class RemoteRendererTest {
             },
         ) { endpoint ->
             val page = runBlocking { RemoteBackend(endpoint, TOKEN).render(request) }
-            assertEquals(TARGET, page.url)
+            expectThat(page.url).isEqualTo(TARGET)
         }
     }
 
@@ -105,11 +106,10 @@ class RemoteRendererTest {
         withRenderer({ BrowserSnapshot("ok", it.url) }) { endpoint ->
             val client = RemoteBackend(endpoint, TOKEN)
             val request = BrowserRequest(TARGET, timeoutMillis = 30_000)
-            assertEquals("ok", runBlocking { client.render(request) }.html)
-            val failure = assertThrows<BrowserFailure> {
-                runBlocking { client.render(request.copy(timeoutMillis = 30_001)) }
-            }
-            assertTrue(failure.message.orEmpty().contains("400"))
+            expectThat(runBlocking { client.render(request) }.html).isEqualTo("ok")
+            expectThrows<BrowserFailure> {
+                client.render(request.copy(timeoutMillis = 30_001))
+            }.message.isNotNull().contains("400")
         }
 
     @Test
@@ -117,8 +117,8 @@ class RemoteRendererTest {
         delay(10_000)
         error("The renderer must cancel this backend")
     }) { endpoint ->
-        assertThrows<BrowserTimeout> {
-            runBlocking { RemoteBackend(endpoint, TOKEN).render(BrowserRequest(TARGET, timeoutMillis = 100)) }
+        expectThrows<BrowserTimeout> {
+            RemoteBackend(endpoint, TOKEN).render(BrowserRequest(TARGET, timeoutMillis = 100))
         }
     }
 
@@ -132,7 +132,7 @@ class RemoteRendererTest {
                     request.POST(HttpRequest.BodyPublishers.ofString(body)).build(),
                     HttpResponse.BodyHandlers.discarding(),
                 )
-                assertEquals(400, response.statusCode())
+                expectThat(response.statusCode()).isEqualTo(400)
             }
         }
 
