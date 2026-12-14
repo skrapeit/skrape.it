@@ -142,6 +142,11 @@ is `2.1.0-SNAPSHOT`.
 
 ### Publish the final release
 
+Review the [recorded candidate results](https://github.com/skrapeit/skrape.it/issues/315)
+and resolve any blockers before deciding to publish the final release. This is a manual
+review, including when using the `stable` increment after an RC. Only the exact candidate
+publication enforces the matching rehearsal and checks the current master SHA automatically.
+
 Run the **Release** GitHub Actions workflow on `master` and select `2.0.0` for the first
 multiplatform release. Later releases can derive their version from conventional commits or use a
 selected release type. The workflow requires successful CI for the selected commit, stages the

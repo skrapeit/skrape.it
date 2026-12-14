@@ -147,6 +147,16 @@ jobs:
             -Dmaven.repo.local="$RUNNER_TEMP/skrapeit-release-repository" --stacktrace
           python3 examples/published-kmp/verify-publication.py "$RUNNER_TEMP/skrapeit-release-repository" "$RELEASE_VERSION"
 
+      - name: Confirm master still points at the rehearsed commit
+        if: steps.release_version.outputs.version == '2.0.0-rc.1'
+        run: |
+          set -o pipefail
+          current=$(git ls-remote --exit-code origin refs/heads/master | cut -f1)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "Master moved. Rehearse the new commit before publishing the candidate." >&2
+            exit 1
+          fi
+
       - name: Publish release to Maven Central
         if: steps.release_version.outputs.version != ''
         env:
