@@ -23,11 +23,12 @@ def published_file(artifact, suffix):
     return path
 
 
-kmp_modules = (root, f"{root}-remote", f"{root}-webview")
+kmp_modules = (root, f"{root}-browser", f"{root}-remote", f"{root}-webview", f"{root}-kotlinx-html")
 browser_backends = {
     f"{root}-{backend}": ".jar" for backend in ("htmlunit", "playwright", "cdp", "lightpanda")
 }
 artifacts = browser_backends.copy()
+artifacts.update({f"{root}-{name}": ".jar" for name in ("ktor-extension", "mock-mvc-extension")})
 for artifact in kmp_modules:
     variants = {f"{artifact}-{target}": binary for target, binary in targets.items()}
     metadata = json.loads(published_file(artifact, ".module").read_text())

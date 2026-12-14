@@ -84,6 +84,33 @@ val link = htmlDocument(
 `xmlDocument("<Feed><Item /></Feed>")` from `it.skrape.core` to apply XML parsing rules.
 Use your platform's I/O to read and decode files or streams before parsing.
 
+### Match markup with kotlinx.html
+
+Add `it.skrape:skrapeit-kotlinx-html:2.0.0` to your test dependencies. Use `toMatchHtml`
+for the selected element or `toHaveInnerHtml` for its contents.
+
+```kotlin
+import it.skrape.core.htmlDocument
+import it.skrape.matchers.toHaveInnerHtml
+import it.skrape.matchers.toMatchHtml
+import kotlinx.html.div
+import kotlinx.html.id
+import kotlinx.html.span
+
+val card = htmlDocument("""<div class="bar foo" id="xx"><span>Hello</span></div>""").findFirst("div")
+card toMatchHtml {
+    div("foo bar") {
+        id = "xx"
+        span { +"Hello" }
+    }
+}
+card toHaveInnerHtml { span { +"Hello" } }
+```
+
+The matchers ignore attribute order and compare class names as a set. Child order, text
+including whitespace, and other attribute values must match. A missing selection fails
+even in relaxed mode.
+
 ## Fetch and extract
 
 ```kotlin
