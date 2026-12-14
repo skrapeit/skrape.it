@@ -12,10 +12,13 @@ public class SkrapeResponse(
     public val responseBody: String,
     public val responseStatus: Status,
     public val contentType: String?,
-    public val headers: Map<String, List<String>>,
+    headers: Map<String, List<String>>,
     public val baseUri: String = "",
-    public val cookies: List<Cookie>,
+    cookies: List<Cookie>,
 ) {
+    public val headers: Map<String, List<String>> = headers.mapValues { it.value.toList() }
+    public val cookies: List<Cookie> = cookies.toList()
+
     /** Returns the first value of the header matching [name] case-insensitively, or null if absent. */
     public infix fun httpHeader(name: String): String? =
         httpHeaderValues(name).firstOrNull()

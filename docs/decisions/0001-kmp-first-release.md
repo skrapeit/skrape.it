@@ -34,6 +34,16 @@ The shared aggregate exposes `assertions` and `fetcher/async` plus the core modu
 
 Use the existing Kotlin 2.5.0, Gradle 9.9.4 and JDK 25 build toolchain for the first implementation and preserve the Java 17 runtime baseline. Test the project's Kotlin version in external consumers before documenting any lower compiler baseline. Use the Android-KMP library plugin from the project's AGP line for the AAR, with the example app remaining a consumer. Align Ktor and coroutine versions when the HTTP path is migrated, including the JVM Ktor extension. [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
 
+### Supported extension points
+
+| Area | Public contract | Implementation boundary |
+| --- | --- | --- |
+| Parsing | `htmlDocument` and `xmlDocument` return `Doc`. `CssSelectable`, `CssSelector` and `DocElement` support selector blocks and application-defined extensions. | The parser owns raw nodes, selector creation and the document used for lookup. |
+| Assertions | Typed matchers, status and media type enums, and the optional kotlinx.html matchers. | Error formatting and predicate helpers are internal. Custom matchers throw `AssertionError`. |
+| HTTP | Implement `Fetcher<T>` or `Authentication`. Construct requests, responses, statuses and cookies. Use `requestTimeoutMillis` for compatible engine limits. | `Scraper`, URL, query, header, body, JSON and form receivers remain public types for DSL extensions. Their lifetimes belong to the DSL. The URL builder holds query state outside its constructor, so copying it would lose parameters. |
+| Browsers | Implement `BrowserBackend`. Use the public request, step, capability, navigation and snapshot types. | The DSL constructs action builders and scraping sessions. Driver installers, internal protocol codecs and platform bridges remain private or internal. |
+| Integrations | `HttpResponse.expectHtml` and `ResultActions.andExpectHtml` expose the respective framework receiver only through its optional module. | Application code works with the same `Doc` selection API. |
+
 ### Ktor integration
 
 Keep `ktor-client-core` public at two boundaries. The aggregate re-exports the async fetcher.

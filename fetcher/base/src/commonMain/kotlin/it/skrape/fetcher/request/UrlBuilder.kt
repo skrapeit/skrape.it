@@ -4,32 +4,32 @@ import io.ktor.http.encodeURLParameter
 import it.skrape.SkrapeItDsl
 
 @SkrapeItDsl
-public data class UrlBuilder(
+public class UrlBuilder internal constructor(
     /**
      * Defines the protocol of the URL the request is made against.
      * Defaults to HTTP.
      * @see Protocol for all possible values.
      */
-    var protocol: Protocol = Protocol.HTTP,
+    public var protocol: Protocol = Protocol.HTTP,
 
     /**
      * Defines the hostname of the URL the request is made against.
      * Defaults to "localhost".
      */
-    var host: String = "localhost",
+    public var host: String = "localhost",
 
     /**
      * Defines the port of the URL the request is made against.
      * Defaults to 8080.
      */
-    var port: Int = 8080,
+    public var port: Int = 8080,
 
     /**
      * Defines the path of the URL the request is made against.
      */
-    var path: String = "",
+    public var path: String = "",
 
-    var fragment: String? = null,
+    public var fragment: String? = null,
 ) {
 
     internal var encodedQuery: String? = null
@@ -68,7 +68,7 @@ public data class UrlBuilder(
 }
 
 @SkrapeItDsl
-public class QueryParam {
+public class QueryParam internal constructor() {
     private val parts = mutableListOf<String>()
 
     /** Null adds a flag. Lists use commas between individually encoded values. */

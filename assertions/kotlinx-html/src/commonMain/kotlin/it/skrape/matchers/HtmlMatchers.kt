@@ -10,12 +10,15 @@ import kotlinx.html.stream.createHTML
 public infix fun DocElement?.toMatchHtml(expected: TagConsumer<*>.() -> Unit): DocElement =
     toBePresent.apply {
         val markup = createHTML(prettyPrint = false).apply(expected).finalize()
-        if (!matchesHtml(markup)) outerHtml.generalAssertion(false, markup, "matches HTML")
+        if (!matchesHtml(markup)) htmlMismatch(markup, outerHtml)
     }
 
 /** Matches only the contents of the selected element. The block may emit several siblings. */
 public infix fun DocElement?.toHaveInnerHtml(expected: TagConsumer<*>.() -> Unit): DocElement =
     toBePresent.apply {
         val markup = createHTML(prettyPrint = false).apply(expected).finalize()
-        if (!matchesInnerHtml(markup)) html.generalAssertion(false, markup, "has inner HTML")
+        if (!matchesInnerHtml(markup)) htmlMismatch(markup, html)
     }
+
+private fun htmlMismatch(expected: String, actual: String): Nothing =
+    throw AssertionError("Expected HTML <$expected>, found <$actual>")

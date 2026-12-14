@@ -1,5 +1,7 @@
 package it.skrape.consumer
 
+import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.Key
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.remote.RemoteBackend
@@ -10,6 +12,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 class PublishedRemoteTest {
+    @Test
+    fun customBackendsCanUseTheBrowserDslWithoutHttpMetadata() = runTest {
+        val engine = BrowserBackend { request -> BrowserSnapshot("<h1>Local</h1>", request.url) }
+        val title = skrape(engine) {
+            request { url = "https://example.test/" }
+            response { htmlDocument { findFirst("h1").text } }
+        }
+        assertEquals("Local", title)
+    }
+
     @Test
     fun rendersThroughThePublishedRemoteAdapter() = runTest {
         skrape(RemoteBackend("http://127.0.0.1:18765/render", "test-fixture")) {
