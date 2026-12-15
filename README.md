@@ -30,8 +30,8 @@ the previous API.
 
 ## Installation
 
-The examples below use the planned stable version `2.0.0`. Use the version you are testing for
-a prerelease or a snapshot.
+The examples use `2.0.0`. When testing a prerelease or snapshot, use the same version
+for every skrape{it} module.
 
 In a Kotlin Multiplatform Gradle project, add the dependency to `commonMain`. For a JVM or
 Android Gradle project, use the same coordinate in the usual dependencies block.
