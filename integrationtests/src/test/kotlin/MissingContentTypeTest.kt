@@ -9,6 +9,7 @@ import strikt.assertions.contains
 import strikt.assertions.isNotNull
 import strikt.assertions.message
 import java.net.InetSocketAddress
+import kotlin.time.Duration.Companion.seconds
 
 class MissingContentTypeTest {
     @Test
@@ -22,7 +23,11 @@ class MissingContentTypeTest {
         try {
             expectThrows<AssertionError> {
                 skrape {
-                    request { url = "http://127.0.0.1:${server.address.port}/" }
+                    request {
+                        url = "http://127.0.0.1:${server.address.port}/"
+                        // Allow for a cold HTTP client on busy CI hosts. This test checks the response matcher.
+                        timeout = 30.seconds
+                    }
                     response { contentType toBe ContentType.TEXT_HTML }
                 }
             }.message.isNotNull().contains("Content-Type").contains("text/html")
