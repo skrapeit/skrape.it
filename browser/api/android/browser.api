@@ -1,0 +1,246 @@
+public final class it/skrape/browser/BrowserAction : java/lang/Enum {
+	public static final field CLICK Lit/skrape/browser/BrowserAction;
+	public static final field FILL Lit/skrape/browser/BrowserAction;
+	public static final field JAVASCRIPT Lit/skrape/browser/BrowserAction;
+	public static final field PRESS Lit/skrape/browser/BrowserAction;
+	public static final field WAIT_FOR Lit/skrape/browser/BrowserAction;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/browser/BrowserAction;
+	public static fun values ()[Lit/skrape/browser/BrowserAction;
+}
+
+public final class it/skrape/browser/BrowserActions {
+	public final fun click (Ljava/lang/String;)V
+	public final fun fill (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun javascript (Ljava/lang/String;)V
+	public final fun press (Lit/skrape/browser/Key;)V
+	public final fun waitFor (Ljava/lang/String;)V
+}
+
+public abstract interface class it/skrape/browser/BrowserBackend {
+	public fun capabilities (Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
+	public static synthetic fun capabilities$default (Lit/skrape/browser/BrowserBackend;Ljava/util/List;ILjava/lang/Object;)Lit/skrape/browser/BrowserCapabilities;
+	public abstract fun render (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class it/skrape/browser/BrowserBackend$DefaultImpls {
+	public static fun capabilities (Lit/skrape/browser/BrowserBackend;Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
+	public static synthetic fun capabilities$default (Lit/skrape/browser/BrowserBackend;Ljava/util/List;ILjava/lang/Object;)Lit/skrape/browser/BrowserCapabilities;
+}
+
+public final class it/skrape/browser/BrowserBackendKt {
+	public static final fun asFetcher (Lit/skrape/browser/BrowserBackend;)Lit/skrape/fetcher/Fetcher;
+	public static final fun validate (Lit/skrape/browser/BrowserRequest;)V
+}
+
+public final class it/skrape/browser/BrowserCapabilities {
+	public fun <init> (Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/Set;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Lit/skrape/browser/NavigationCapabilities;
+	public final fun copy (Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;)Lit/skrape/browser/BrowserCapabilities;
+	public static synthetic fun copy$default (Lit/skrape/browser/BrowserCapabilities;Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;ILjava/lang/Object;)Lit/skrape/browser/BrowserCapabilities;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActions ()Ljava/util/Set;
+	public final fun getBackend ()Ljava/lang/String;
+	public final fun getMaxWaits ()Ljava/lang/Integer;
+	public final fun getNavigation ()Lit/skrape/browser/NavigationCapabilities;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public final fun validate (Ljava/util/List;)V
+}
+
+public final class it/skrape/browser/BrowserCapabilitiesKt {
+	public static final fun getAction (Lit/skrape/browser/BrowserStep;)Lit/skrape/browser/BrowserAction;
+}
+
+public final class it/skrape/browser/BrowserDslKt {
+	public static final fun htmlDocument (Lit/skrape/browser/BrowserSnapshot;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public static final fun skrape (Lit/skrape/browser/BrowserBackend;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class it/skrape/browser/BrowserFailure : it/skrape/SkrapeException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class it/skrape/browser/BrowserRequest {
+	public fun <init> ()V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun actions (Lkotlin/jvm/functions/Function1;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3-UwyO8pc ()J
+	public final fun copy-SxA4cEA (Ljava/lang/String;Ljava/util/List;J)Lit/skrape/browser/BrowserRequest;
+	public static synthetic fun copy-SxA4cEA$default (Lit/skrape/browser/BrowserRequest;Ljava/lang/String;Ljava/util/List;JILjava/lang/Object;)Lit/skrape/browser/BrowserRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSteps ()Ljava/util/List;
+	public final fun getTimeout-UwyO8pc ()J
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun setSteps (Ljava/util/List;)V
+	public final fun setTimeout-LRDsOJo (J)V
+	public final fun setUrl (Ljava/lang/String;)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/BrowserScraper {
+	public final fun request (Lkotlin/jvm/functions/Function1;)V
+	public final fun response (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class it/skrape/browser/BrowserSnapshot {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lit/skrape/browser/Navigation;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lit/skrape/browser/Navigation;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lit/skrape/browser/Navigation;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lit/skrape/browser/Navigation;)Lit/skrape/browser/BrowserSnapshot;
+	public static synthetic fun copy$default (Lit/skrape/browser/BrowserSnapshot;Ljava/lang/String;Ljava/lang/String;Lit/skrape/browser/Navigation;ILjava/lang/Object;)Lit/skrape/browser/BrowserSnapshot;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHtml ()Ljava/lang/String;
+	public final fun getNavigation ()Lit/skrape/browser/Navigation;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class it/skrape/browser/BrowserStep {
+}
+
+public final class it/skrape/browser/BrowserStep$Click : it/skrape/browser/BrowserStep$Element {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lit/skrape/browser/BrowserStep$Click;
+	public static synthetic fun copy$default (Lit/skrape/browser/BrowserStep$Click;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/browser/BrowserStep$Click;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getSelector ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class it/skrape/browser/BrowserStep$Element : it/skrape/browser/BrowserStep {
+	public abstract fun getSelector ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/BrowserStep$Fill : it/skrape/browser/BrowserStep$Element {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lit/skrape/browser/BrowserStep$Fill;
+	public static synthetic fun copy$default (Lit/skrape/browser/BrowserStep$Fill;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/browser/BrowserStep$Fill;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getSelector ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/BrowserStep$JavaScript : it/skrape/browser/BrowserStep {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lit/skrape/browser/BrowserStep$JavaScript;
+	public static synthetic fun copy$default (Lit/skrape/browser/BrowserStep$JavaScript;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/browser/BrowserStep$JavaScript;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSource ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/BrowserStep$Press : it/skrape/browser/BrowserStep {
+	public fun <init> (Lit/skrape/browser/Key;)V
+	public final fun component1 ()Lit/skrape/browser/Key;
+	public final fun copy (Lit/skrape/browser/Key;)Lit/skrape/browser/BrowserStep$Press;
+	public static synthetic fun copy$default (Lit/skrape/browser/BrowserStep$Press;Lit/skrape/browser/Key;ILjava/lang/Object;)Lit/skrape/browser/BrowserStep$Press;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Lit/skrape/browser/Key;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/BrowserStep$WaitFor : it/skrape/browser/BrowserStep$Element {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lit/skrape/browser/BrowserStep$WaitFor;
+	public static synthetic fun copy$default (Lit/skrape/browser/BrowserStep$WaitFor;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/browser/BrowserStep$WaitFor;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getSelector ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/BrowserSupport : java/lang/Enum {
+	public static final field CONDITIONAL Lit/skrape/browser/BrowserSupport;
+	public static final field GUARANTEED Lit/skrape/browser/BrowserSupport;
+	public static final field UNKNOWN Lit/skrape/browser/BrowserSupport;
+	public static final field UNSUPPORTED Lit/skrape/browser/BrowserSupport;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/browser/BrowserSupport;
+	public static fun values ()[Lit/skrape/browser/BrowserSupport;
+}
+
+public final class it/skrape/browser/BrowserTimeout : it/skrape/SkrapeTimeoutException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class it/skrape/browser/Key : java/lang/Enum {
+	public static final field Enter Lit/skrape/browser/Key;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/browser/Key;
+	public static fun values ()[Lit/skrape/browser/Key;
+}
+
+public final class it/skrape/browser/Navigation {
+	public fun <init> (ILjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun cookiesFor (Ljava/lang/String;)Ljava/util/List;
+	public final fun copy (ILjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)Lit/skrape/browser/Navigation;
+	public static synthetic fun copy$default (Lit/skrape/browser/Navigation;ILjava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/browser/Navigation;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCookies ()Ljava/util/List;
+	public final fun getHeaders ()Ljava/util/List;
+	public final fun getResponseUrl ()Ljava/lang/String;
+	public final fun getStatus ()I
+	public final fun getStatusText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/NavigationCapabilities {
+	public fun <init> (Lit/skrape/browser/BrowserSupport;)V
+	public fun <init> (Lit/skrape/browser/BrowserSupport;Lit/skrape/browser/BrowserSupport;Lit/skrape/browser/BrowserSupport;Lit/skrape/browser/BrowserSupport;)V
+	public final fun component1 ()Lit/skrape/browser/BrowserSupport;
+	public final fun component2 ()Lit/skrape/browser/BrowserSupport;
+	public final fun component3 ()Lit/skrape/browser/BrowserSupport;
+	public final fun component4 ()Lit/skrape/browser/BrowserSupport;
+	public final fun copy (Lit/skrape/browser/BrowserSupport;Lit/skrape/browser/BrowserSupport;Lit/skrape/browser/BrowserSupport;Lit/skrape/browser/BrowserSupport;)Lit/skrape/browser/NavigationCapabilities;
+	public static synthetic fun copy$default (Lit/skrape/browser/NavigationCapabilities;Lit/skrape/browser/BrowserSupport;Lit/skrape/browser/BrowserSupport;Lit/skrape/browser/BrowserSupport;Lit/skrape/browser/BrowserSupport;ILjava/lang/Object;)Lit/skrape/browser/NavigationCapabilities;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCookies ()Lit/skrape/browser/BrowserSupport;
+	public final fun getHeaders ()Lit/skrape/browser/BrowserSupport;
+	public final fun getResponseUrl ()Lit/skrape/browser/BrowserSupport;
+	public final fun getStatus ()Lit/skrape/browser/BrowserSupport;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/NavigationUnavailable : java/lang/IllegalStateException {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public final class it/skrape/browser/UnsupportedBrowserAction : java/lang/UnsupportedOperationException {
+	public fun <init> (Ljava/lang/String;ILit/skrape/browser/BrowserAction;Ljava/lang/String;)V
+	public final fun getAction ()Lit/skrape/browser/BrowserAction;
+	public final fun getBackend ()Ljava/lang/String;
+	public final fun getStepIndex ()I
+}
+

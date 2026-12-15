@@ -1,0 +1,13 @@
+public final class it/skrape/browser/remote/RemoteBackend : it/skrape/browser/BrowserBackend {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun capabilities (Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
+	public fun render (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class it/skrape/browser/remote/RemoteRenderer : com/sun/net/httpserver/HttpHandler {
+	public synthetic fun <init> (Lit/skrape/browser/BrowserBackend;Ljava/lang/String;Lkotlin/jvm/functions/Function1;JIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lit/skrape/browser/BrowserBackend;Ljava/lang/String;Lkotlin/jvm/functions/Function1;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun handle (Lcom/sun/net/httpserver/HttpExchange;)V
+}
+

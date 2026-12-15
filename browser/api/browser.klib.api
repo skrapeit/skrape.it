@@ -1,0 +1,282 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <it.skrape:browser>
+final enum class it.skrape.browser/BrowserAction : kotlin/Enum<it.skrape.browser/BrowserAction> { // it.skrape.browser/BrowserAction|null[0]
+    enum entry CLICK // it.skrape.browser/BrowserAction.CLICK|null[0]
+    enum entry FILL // it.skrape.browser/BrowserAction.FILL|null[0]
+    enum entry JAVASCRIPT // it.skrape.browser/BrowserAction.JAVASCRIPT|null[0]
+    enum entry PRESS // it.skrape.browser/BrowserAction.PRESS|null[0]
+    enum entry WAIT_FOR // it.skrape.browser/BrowserAction.WAIT_FOR|null[0]
+
+    final val entries // it.skrape.browser/BrowserAction.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<it.skrape.browser/BrowserAction> // it.skrape.browser/BrowserAction.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): it.skrape.browser/BrowserAction // it.skrape.browser/BrowserAction.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<it.skrape.browser/BrowserAction> // it.skrape.browser/BrowserAction.values|values#static(){}[0]
+}
+
+final enum class it.skrape.browser/BrowserSupport : kotlin/Enum<it.skrape.browser/BrowserSupport> { // it.skrape.browser/BrowserSupport|null[0]
+    enum entry CONDITIONAL // it.skrape.browser/BrowserSupport.CONDITIONAL|null[0]
+    enum entry GUARANTEED // it.skrape.browser/BrowserSupport.GUARANTEED|null[0]
+    enum entry UNKNOWN // it.skrape.browser/BrowserSupport.UNKNOWN|null[0]
+    enum entry UNSUPPORTED // it.skrape.browser/BrowserSupport.UNSUPPORTED|null[0]
+
+    final val entries // it.skrape.browser/BrowserSupport.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<it.skrape.browser/BrowserSupport> // it.skrape.browser/BrowserSupport.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): it.skrape.browser/BrowserSupport // it.skrape.browser/BrowserSupport.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<it.skrape.browser/BrowserSupport> // it.skrape.browser/BrowserSupport.values|values#static(){}[0]
+}
+
+final enum class it.skrape.browser/Key : kotlin/Enum<it.skrape.browser/Key> { // it.skrape.browser/Key|null[0]
+    enum entry Enter // it.skrape.browser/Key.Enter|null[0]
+
+    final val entries // it.skrape.browser/Key.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<it.skrape.browser/Key> // it.skrape.browser/Key.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): it.skrape.browser/Key // it.skrape.browser/Key.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<it.skrape.browser/Key> // it.skrape.browser/Key.values|values#static(){}[0]
+}
+
+abstract fun interface it.skrape.browser/BrowserBackend { // it.skrape.browser/BrowserBackend|null[0]
+    abstract suspend fun render(it.skrape.browser/BrowserRequest): it.skrape.browser/BrowserSnapshot // it.skrape.browser/BrowserBackend.render|render(it.skrape.browser.BrowserRequest){}[0]
+    open fun capabilities(kotlin.collections/List<it.skrape.browser/BrowserStep> = ...): it.skrape.browser/BrowserCapabilities // it.skrape.browser/BrowserBackend.capabilities|capabilities(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
+}
+
+sealed interface it.skrape.browser/BrowserStep { // it.skrape.browser/BrowserStep|null[0]
+    sealed interface Element : it.skrape.browser/BrowserStep { // it.skrape.browser/BrowserStep.Element|null[0]
+        abstract val selector // it.skrape.browser/BrowserStep.Element.selector|{}selector[0]
+            abstract fun <get-selector>(): kotlin/String // it.skrape.browser/BrowserStep.Element.selector.<get-selector>|<get-selector>(){}[0]
+    }
+
+    final class Click : it.skrape.browser/BrowserStep.Element { // it.skrape.browser/BrowserStep.Click|null[0]
+        constructor <init>(kotlin/String) // it.skrape.browser/BrowserStep.Click.<init>|<init>(kotlin.String){}[0]
+
+        final val selector // it.skrape.browser/BrowserStep.Click.selector|{}selector[0]
+            final fun <get-selector>(): kotlin/String // it.skrape.browser/BrowserStep.Click.selector.<get-selector>|<get-selector>(){}[0]
+
+        final fun component1(): kotlin/String // it.skrape.browser/BrowserStep.Click.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): it.skrape.browser/BrowserStep.Click // it.skrape.browser/BrowserStep.Click.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/BrowserStep.Click.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // it.skrape.browser/BrowserStep.Click.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // it.skrape.browser/BrowserStep.Click.toString|toString(){}[0]
+    }
+
+    final class Fill : it.skrape.browser/BrowserStep.Element { // it.skrape.browser/BrowserStep.Fill|null[0]
+        constructor <init>(kotlin/String, kotlin/String) // it.skrape.browser/BrowserStep.Fill.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+        final val selector // it.skrape.browser/BrowserStep.Fill.selector|{}selector[0]
+            final fun <get-selector>(): kotlin/String // it.skrape.browser/BrowserStep.Fill.selector.<get-selector>|<get-selector>(){}[0]
+        final val value // it.skrape.browser/BrowserStep.Fill.value|{}value[0]
+            final fun <get-value>(): kotlin/String // it.skrape.browser/BrowserStep.Fill.value.<get-value>|<get-value>(){}[0]
+
+        final fun component1(): kotlin/String // it.skrape.browser/BrowserStep.Fill.component1|component1(){}[0]
+        final fun component2(): kotlin/String // it.skrape.browser/BrowserStep.Fill.component2|component2(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String = ...): it.skrape.browser/BrowserStep.Fill // it.skrape.browser/BrowserStep.Fill.copy|copy(kotlin.String;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/BrowserStep.Fill.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // it.skrape.browser/BrowserStep.Fill.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // it.skrape.browser/BrowserStep.Fill.toString|toString(){}[0]
+    }
+
+    final class JavaScript : it.skrape.browser/BrowserStep { // it.skrape.browser/BrowserStep.JavaScript|null[0]
+        constructor <init>(kotlin/String) // it.skrape.browser/BrowserStep.JavaScript.<init>|<init>(kotlin.String){}[0]
+
+        final val source // it.skrape.browser/BrowserStep.JavaScript.source|{}source[0]
+            final fun <get-source>(): kotlin/String // it.skrape.browser/BrowserStep.JavaScript.source.<get-source>|<get-source>(){}[0]
+
+        final fun component1(): kotlin/String // it.skrape.browser/BrowserStep.JavaScript.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): it.skrape.browser/BrowserStep.JavaScript // it.skrape.browser/BrowserStep.JavaScript.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/BrowserStep.JavaScript.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // it.skrape.browser/BrowserStep.JavaScript.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // it.skrape.browser/BrowserStep.JavaScript.toString|toString(){}[0]
+    }
+
+    final class Press : it.skrape.browser/BrowserStep { // it.skrape.browser/BrowserStep.Press|null[0]
+        constructor <init>(it.skrape.browser/Key) // it.skrape.browser/BrowserStep.Press.<init>|<init>(it.skrape.browser.Key){}[0]
+
+        final val key // it.skrape.browser/BrowserStep.Press.key|{}key[0]
+            final fun <get-key>(): it.skrape.browser/Key // it.skrape.browser/BrowserStep.Press.key.<get-key>|<get-key>(){}[0]
+
+        final fun component1(): it.skrape.browser/Key // it.skrape.browser/BrowserStep.Press.component1|component1(){}[0]
+        final fun copy(it.skrape.browser/Key = ...): it.skrape.browser/BrowserStep.Press // it.skrape.browser/BrowserStep.Press.copy|copy(it.skrape.browser.Key){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/BrowserStep.Press.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // it.skrape.browser/BrowserStep.Press.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // it.skrape.browser/BrowserStep.Press.toString|toString(){}[0]
+    }
+
+    final class WaitFor : it.skrape.browser/BrowserStep.Element { // it.skrape.browser/BrowserStep.WaitFor|null[0]
+        constructor <init>(kotlin/String) // it.skrape.browser/BrowserStep.WaitFor.<init>|<init>(kotlin.String){}[0]
+
+        final val selector // it.skrape.browser/BrowserStep.WaitFor.selector|{}selector[0]
+            final fun <get-selector>(): kotlin/String // it.skrape.browser/BrowserStep.WaitFor.selector.<get-selector>|<get-selector>(){}[0]
+
+        final fun component1(): kotlin/String // it.skrape.browser/BrowserStep.WaitFor.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): it.skrape.browser/BrowserStep.WaitFor // it.skrape.browser/BrowserStep.WaitFor.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/BrowserStep.WaitFor.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // it.skrape.browser/BrowserStep.WaitFor.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // it.skrape.browser/BrowserStep.WaitFor.toString|toString(){}[0]
+    }
+}
+
+final class it.skrape.browser/BrowserActions { // it.skrape.browser/BrowserActions|null[0]
+    final fun click(kotlin/String) // it.skrape.browser/BrowserActions.click|click(kotlin.String){}[0]
+    final fun fill(kotlin/String, kotlin/String) // it.skrape.browser/BrowserActions.fill|fill(kotlin.String;kotlin.String){}[0]
+    final fun javascript(kotlin/String) // it.skrape.browser/BrowserActions.javascript|javascript(kotlin.String){}[0]
+    final fun press(it.skrape.browser/Key) // it.skrape.browser/BrowserActions.press|press(it.skrape.browser.Key){}[0]
+    final fun waitFor(kotlin/String) // it.skrape.browser/BrowserActions.waitFor|waitFor(kotlin.String){}[0]
+}
+
+final class it.skrape.browser/BrowserCapabilities { // it.skrape.browser/BrowserCapabilities|null[0]
+    constructor <init>(kotlin/String, kotlin.collections/Set<it.skrape.browser/BrowserAction>? = ..., kotlin/Int? = ..., it.skrape.browser/NavigationCapabilities = ...) // it.skrape.browser/BrowserCapabilities.<init>|<init>(kotlin.String;kotlin.collections.Set<it.skrape.browser.BrowserAction>?;kotlin.Int?;it.skrape.browser.NavigationCapabilities){}[0]
+
+    final val actions // it.skrape.browser/BrowserCapabilities.actions|{}actions[0]
+        final fun <get-actions>(): kotlin.collections/Set<it.skrape.browser/BrowserAction>? // it.skrape.browser/BrowserCapabilities.actions.<get-actions>|<get-actions>(){}[0]
+    final val backend // it.skrape.browser/BrowserCapabilities.backend|{}backend[0]
+        final fun <get-backend>(): kotlin/String // it.skrape.browser/BrowserCapabilities.backend.<get-backend>|<get-backend>(){}[0]
+    final val maxWaits // it.skrape.browser/BrowserCapabilities.maxWaits|{}maxWaits[0]
+        final fun <get-maxWaits>(): kotlin/Int? // it.skrape.browser/BrowserCapabilities.maxWaits.<get-maxWaits>|<get-maxWaits>(){}[0]
+    final val navigation // it.skrape.browser/BrowserCapabilities.navigation|{}navigation[0]
+        final fun <get-navigation>(): it.skrape.browser/NavigationCapabilities // it.skrape.browser/BrowserCapabilities.navigation.<get-navigation>|<get-navigation>(){}[0]
+
+    final fun component1(): kotlin/String // it.skrape.browser/BrowserCapabilities.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/Set<it.skrape.browser/BrowserAction>? // it.skrape.browser/BrowserCapabilities.component2|component2(){}[0]
+    final fun component3(): kotlin/Int? // it.skrape.browser/BrowserCapabilities.component3|component3(){}[0]
+    final fun component4(): it.skrape.browser/NavigationCapabilities // it.skrape.browser/BrowserCapabilities.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.collections/Set<it.skrape.browser/BrowserAction>? = ..., kotlin/Int? = ..., it.skrape.browser/NavigationCapabilities = ...): it.skrape.browser/BrowserCapabilities // it.skrape.browser/BrowserCapabilities.copy|copy(kotlin.String;kotlin.collections.Set<it.skrape.browser.BrowserAction>?;kotlin.Int?;it.skrape.browser.NavigationCapabilities){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/BrowserCapabilities.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // it.skrape.browser/BrowserCapabilities.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // it.skrape.browser/BrowserCapabilities.toString|toString(){}[0]
+    final fun validate(kotlin.collections/List<it.skrape.browser/BrowserStep>) // it.skrape.browser/BrowserCapabilities.validate|validate(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
+}
+
+final class it.skrape.browser/BrowserFailure : it.skrape/SkrapeException { // it.skrape.browser/BrowserFailure|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // it.skrape.browser/BrowserFailure.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}
+
+final class it.skrape.browser/BrowserRequest { // it.skrape.browser/BrowserRequest|null[0]
+    constructor <init>(kotlin/String = ..., kotlin.collections/List<it.skrape.browser/BrowserStep> = ..., kotlin.time/Duration = ...) // it.skrape.browser/BrowserRequest.<init>|<init>(kotlin.String;kotlin.collections.List<it.skrape.browser.BrowserStep>;kotlin.time.Duration){}[0]
+
+    final var steps // it.skrape.browser/BrowserRequest.steps|{}steps[0]
+        final fun <get-steps>(): kotlin.collections/List<it.skrape.browser/BrowserStep> // it.skrape.browser/BrowserRequest.steps.<get-steps>|<get-steps>(){}[0]
+        final fun <set-steps>(kotlin.collections/List<it.skrape.browser/BrowserStep>) // it.skrape.browser/BrowserRequest.steps.<set-steps>|<set-steps>(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
+    final var timeout // it.skrape.browser/BrowserRequest.timeout|{}timeout[0]
+        final fun <get-timeout>(): kotlin.time/Duration // it.skrape.browser/BrowserRequest.timeout.<get-timeout>|<get-timeout>(){}[0]
+        final fun <set-timeout>(kotlin.time/Duration) // it.skrape.browser/BrowserRequest.timeout.<set-timeout>|<set-timeout>(kotlin.time.Duration){}[0]
+    final var url // it.skrape.browser/BrowserRequest.url|{}url[0]
+        final fun <get-url>(): kotlin/String // it.skrape.browser/BrowserRequest.url.<get-url>|<get-url>(){}[0]
+        final fun <set-url>(kotlin/String) // it.skrape.browser/BrowserRequest.url.<set-url>|<set-url>(kotlin.String){}[0]
+
+    final fun actions(kotlin/Function1<it.skrape.browser/BrowserActions, kotlin/Unit>) // it.skrape.browser/BrowserRequest.actions|actions(kotlin.Function1<it.skrape.browser.BrowserActions,kotlin.Unit>){}[0]
+    final fun component1(): kotlin/String // it.skrape.browser/BrowserRequest.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<it.skrape.browser/BrowserStep> // it.skrape.browser/BrowserRequest.component2|component2(){}[0]
+    final fun component3(): kotlin.time/Duration // it.skrape.browser/BrowserRequest.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.collections/List<it.skrape.browser/BrowserStep> = ..., kotlin.time/Duration = ...): it.skrape.browser/BrowserRequest // it.skrape.browser/BrowserRequest.copy|copy(kotlin.String;kotlin.collections.List<it.skrape.browser.BrowserStep>;kotlin.time.Duration){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/BrowserRequest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // it.skrape.browser/BrowserRequest.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // it.skrape.browser/BrowserRequest.toString|toString(){}[0]
+}
+
+final class it.skrape.browser/BrowserScraper { // it.skrape.browser/BrowserScraper|null[0]
+    final fun request(kotlin/Function1<it.skrape.browser/BrowserRequest, kotlin/Unit>) // it.skrape.browser/BrowserScraper.request|request(kotlin.Function1<it.skrape.browser.BrowserRequest,kotlin.Unit>){}[0]
+    final suspend fun <#A1: kotlin/Any?> response(kotlin.coroutines/SuspendFunction1<it.skrape.browser/BrowserSnapshot, #A1>): #A1 // it.skrape.browser/BrowserScraper.response|response(kotlin.coroutines.SuspendFunction1<it.skrape.browser.BrowserSnapshot,0:0>){0§<kotlin.Any?>}[0]
+}
+
+final class it.skrape.browser/BrowserSnapshot { // it.skrape.browser/BrowserSnapshot|null[0]
+    constructor <init>(kotlin/String, kotlin/String, it.skrape.browser/Navigation? = ...) // it.skrape.browser/BrowserSnapshot.<init>|<init>(kotlin.String;kotlin.String;it.skrape.browser.Navigation?){}[0]
+
+    final val html // it.skrape.browser/BrowserSnapshot.html|{}html[0]
+        final fun <get-html>(): kotlin/String // it.skrape.browser/BrowserSnapshot.html.<get-html>|<get-html>(){}[0]
+    final val navigation // it.skrape.browser/BrowserSnapshot.navigation|{}navigation[0]
+        final fun <get-navigation>(): it.skrape.browser/Navigation? // it.skrape.browser/BrowserSnapshot.navigation.<get-navigation>|<get-navigation>(){}[0]
+    final val url // it.skrape.browser/BrowserSnapshot.url|{}url[0]
+        final fun <get-url>(): kotlin/String // it.skrape.browser/BrowserSnapshot.url.<get-url>|<get-url>(){}[0]
+
+    final fun component1(): kotlin/String // it.skrape.browser/BrowserSnapshot.component1|component1(){}[0]
+    final fun component2(): kotlin/String // it.skrape.browser/BrowserSnapshot.component2|component2(){}[0]
+    final fun component3(): it.skrape.browser/Navigation? // it.skrape.browser/BrowserSnapshot.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., it.skrape.browser/Navigation? = ...): it.skrape.browser/BrowserSnapshot // it.skrape.browser/BrowserSnapshot.copy|copy(kotlin.String;kotlin.String;it.skrape.browser.Navigation?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/BrowserSnapshot.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // it.skrape.browser/BrowserSnapshot.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // it.skrape.browser/BrowserSnapshot.toString|toString(){}[0]
+}
+
+final class it.skrape.browser/BrowserTimeout : it.skrape/SkrapeTimeoutException { // it.skrape.browser/BrowserTimeout|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // it.skrape.browser/BrowserTimeout.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}
+
+final class it.skrape.browser/Navigation { // it.skrape.browser/Navigation|null[0]
+    constructor <init>(kotlin/Int, kotlin/String = ..., kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/String>> = ..., kotlin.collections/List<it.skrape.fetcher/Cookie>? = ..., kotlin/String? = ...) // it.skrape.browser/Navigation.<init>|<init>(kotlin.Int;kotlin.String;kotlin.collections.List<kotlin.Pair<kotlin.String,kotlin.String>>;kotlin.collections.List<it.skrape.fetcher.Cookie>?;kotlin.String?){}[0]
+
+    final val cookies // it.skrape.browser/Navigation.cookies|{}cookies[0]
+        final fun <get-cookies>(): kotlin.collections/List<it.skrape.fetcher/Cookie>? // it.skrape.browser/Navigation.cookies.<get-cookies>|<get-cookies>(){}[0]
+    final val headers // it.skrape.browser/Navigation.headers|{}headers[0]
+        final fun <get-headers>(): kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/String>> // it.skrape.browser/Navigation.headers.<get-headers>|<get-headers>(){}[0]
+    final val responseUrl // it.skrape.browser/Navigation.responseUrl|{}responseUrl[0]
+        final fun <get-responseUrl>(): kotlin/String? // it.skrape.browser/Navigation.responseUrl.<get-responseUrl>|<get-responseUrl>(){}[0]
+    final val status // it.skrape.browser/Navigation.status|{}status[0]
+        final fun <get-status>(): kotlin/Int // it.skrape.browser/Navigation.status.<get-status>|<get-status>(){}[0]
+    final val statusText // it.skrape.browser/Navigation.statusText|{}statusText[0]
+        final fun <get-statusText>(): kotlin/String // it.skrape.browser/Navigation.statusText.<get-statusText>|<get-statusText>(){}[0]
+
+    final fun component1(): kotlin/Int // it.skrape.browser/Navigation.component1|component1(){}[0]
+    final fun component2(): kotlin/String // it.skrape.browser/Navigation.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/String>> // it.skrape.browser/Navigation.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/List<it.skrape.fetcher/Cookie>? // it.skrape.browser/Navigation.component4|component4(){}[0]
+    final fun component5(): kotlin/String? // it.skrape.browser/Navigation.component5|component5(){}[0]
+    final fun cookiesFor(kotlin/String): kotlin.collections/List<it.skrape.fetcher/Cookie> // it.skrape.browser/Navigation.cookiesFor|cookiesFor(kotlin.String){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/String = ..., kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/String>> = ..., kotlin.collections/List<it.skrape.fetcher/Cookie>? = ..., kotlin/String? = ...): it.skrape.browser/Navigation // it.skrape.browser/Navigation.copy|copy(kotlin.Int;kotlin.String;kotlin.collections.List<kotlin.Pair<kotlin.String,kotlin.String>>;kotlin.collections.List<it.skrape.fetcher.Cookie>?;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/Navigation.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // it.skrape.browser/Navigation.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // it.skrape.browser/Navigation.toString|toString(){}[0]
+}
+
+final class it.skrape.browser/NavigationCapabilities { // it.skrape.browser/NavigationCapabilities|null[0]
+    constructor <init>(it.skrape.browser/BrowserSupport) // it.skrape.browser/NavigationCapabilities.<init>|<init>(it.skrape.browser.BrowserSupport){}[0]
+    constructor <init>(it.skrape.browser/BrowserSupport, it.skrape.browser/BrowserSupport, it.skrape.browser/BrowserSupport, it.skrape.browser/BrowserSupport) // it.skrape.browser/NavigationCapabilities.<init>|<init>(it.skrape.browser.BrowserSupport;it.skrape.browser.BrowserSupport;it.skrape.browser.BrowserSupport;it.skrape.browser.BrowserSupport){}[0]
+
+    final val cookies // it.skrape.browser/NavigationCapabilities.cookies|{}cookies[0]
+        final fun <get-cookies>(): it.skrape.browser/BrowserSupport // it.skrape.browser/NavigationCapabilities.cookies.<get-cookies>|<get-cookies>(){}[0]
+    final val headers // it.skrape.browser/NavigationCapabilities.headers|{}headers[0]
+        final fun <get-headers>(): it.skrape.browser/BrowserSupport // it.skrape.browser/NavigationCapabilities.headers.<get-headers>|<get-headers>(){}[0]
+    final val responseUrl // it.skrape.browser/NavigationCapabilities.responseUrl|{}responseUrl[0]
+        final fun <get-responseUrl>(): it.skrape.browser/BrowserSupport // it.skrape.browser/NavigationCapabilities.responseUrl.<get-responseUrl>|<get-responseUrl>(){}[0]
+    final val status // it.skrape.browser/NavigationCapabilities.status|{}status[0]
+        final fun <get-status>(): it.skrape.browser/BrowserSupport // it.skrape.browser/NavigationCapabilities.status.<get-status>|<get-status>(){}[0]
+
+    final fun component1(): it.skrape.browser/BrowserSupport // it.skrape.browser/NavigationCapabilities.component1|component1(){}[0]
+    final fun component2(): it.skrape.browser/BrowserSupport // it.skrape.browser/NavigationCapabilities.component2|component2(){}[0]
+    final fun component3(): it.skrape.browser/BrowserSupport // it.skrape.browser/NavigationCapabilities.component3|component3(){}[0]
+    final fun component4(): it.skrape.browser/BrowserSupport // it.skrape.browser/NavigationCapabilities.component4|component4(){}[0]
+    final fun copy(it.skrape.browser/BrowserSupport = ..., it.skrape.browser/BrowserSupport = ..., it.skrape.browser/BrowserSupport = ..., it.skrape.browser/BrowserSupport = ...): it.skrape.browser/NavigationCapabilities // it.skrape.browser/NavigationCapabilities.copy|copy(it.skrape.browser.BrowserSupport;it.skrape.browser.BrowserSupport;it.skrape.browser.BrowserSupport;it.skrape.browser.BrowserSupport){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/NavigationCapabilities.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // it.skrape.browser/NavigationCapabilities.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // it.skrape.browser/NavigationCapabilities.toString|toString(){}[0]
+}
+
+final class it.skrape.browser/NavigationUnavailable : kotlin/IllegalStateException { // it.skrape.browser/NavigationUnavailable|null[0]
+    constructor <init>(kotlin/String) // it.skrape.browser/NavigationUnavailable.<init>|<init>(kotlin.String){}[0]
+}
+
+final class it.skrape.browser/UnsupportedBrowserAction : kotlin/UnsupportedOperationException { // it.skrape.browser/UnsupportedBrowserAction|null[0]
+    constructor <init>(kotlin/String, kotlin/Int, it.skrape.browser/BrowserAction, kotlin/String) // it.skrape.browser/UnsupportedBrowserAction.<init>|<init>(kotlin.String;kotlin.Int;it.skrape.browser.BrowserAction;kotlin.String){}[0]
+
+    final val action // it.skrape.browser/UnsupportedBrowserAction.action|{}action[0]
+        final fun <get-action>(): it.skrape.browser/BrowserAction // it.skrape.browser/UnsupportedBrowserAction.action.<get-action>|<get-action>(){}[0]
+    final val backend // it.skrape.browser/UnsupportedBrowserAction.backend|{}backend[0]
+        final fun <get-backend>(): kotlin/String // it.skrape.browser/UnsupportedBrowserAction.backend.<get-backend>|<get-backend>(){}[0]
+    final val stepIndex // it.skrape.browser/UnsupportedBrowserAction.stepIndex|{}stepIndex[0]
+        final fun <get-stepIndex>(): kotlin/Int // it.skrape.browser/UnsupportedBrowserAction.stepIndex.<get-stepIndex>|<get-stepIndex>(){}[0]
+}
+
+final val it.skrape.browser/action // it.skrape.browser/action|@it.skrape.browser.BrowserStep{}action[0]
+    final fun (it.skrape.browser/BrowserStep).<get-action>(): it.skrape.browser/BrowserAction // it.skrape.browser/action.<get-action>|<get-action>@it.skrape.browser.BrowserStep(){}[0]
+
+final fun (it.skrape.browser/BrowserBackend).it.skrape.browser/asFetcher(): it.skrape.fetcher/Fetcher<it.skrape.browser/BrowserRequest> // it.skrape.browser/asFetcher|asFetcher@it.skrape.browser.BrowserBackend(){}[0]
+final fun (it.skrape.browser/BrowserRequest).it.skrape.browser/validate() // it.skrape.browser/validate|validate@it.skrape.browser.BrowserRequest(){}[0]
+final fun <#A: kotlin/Any?> (it.skrape.browser/BrowserSnapshot).it.skrape.browser/htmlDocument(kotlin/Function1<it.skrape.selects/Doc, #A>): #A // it.skrape.browser/htmlDocument|htmlDocument@it.skrape.browser.BrowserSnapshot(kotlin.Function1<it.skrape.selects.Doc,0:0>){0§<kotlin.Any?>}[0]
+final suspend fun <#A: kotlin/Any?> it.skrape.browser/skrape(it.skrape.browser/BrowserBackend, kotlin.coroutines/SuspendFunction1<it.skrape.browser/BrowserScraper, #A>): #A // it.skrape.browser/skrape|skrape(it.skrape.browser.BrowserBackend;kotlin.coroutines.SuspendFunction1<it.skrape.browser.BrowserScraper,0:0>){0§<kotlin.Any?>}[0]

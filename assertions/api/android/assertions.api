@@ -1,0 +1,137 @@
+public final class it/skrape/matchers/ContentType : java/lang/Enum {
+	public static final field APPLICATION_GZIP Lit/skrape/matchers/ContentType;
+	public static final field APPLICATION_JSON Lit/skrape/matchers/ContentType;
+	public static final field APPLICATION_JSON_UTF8 Lit/skrape/matchers/ContentType;
+	public static final field APPLICATION_TAR Lit/skrape/matchers/ContentType;
+	public static final field APPLICATION_XHTML Lit/skrape/matchers/ContentType;
+	public static final field APPLICATION_XML Lit/skrape/matchers/ContentType;
+	public static final field APPLICATION_XUL Lit/skrape/matchers/ContentType;
+	public static final field APPLICATION_ZIP Lit/skrape/matchers/ContentType;
+	public static final field IMAGE_BMP Lit/skrape/matchers/ContentType;
+	public static final field IMAGE_GIF Lit/skrape/matchers/ContentType;
+	public static final field IMAGE_JPEG Lit/skrape/matchers/ContentType;
+	public static final field IMAGE_PNG Lit/skrape/matchers/ContentType;
+	public static final field IMAGE_SVG Lit/skrape/matchers/ContentType;
+	public static final field TEXT_CSS Lit/skrape/matchers/ContentType;
+	public static final field TEXT_CSV Lit/skrape/matchers/ContentType;
+	public static final field TEXT_HTML Lit/skrape/matchers/ContentType;
+	public static final field TEXT_HTML_UTF8 Lit/skrape/matchers/ContentType;
+	public static final field TEXT_JAVASCRIPT Lit/skrape/matchers/ContentType;
+	public static final field TEXT_PLAIN Lit/skrape/matchers/ContentType;
+	public static final field TEXT_XML Lit/skrape/matchers/ContentType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getValue ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/matchers/ContentType;
+	public static fun values ()[Lit/skrape/matchers/ContentType;
+}
+
+public final class it/skrape/matchers/ContentTypeHeaderMatchersKt {
+	public static final fun toBe (Ljava/lang/String;Lit/skrape/matchers/ContentType;)Ljava/lang/String;
+	public static final fun toBeNot (Ljava/lang/String;Lit/skrape/matchers/ContentType;)Ljava/lang/String;
+	public static final fun toContain (Ljava/lang/String;Lit/skrape/matchers/ContentType;)Ljava/lang/String;
+}
+
+public final class it/skrape/matchers/HttpStatus : java/lang/Enum {
+	public static final field 100_Continue Lit/skrape/matchers/HttpStatus;
+	public static final field 101_Switching_Protocols Lit/skrape/matchers/HttpStatus;
+	public static final field 102_Processing Lit/skrape/matchers/HttpStatus;
+	public static final field 103_Early_Hints Lit/skrape/matchers/HttpStatus;
+	public static final field 1xx_Informational_response Lit/skrape/matchers/HttpStatus;
+	public static final field 200_OK Lit/skrape/matchers/HttpStatus;
+	public static final field 201_Created Lit/skrape/matchers/HttpStatus;
+	public static final field 202_Accepted Lit/skrape/matchers/HttpStatus;
+	public static final field 203_Non-Authoritative_Information Lit/skrape/matchers/HttpStatus;
+	public static final field 204_No_Content Lit/skrape/matchers/HttpStatus;
+	public static final field 205_Reset_Content Lit/skrape/matchers/HttpStatus;
+	public static final field 206_Partial_Content Lit/skrape/matchers/HttpStatus;
+	public static final field 207_Multi-Status Lit/skrape/matchers/HttpStatus;
+	public static final field 208_Already_Reported Lit/skrape/matchers/HttpStatus;
+	public static final field 226_IM_Used Lit/skrape/matchers/HttpStatus;
+	public static final field 2xx_Successful Lit/skrape/matchers/HttpStatus;
+	public static final field 300_Multiple_Choices Lit/skrape/matchers/HttpStatus;
+	public static final field 301_Moved_Permanently Lit/skrape/matchers/HttpStatus;
+	public static final field 302_Found Lit/skrape/matchers/HttpStatus;
+	public static final field 303_See_Other Lit/skrape/matchers/HttpStatus;
+	public static final field 304_Not_Modified Lit/skrape/matchers/HttpStatus;
+	public static final field 305_Use_Proxy Lit/skrape/matchers/HttpStatus;
+	public static final field 306_Switch_Proxy Lit/skrape/matchers/HttpStatus;
+	public static final field 307_Temporary_Redirect Lit/skrape/matchers/HttpStatus;
+	public static final field 308_Permanent_Redirect Lit/skrape/matchers/HttpStatus;
+	public static final field 3xx_Redirection Lit/skrape/matchers/HttpStatus;
+	public static final field 400_Bad_Request Lit/skrape/matchers/HttpStatus;
+	public static final field 401_Unauthorized Lit/skrape/matchers/HttpStatus;
+	public static final field 402_Payment_Required Lit/skrape/matchers/HttpStatus;
+	public static final field 403_Forbidden Lit/skrape/matchers/HttpStatus;
+	public static final field 404_Not_Found Lit/skrape/matchers/HttpStatus;
+	public static final field 405_Method_Not_Allowed Lit/skrape/matchers/HttpStatus;
+	public static final field 406_Not_Acceptable Lit/skrape/matchers/HttpStatus;
+	public static final field 407_Proxy_Authentication_Required Lit/skrape/matchers/HttpStatus;
+	public static final field 408_Request_Timeout Lit/skrape/matchers/HttpStatus;
+	public static final field 409_Conflict Lit/skrape/matchers/HttpStatus;
+	public static final field 410_Gone Lit/skrape/matchers/HttpStatus;
+	public static final field 411_Length_Required Lit/skrape/matchers/HttpStatus;
+	public static final field 412_Precondition_Failed Lit/skrape/matchers/HttpStatus;
+	public static final field 413_Payload_Too_Large Lit/skrape/matchers/HttpStatus;
+	public static final field 414_URI_Too_Long Lit/skrape/matchers/HttpStatus;
+	public static final field 415_Unsupported_Media_Type Lit/skrape/matchers/HttpStatus;
+	public static final field 416_Range_Not_Satisfiable Lit/skrape/matchers/HttpStatus;
+	public static final field 417_Expectation_Failed Lit/skrape/matchers/HttpStatus;
+	public static final field 418_I_am_a_teapot Lit/skrape/matchers/HttpStatus;
+	public static final field 421_Misdirected_Request Lit/skrape/matchers/HttpStatus;
+	public static final field 422_Unprocessable_Entity Lit/skrape/matchers/HttpStatus;
+	public static final field 423_Locked Lit/skrape/matchers/HttpStatus;
+	public static final field 424_Failed_Dependency Lit/skrape/matchers/HttpStatus;
+	public static final field 425_Too_Early Lit/skrape/matchers/HttpStatus;
+	public static final field 426_Upgrade_Required Lit/skrape/matchers/HttpStatus;
+	public static final field 428_Precondition_Required Lit/skrape/matchers/HttpStatus;
+	public static final field 429_Too_Many_Requests Lit/skrape/matchers/HttpStatus;
+	public static final field 431_Request_Header_Fields_Too_Large Lit/skrape/matchers/HttpStatus;
+	public static final field 451_Unavailable_For_Legal_Reasons Lit/skrape/matchers/HttpStatus;
+	public static final field 4xx_Client_error Lit/skrape/matchers/HttpStatus;
+	public static final field 500_Internal_Server_Error Lit/skrape/matchers/HttpStatus;
+	public static final field 501_Not_Implemented Lit/skrape/matchers/HttpStatus;
+	public static final field 502_Bad_Gateway Lit/skrape/matchers/HttpStatus;
+	public static final field 503_Service_Unavailable Lit/skrape/matchers/HttpStatus;
+	public static final field 504_Gateway_Timeout Lit/skrape/matchers/HttpStatus;
+	public static final field 505_HTTP_Version_Not_Supported Lit/skrape/matchers/HttpStatus;
+	public static final field 506_Variant_Also_Negotiates Lit/skrape/matchers/HttpStatus;
+	public static final field 507_Insufficient_Storage Lit/skrape/matchers/HttpStatus;
+	public static final field 508_Loop_Detected Lit/skrape/matchers/HttpStatus;
+	public static final field 509_Not_Extended Lit/skrape/matchers/HttpStatus;
+	public static final field 510_Gone Lit/skrape/matchers/HttpStatus;
+	public static final field 511_Network_Authentication_Required Lit/skrape/matchers/HttpStatus;
+	public static final field 5xx_Server_error Lit/skrape/matchers/HttpStatus;
+	public final fun getCode ()I
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun toStatus ()Lit/skrape/fetcher/SkrapeResponse$Status;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/matchers/HttpStatus;
+	public static fun values ()[Lit/skrape/matchers/HttpStatus;
+}
+
+public final class it/skrape/matchers/MatchersKt {
+	public static final fun getContainsNumeric (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun getToBeEmpty (Ljava/util/List;)Ljava/util/List;
+	public static final fun getToBeNotEmpty (Ljava/util/List;)Ljava/util/List;
+	public static final fun getToBeNotPresent (Ljava/util/List;)Ljava/util/List;
+	public static final fun getToBePresent (Lit/skrape/selects/DocElement;)Lit/skrape/selects/DocElement;
+	public static final fun getToBePresent (Ljava/util/List;)Ljava/util/List;
+	public static final fun getToBePresentExactlyOnce (Ljava/util/List;)Ljava/util/List;
+	public static final fun getToBePresentExactlyTwice (Ljava/util/List;)Ljava/util/List;
+	public static final fun isDecimal (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun isInteger (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun isNumeric (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun toBe (II)I
+	public static final fun toBe (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun toBeNot (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun toBePresentTimes (Ljava/util/List;I)Ljava/util/List;
+	public static final fun toContain (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun toContain (Ljava/util/List;Ljava/lang/String;)Ljava/util/List;
+	public static final fun toNotContain (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class it/skrape/matchers/StatusMatchersKt {
+	public static final fun toBe (Lit/skrape/fetcher/SkrapeResponse$Status;Lit/skrape/matchers/HttpStatus;)Lit/skrape/fetcher/SkrapeResponse$Status;
+	public static final fun toBeNot (Lit/skrape/fetcher/SkrapeResponse$Status;Lit/skrape/matchers/HttpStatus;)Lit/skrape/fetcher/SkrapeResponse$Status;
+}
+

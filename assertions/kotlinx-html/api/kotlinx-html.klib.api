@@ -1,0 +1,10 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <it.skrape:kotlinx-html>
+final fun (it.skrape.selects/DocElement?).it.skrape.matchers/toHaveInnerHtml(kotlin/Function1<kotlinx.html/TagConsumer<*>, kotlin/Unit>): it.skrape.selects/DocElement // it.skrape.matchers/toHaveInnerHtml|toHaveInnerHtml@it.skrape.selects.DocElement?(kotlin.Function1<kotlinx.html.TagConsumer<*>,kotlin.Unit>){}[0]
+final fun (it.skrape.selects/DocElement?).it.skrape.matchers/toMatchHtml(kotlin/Function1<kotlinx.html/TagConsumer<*>, kotlin/Unit>): it.skrape.selects/DocElement // it.skrape.matchers/toMatchHtml|toMatchHtml@it.skrape.selects.DocElement?(kotlin.Function1<kotlinx.html.TagConsumer<*>,kotlin.Unit>){}[0]

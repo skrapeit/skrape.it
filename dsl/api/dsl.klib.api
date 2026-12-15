@@ -1,0 +1,19 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <it.skrape:dsl>
+open annotation class it.skrape/SkrapeItDsl : kotlin/Annotation { // it.skrape/SkrapeItDsl|null[0]
+    constructor <init>() // it.skrape/SkrapeItDsl.<init>|<init>(){}[0]
+}
+
+open class it.skrape/SkrapeException : kotlin/RuntimeException { // it.skrape/SkrapeException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // it.skrape/SkrapeException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}
+
+open class it.skrape/SkrapeTimeoutException : it.skrape/SkrapeException { // it.skrape/SkrapeTimeoutException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // it.skrape/SkrapeTimeoutException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}

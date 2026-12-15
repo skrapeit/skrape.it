@@ -1,0 +1,21 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <it.skrape:async>
+final class it.skrape.fetcher/FetchException : it.skrape/SkrapeException { // it.skrape.fetcher/FetchException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable) // it.skrape.fetcher/FetchException.<init>|<init>(kotlin.String;kotlin.Throwable){}[0]
+}
+
+final object it.skrape.fetcher/HttpFetcher : it.skrape.fetcher/Fetcher<it.skrape.fetcher/Request> { // it.skrape.fetcher/HttpFetcher|null[0]
+    final val requestBuilder // it.skrape.fetcher/HttpFetcher.requestBuilder|{}requestBuilder[0]
+        final fun <get-requestBuilder>(): it.skrape.fetcher/Request // it.skrape.fetcher/HttpFetcher.requestBuilder.<get-requestBuilder>|<get-requestBuilder>(){}[0]
+
+    final fun withClient(io.ktor.client/HttpClient): it.skrape.fetcher/Fetcher<it.skrape.fetcher/Request> // it.skrape.fetcher/HttpFetcher.withClient|withClient(io.ktor.client.HttpClient){}[0]
+    final suspend fun fetch(it.skrape.fetcher/Request): it.skrape.fetcher/SkrapeResponse // it.skrape.fetcher/HttpFetcher.fetch|fetch(it.skrape.fetcher.Request){}[0]
+}
+
+final suspend fun <#A: kotlin/Any?> it.skrape.fetcher/skrape(kotlin.coroutines/SuspendFunction1<it.skrape.fetcher/Scraper<it.skrape.fetcher/Request>, #A>): #A // it.skrape.fetcher/skrape|skrape(kotlin.coroutines.SuspendFunction1<it.skrape.fetcher.Scraper<it.skrape.fetcher.Request>,0:0>){0§<kotlin.Any?>}[0]

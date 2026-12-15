@@ -1,0 +1,9 @@
+public final class it/skrape/browser/htmlunit/HtmlUnitBackend : it/skrape/browser/BrowserBackend {
+	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun capabilities (Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
+	public fun render (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun renderHtml (Ljava/lang/String;)Ljava/lang/String;
+}
+

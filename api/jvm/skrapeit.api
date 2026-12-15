@@ -1,0 +1,5 @@
+public final class it/skrape/core/ResponseParsingKt {
+	public static final fun getDocument (Lit/skrape/fetcher/SkrapeResponse;)Lit/skrape/selects/Doc;
+	public static final fun htmlDocument (Lit/skrape/fetcher/SkrapeResponse;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+}
+

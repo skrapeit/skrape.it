@@ -1,0 +1,321 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, js]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <it.skrape:base>
+final enum class it.skrape.fetcher/Method : kotlin/Enum<it.skrape.fetcher/Method> { // it.skrape.fetcher/Method|null[0]
+    enum entry DELETE // it.skrape.fetcher/Method.DELETE|null[0]
+    enum entry GET // it.skrape.fetcher/Method.GET|null[0]
+    enum entry HEAD // it.skrape.fetcher/Method.HEAD|null[0]
+    enum entry PATCH // it.skrape.fetcher/Method.PATCH|null[0]
+    enum entry POST // it.skrape.fetcher/Method.POST|null[0]
+    enum entry PUT // it.skrape.fetcher/Method.PUT|null[0]
+
+    final val entries // it.skrape.fetcher/Method.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<it.skrape.fetcher/Method> // it.skrape.fetcher/Method.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): it.skrape.fetcher/Method // it.skrape.fetcher/Method.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<it.skrape.fetcher/Method> // it.skrape.fetcher/Method.values|values#static(){}[0]
+}
+
+final enum class it.skrape.fetcher/SameSite : kotlin/Enum<it.skrape.fetcher/SameSite> { // it.skrape.fetcher/SameSite|null[0]
+    enum entry LAX // it.skrape.fetcher/SameSite.LAX|null[0]
+    enum entry NONE // it.skrape.fetcher/SameSite.NONE|null[0]
+    enum entry STRICT // it.skrape.fetcher/SameSite.STRICT|null[0]
+
+    final val entries // it.skrape.fetcher/SameSite.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<it.skrape.fetcher/SameSite> // it.skrape.fetcher/SameSite.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): it.skrape.fetcher/SameSite // it.skrape.fetcher/SameSite.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<it.skrape.fetcher/SameSite> // it.skrape.fetcher/SameSite.values|values#static(){}[0]
+}
+
+abstract interface <#A: kotlin/Any?> it.skrape.fetcher/Fetcher { // it.skrape.fetcher/Fetcher|null[0]
+    abstract val requestBuilder // it.skrape.fetcher/Fetcher.requestBuilder|{}requestBuilder[0]
+        abstract fun <get-requestBuilder>(): #A // it.skrape.fetcher/Fetcher.requestBuilder.<get-requestBuilder>|<get-requestBuilder>(){}[0]
+
+    abstract suspend fun fetch(#A): it.skrape.fetcher/SkrapeResponse // it.skrape.fetcher/Fetcher.fetch|fetch(1:0){}[0]
+}
+
+abstract interface it.skrape.fetcher/Authentication { // it.skrape.fetcher/Authentication|null[0]
+    abstract fun toHeaderValue(): kotlin/String // it.skrape.fetcher/Authentication.toHeaderValue|toHeaderValue(){}[0]
+}
+
+final class <#A: kotlin/Any?> it.skrape.fetcher/Scraper { // it.skrape.fetcher/Scraper|null[0]
+    final val preparedRequest // it.skrape.fetcher/Scraper.preparedRequest|{}preparedRequest[0]
+        final fun <get-preparedRequest>(): #A // it.skrape.fetcher/Scraper.preparedRequest.<get-preparedRequest>|<get-preparedRequest>(){}[0]
+
+    final suspend fun request(kotlin.coroutines/SuspendFunction1<#A, kotlin/Unit>): it.skrape.fetcher/Scraper<#A> // it.skrape.fetcher/Scraper.request|request(kotlin.coroutines.SuspendFunction1<1:0,kotlin.Unit>){}[0]
+    final suspend fun scrape(): it.skrape.fetcher/SkrapeResponse // it.skrape.fetcher/Scraper.scrape|scrape(){}[0]
+}
+
+final class it.skrape.fetcher.request/BodyBuilder { // it.skrape.fetcher.request/BodyBuilder|null[0]
+    final var contentType // it.skrape.fetcher.request/BodyBuilder.contentType|{}contentType[0]
+        final fun <get-contentType>(): kotlin/String // it.skrape.fetcher.request/BodyBuilder.contentType.<get-contentType>|<get-contentType>(){}[0]
+        final fun <set-contentType>(kotlin/String) // it.skrape.fetcher.request/BodyBuilder.contentType.<set-contentType>|<set-contentType>(kotlin.String){}[0]
+    final var data // it.skrape.fetcher.request/BodyBuilder.data|{}data[0]
+        final fun <get-data>(): kotlin/String // it.skrape.fetcher.request/BodyBuilder.data.<get-data>|<get-data>(){}[0]
+        final fun <set-data>(kotlin/String) // it.skrape.fetcher.request/BodyBuilder.data.<set-data>|<set-data>(kotlin.String){}[0]
+
+    final fun form(kotlin/Function1<it.skrape.fetcher.request/Form, kotlin/Unit>) // it.skrape.fetcher.request/BodyBuilder.form|form(kotlin.Function1<it.skrape.fetcher.request.Form,kotlin.Unit>){}[0]
+    final fun form(kotlin/String) // it.skrape.fetcher.request/BodyBuilder.form|form(kotlin.String){}[0]
+    final fun json(kotlin/Function1<it.skrape.fetcher.request/Json, kotlin/Unit>) // it.skrape.fetcher.request/BodyBuilder.json|json(kotlin.Function1<it.skrape.fetcher.request.Json,kotlin.Unit>){}[0]
+    final fun json(kotlin/String) // it.skrape.fetcher.request/BodyBuilder.json|json(kotlin.String){}[0]
+    final fun xml(kotlin/String) // it.skrape.fetcher.request/BodyBuilder.xml|xml(kotlin.String){}[0]
+}
+
+final class it.skrape.fetcher.request/Form { // it.skrape.fetcher.request/Form|null[0]
+    final fun (kotlin/String).to(kotlin/Boolean?) // it.skrape.fetcher.request/Form.to|to@kotlin.String(kotlin.Boolean?){}[0]
+    final fun (kotlin/String).to(kotlin/Number?) // it.skrape.fetcher.request/Form.to|to@kotlin.String(kotlin.Number?){}[0]
+    final fun (kotlin/String).to(kotlin/String?) // it.skrape.fetcher.request/Form.to|to@kotlin.String(kotlin.String?){}[0]
+    final fun toString(): kotlin/String // it.skrape.fetcher.request/Form.toString|toString(){}[0]
+}
+
+final class it.skrape.fetcher.request/HeadersBuilder { // it.skrape.fetcher.request/HeadersBuilder|null[0]
+    final fun (kotlin/String).to(kotlin/String) // it.skrape.fetcher.request/HeadersBuilder.to|to@kotlin.String(kotlin.String){}[0]
+}
+
+final class it.skrape.fetcher.request/Json { // it.skrape.fetcher.request/Json|null[0]
+    final fun (kotlin/String).to(it.skrape.fetcher.request/Json?) // it.skrape.fetcher.request/Json.to|to@kotlin.String(it.skrape.fetcher.request.Json?){}[0]
+    final fun (kotlin/String).to(kotlin.collections/List<*>) // it.skrape.fetcher.request/Json.to|to@kotlin.String(kotlin.collections.List<*>){}[0]
+    final fun (kotlin/String).to(kotlin/Boolean?) // it.skrape.fetcher.request/Json.to|to@kotlin.String(kotlin.Boolean?){}[0]
+    final fun (kotlin/String).to(kotlin/Number?) // it.skrape.fetcher.request/Json.to|to@kotlin.String(kotlin.Number?){}[0]
+    final fun (kotlin/String).to(kotlin/String?) // it.skrape.fetcher.request/Json.to|to@kotlin.String(kotlin.String?){}[0]
+    final fun json(kotlin/Function1<it.skrape.fetcher.request/Json, kotlin/Unit>): it.skrape.fetcher.request/Json // it.skrape.fetcher.request/Json.json|json(kotlin.Function1<it.skrape.fetcher.request.Json,kotlin.Unit>){}[0]
+    final fun toString(): kotlin/String // it.skrape.fetcher.request/Json.toString|toString(){}[0]
+}
+
+final class it.skrape.fetcher.request/QueryParam { // it.skrape.fetcher.request/QueryParam|null[0]
+    final fun (kotlin/String).to(kotlin/Any?) // it.skrape.fetcher.request/QueryParam.to|to@kotlin.String(kotlin.Any?){}[0]
+    final fun (kotlin/String).unaryPlus() // it.skrape.fetcher.request/QueryParam.unaryPlus|unaryPlus@kotlin.String(){}[0]
+    final fun toString(): kotlin/String // it.skrape.fetcher.request/QueryParam.toString|toString(){}[0]
+}
+
+final class it.skrape.fetcher.request/UrlBuilder { // it.skrape.fetcher.request/UrlBuilder|null[0]
+    final var fragment // it.skrape.fetcher.request/UrlBuilder.fragment|{}fragment[0]
+        final fun <get-fragment>(): kotlin/String? // it.skrape.fetcher.request/UrlBuilder.fragment.<get-fragment>|<get-fragment>(){}[0]
+        final fun <set-fragment>(kotlin/String?) // it.skrape.fetcher.request/UrlBuilder.fragment.<set-fragment>|<set-fragment>(kotlin.String?){}[0]
+    final var host // it.skrape.fetcher.request/UrlBuilder.host|{}host[0]
+        final fun <get-host>(): kotlin/String // it.skrape.fetcher.request/UrlBuilder.host.<get-host>|<get-host>(){}[0]
+        final fun <set-host>(kotlin/String) // it.skrape.fetcher.request/UrlBuilder.host.<set-host>|<set-host>(kotlin.String){}[0]
+    final var path // it.skrape.fetcher.request/UrlBuilder.path|{}path[0]
+        final fun <get-path>(): kotlin/String // it.skrape.fetcher.request/UrlBuilder.path.<get-path>|<get-path>(){}[0]
+        final fun <set-path>(kotlin/String) // it.skrape.fetcher.request/UrlBuilder.path.<set-path>|<set-path>(kotlin.String){}[0]
+    final var port // it.skrape.fetcher.request/UrlBuilder.port|{}port[0]
+        final fun <get-port>(): kotlin/Int // it.skrape.fetcher.request/UrlBuilder.port.<get-port>|<get-port>(){}[0]
+        final fun <set-port>(kotlin/Int) // it.skrape.fetcher.request/UrlBuilder.port.<set-port>|<set-port>(kotlin.Int){}[0]
+    final var protocol // it.skrape.fetcher.request/UrlBuilder.protocol|{}protocol[0]
+        final fun <get-protocol>(): it.skrape.fetcher.request/UrlBuilder.Protocol // it.skrape.fetcher.request/UrlBuilder.protocol.<get-protocol>|<get-protocol>(){}[0]
+        final fun <set-protocol>(it.skrape.fetcher.request/UrlBuilder.Protocol) // it.skrape.fetcher.request/UrlBuilder.protocol.<set-protocol>|<set-protocol>(it.skrape.fetcher.request.UrlBuilder.Protocol){}[0]
+
+    final fun queryParam(kotlin/Function1<it.skrape.fetcher.request/QueryParam, kotlin/Unit>) // it.skrape.fetcher.request/UrlBuilder.queryParam|queryParam(kotlin.Function1<it.skrape.fetcher.request.QueryParam,kotlin.Unit>){}[0]
+    final fun replaceQuery(kotlin/Function1<it.skrape.fetcher.request/QueryParam, kotlin/Unit>) // it.skrape.fetcher.request/UrlBuilder.replaceQuery|replaceQuery(kotlin.Function1<it.skrape.fetcher.request.QueryParam,kotlin.Unit>){}[0]
+    final fun toString(): kotlin/String // it.skrape.fetcher.request/UrlBuilder.toString|toString(){}[0]
+
+    final enum class Protocol : kotlin/Enum<it.skrape.fetcher.request/UrlBuilder.Protocol> { // it.skrape.fetcher.request/UrlBuilder.Protocol|null[0]
+        enum entry FILE // it.skrape.fetcher.request/UrlBuilder.Protocol.FILE|null[0]
+        enum entry FTP // it.skrape.fetcher.request/UrlBuilder.Protocol.FTP|null[0]
+        enum entry HTTP // it.skrape.fetcher.request/UrlBuilder.Protocol.HTTP|null[0]
+        enum entry HTTPS // it.skrape.fetcher.request/UrlBuilder.Protocol.HTTPS|null[0]
+
+        final val entries // it.skrape.fetcher.request/UrlBuilder.Protocol.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<it.skrape.fetcher.request/UrlBuilder.Protocol> // it.skrape.fetcher.request/UrlBuilder.Protocol.entries.<get-entries>|<get-entries>#static(){}[0]
+        final val value // it.skrape.fetcher.request/UrlBuilder.Protocol.value|{}value[0]
+            final fun <get-value>(): kotlin/String // it.skrape.fetcher.request/UrlBuilder.Protocol.value.<get-value>|<get-value>(){}[0]
+
+        final fun valueOf(kotlin/String): it.skrape.fetcher.request/UrlBuilder.Protocol // it.skrape.fetcher.request/UrlBuilder.Protocol.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<it.skrape.fetcher.request/UrlBuilder.Protocol> // it.skrape.fetcher.request/UrlBuilder.Protocol.values|values#static(){}[0]
+    }
+}
+
+final class it.skrape.fetcher/BasicAuth : it.skrape.fetcher/Authentication { // it.skrape.fetcher/BasicAuth|null[0]
+    constructor <init>(kotlin/String = ..., kotlin/String = ...) // it.skrape.fetcher/BasicAuth.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final var password // it.skrape.fetcher/BasicAuth.password|{}password[0]
+        final fun <get-password>(): kotlin/String // it.skrape.fetcher/BasicAuth.password.<get-password>|<get-password>(){}[0]
+        final fun <set-password>(kotlin/String) // it.skrape.fetcher/BasicAuth.password.<set-password>|<set-password>(kotlin.String){}[0]
+    final var username // it.skrape.fetcher/BasicAuth.username|{}username[0]
+        final fun <get-username>(): kotlin/String // it.skrape.fetcher/BasicAuth.username.<get-username>|<get-username>(){}[0]
+        final fun <set-username>(kotlin/String) // it.skrape.fetcher/BasicAuth.username.<set-username>|<set-username>(kotlin.String){}[0]
+
+    final fun toHeaderValue(): kotlin/String // it.skrape.fetcher/BasicAuth.toHeaderValue|toHeaderValue(){}[0]
+}
+
+final class it.skrape.fetcher/BearerAuth : it.skrape.fetcher/Authentication { // it.skrape.fetcher/BearerAuth|null[0]
+    constructor <init>(kotlin/String) // it.skrape.fetcher/BearerAuth.<init>|<init>(kotlin.String){}[0]
+
+    final val token // it.skrape.fetcher/BearerAuth.token|{}token[0]
+        final fun <get-token>(): kotlin/String // it.skrape.fetcher/BearerAuth.token.<get-token>|<get-token>(){}[0]
+
+    final fun toHeaderValue(): kotlin/String // it.skrape.fetcher/BearerAuth.toHeaderValue|toHeaderValue(){}[0]
+}
+
+final class it.skrape.fetcher/Cookie { // it.skrape.fetcher/Cookie|null[0]
+    constructor <init>(kotlin/String, kotlin/String, it.skrape.fetcher/Expires, kotlin/Int?, it.skrape.fetcher/Domain, kotlin/String = ..., it.skrape.fetcher/SameSite = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // it.skrape.fetcher/Cookie.<init>|<init>(kotlin.String;kotlin.String;it.skrape.fetcher.Expires;kotlin.Int?;it.skrape.fetcher.Domain;kotlin.String;it.skrape.fetcher.SameSite;kotlin.Boolean;kotlin.Boolean){}[0]
+
+    final val domain // it.skrape.fetcher/Cookie.domain|{}domain[0]
+        final fun <get-domain>(): it.skrape.fetcher/Domain // it.skrape.fetcher/Cookie.domain.<get-domain>|<get-domain>(){}[0]
+    final val expires // it.skrape.fetcher/Cookie.expires|{}expires[0]
+        final fun <get-expires>(): it.skrape.fetcher/Expires // it.skrape.fetcher/Cookie.expires.<get-expires>|<get-expires>(){}[0]
+    final val httpOnly // it.skrape.fetcher/Cookie.httpOnly|{}httpOnly[0]
+        final fun <get-httpOnly>(): kotlin/Boolean // it.skrape.fetcher/Cookie.httpOnly.<get-httpOnly>|<get-httpOnly>(){}[0]
+    final val maxAge // it.skrape.fetcher/Cookie.maxAge|{}maxAge[0]
+        final fun <get-maxAge>(): kotlin/Int? // it.skrape.fetcher/Cookie.maxAge.<get-maxAge>|<get-maxAge>(){}[0]
+    final val name // it.skrape.fetcher/Cookie.name|{}name[0]
+        final fun <get-name>(): kotlin/String // it.skrape.fetcher/Cookie.name.<get-name>|<get-name>(){}[0]
+    final val path // it.skrape.fetcher/Cookie.path|{}path[0]
+        final fun <get-path>(): kotlin/String // it.skrape.fetcher/Cookie.path.<get-path>|<get-path>(){}[0]
+    final val sameSite // it.skrape.fetcher/Cookie.sameSite|{}sameSite[0]
+        final fun <get-sameSite>(): it.skrape.fetcher/SameSite // it.skrape.fetcher/Cookie.sameSite.<get-sameSite>|<get-sameSite>(){}[0]
+    final val secure // it.skrape.fetcher/Cookie.secure|{}secure[0]
+        final fun <get-secure>(): kotlin/Boolean // it.skrape.fetcher/Cookie.secure.<get-secure>|<get-secure>(){}[0]
+    final val value // it.skrape.fetcher/Cookie.value|{}value[0]
+        final fun <get-value>(): kotlin/String // it.skrape.fetcher/Cookie.value.<get-value>|<get-value>(){}[0]
+
+    final fun component1(): kotlin/String // it.skrape.fetcher/Cookie.component1|component1(){}[0]
+    final fun component2(): kotlin/String // it.skrape.fetcher/Cookie.component2|component2(){}[0]
+    final fun component3(): it.skrape.fetcher/Expires // it.skrape.fetcher/Cookie.component3|component3(){}[0]
+    final fun component4(): kotlin/Int? // it.skrape.fetcher/Cookie.component4|component4(){}[0]
+    final fun component5(): it.skrape.fetcher/Domain // it.skrape.fetcher/Cookie.component5|component5(){}[0]
+    final fun component6(): kotlin/String // it.skrape.fetcher/Cookie.component6|component6(){}[0]
+    final fun component7(): it.skrape.fetcher/SameSite // it.skrape.fetcher/Cookie.component7|component7(){}[0]
+    final fun component8(): kotlin/Boolean // it.skrape.fetcher/Cookie.component8|component8(){}[0]
+    final fun component9(): kotlin/Boolean // it.skrape.fetcher/Cookie.component9|component9(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., it.skrape.fetcher/Expires = ..., kotlin/Int? = ..., it.skrape.fetcher/Domain = ..., kotlin/String = ..., it.skrape.fetcher/SameSite = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): it.skrape.fetcher/Cookie // it.skrape.fetcher/Cookie.copy|copy(kotlin.String;kotlin.String;it.skrape.fetcher.Expires;kotlin.Int?;it.skrape.fetcher.Domain;kotlin.String;it.skrape.fetcher.SameSite;kotlin.Boolean;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.fetcher/Cookie.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // it.skrape.fetcher/Cookie.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // it.skrape.fetcher/Cookie.toString|toString(){}[0]
+}
+
+final class it.skrape.fetcher/Domain { // it.skrape.fetcher/Domain|null[0]
+    constructor <init>(kotlin/String, kotlin/Boolean) // it.skrape.fetcher/Domain.<init>|<init>(kotlin.String;kotlin.Boolean){}[0]
+
+    final val domain // it.skrape.fetcher/Domain.domain|{}domain[0]
+        final fun <get-domain>(): kotlin/String // it.skrape.fetcher/Domain.domain.<get-domain>|<get-domain>(){}[0]
+    final val includesSubdomains // it.skrape.fetcher/Domain.includesSubdomains|{}includesSubdomains[0]
+        final fun <get-includesSubdomains>(): kotlin/Boolean // it.skrape.fetcher/Domain.includesSubdomains.<get-includesSubdomains>|<get-includesSubdomains>(){}[0]
+
+    final fun component1(): kotlin/String // it.skrape.fetcher/Domain.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean // it.skrape.fetcher/Domain.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/Boolean = ...): it.skrape.fetcher/Domain // it.skrape.fetcher/Domain.copy|copy(kotlin.String;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.fetcher/Domain.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // it.skrape.fetcher/Domain.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // it.skrape.fetcher/Domain.toString|toString(){}[0]
+}
+
+final class it.skrape.fetcher/Request { // it.skrape.fetcher/Request|null[0]
+    constructor <init>(it.skrape.fetcher/Method = ..., kotlin/String = ..., kotlin/String = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.time/Duration = ..., kotlin/Boolean = ..., it.skrape.fetcher/Authentication? = ..., kotlin/String? = ...) // it.skrape.fetcher/Request.<init>|<init>(it.skrape.fetcher.Method;kotlin.String;kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.time.Duration;kotlin.Boolean;it.skrape.fetcher.Authentication?;kotlin.String?){}[0]
+
+    final var authentication // it.skrape.fetcher/Request.authentication|{}authentication[0]
+        final fun <get-authentication>(): it.skrape.fetcher/Authentication? // it.skrape.fetcher/Request.authentication.<get-authentication>|<get-authentication>(){}[0]
+        final fun <set-authentication>(it.skrape.fetcher/Authentication?) // it.skrape.fetcher/Request.authentication.<set-authentication>|<set-authentication>(it.skrape.fetcher.Authentication?){}[0]
+    final var body // it.skrape.fetcher/Request.body|{}body[0]
+        final fun <get-body>(): kotlin/String? // it.skrape.fetcher/Request.body.<get-body>|<get-body>(){}[0]
+        final fun <set-body>(kotlin/String?) // it.skrape.fetcher/Request.body.<set-body>|<set-body>(kotlin.String?){}[0]
+    final var cookies // it.skrape.fetcher/Request.cookies|{}cookies[0]
+        final fun <get-cookies>(): kotlin.collections/Map<kotlin/String, kotlin/String> // it.skrape.fetcher/Request.cookies.<get-cookies>|<get-cookies>(){}[0]
+        final fun <set-cookies>(kotlin.collections/Map<kotlin/String, kotlin/String>) // it.skrape.fetcher/Request.cookies.<set-cookies>|<set-cookies>(kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+    final var followRedirects // it.skrape.fetcher/Request.followRedirects|{}followRedirects[0]
+        final fun <get-followRedirects>(): kotlin/Boolean // it.skrape.fetcher/Request.followRedirects.<get-followRedirects>|<get-followRedirects>(){}[0]
+        final fun <set-followRedirects>(kotlin/Boolean) // it.skrape.fetcher/Request.followRedirects.<set-followRedirects>|<set-followRedirects>(kotlin.Boolean){}[0]
+    final var headers // it.skrape.fetcher/Request.headers|{}headers[0]
+        final fun <get-headers>(): kotlin.collections/Map<kotlin/String, kotlin/String> // it.skrape.fetcher/Request.headers.<get-headers>|<get-headers>(){}[0]
+        final fun <set-headers>(kotlin.collections/Map<kotlin/String, kotlin/String>) // it.skrape.fetcher/Request.headers.<set-headers>|<set-headers>(kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+    final var method // it.skrape.fetcher/Request.method|{}method[0]
+        final fun <get-method>(): it.skrape.fetcher/Method // it.skrape.fetcher/Request.method.<get-method>|<get-method>(){}[0]
+        final fun <set-method>(it.skrape.fetcher/Method) // it.skrape.fetcher/Request.method.<set-method>|<set-method>(it.skrape.fetcher.Method){}[0]
+    final var timeout // it.skrape.fetcher/Request.timeout|{}timeout[0]
+        final fun <get-timeout>(): kotlin.time/Duration // it.skrape.fetcher/Request.timeout.<get-timeout>|<get-timeout>(){}[0]
+        final fun <set-timeout>(kotlin.time/Duration) // it.skrape.fetcher/Request.timeout.<set-timeout>|<set-timeout>(kotlin.time.Duration){}[0]
+    final var url // it.skrape.fetcher/Request.url|{}url[0]
+        final fun <get-url>(): kotlin/String // it.skrape.fetcher/Request.url.<get-url>|<get-url>(){}[0]
+        final fun <set-url>(kotlin/String) // it.skrape.fetcher/Request.url.<set-url>|<set-url>(kotlin.String){}[0]
+    final var userAgent // it.skrape.fetcher/Request.userAgent|{}userAgent[0]
+        final fun <get-userAgent>(): kotlin/String // it.skrape.fetcher/Request.userAgent.<get-userAgent>|<get-userAgent>(){}[0]
+        final fun <set-userAgent>(kotlin/String) // it.skrape.fetcher/Request.userAgent.<set-userAgent>|<set-userAgent>(kotlin.String){}[0]
+
+    final fun body(kotlin/Function1<it.skrape.fetcher.request/BodyBuilder, kotlin/Unit>) // it.skrape.fetcher/Request.body|body(kotlin.Function1<it.skrape.fetcher.request.BodyBuilder,kotlin.Unit>){}[0]
+    final fun component1(): it.skrape.fetcher/Method // it.skrape.fetcher/Request.component1|component1(){}[0]
+    final fun component2(): kotlin/String // it.skrape.fetcher/Request.component2|component2(){}[0]
+    final fun component3(): kotlin/String // it.skrape.fetcher/Request.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/Map<kotlin/String, kotlin/String> // it.skrape.fetcher/Request.component4|component4(){}[0]
+    final fun component5(): kotlin.collections/Map<kotlin/String, kotlin/String> // it.skrape.fetcher/Request.component5|component5(){}[0]
+    final fun component6(): kotlin.time/Duration // it.skrape.fetcher/Request.component6|component6(){}[0]
+    final fun component7(): kotlin/Boolean // it.skrape.fetcher/Request.component7|component7(){}[0]
+    final fun component8(): it.skrape.fetcher/Authentication? // it.skrape.fetcher/Request.component8|component8(){}[0]
+    final fun component9(): kotlin/String? // it.skrape.fetcher/Request.component9|component9(){}[0]
+    final fun copy(it.skrape.fetcher/Method = ..., kotlin/String = ..., kotlin/String = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.time/Duration = ..., kotlin/Boolean = ..., it.skrape.fetcher/Authentication? = ..., kotlin/String? = ...): it.skrape.fetcher/Request // it.skrape.fetcher/Request.copy|copy(it.skrape.fetcher.Method;kotlin.String;kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.time.Duration;kotlin.Boolean;it.skrape.fetcher.Authentication?;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.fetcher/Request.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // it.skrape.fetcher/Request.hashCode|hashCode(){}[0]
+    final fun headers(kotlin/Function1<it.skrape.fetcher.request/HeadersBuilder, kotlin/Unit>) // it.skrape.fetcher/Request.headers|headers(kotlin.Function1<it.skrape.fetcher.request.HeadersBuilder,kotlin.Unit>){}[0]
+    final fun toString(): kotlin/String // it.skrape.fetcher/Request.toString|toString(){}[0]
+    final fun url(kotlin/Function1<it.skrape.fetcher.request/UrlBuilder, kotlin/Unit>) // it.skrape.fetcher/Request.url|url(kotlin.Function1<it.skrape.fetcher.request.UrlBuilder,kotlin.Unit>){}[0]
+}
+
+final class it.skrape.fetcher/SkrapeResponse { // it.skrape.fetcher/SkrapeResponse|null[0]
+    constructor <init>(kotlin/String, it.skrape.fetcher/SkrapeResponse.Status, kotlin/String?, kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>>, kotlin/String = ..., kotlin.collections/List<it.skrape.fetcher/Cookie>) // it.skrape.fetcher/SkrapeResponse.<init>|<init>(kotlin.String;it.skrape.fetcher.SkrapeResponse.Status;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.String;kotlin.collections.List<it.skrape.fetcher.Cookie>){}[0]
+
+    final val baseUri // it.skrape.fetcher/SkrapeResponse.baseUri|{}baseUri[0]
+        final fun <get-baseUri>(): kotlin/String // it.skrape.fetcher/SkrapeResponse.baseUri.<get-baseUri>|<get-baseUri>(){}[0]
+    final val contentType // it.skrape.fetcher/SkrapeResponse.contentType|{}contentType[0]
+        final fun <get-contentType>(): kotlin/String? // it.skrape.fetcher/SkrapeResponse.contentType.<get-contentType>|<get-contentType>(){}[0]
+    final val cookies // it.skrape.fetcher/SkrapeResponse.cookies|{}cookies[0]
+        final fun <get-cookies>(): kotlin.collections/List<it.skrape.fetcher/Cookie> // it.skrape.fetcher/SkrapeResponse.cookies.<get-cookies>|<get-cookies>(){}[0]
+    final val headers // it.skrape.fetcher/SkrapeResponse.headers|{}headers[0]
+        final fun <get-headers>(): kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> // it.skrape.fetcher/SkrapeResponse.headers.<get-headers>|<get-headers>(){}[0]
+    final val responseBody // it.skrape.fetcher/SkrapeResponse.responseBody|{}responseBody[0]
+        final fun <get-responseBody>(): kotlin/String // it.skrape.fetcher/SkrapeResponse.responseBody.<get-responseBody>|<get-responseBody>(){}[0]
+    final val responseStatus // it.skrape.fetcher/SkrapeResponse.responseStatus|{}responseStatus[0]
+        final fun <get-responseStatus>(): it.skrape.fetcher/SkrapeResponse.Status // it.skrape.fetcher/SkrapeResponse.responseStatus.<get-responseStatus>|<get-responseStatus>(){}[0]
+
+    final fun <#A1: kotlin/Any?> status(kotlin/Function1<it.skrape.fetcher/SkrapeResponse.Status, #A1>): #A1 // it.skrape.fetcher/SkrapeResponse.status|status(kotlin.Function1<it.skrape.fetcher.SkrapeResponse.Status,0:0>){0§<kotlin.Any?>}[0]
+    final fun cookies(kotlin/Function1<kotlin.collections/List<it.skrape.fetcher/Cookie>, kotlin/Unit>): kotlin.collections/List<it.skrape.fetcher/Cookie> // it.skrape.fetcher/SkrapeResponse.cookies|cookies(kotlin.Function1<kotlin.collections.List<it.skrape.fetcher.Cookie>,kotlin.Unit>){}[0]
+    final fun httpHeader(kotlin/String): kotlin/String? // it.skrape.fetcher/SkrapeResponse.httpHeader|httpHeader(kotlin.String){}[0]
+    final fun httpHeader(kotlin/String, kotlin/Function1<kotlin/String?, kotlin/Unit>): kotlin/String? // it.skrape.fetcher/SkrapeResponse.httpHeader|httpHeader(kotlin.String;kotlin.Function1<kotlin.String?,kotlin.Unit>){}[0]
+    final fun httpHeaderValues(kotlin/String): kotlin.collections/List<kotlin/String> // it.skrape.fetcher/SkrapeResponse.httpHeaderValues|httpHeaderValues(kotlin.String){}[0]
+    final fun httpHeaders(kotlin/Function1<kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>>, kotlin/Unit>): kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> // it.skrape.fetcher/SkrapeResponse.httpHeaders|httpHeaders(kotlin.Function1<kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>,kotlin.Unit>){}[0]
+
+    final class Status { // it.skrape.fetcher/SkrapeResponse.Status|null[0]
+        constructor <init>(kotlin/Int, kotlin/String) // it.skrape.fetcher/SkrapeResponse.Status.<init>|<init>(kotlin.Int;kotlin.String){}[0]
+
+        final val code // it.skrape.fetcher/SkrapeResponse.Status.code|{}code[0]
+            final fun <get-code>(): kotlin/Int // it.skrape.fetcher/SkrapeResponse.Status.code.<get-code>|<get-code>(){}[0]
+        final val message // it.skrape.fetcher/SkrapeResponse.Status.message|{}message[0]
+            final fun <get-message>(): kotlin/String // it.skrape.fetcher/SkrapeResponse.Status.message.<get-message>|<get-message>(){}[0]
+
+        final fun component1(): kotlin/Int // it.skrape.fetcher/SkrapeResponse.Status.component1|component1(){}[0]
+        final fun component2(): kotlin/String // it.skrape.fetcher/SkrapeResponse.Status.component2|component2(){}[0]
+        final fun copy(kotlin/Int = ..., kotlin/String = ...): it.skrape.fetcher/SkrapeResponse.Status // it.skrape.fetcher/SkrapeResponse.Status.copy|copy(kotlin.Int;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.fetcher/SkrapeResponse.Status.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // it.skrape.fetcher/SkrapeResponse.Status.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // it.skrape.fetcher/SkrapeResponse.Status.toString|toString(){}[0]
+    }
+}
+
+sealed class it.skrape.fetcher/Expires { // it.skrape.fetcher/Expires|null[0]
+    final class Date : it.skrape.fetcher/Expires { // it.skrape.fetcher/Expires.Date|null[0]
+        constructor <init>(kotlin/String) // it.skrape.fetcher/Expires.Date.<init>|<init>(kotlin.String){}[0]
+
+        final val date // it.skrape.fetcher/Expires.Date.date|{}date[0]
+            final fun <get-date>(): kotlin/String // it.skrape.fetcher/Expires.Date.date.<get-date>|<get-date>(){}[0]
+
+        final fun component1(): kotlin/String // it.skrape.fetcher/Expires.Date.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): it.skrape.fetcher/Expires.Date // it.skrape.fetcher/Expires.Date.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.fetcher/Expires.Date.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // it.skrape.fetcher/Expires.Date.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // it.skrape.fetcher/Expires.Date.toString|toString(){}[0]
+    }
+
+    final object Session : it.skrape.fetcher/Expires // it.skrape.fetcher/Expires.Session|null[0]
+}
+
+final fun (kotlin/String).it.skrape.fetcher/toCookie(kotlin/String): it.skrape.fetcher/Cookie? // it.skrape.fetcher/toCookie|toCookie@kotlin.String(kotlin.String){}[0]
+final fun it.skrape.fetcher/basic(kotlin/Function1<it.skrape.fetcher/BasicAuth, kotlin/Unit>): it.skrape.fetcher/Authentication // it.skrape.fetcher/basic|basic(kotlin.Function1<it.skrape.fetcher.BasicAuth,kotlin.Unit>){}[0]
+final fun it.skrape.fetcher/bearer(kotlin/String): it.skrape.fetcher/Authentication // it.skrape.fetcher/bearer|bearer(kotlin.String){}[0]
+final fun it.skrape.fetcher/requestTimeoutMillis(kotlin.time/Duration): kotlin/Int // it.skrape.fetcher/requestTimeoutMillis|requestTimeoutMillis(kotlin.time.Duration){}[0]
+final suspend fun <#A: kotlin/Any> (it.skrape.fetcher/Scraper<*>).it.skrape.fetcher/extractIt(kotlin/Function0<#A>, kotlin/Function2<it.skrape.fetcher/SkrapeResponse, #A, kotlin/Unit>): #A // it.skrape.fetcher/extractIt|extractIt@it.skrape.fetcher.Scraper<*>(kotlin.Function0<0:0>;kotlin.Function2<it.skrape.fetcher.SkrapeResponse,0:0,kotlin.Unit>){0§<kotlin.Any>}[0]
+final suspend fun <#A: kotlin/Any?, #B: kotlin/Any?> it.skrape.fetcher/skrape(it.skrape.fetcher/Fetcher<#A>, kotlin.coroutines/SuspendFunction1<it.skrape.fetcher/Scraper<#A>, #B>): #B // it.skrape.fetcher/skrape|skrape(it.skrape.fetcher.Fetcher<0:0>;kotlin.coroutines.SuspendFunction1<it.skrape.fetcher.Scraper<0:0>,0:1>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
+final suspend fun <#A: kotlin/Any?> (it.skrape.fetcher/Scraper<*>).it.skrape.fetcher/response(kotlin.coroutines/SuspendFunction1<it.skrape.fetcher/SkrapeResponse, #A>): #A // it.skrape.fetcher/response|response@it.skrape.fetcher.Scraper<*>(kotlin.coroutines.SuspendFunction1<it.skrape.fetcher.SkrapeResponse,0:0>){0§<kotlin.Any?>}[0]
