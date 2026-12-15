@@ -1,7 +1,13 @@
 name: CI
+run-name: ${{ inputs.candidate_commit && format('Rehearse 2.0.0-rc.1 at {0}', github.sha) || github.event.pull_request.title || github.event.head_commit.message || 'CI' }}
 
 on:
   workflow_dispatch:
+    inputs:
+      candidate_commit:
+        description: "Full master SHA to rehearse 2.0.0-rc.1 locally in CI. Leave blank for snapshot checks."
+        type: string
+        required: false
   push:
     branches: [ "master" ]
     paths-ignore:
@@ -13,8 +19,11 @@ on:
       - "**/*.md"
       - "LICENSE"
 
+env:
+  STAGED_VERSION: ${{ inputs.candidate_commit && '2.0.0-rc.1' || '2.0.0-SNAPSHOT' }}
+
 concurrency:
-  group: "${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}"
+  group: "${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}${{ inputs.candidate_commit && ' / RC' || '' }}"
   cancel-in-progress: true
 
 jobs:
@@ -91,6 +100,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Verify the selected candidate before staging
+        if: inputs.candidate_commit != ''
+        env:
+          CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
+          CANDIDATE_VERSION: ${{ env.STAGED_VERSION }}
+        run: bash .github/scripts/check-candidate.sh
+
       - name: Set up build JDK
         uses: actions/setup-java@v6
         with:
@@ -105,10 +121,10 @@ jobs:
           packages: "platform-tools platforms;android-37.0"
 
       - name: Check the public ABI on all targets and stage complete publications
-        run: ./gradlew checkKotlinAbi publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
+        run: ./gradlew checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$STAGED_VERSION" -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
 
       - name: Verify artifact names, platform variants and optional dependencies
-        run: python3 examples/published-kmp/verify-publication.py build/maven-smoke-test 2.0.0-SNAPSHOT
+        run: python3 examples/published-kmp/verify-publication.py build/maven-smoke-test "$STAGED_VERSION"
 
       - name: Share the staged Maven repository with all consumers
         uses: actions/upload-artifact@v7
@@ -165,19 +181,19 @@ jobs:
           curl --retry 5 --retry-connrefused --retry-delay 1 --fail --silent --show-error \
             http://127.0.0.1:18765/page > /dev/null
           if [[ "$TARGET" == ios ]]; then
-            ./gradlew -p examples/published-kmp linkDebugFrameworkIosArm64 iosSimulatorArm64Test --stacktrace
+            ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" linkDebugFrameworkIosArm64 iosSimulatorArm64Test --stacktrace
           else
             set -o pipefail
             cp -R docs/2.0/quickstart "$RUNNER_TEMP/quickstart"
             ./gradlew -p "$RUNNER_TEMP/quickstart" run --args=http://127.0.0.1:18765/page \
-              -PskrapeitRepository="$PWD/build/maven-smoke-test" -PskrapeitVersion=2.0.0-SNAPSHOT \
+              -PskrapeitRepository="$PWD/build/maven-smoke-test" "-PskrapeitVersion=$STAGED_VERSION" \
               --stacktrace | tee "$RUNNER_TEMP/quickstart.log"
             grep -Fx "News by Anonymous" "$RUNNER_TEMP/quickstart.log"
             grep -Fx "/news" "$RUNNER_TEMP/quickstart.log"
             grep -Fx "Published library" "$RUNNER_TEMP/quickstart.log"
             CHROME_BIN=$(command -v google-chrome)
             export CHROME_BIN
-            ./gradlew -p examples/published-kmp jvmTest testAndroidHostTest jsNodeTest jsBrowserTest --stacktrace
+            ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" jvmTest testAndroidHostTest jsNodeTest jsBrowserTest --stacktrace
           fi
 
       - name: Check the test count on each selected runtime
@@ -256,7 +272,7 @@ jobs:
           cp -R build/maven-smoke-test/it/skrape "$maven_repo/it/"
           for artifact in skrapeit-jvm skrapeit-html-parser-jvm; do
             mvn -B -f examples/published-kmp/maven/pom.xml \
-              -Dmaven.repo.local="$maven_repo" -Dskrapeit.artifact="$artifact" \
+              -Dmaven.repo.local="$maven_repo" -Dskrapeit.artifact="$artifact" -Dskrapeit.version="$STAGED_VERSION" \
               org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
               -Dmdep.outputFile="$RUNNER_TEMP/$artifact-classpath"
             classpath="$(cat "$RUNNER_TEMP/$artifact-classpath")"
@@ -289,7 +305,7 @@ jobs:
           path: build/maven-smoke-test
 
       - name: Build the consumer against staged skrapeit-browser-playwright and skrapeit-browser-remote
-        run: ./gradlew -p examples/playwright-jvm installDist --stacktrace
+        run: ./gradlew -p examples/playwright-jvm "-PskrapeitVersion=$STAGED_VERSION" installDist --stacktrace
 
       - name: Verify the Chromium runtime in a network-isolated container
         run: |
@@ -333,7 +349,7 @@ jobs:
           path: build/maven-smoke-test
 
       - name: Build and lint the R8-optimized Android consumer
-        run: ./gradlew -p examples/android :app:lintRelease :app:assembleRelease :app:assembleReleaseAndroidTest --stacktrace
+        run: ./gradlew -p examples/android "-PskrapeitVersion=$STAGED_VERSION" :app:lintRelease :app:assembleRelease :app:assembleReleaseAndroidTest --stacktrace
 
       - name: Enable KVM
         run: |
@@ -347,7 +363,7 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          script: ./gradlew -p examples/android :app:connectedReleaseAndroidTest --stacktrace
+          script: ./gradlew -p examples/android "-PskrapeitVersion=$STAGED_VERSION" :app:connectedReleaseAndroidTest --stacktrace
 
       - name: Require executed Android tests
         run: |
@@ -424,8 +440,13 @@ jobs:
 
       - name: Publish snapshot to Maven Central
         env:
-          SNAPSHOT_VERSION: ${{ startsWith(steps.previous_tag.outputs.tag, '1.') && '2.0.0-SNAPSHOT' || format('{0}-SNAPSHOT', steps.version_by_fragment.outputs.next-version) }}
+          PREVIOUS_TAG: ${{ steps.previous_tag.outputs.tag }}
+          NEXT_MINOR: ${{ steps.version_by_fragment.outputs.next-version }}
         run: |
+          case "${PREVIOUS_TAG#v}" in
+            1.*|2.0.0-rc.*) SNAPSHOT_VERSION=2.0.0-SNAPSHOT ;;
+            *) SNAPSHOT_VERSION="$NEXT_MINOR-SNAPSHOT" ;;
+          esac
           echo "Snapshot version: $SNAPSHOT_VERSION" >> "$GITHUB_STEP_SUMMARY"
           ./gradlew publishToMavenCentral "-PVERSION_NAME=$SNAPSHOT_VERSION" -PsignAllPublications=true --no-configuration-cache --stacktrace
 
