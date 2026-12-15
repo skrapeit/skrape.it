@@ -1,7 +1,7 @@
 <img width="150px" height="150px" align="right" src="skrape.png"/>
 
 [![2.0 documentation](https://img.shields.io/badge/skrape%7Bit%7D-2.0%20docs-blue.svg)](docs/2.0/README.md)
-[![maven central](https://img.shields.io/maven-central/v/it.skrape/skrapeit.svg?color=0)](https://search.maven.org/search?q=g:it.skrape%20AND%20a:skrapeit&skrapeit=gav)
+[![maven central](https://img.shields.io/maven-central/v/it.skrape/skrapeit.svg?color=0)](https://central.sonatype.com/artifact/it.skrape/skrapeit)
 [![skrape-it @ kotlinlang.slack.com](https://img.shields.io/static/v1?label=kotlinlang&message=skrape-it&color=blue&logo=slack)](https://kotlinlang.slack.com/archives/CSPDWD4R4)
 [![License](https://img.shields.io/github/license/skrapeit/skrape.it.svg)](https://github.com/skrapeit/skrape.it/blob/master/LICENSE)
 
@@ -25,13 +25,13 @@ Kotlin/JS on Node.js and in browsers. In a browser, HTTP requests follow the hos
 header and cookie rules. Optional backends execute page JavaScript on the JVM and in Android
 and iOS WebViews. The Remote backend brings the same Actions DSL to every supported target.
 Start with the [2.0 guide and runnable quickstart](docs/2.0/README.md). See the [2.0.0 target matrix](docs/decisions/0001-kmp-first-release.md) and
-[release notes](docs/releases/2.0.0.md). The [1.x documentation](https://docs.skrape.it) covers
-the previous API.
+[release notes](docs/releases/2.0.0.md). Browse the [2.0 documentation](https://docs.skrape.it/)
+or use the [1.x archive](https://github.com/skrapeit/skrapeit-docs) for older projects.
 
 ## Installation
 
-The examples use `2.0.0`. When testing a prerelease or snapshot, use the same version
-for every skrape{it} module.
+The first 2.0 release candidate, [`2.0.0-rc.1`](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.1),
+is available from Maven Central. Use `mavenCentral()` and keep every skrape{it} module on this version.
 
 In a Kotlin Multiplatform Gradle project, add the dependency to `commonMain`. For a JVM or
 Android Gradle project, use the same coordinate in the usual dependencies block.
@@ -40,7 +40,7 @@ Android Gradle project, use the same coordinate in the usual dependencies block.
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("it.skrape:skrapeit:2.0.0")
+            implementation("it.skrape:skrapeit:2.0.0-rc.1")
         }
     }
 }
@@ -52,11 +52,11 @@ With Maven, use the JVM artifact.
 <dependency>
     <groupId>it.skrape</groupId>
     <artifactId>skrapeit-jvm</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.0-rc.1</version>
 </dependency>
 ```
 
-Releases are distributed via Maven Central. For development snapshots, also add
+For development snapshots only, add
 `https://central.sonatype.com/repository/maven-snapshots/` and use the version from the
 [latest successful snapshot job](https://github.com/skrapeit/skrape.it/actions/workflows/build.yml).
 To build against a local publication, see the [consumer examples](examples).
@@ -180,7 +180,7 @@ checking for empty inner markup.
 
 ### Match markup with kotlinx.html
 
-Add `it.skrape:skrapeit-assertions-kotlinx-html:2.0.0` to your test dependencies.
+Add `it.skrape:skrapeit-assertions-kotlinx-html:2.0.0-rc.1` to your test dependencies.
 This optional module brings in the kotlinx.html DSL. Use `toMatchHtml` for the selected
 element or `toHaveInnerHtml` for its contents.
 
@@ -521,7 +521,7 @@ change, the adapter requires a matching `responseUrl`. A fragment change alone k
 
 ### HtmlUnit
 
-Add `it.skrape:skrapeit-browser-htmlunit:2.0.0` for the optional JVM backend. It brings the
+Add `it.skrape:skrapeit-browser-htmlunit:2.0.0-rc.1` for the optional JVM backend. It brings the
 shared `it.skrape:skrapeit-browser` API and runs on Java 17 or newer without a separate browser
 executable. HtmlUnit logs through Apache Commons Logging. The application can supply its own
 SLF4J provider or Log4j implementation and configure logging as usual.
@@ -567,8 +567,8 @@ in an optional module. The browser DSL works with any implementation of that int
 
 | Integration | Test dependency | Use |
 | --- | --- | --- |
-| [Ktor](extension/ktor/README.md) | `it.skrape:skrapeit-extension-ktor:2.0.0` | Parse a client response in `testApplication` with `expectHtml`. |
-| [Spring MockMvc](extension/mock-mvc/README.md) | `it.skrape:skrapeit-extension-mock-mvc:2.0.0` | Assert HTML in a MockMvc test with `andExpectHtml`. |
+| [Ktor](extension/ktor/README.md) | `it.skrape:skrapeit-extension-ktor:2.0.0-rc.1` | Parse a client response in `testApplication` with `expectHtml`. |
+| [Spring MockMvc](extension/mock-mvc/README.md) | `it.skrape:skrapeit-extension-mock-mvc:2.0.0-rc.1` | Assert HTML in a MockMvc test with `andExpectHtml`. |
 
 ## Extending the DSL
 

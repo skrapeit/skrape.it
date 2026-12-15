@@ -6,7 +6,7 @@ of it after rendering. The page loads directly on the device.
 
 ```kotlin
 commonMain.dependencies {
-    implementation("it.skrape:skrapeit-browser-webview:2.0.0")
+    implementation("it.skrape:skrapeit-browser-webview:2.0.0-rc.1")
 }
 ```
 

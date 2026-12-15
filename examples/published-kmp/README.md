@@ -42,4 +42,4 @@ In another terminal:
   linkDebugFrameworkIosArm64 iosSimulatorArm64Test jsNodeTest jsBrowserTest
 ```
 
-Set `ANDROID_HOME`, `DEVELOPER_DIR` or `CHROME_BIN` if those tools are in non-default locations. Use `-PskrapeitRepository=/path/to/repository` and `-PskrapeitVersion=2.0.0` to test a different publication. The Android emulator runs the [Android example](../android) against the same staged artifacts in CI.
+Set `ANDROID_HOME`, `DEVELOPER_DIR` or `CHROME_BIN` if those tools are in non-default locations. Use `-PskrapeitRepository=/path/to/repository` and `-PskrapeitVersion=2.0.0-rc.1` to test a different publication. The Android emulator runs the [Android example](../android) against the same staged artifacts in CI.

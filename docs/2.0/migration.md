@@ -8,12 +8,12 @@ It resolves the published coordinates and serves its HTTP pages locally.
 
 | 1.x | 2.0 |
 | --- | --- |
-| Gradle `implementation("it.skrape:skrapeit:1.2.1")` | [`implementation("it.skrape:skrapeit:2.0.0")`](../../examples/published-kmp/build.gradle.kts) in `commonMain` or the JVM dependencies |
-| Maven `it.skrape:skrapeit:1.2.1` | [`it.skrape:skrapeit-jvm:2.0.0`](../../examples/published-kmp/maven/pom.xml) |
+| Gradle `implementation("it.skrape:skrapeit:1.2.1")` | [`implementation("it.skrape:skrapeit:2.0.0-rc.1")`](../../examples/published-kmp/build.gradle.kts) in `commonMain` or the JVM dependencies |
+| Maven `it.skrape:skrapeit:1.2.1` | [`it.skrape:skrapeit-jvm:2.0.0-rc.1`](../../examples/published-kmp/maven/pom.xml) |
 | `import it.skrape.fetcher.AsyncFetcher` | Use the default [`it.skrape.fetcher.skrape`](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedImportsTest.kt) or pass `it.skrape.fetcher.HttpFetcher` |
-| `import it.skrape.fetcher.BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit:2.0.0` and import `it.skrape.browser.htmlunit.HtmlUnitBackend` |
+| `import it.skrape.fetcher.BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit:2.0.0-rc.1` and import `it.skrape.browser.htmlunit.HtmlUnitBackend` |
 
-For a prerelease, substitute the same version throughout. See the [installation guide](README.md#install).
+Use the same release candidate version for every module. See the [installation guide](README.md#install).
 
 ## HTTP and extraction
 

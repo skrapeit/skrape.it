@@ -4,7 +4,7 @@ Use the optional JVM artifact with Java 17 or newer. It implements the same `Bro
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-browser-playwright:2.0.0")
+    implementation("it.skrape:skrapeit-browser-playwright:2.0.0-rc.1")
 }
 ```
 
