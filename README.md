@@ -70,6 +70,22 @@ For HTML and XML strings alone, use `it.skrape:skrapeit-html-parser` in Gradle o
 Use `it.skrape:skrapeit` for the response extensions `document` and `htmlDocument { … }`.
 They resolve relative links against the final URL after redirects.
 
+## Use skrape{it} with AI
+
+Use the [official Agent Skill](skills/skrapeit/SKILL.md) when adding, testing or migrating
+skrape{it} in a Kotlin project.
+
+```sh
+npx skills add skrapeit/skrape.it --skill skrapeit
+```
+
+Use Context7 library ID `/websites/skrape_it` to retrieve examples from the published docs.
+[Open the Context7 entry](https://context7.com/websites/skrape_it).
+
+Read the [AI integration guide](https://docs.skrape.it/ai) for machine-readable documentation
+and hosted agent tools. The [evaluation tasks](docs/2.0/ai-evaluation.md) exercise Kotlin code
+against the version declared by the consumer and use deterministic HTML fixtures.
+
 ## Parse and assert
 
 ```kotlin
