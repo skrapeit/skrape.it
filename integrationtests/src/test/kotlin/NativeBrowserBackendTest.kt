@@ -15,12 +15,15 @@ import it.skrape.browser.skrape
 import it.skrape.test.BrowserProxyContract
 import it.skrape.test.ProxyFixture
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
@@ -191,7 +194,7 @@ private fun chromium() = CdpBackend(Path.of(checkNotNull(System.getenv("SKRAPE_C
     "Set SKRAPE_CHROMIUM for browser runtime tests"
 }))
 
-internal suspend fun BrowserBackend.checkProxyRouting() {
+internal suspend fun BrowserBackend.checkProxyRouting(io: CoroutineDispatcher = Dispatchers.IO) {
     ProxyFixture().use { fixture ->
         val request = BrowserRequest(fixture.url + "/redirect", timeout = 15.seconds).apply {
             proxy = fixture.endpoint
@@ -217,7 +220,9 @@ internal suspend fun BrowserBackend.checkProxyRouting() {
         // The fixture certificate is intentionally untrusted by the native runtimes.
         expectThrows<BrowserFailure> { render(request.copy(url = fixture.secureUrl + "/page", steps = emptyList())) }
         expectThat(fixture.proxyRequests.any { it.method == "CONNECT" }).isTrue()
-        val unreachable = ServerSocket(0).use { "http://127.0.0.1:${it.localPort}" }
+        val unreachable = withContext(io) {
+            ServerSocket(0).use { "http://127.0.0.1:${it.localPort}" }
+        }
         val direct = request.copy(url = fixture.directUrl + "/ok", steps = emptyList()).apply { proxy = unreachable }
         expectThrows<BrowserFailure> { render(direct) }
         expectThat(fixture.originRequests.any { it.path == "/ok" }).isFalse()

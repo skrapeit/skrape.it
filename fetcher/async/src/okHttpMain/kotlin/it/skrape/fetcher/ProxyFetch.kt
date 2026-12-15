@@ -95,7 +95,7 @@ private fun OkHttpClient.Builder.configureProxyHeaders(config: ProxyConfig) {
         }
         response.request.newBuilder().apply {
             credentials?.let { header(HttpHeaders.ProxyAuthorization, it) }
-            config.connectHeaders.forEach { (name, value) -> header(name, value) }
+            config.connectHeaders.forEach { [name, value] -> header(name, value) }
         }.build()
     }
     if (credentials != null) {

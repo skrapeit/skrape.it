@@ -252,7 +252,7 @@ private class PageConnection(
         val headers = request.additionalHeaders
         if (page.headers.isNotEmpty() && UrlUtils.isSameOrigin(origin, request.url)) {
             request.additionalHeaders = headers.toMutableMap()
-            page.headers.forEach { (name, value) -> request.setAdditionalHeader(name, value) }
+            page.headers.forEach { [name, value] -> request.setAdditionalHeader(name, value) }
         }
         return try {
             super.getResponse(request).also { origins[it] = request.url.toExternalForm() }

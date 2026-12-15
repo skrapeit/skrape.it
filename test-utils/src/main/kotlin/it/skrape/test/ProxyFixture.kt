@@ -79,7 +79,7 @@ public class ProxyFixture(
         server.executor = workers
         server.createContext("/") { exchange ->
             exchange.use {
-                val headers = it.requestHeaders.entries.associate { (key, values) -> key.lowercase() to values.first() }
+                val headers = it.requestHeaders.entries.associate { [key, values] -> key.lowercase() to values.first() }
                 originHits.add(Hit(it.requestMethod, it.requestURI.path, headers))
                 respond(it)
             }
@@ -139,7 +139,7 @@ public class ProxyFixture(
 
     private fun http(client: Socket, input: DataInputStream) {
         val output = client.getOutputStream()
-        val (method, target) = input.line().split(' ', limit = 3).takeIf { it.size == 3 } ?: return
+        val [method, target] = input.line().split(' ', limit = 3).takeIf { it.size == 3 } ?: return
         val tunnel = method == "CONNECT"
         val uri = URI(if (tunnel) "https://$target" else target)
         val headers = generateSequence { input.line().ifEmpty { null } }
@@ -160,7 +160,7 @@ public class ProxyFixture(
             val request = buildString {
                 val query = uri.rawQuery?.let { "?$it" }.orEmpty()
                 append("$method ${uri.rawPath.ifEmpty { "/" }}$query HTTP/1.1\r\n")
-                headers.filterKeys { it !in HOP_HEADERS }.forEach { (name, value) -> append("$name: $value\r\n") }
+                headers.filterKeys { it !in HOP_HEADERS }.forEach { [name, value] -> append("$name: $value\r\n") }
                 append("Connection: close\r\n\r\n")
             }
             relay(client, input, origin, request)

@@ -51,7 +51,7 @@ internal class CdpInterception(
         val merged = sortedMapOf<String, String>(String.CASE_INSENSITIVE_ORDER)
         original.forEach { (key, value) -> merged[key] = value.jsonPrimitive.content }
         merged.putAll(headers)
-        return JsonArray(merged.map { (name, value) ->
+        return JsonArray(merged.map { [name, value] ->
             buildJsonObject {
                 put("name", name)
                 put("value", value)

@@ -41,7 +41,7 @@ public interface ProxyRequest {
     }
 
     public fun proxy(init: ProxyBuilder.() -> Unit) {
-        proxyConfig = it.skrape.fetcher.proxyConfig(init)
+        proxyConfig = proxyConfig(init)
     }
 }
 
@@ -83,10 +83,7 @@ public class ProxyBuilder internal constructor() {
     }
 }
 
-private val PROXY_URL = Regex(
-    """(http|socks5)://(\[[0-9a-f:]+\]|[a-z0-9.-]+):([0-9]{1,5})/?""",
-    RegexOption.IGNORE_CASE,
-)
+private val PROXY_URL = Regex("""(http|socks5)://([^/?#@\s]+):([0-9]{1,5})/?""", RegexOption.IGNORE_CASE)
 private const val MAX_PORT = 65535
 private const val MAX_HOST = 254
 private const val IPV6_GROUPS = 8
@@ -100,8 +97,11 @@ private val RESERVED = setOf(
 )
 
 private fun parseProxy(value: String): ProxyConfig {
-    val (scheme, address, number) = PROXY_URL.matchEntire(value)?.destructured
+    val [scheme, address, number] = PROXY_URL.matchEntire(value)?.destructured
         ?: throw IllegalArgumentException("Expected a proxy URL with scheme, host and port only")
+    require(':' !in address || (address.startsWith('[') && address.endsWith(']'))) {
+        "An IPv6 proxy address in a URL must be enclosed in brackets"
+    }
     return proxyConfig {
         protocol = ProxyProtocol.valueOf(scheme.uppercase())
         host = address

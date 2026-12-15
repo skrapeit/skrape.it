@@ -79,6 +79,7 @@ class ProxyTest {
             "", "localhost:8080", "http://secret:password@localhost:80", "https://proxy:3128", "ftp://proxy:80",
             "http://localhost", "http://:80", "http://localhost:0", "http://p:65536", "http://a:80/path",
             "http://a:80?secret", "http://a:80#secret", "http://::1:8080", "http://[1::2::3]:80",
+            "http://[::1:80", "http://::1]:80", "http://[host]:80", "http://host:80:81",
             "http://[1:2:3]:80", "http://a..b:80", "http://localhost:80,direct://",
         )) {
             val error = assertFailsWith<IllegalArgumentException> { request.proxy = endpoint }
