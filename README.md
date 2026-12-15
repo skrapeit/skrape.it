@@ -25,8 +25,8 @@ Kotlin/JS on Node.js and in browsers. In a browser, HTTP requests follow the hos
 header and cookie rules. Optional backends execute page JavaScript on the JVM and in Android
 and iOS WebViews. The Remote backend brings the same Actions DSL to every supported target.
 Start with the [2.0 guide and runnable quickstart](docs/2.0/README.md). See the [2.0.0 target matrix](docs/decisions/0001-kmp-first-release.md) and
-[release notes](docs/releases/2.0.0.md). The [1.x documentation](https://docs.skrape.it) covers
-the previous API.
+[release notes](docs/releases/2.0.0.md). Browse the [2.0 documentation](https://docs.skrape.it/)
+or use the [1.x archive](https://github.com/skrapeit/skrapeit-docs) for older projects.
 
 ## Installation
 
@@ -69,6 +69,19 @@ For HTML and XML strings alone, use `it.skrape:skrapeit-html-parser` in Gradle o
 `it.skrape:skrapeit-html-parser-jvm` in Maven. This module has no HTTP dependency.
 Use `it.skrape:skrapeit` for the response extensions `document` and `htmlDocument { … }`.
 They resolve relative links against the final URL after redirects.
+
+## Use skrape{it} with AI
+
+Use the [official Agent Skill](skills/skrapeit/SKILL.md) when adding, testing or migrating
+skrape{it} in a Kotlin project.
+
+```sh
+npx skills add skrapeit/skrape.it --skill skrapeit
+```
+
+Read the [AI integration guide](https://docs.skrape.it/ai) for machine-readable documentation
+and hosted agent tools. The [evaluation tasks](docs/2.0/ai-evaluation.md) exercise Kotlin code
+against the version declared by the consumer and use deterministic HTML fixtures.
 
 ## Parse and assert
 

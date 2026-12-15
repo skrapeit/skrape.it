@@ -3,7 +3,7 @@
 Parse a string locally, fetch an HTTP response or render a page that needs JavaScript.
 Start with the smallest option that gives you the content you need.
 
-[Moving from 1.x](migration.md) · [2.0.0 release notes](../releases/2.0.0.md) · [1.x documentation](https://docs.skrape.it)
+[Moving from 1.x](migration.md) · [2.0.0 release notes](../releases/2.0.0.md) · [1.x archive](https://github.com/skrapeit/skrapeit-docs)
 
 To route a request through a local or commercial gateway, see
 [request proxies](../../README.md#request-proxies) and the [support matrix](../decisions/0003-request-proxies.md#backend-support).
