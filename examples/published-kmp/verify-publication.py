@@ -88,6 +88,8 @@ for artifact, binary in artifacts.items():
     published_file(artifact, "-javadoc.jar")
     metadata = json.loads(published_file(artifact, ".module").read_text())
     pom = ElementTree.parse(published_file(artifact, ".pom"))
+    if pom.findtext("{*}url") != "https://github.com/skrapeit/skrape.it/tree/master/docs/2.0":
+        raise SystemExit(f"{artifact}: expected the versioned 2.0 documentation in the POM")
     verify_ktor(artifact, metadata, pom)
     if metadata["component"]["module"] in core_modules:
         dependencies = {

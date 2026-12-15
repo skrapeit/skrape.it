@@ -1,6 +1,6 @@
 <img width="150px" height="150px" align="right" src="skrape.png"/>
 
-[![2.0 documentation](https://img.shields.io/badge/skrape%7Bit%7D-2.0%20docs-blue.svg)](#installation)
+[![2.0 documentation](https://img.shields.io/badge/skrape%7Bit%7D-2.0%20docs-blue.svg)](docs/2.0/README.md)
 [![maven central](https://img.shields.io/maven-central/v/it.skrape/skrapeit.svg?color=0)](https://search.maven.org/search?q=g:it.skrape%20AND%20a:skrapeit&skrapeit=gav)
 [![skrape-it @ kotlinlang.slack.com](https://img.shields.io/static/v1?label=kotlinlang&message=skrape-it&color=blue&logo=slack)](https://kotlinlang.slack.com/archives/CSPDWD4R4)
 [![License](https://img.shields.io/github/license/skrapeit/skrape.it.svg)](https://github.com/skrapeit/skrape.it/blob/master/LICENSE)
@@ -24,7 +24,7 @@ The 2.0.0 line targets JVM 17+, Android API 26+, iOS devices and Apple Silicon s
 Kotlin/JS on Node.js and in browsers. In a browser, HTTP requests follow the host's CORS and
 header and cookie rules. Optional backends execute page JavaScript on the JVM and in Android
 and iOS WebViews. The Remote backend brings the same Actions DSL to every supported target.
-See the [2.0.0 target matrix](docs/decisions/0001-kmp-first-release.md) and
+Start with the [2.0 guide and runnable quickstart](docs/2.0/README.md). See the [2.0.0 target matrix](docs/decisions/0001-kmp-first-release.md) and
 [release notes](docs/releases/2.0.0.md). The [1.x documentation](https://docs.skrape.it) covers
 the previous API.
 

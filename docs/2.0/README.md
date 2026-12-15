@@ -1,0 +1,79 @@
+# skrape{it} 2.0
+
+Parse a string locally, fetch an HTTP response or render a page that needs JavaScript.
+Start with the smallest option that gives you the content you need.
+
+[Moving from 1.x](../../README.md#moving-from-1x-to-200) · [2.0.0 release notes](../releases/2.0.0.md) · [1.x documentation](https://docs.skrape.it)
+
+## Install
+
+Use Maven Central. Examples show the planned stable version `2.0.0`. Until it is published,
+substitute the [snapshot version and repository](../../README.md#installation) or use staged artifacts.
+
+| Project | Dependency |
+| --- | --- |
+| Gradle, including KMP `commonMain.dependencies` | `implementation("it.skrape:skrapeit:2.0.0")` |
+| Maven on the JVM | `it.skrape:skrapeit-jvm:2.0.0` ([POM example](../../README.md#installation)) |
+| HTML and XML without HTTP | `it.skrape:skrapeit-html-parser:2.0.0` for Gradle, `it.skrape:skrapeit-html-parser-jvm:2.0.0` for Maven |
+
+The tested Kotlin compiler is 2.5.0. Target JDK 17+, Android API 26+, iOS arm64 devices or
+Apple Silicon simulators, or Kotlin/JS on Node.js and in browsers. Browser requests follow
+CORS, header and cookie rules. For iOS, Node.js and browsers the project tests these targets
+without promising a minimum runtime version. See the [target matrix](../decisions/0001-kmp-first-release.md).
+
+## Run the JVM quickstart
+
+Use Gradle 9.9.4 and JDK 17. Copy these three files into an empty directory, preserving the paths.
+
+- [settings.gradle.kts](quickstart/settings.gradle.kts)
+- [build.gradle.kts](quickstart/build.gradle.kts)
+- [src/main/kotlin/Main.kt](quickstart/src/main/kotlin/Main.kt)
+
+```sh
+gradle run
+gradle run --args=https://example.org/
+```
+
+The first command parses local HTML, checks the heading with `toBe` and prints
+`News by Anonymous` and `/news`. The second also fetches the given URL and prints its title.
+Before the stable release, point Gradle at an existing [staged repository](../../examples/README.md#test-a-local-publication).
+CI runs the same files against a local HTTP fixture.
+
+```sh
+gradle run -PskrapeitRepository=/absolute/path/to/repo -PskrapeitVersion=2.0.0-SNAPSHOT
+```
+
+## Extract data
+
+- Use [`findFirst` or `findSingle`](../../README.md#required-and-optional-elements) when a missing
+  element is an error. For an optional field, `findFirstOrNull(".author")?.text` returns
+  `null` on a miss. `findAll` returns an empty list. A missing attribute is `null`, an empty one is `""`.
+- [`links` and `images`](../../README.md#links-and-images) keep every occurrence. `eachLink`
+  and `eachImage` keep the first occurrence of each text/URL or alt-text/URL pair. Two
+  links called “Read” can lead to different articles. Relative URLs stay relative.
+- [Assert optional content](../../README.md#assertions-on-optional-content) with `toBePresent`
+  and `toBeNotPresent`. The main dependency includes `skrapeit-assertions`. Add
+  [`skrapeit-assertions-kotlinx-html`](../../README.md#match-markup-with-kotlinxhtml) to compare markup.
+- [`skrape { … }`](../../README.md#fetch-and-extract) suspends. Return an immutable value
+  from `response { htmlDocument { … } }` to extract several fields from a single request.
+  On the JVM, `skrapeBlocking` bridges blocking callers. Set a [timeout](../../README.md#request-timeouts)
+  on the request. HTTP error statuses are responses. [Transport failures](../../README.md#handling-failures)
+  throw exceptions. Allow coroutine cancellation to propagate.
+
+## Choose optional modules
+
+The main artifact includes `skrapeit-fetcher-base` for custom fetchers and
+`skrapeit-fetcher-async` for HTTP. HTTP alone does not execute page scripts.
+Use the same group and version for additional modules.
+
+| Use case | Artifact or guide |
+| --- | --- |
+| JVM rendering | [HtmlUnit](../../README.md#htmlunit), [Playwright](../../browser/playwright/README.md), [CDP](../../browser/cdp/README.md), [Lightpanda](../../browser/lightpanda/README.md) or [Moli](../../browser/moli/README.md) under `skrapeit-browser-*` |
+| Android or iOS system browser | [`skrapeit-browser-webview`](../../browser/webview/README.md) |
+| Renderer running on another host | [`skrapeit-browser-remote`](../../browser/remote/README.md) |
+| JVM framework tests | [`skrapeit-extension-ktor` or `skrapeit-extension-mock-mvc`](../../README.md#jvm-test-integrations) |
+
+Check [`capabilities(steps)`](../../README.md#choose-a-browser-before-rendering) before choosing
+an engine. Moli accepts at most one CSS wait. WebViews do not support key presses. A rendered
+page may have no matching HTTP response. Use `render` for its HTML and URL. The fetcher
+adapter requires a status and can throw `NavigationUnavailable`.
