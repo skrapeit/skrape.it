@@ -1,8 +1,10 @@
 package it.skrape.browser.remote
 
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserStep
 import it.skrape.browser.Key
+import it.skrape.browser.ProxyCapabilities
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -17,21 +19,36 @@ import it.skrape.fetcher.requestTimeoutMillis
 import kotlin.time.Duration.Companion.milliseconds
 
 internal const val PROTOCOL_VERSION = 1
+private const val PROFILE_VERSION = 2
+internal val remoteCapabilities = BrowserCapabilities("Remote renderer", proxy = ProxyCapabilities(profiles = true))
+
+internal val BrowserRequest.wireVersion: Int
+    get() = if (proxyProfile == null) PROTOCOL_VERSION else PROFILE_VERSION
 
 internal fun encodeRequest(request: BrowserRequest): String = buildJsonObject {
-    put("version", PROTOCOL_VERSION)
+    remoteCapabilities.validate(request)
+    put("version", request.wireVersion)
+    request.proxyProfile?.let { put("proxyProfile", it) }
     put("url", request.url)
     put("timeoutMillis", requestTimeoutMillis(request.timeout))
     put("steps", buildJsonArray { request.steps.forEach { add(it.encode()) } })
 }.toString()
 
-internal fun decodeRequest(body: String): BrowserRequest = parseEnvelope(body).run {
+internal fun decodeRequest(body: String): BrowserRequest = Json.parseToJsonElement(body).jsonObject.run {
+    val profile = get("proxyProfile")?.asString()
+    require(keys.all { it in REQUEST_FIELDS }) { "Unknown browser request field" }
+    require(required("version").jsonPrimitive.int == if (profile == null) PROTOCOL_VERSION else PROFILE_VERSION) {
+        "Unsupported browser protocol version"
+    }
     BrowserRequest(
         url = string("url"),
         steps = required("steps").jsonArray.map { it.jsonObject.decodeStep() },
         timeout = required("timeoutMillis").jsonPrimitive.int.milliseconds,
-    )
+        proxyProfile = profile,
+    ).also { remoteCapabilities.validate(it) }
 }
+
+private val REQUEST_FIELDS = setOf("version", "url", "steps", "timeoutMillis", "proxyProfile")
 
 private fun BrowserStep.encode(): JsonObject = buildJsonObject {
     if (this@encode is BrowserStep.Element) put("selector", selector)
@@ -60,10 +77,6 @@ private fun JsonObject.decodeStep(): BrowserStep = when (string("type")) {
     "press" -> BrowserStep.Press(Key.valueOf(string("key")))
     "javascript" -> BrowserStep.JavaScript(string("source"))
     else -> throw IllegalArgumentException("Unknown browser action")
-}
-
-internal fun parseEnvelope(body: String): JsonObject = Json.parseToJsonElement(body).jsonObject.also {
-    require(it.required("version").jsonPrimitive.int == PROTOCOL_VERSION) { "Unsupported browser protocol version" }
 }
 
 internal fun JsonObject.required(name: String): JsonElement = requireNotNull(get(name)) { "Missing field $name" }

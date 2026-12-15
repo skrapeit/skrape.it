@@ -61,6 +61,50 @@ and load resources from other origins. Apply network egress controls at the rend
 deployment must restrict those connections. For browser-hosted clients, place the renderer behind
 your application's same-origin authenticated route and add the renderer token on the server.
 
+## Proxy profiles
+
+Register [proxy configurations](../../docs/decisions/0003-request-proxies.md) in the JVM
+renderer. Use `allowRequest` to decide which profile, initial URL and actions the token
+holder may use. This example requires the profile and permits a single read-only job.
+
+```kotlin
+val renderer = RemoteRenderer(
+    backend = PlaywrightBackend(),
+    bearerToken = token,
+    allowRequest = { job ->
+        job.proxyProfile == "residential-de" &&
+            job.url == "https://example.org/" && job.steps.isEmpty()
+    },
+    proxies = {
+        register("residential-de", gateway)
+    },
+)
+```
+
+From any supported client, select the profile in the browser DSL.
+
+```kotlin
+val title = skrape(RemoteBackend(endpoint, token)) {
+    request {
+        url = "https://example.org/"
+        proxyProfile("residential-de")
+    }
+    response { htmlDocument { titleText } }
+}
+```
+
+Only the profile name crosses the wire. The client-to-renderer connection uses its usual
+transport. The server resolves the name after authorization and checks the local engine
+before rendering. The client rejects raw proxy settings and page headers before sending
+the job. Names start with an ASCII letter or digit and accept letters, digits, dots,
+underscores and hyphens up to 128 characters.
+
+Ordinary jobs keep protocol version 1. Jobs with a profile require version 2 on both
+request and response. Unknown and forbidden profiles both return HTTP 403. An incompatible
+engine returns HTTP 501 (`UnsupportedBrowserOption`). The client never retries without the
+profile. See the [Playwright smoke test](../../examples/playwright-jvm/README.md) for a
+working local setup.
+
 ## Local rendering options
 
 - **Browser JavaScript** can inspect the current document or load a same-origin page in an iframe

@@ -1,9 +1,11 @@
+import base64
 import json
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 REDIRECTS = {"/redirect": "/redirected/hop", "/redirected/hop": "page"}
+PROXY_AUTH = "Basic " + base64.b64encode(b"user:pass:@%").decode()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -31,12 +33,14 @@ class Handler(BaseHTTPRequestHandler):
                 {"type": "press", "key": "Enter"},
             ],
         }
+        if payload.get("proxyProfile") == "residential-de":
+            expected.update(version=2, proxyProfile="residential-de")
         if self.headers.get("Authorization") != "Bearer test-fixture" or payload != expected:
             self.send_error(400)
             return
         url = "https://example.test/result"
         body = json.dumps({
-            "version": 1,
+            "version": expected["version"],
             "url": url,
             "html": "<title>Remote rendered</title>",
             "navigation": {
@@ -54,6 +58,14 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path == "http://origin.test/page":
+            if self.headers.get("Proxy-Authorization") != PROXY_AUTH:
+                self.send_response(407)
+                self.send_header("Proxy-Authenticate", 'Basic realm="fixture"')
+                self.end_headers()
+                return
+            self.path = "/page"
+
         if self.path == "/slow":
             # Keep the connection open beyond the consumer deadline without writing to a closed socket.
             time.sleep(3)

@@ -53,4 +53,46 @@ suspended follows the operating system's background execution rules.
 · [iOS background execution](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time)
 
 The [Android instrumentation and iOS simulator fixtures](../../examples/browser-poc/README.md#run-the-mobile-fixtures)
-verify JavaScript and a form submission that loads a second document in the detached View.
+verify proxy rejection, JavaScript and a form submission that loads a second document in the detached view.
+
+## Proxies on mobile
+
+Both local backends reject `proxy`, `proxyProfile` and custom site headers with
+`UnsupportedBrowserOption` before creating a WebView. They leave the device's network settings
+untouched. To route a page through a proxy, use the [remote browser module](../remote/README.md).
+The renderer must authorize the selected profile. It keeps the proxy credentials on the server.
+
+```kotlin
+import it.skrape.browser.remote.RemoteBackend
+import it.skrape.browser.skrape
+
+suspend fun loadPage(endpoint: String, token: String, page: String): String =
+    skrape(RemoteBackend(endpoint, token)) {
+        request {
+            url = page
+            proxyProfile("residential-de")
+        }
+        response { html }
+    }
+```
+
+### Isolation checks
+
+- **Android** — The API 36 emulator ran WebView 128.0.6613.88. AndroidX
+  [ProxyController](https://developer.android.com/reference/androidx/webkit/ProxyController)
+  applies an override to all WebViews in the app. A temporary override would affect unrelated
+  renders. The instrumentation test checked rejection and ordinary navigation without setting one.
+- **iOS** — iOS 17 added [per-store proxy configurations](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/proxyconfigurations-cdc1).
+  A Kotlin/Native 2.5.0 compile check with the iOS 26.5 SDK confirmed that the Network C APIs
+  can create a CONNECT proxy, set credentials and disable failover before assigning it to
+  `WKWebsiteDataStore.proxyConfigurations`. Older systems would need a runtime availability check.
+
+In a separate iOS 18.3 simulator experiment, two concurrent nonpersistent stores used
+different local proxies for a `.test` page, its redirect, script and JavaScript fetch.
+Each proxy received credentials after its 407 challenge. An origin 401 received none.
+Cancelling a slow load stopped its subresource request. A concurrent `URLSession` call
+and a subsequent ordinary WebView reached the local server directly.
+
+**A redirect to `127.0.0.1` bypassed the selected proxy**, including the redirected page's
+script and fetch, even with `allowFailover = false`. An initial loopback URL also loaded
+directly with an unreachable proxy. This prevents a per-render routing guarantee on WKWebView.

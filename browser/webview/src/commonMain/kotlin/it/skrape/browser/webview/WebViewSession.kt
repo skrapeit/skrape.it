@@ -26,9 +26,9 @@ internal suspend fun renderWithWebView(
     request: BrowserRequest,
     render: suspend (BrowserRequest) -> BrowserSnapshot,
 ): BrowserSnapshot {
-    val input = request.copy(steps = request.steps.toList())
+    val input = request.snapshot()
     input.validate()
-    webViewCapabilities().validate(input.steps)
+    webViewCapabilities().validate(input)
     return withTimeoutOrNull(input.timeout) {
         withContext(Dispatchers.Main) { render(input) }
     } ?: throw BrowserTimeout("WebView exceeded ${input.timeout}")

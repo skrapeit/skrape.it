@@ -8,6 +8,12 @@ The main artifact pulls in `skrapeit-fetcher-base` and `skrapeit-fetcher-async`.
 Only `commonTest` adds `it.skrape:skrapeit-assertions-kotlinx-html` for the HTML matchers
 and `it.skrape:skrapeit-browser-remote` for the remote browser tests. The tests use a local HTTP server.
 
+The fixture doubles as an authenticated HTTP proxy for `http://origin.test/page`.
+JVM and Android exercise the published proxy DSL, including a password with URL delimiters.
+The JVM also renders through HtmlUnit. JS and iOS verify that the default HTTP fetcher
+rejects a request proxy. Every target tests both ordinary remote jobs and jobs with a
+server-side [proxy profile](../../browser/remote/README.md#proxy-profiles).
+
 The [article example](src/commonMain/kotlin/it/skrape/consumer/PublishedLibrary.kt) returns an
 immutable value from `response`. The test requests `/article` with an author, `/anonymous`
 without an author and `/page` without a required heading. Each extraction makes one HTTP call.

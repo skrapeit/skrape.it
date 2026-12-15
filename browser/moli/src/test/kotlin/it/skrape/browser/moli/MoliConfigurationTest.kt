@@ -7,6 +7,7 @@ import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserSupport
 import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.UnsupportedBrowserAction
+import it.skrape.browser.UnsupportedBrowserOption
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.GZIPOutputStream
@@ -25,6 +26,22 @@ import strikt.assertions.isEqualTo
 import strikt.assertions.isFalse
 
 class MoliConfigurationTest {
+    @Test
+    fun rejectsProxySecretsBeforeProvisioning(@TempDir directory: Path) {
+        val cache = directory.resolve("cache")
+        val backend = MoliFetchBackend(cacheDirectory = cache)
+        val request = BrowserRequest("https://example.test/").apply {
+            proxy {
+                host = "proxy.test"
+                port = 8080
+                username = "user"
+                password = "secret"
+            }
+        }
+        expectThrows<UnsupportedBrowserOption> { backend.render(request) }
+        expectThat(Files.exists(cache)).isFalse()
+    }
+
     @ParameterizedTest
     @CsvSource(
         "Linux, aarch64, moli-aarch64-unknown-linux-gnu.tar.gz",

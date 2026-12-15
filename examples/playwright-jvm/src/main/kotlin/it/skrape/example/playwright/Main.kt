@@ -7,6 +7,7 @@ import it.skrape.browser.playwright.PlaywrightBackend
 import it.skrape.browser.remote.RemoteBackend
 import it.skrape.browser.remote.RemoteRenderer
 import it.skrape.browser.skrapeBlocking
+import it.skrape.fetcher.proxyConfig
 import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.util.concurrent.Executors
@@ -40,9 +41,21 @@ private fun smoke() {
     val workers = Executors.newFixedThreadPool(4)
     server.executor = workers
     val base = "http://127.0.0.1:${server.address.port}"
+    val origin = "http://origin.test"
     val token = "local-smoke-fixture"
-    server.createContext("/render", RemoteRenderer(backend, token, allowRequest = { it.url == "$base/page" }))
+    val gateway = proxyConfig {
+        host = "127.0.0.1"
+        port = server.address.port
+    }
+    val renderer = RemoteRenderer(
+        backend,
+        token,
+        allowRequest = { it.url == "$origin/page" && it.proxyProfile == "loopback" },
+        proxies = { register("loopback", gateway) },
+    )
+    server.createContext("/render", renderer)
     server.createContext("/page") { exchange ->
+        check(exchange.requestURI.host == "origin.test")
         val html = """
             <!doctype html>
             <form action="/result"><input name="q"><button>Go</button></form>
@@ -59,6 +72,7 @@ private fun smoke() {
         exchange.responseBody.use { it.write(html) }
     }
     server.createContext("/result") { exchange ->
+        check(exchange.requestURI.host == "origin.test")
         check(exchange.requestURI.rawQuery == "q=Kotlin+browser")
         val html = "<h1 id='result'>Kotlin</h1>".toByteArray()
         exchange.responseHeaders.set("Content-Type", "text/html; charset=UTF-8")
@@ -71,7 +85,8 @@ private fun smoke() {
     try {
         skrapeBlocking(RemoteBackend("$base/render", token)) {
             request {
-                url = "$base/page"
+                url = "$origin/page"
+                proxyProfile("loopback")
                 timeout = 20.seconds
                 actions {
                     waitFor("#ready")
@@ -82,14 +97,14 @@ private fun smoke() {
                 }
             }
             response {
-                check(url == "$base/result?q=Kotlin+browser")
+                check(url == "$origin/result?q=Kotlin+browser")
                 val http = checkNotNull(navigation)
                 check(http.responseUrl == url && http.status == 418)
                 check(http.cookiesFor(url).map { it.name }.toSet() == setOf("first", "second"))
                 check(htmlDocument { findFirst("#result").text } == "Kotlin")
             }
         }
-        println("Published Remote and Playwright backends rendered and submitted the JavaScript fixture")
+        println("Published Remote and Playwright backends submitted the form through the loopback proxy")
     } finally {
         server.stop(0)
         workers.shutdownNow()

@@ -132,7 +132,7 @@ final class it.skrape.browser/BrowserActions { // it.skrape.browser/BrowserActio
 }
 
 final class it.skrape.browser/BrowserCapabilities { // it.skrape.browser/BrowserCapabilities|null[0]
-    constructor <init>(kotlin/String, kotlin.collections/Set<it.skrape.browser/BrowserAction>? = ..., kotlin/Int? = ..., it.skrape.browser/NavigationCapabilities = ...) // it.skrape.browser/BrowserCapabilities.<init>|<init>(kotlin.String;kotlin.collections.Set<it.skrape.browser.BrowserAction>?;kotlin.Int?;it.skrape.browser.NavigationCapabilities){}[0]
+    constructor <init>(kotlin/String, kotlin.collections/Set<it.skrape.browser/BrowserAction>? = ..., kotlin/Int? = ..., it.skrape.browser/NavigationCapabilities = ..., it.skrape.browser/ProxyCapabilities = ..., kotlin/Boolean = ...) // it.skrape.browser/BrowserCapabilities.<init>|<init>(kotlin.String;kotlin.collections.Set<it.skrape.browser.BrowserAction>?;kotlin.Int?;it.skrape.browser.NavigationCapabilities;it.skrape.browser.ProxyCapabilities;kotlin.Boolean){}[0]
 
     final val actions // it.skrape.browser/BrowserCapabilities.actions|{}actions[0]
         final fun <get-actions>(): kotlin.collections/Set<it.skrape.browser/BrowserAction>? // it.skrape.browser/BrowserCapabilities.actions.<get-actions>|<get-actions>(){}[0]
@@ -142,15 +142,22 @@ final class it.skrape.browser/BrowserCapabilities { // it.skrape.browser/Browser
         final fun <get-maxWaits>(): kotlin/Int? // it.skrape.browser/BrowserCapabilities.maxWaits.<get-maxWaits>|<get-maxWaits>(){}[0]
     final val navigation // it.skrape.browser/BrowserCapabilities.navigation|{}navigation[0]
         final fun <get-navigation>(): it.skrape.browser/NavigationCapabilities // it.skrape.browser/BrowserCapabilities.navigation.<get-navigation>|<get-navigation>(){}[0]
+    final val proxy // it.skrape.browser/BrowserCapabilities.proxy|{}proxy[0]
+        final fun <get-proxy>(): it.skrape.browser/ProxyCapabilities // it.skrape.browser/BrowserCapabilities.proxy.<get-proxy>|<get-proxy>(){}[0]
+    final val requestHeaders // it.skrape.browser/BrowserCapabilities.requestHeaders|{}requestHeaders[0]
+        final fun <get-requestHeaders>(): kotlin/Boolean // it.skrape.browser/BrowserCapabilities.requestHeaders.<get-requestHeaders>|<get-requestHeaders>(){}[0]
 
     final fun component1(): kotlin/String // it.skrape.browser/BrowserCapabilities.component1|component1(){}[0]
     final fun component2(): kotlin.collections/Set<it.skrape.browser/BrowserAction>? // it.skrape.browser/BrowserCapabilities.component2|component2(){}[0]
     final fun component3(): kotlin/Int? // it.skrape.browser/BrowserCapabilities.component3|component3(){}[0]
     final fun component4(): it.skrape.browser/NavigationCapabilities // it.skrape.browser/BrowserCapabilities.component4|component4(){}[0]
-    final fun copy(kotlin/String = ..., kotlin.collections/Set<it.skrape.browser/BrowserAction>? = ..., kotlin/Int? = ..., it.skrape.browser/NavigationCapabilities = ...): it.skrape.browser/BrowserCapabilities // it.skrape.browser/BrowserCapabilities.copy|copy(kotlin.String;kotlin.collections.Set<it.skrape.browser.BrowserAction>?;kotlin.Int?;it.skrape.browser.NavigationCapabilities){}[0]
+    final fun component5(): it.skrape.browser/ProxyCapabilities // it.skrape.browser/BrowserCapabilities.component5|component5(){}[0]
+    final fun component6(): kotlin/Boolean // it.skrape.browser/BrowserCapabilities.component6|component6(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.collections/Set<it.skrape.browser/BrowserAction>? = ..., kotlin/Int? = ..., it.skrape.browser/NavigationCapabilities = ..., it.skrape.browser/ProxyCapabilities = ..., kotlin/Boolean = ...): it.skrape.browser/BrowserCapabilities // it.skrape.browser/BrowserCapabilities.copy|copy(kotlin.String;kotlin.collections.Set<it.skrape.browser.BrowserAction>?;kotlin.Int?;it.skrape.browser.NavigationCapabilities;it.skrape.browser.ProxyCapabilities;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/BrowserCapabilities.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // it.skrape.browser/BrowserCapabilities.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // it.skrape.browser/BrowserCapabilities.toString|toString(){}[0]
+    final fun validate(it.skrape.browser/BrowserRequest) // it.skrape.browser/BrowserCapabilities.validate|validate(it.skrape.browser.BrowserRequest){}[0]
     final fun validate(kotlin.collections/List<it.skrape.browser/BrowserStep>) // it.skrape.browser/BrowserCapabilities.validate|validate(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
 }
 
@@ -158,9 +165,18 @@ final class it.skrape.browser/BrowserFailure : it.skrape/SkrapeException { // it
     constructor <init>(kotlin/String, kotlin/Throwable? = ...) // it.skrape.browser/BrowserFailure.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
 }
 
-final class it.skrape.browser/BrowserRequest { // it.skrape.browser/BrowserRequest|null[0]
-    constructor <init>(kotlin/String = ..., kotlin.collections/List<it.skrape.browser/BrowserStep> = ..., kotlin.time/Duration = ...) // it.skrape.browser/BrowserRequest.<init>|<init>(kotlin.String;kotlin.collections.List<it.skrape.browser.BrowserStep>;kotlin.time.Duration){}[0]
+final class it.skrape.browser/BrowserRequest : it.skrape.fetcher/ProxyRequest { // it.skrape.browser/BrowserRequest|null[0]
+    constructor <init>(kotlin/String = ..., kotlin.collections/List<it.skrape.browser/BrowserStep> = ..., kotlin.time/Duration = ..., it.skrape.fetcher/ProxyConfig? = ..., kotlin/String? = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...) // it.skrape.browser/BrowserRequest.<init>|<init>(kotlin.String;kotlin.collections.List<it.skrape.browser.BrowserStep>;kotlin.time.Duration;it.skrape.fetcher.ProxyConfig?;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
 
+    final var headers // it.skrape.browser/BrowserRequest.headers|{}headers[0]
+        final fun <get-headers>(): kotlin.collections/Map<kotlin/String, kotlin/String> // it.skrape.browser/BrowserRequest.headers.<get-headers>|<get-headers>(){}[0]
+        final fun <set-headers>(kotlin.collections/Map<kotlin/String, kotlin/String>) // it.skrape.browser/BrowserRequest.headers.<set-headers>|<set-headers>(kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
+    final var proxyConfig // it.skrape.browser/BrowserRequest.proxyConfig|{}proxyConfig[0]
+        final fun <get-proxyConfig>(): it.skrape.fetcher/ProxyConfig? // it.skrape.browser/BrowserRequest.proxyConfig.<get-proxyConfig>|<get-proxyConfig>(){}[0]
+        final fun <set-proxyConfig>(it.skrape.fetcher/ProxyConfig?) // it.skrape.browser/BrowserRequest.proxyConfig.<set-proxyConfig>|<set-proxyConfig>(it.skrape.fetcher.ProxyConfig?){}[0]
+    final var proxyProfile // it.skrape.browser/BrowserRequest.proxyProfile|{}proxyProfile[0]
+        final fun <get-proxyProfile>(): kotlin/String? // it.skrape.browser/BrowserRequest.proxyProfile.<get-proxyProfile>|<get-proxyProfile>(){}[0]
+        final fun <set-proxyProfile>(kotlin/String?) // it.skrape.browser/BrowserRequest.proxyProfile.<set-proxyProfile>|<set-proxyProfile>(kotlin.String?){}[0]
     final var steps // it.skrape.browser/BrowserRequest.steps|{}steps[0]
         final fun <get-steps>(): kotlin.collections/List<it.skrape.browser/BrowserStep> // it.skrape.browser/BrowserRequest.steps.<get-steps>|<get-steps>(){}[0]
         final fun <set-steps>(kotlin.collections/List<it.skrape.browser/BrowserStep>) // it.skrape.browser/BrowserRequest.steps.<set-steps>|<set-steps>(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
@@ -175,9 +191,15 @@ final class it.skrape.browser/BrowserRequest { // it.skrape.browser/BrowserReque
     final fun component1(): kotlin/String // it.skrape.browser/BrowserRequest.component1|component1(){}[0]
     final fun component2(): kotlin.collections/List<it.skrape.browser/BrowserStep> // it.skrape.browser/BrowserRequest.component2|component2(){}[0]
     final fun component3(): kotlin.time/Duration // it.skrape.browser/BrowserRequest.component3|component3(){}[0]
-    final fun copy(kotlin/String = ..., kotlin.collections/List<it.skrape.browser/BrowserStep> = ..., kotlin.time/Duration = ...): it.skrape.browser/BrowserRequest // it.skrape.browser/BrowserRequest.copy|copy(kotlin.String;kotlin.collections.List<it.skrape.browser.BrowserStep>;kotlin.time.Duration){}[0]
+    final fun component4(): it.skrape.fetcher/ProxyConfig? // it.skrape.browser/BrowserRequest.component4|component4(){}[0]
+    final fun component5(): kotlin/String? // it.skrape.browser/BrowserRequest.component5|component5(){}[0]
+    final fun component6(): kotlin.collections/Map<kotlin/String, kotlin/String> // it.skrape.browser/BrowserRequest.component6|component6(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.collections/List<it.skrape.browser/BrowserStep> = ..., kotlin.time/Duration = ..., it.skrape.fetcher/ProxyConfig? = ..., kotlin/String? = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...): it.skrape.browser/BrowserRequest // it.skrape.browser/BrowserRequest.copy|copy(kotlin.String;kotlin.collections.List<it.skrape.browser.BrowserStep>;kotlin.time.Duration;it.skrape.fetcher.ProxyConfig?;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/BrowserRequest.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // it.skrape.browser/BrowserRequest.hashCode|hashCode(){}[0]
+    final fun headers(kotlin/Function1<it.skrape.fetcher.request/HeadersBuilder, kotlin/Unit>) // it.skrape.browser/BrowserRequest.headers|headers(kotlin.Function1<it.skrape.fetcher.request.HeadersBuilder,kotlin.Unit>){}[0]
+    final fun proxyProfile(kotlin/String) // it.skrape.browser/BrowserRequest.proxyProfile|proxyProfile(kotlin.String){}[0]
+    final fun snapshot(): it.skrape.browser/BrowserRequest // it.skrape.browser/BrowserRequest.snapshot|snapshot(){}[0]
     final fun toString(): kotlin/String // it.skrape.browser/BrowserRequest.toString|toString(){}[0]
 }
 
@@ -262,6 +284,34 @@ final class it.skrape.browser/NavigationUnavailable : kotlin/IllegalStateExcepti
     constructor <init>(kotlin/String) // it.skrape.browser/NavigationUnavailable.<init>|<init>(kotlin.String){}[0]
 }
 
+final class it.skrape.browser/ProxyCapabilities { // it.skrape.browser/ProxyCapabilities|null[0]
+    constructor <init>(kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // it.skrape.browser/ProxyCapabilities.<init>|<init>(kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
+
+    final val authentication // it.skrape.browser/ProxyCapabilities.authentication|{}authentication[0]
+        final fun <get-authentication>(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.authentication.<get-authentication>|<get-authentication>(){}[0]
+    final val connectHeaders // it.skrape.browser/ProxyCapabilities.connectHeaders|{}connectHeaders[0]
+        final fun <get-connectHeaders>(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.connectHeaders.<get-connectHeaders>|<get-connectHeaders>(){}[0]
+    final val http // it.skrape.browser/ProxyCapabilities.http|{}http[0]
+        final fun <get-http>(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.http.<get-http>|<get-http>(){}[0]
+    final val httpsTargets // it.skrape.browser/ProxyCapabilities.httpsTargets|{}httpsTargets[0]
+        final fun <get-httpsTargets>(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.httpsTargets.<get-httpsTargets>|<get-httpsTargets>(){}[0]
+    final val profiles // it.skrape.browser/ProxyCapabilities.profiles|{}profiles[0]
+        final fun <get-profiles>(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.profiles.<get-profiles>|<get-profiles>(){}[0]
+    final val socks5 // it.skrape.browser/ProxyCapabilities.socks5|{}socks5[0]
+        final fun <get-socks5>(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.socks5.<get-socks5>|<get-socks5>(){}[0]
+
+    final fun component1(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.component3|component3(){}[0]
+    final fun component4(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.component4|component4(){}[0]
+    final fun component5(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.component5|component5(){}[0]
+    final fun component6(): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.component6|component6(){}[0]
+    final fun copy(kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): it.skrape.browser/ProxyCapabilities // it.skrape.browser/ProxyCapabilities.copy|copy(kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/ProxyCapabilities.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // it.skrape.browser/ProxyCapabilities.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // it.skrape.browser/ProxyCapabilities.toString|toString(){}[0]
+}
+
 final class it.skrape.browser/UnsupportedBrowserAction : kotlin/UnsupportedOperationException { // it.skrape.browser/UnsupportedBrowserAction|null[0]
     constructor <init>(kotlin/String, kotlin/Int, it.skrape.browser/BrowserAction, kotlin/String) // it.skrape.browser/UnsupportedBrowserAction.<init>|<init>(kotlin.String;kotlin.Int;it.skrape.browser.BrowserAction;kotlin.String){}[0]
 
@@ -271,6 +321,10 @@ final class it.skrape.browser/UnsupportedBrowserAction : kotlin/UnsupportedOpera
         final fun <get-backend>(): kotlin/String // it.skrape.browser/UnsupportedBrowserAction.backend.<get-backend>|<get-backend>(){}[0]
     final val stepIndex // it.skrape.browser/UnsupportedBrowserAction.stepIndex|{}stepIndex[0]
         final fun <get-stepIndex>(): kotlin/Int // it.skrape.browser/UnsupportedBrowserAction.stepIndex.<get-stepIndex>|<get-stepIndex>(){}[0]
+}
+
+final class it.skrape.browser/UnsupportedBrowserOption : kotlin/UnsupportedOperationException { // it.skrape.browser/UnsupportedBrowserOption|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // it.skrape.browser/UnsupportedBrowserOption.<init>|<init>(kotlin.String;kotlin.String){}[0]
 }
 
 final val it.skrape.browser/action // it.skrape.browser/action|@it.skrape.browser.BrowserStep{}action[0]

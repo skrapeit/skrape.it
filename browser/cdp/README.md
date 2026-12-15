@@ -40,6 +40,38 @@ The application depends only on the CDP adapter. Chromium uses its sandbox and t
 adapter over a private process pipe.
 [Chromium DevTools pipe](https://chromium.googlesource.com/chromium/src/+/main/content/browser/devtools/devtools_pipe_handler.cc)
 
+## Proxy and request headers
+
+```kotlin
+val title = skrapeBlocking(browser) {
+    request {
+        url = productUrl
+        proxy {
+            host = gatewayHost
+            port = gatewayPort
+            username = gatewayUser
+            password = gatewayPassword
+        }
+        headers { "Accept-Language" to "de-DE" }
+        actions { waitFor("#products") }
+    }
+    response { htmlDocument { titleText } }
+}
+```
+
+Each Chromium process uses the selected proxy for the whole render, including redirects,
+subresources and interactions. Use `proxy = "http://localhost:8080"` for an anonymous HTTP
+proxy or `proxy = "socks5://localhost:1080"` for anonymous SOCKS5. With an explicit proxy,
+local destinations also use it. Chromium's [implicit bypass rules](https://chromium.googlesource.com/chromium/src/+/main/net/docs/proxy.md)
+would otherwise send them directly.
+
+The adapter answers HTTP proxy challenges over the private DevTools pipe and only for
+that endpoint. Credentials stay out of process arguments. Origin headers apply to the
+initial scheme, host and effective port. The adapter checks this scope again on every
+redirect. Authenticated SOCKS5 and custom CONNECT headers are rejected before launch.
+
+## Render lifecycle
+
 - Each call starts Chromium with its own temporary profile. The adapter closes that process
   when the call completes, times out or is cancelled.
 - Selectors are CSS selectors in the top-level document. Clicks use the element's center and

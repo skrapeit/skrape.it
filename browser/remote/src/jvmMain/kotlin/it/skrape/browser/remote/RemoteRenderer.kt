@@ -6,7 +6,9 @@ import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.UnsupportedBrowserAction
+import it.skrape.browser.UnsupportedBrowserOption
 import it.skrape.browser.validate
+import it.skrape.fetcher.ProxyConfig
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.HttpURLConnection
@@ -16,10 +18,23 @@ import it.skrape.fetcher.requestTimeoutMillis
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+/** Registry built once on the renderer. Only the name is sent over the wire. */
+public class ProxyProfiles internal constructor() {
+    private val profiles = mutableMapOf<String, ProxyConfig>()
+
+    public fun register(name: String, proxy: ProxyConfig) {
+        remoteCapabilities.validate(BrowserRequest(proxyProfile = name))
+        require(name !in profiles) { "Duplicate proxy profile" }
+        profiles[name] = proxy
+    }
+
+    internal fun build(): Map<String, ProxyConfig> = profiles.toMap()
+}
+
 /**
  * An HTTP renderer for authenticated, trusted clients.
  *
- * [allowRequest] controls the initial request and its actions. The selected engine controls
+ * [allowRequest] controls the initial request, proxy profile name and actions. The selected engine controls
  * navigation, redirects and subresources after rendering starts.
  */
 public class RemoteRenderer(
@@ -28,7 +43,9 @@ public class RemoteRenderer(
     private val allowRequest: (BrowserRequest) -> Boolean,
     private val maxTimeout: Duration = 30.seconds,
     maxConcurrentRenders: Int = 2,
+    proxies: ProxyProfiles.() -> Unit = {},
 ) : HttpHandler {
+    private val profiles = ProxyProfiles().apply(proxies).build()
     private val authorization = "Bearer $bearerToken".encodeToByteArray()
     private val slots = Semaphore(maxConcurrentRenders)
 
@@ -85,21 +102,30 @@ public class RemoteRenderer(
             return Reply(HttpURLConnection.HTTP_BAD_REQUEST)
         }
 
-        val policyRequest = request.copy(steps = request.steps.toList())
-        return if (allowRequest(policyRequest)) render(request) else Reply(HttpURLConnection.HTTP_FORBIDDEN)
+        return authorize(request)
+    }
+
+    private fun authorize(request: BrowserRequest): Reply {
+        val route = request.proxyProfile?.let(profiles::get)
+        if (!allowRequest(request.snapshot()) || (request.proxyProfile != null && route == null)) {
+            return Reply(HttpURLConnection.HTTP_FORBIDDEN)
+        }
+        return render(request.copy(proxyProfile = null, proxyConfig = route), request.wireVersion)
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private fun render(request: BrowserRequest): Reply =
+    private fun render(request: BrowserRequest, version: Int): Reply =
         try {
-            backend.capabilities(request.steps).validate(request.steps)
+            backend.capabilities(request.steps).validate(request)
             val result = runBlocking {
                 withTimeoutOrNull(request.timeout) { backend.render(request) }
             }
             if (result == null) Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
-            else Reply(HttpURLConnection.HTTP_OK, encodeSnapshot(result))
+            else Reply(HttpURLConnection.HTTP_OK, encodeSnapshot(result, version))
         } catch (error: UnsupportedBrowserAction) {
             Reply(HTTP_UNSUPPORTED_ACTION, error.stepIndex.toString())
+        } catch (_: UnsupportedBrowserOption) {
+            Reply(HTTP_UNSUPPORTED_OPTION)
         } catch (_: BrowserTimeout) {
             Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
         } catch (_: Exception) {

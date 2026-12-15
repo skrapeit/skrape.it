@@ -16,7 +16,10 @@ import kotlinx.io.IOException
 /** An HTTP transport failed. HTTP status codes remain part of [SkrapeResponse]. */
 public class FetchException(message: String, cause: Throwable) : SkrapeException(message, cause)
 
-/** Suspending HTTP fetcher using the default Ktor engine for the current target. */
+/**
+ * Suspending HTTP fetcher using the default Ktor engine for the current target.
+ * JVM and Android route [Request.proxyConfig] through OkHttp. JS and iOS reject request proxies.
+ */
 public object HttpFetcher : Fetcher<Request> {
     private val redirectingFetch by lazy { defaultFetch(followsRedirects = true) }
     private val directFetch by lazy { defaultFetch(followsRedirects = false) }
@@ -24,21 +27,27 @@ public object HttpFetcher : Fetcher<Request> {
     override val requestBuilder: Request get() = Request()
 
     override suspend fun fetch(request: Request): SkrapeResponse = transport {
+        request.proxyConfig?.let { return@transport fetchViaProxy(request, it) }
         if (request.followRedirects) redirectingFetch(request) else directFetch(request)
     }
 
     /**
      * Use a caller-owned client. Configure redirects, timeout support, proxies and TLS on that client.
-     * The fetcher does not close it.
+     * The fetcher rejects request-level proxy overrides and leaves the client open.
      */
     public fun withClient(client: HttpClient): Fetcher<Request> =
         object : Fetcher<Request> {
             override val requestBuilder: Request get() = Request()
-            override suspend fun fetch(request: Request): SkrapeResponse = transport { client.fetch(request) }
+            override suspend fun fetch(request: Request): SkrapeResponse = transport {
+                require(request.proxyConfig == null) { "Configure the proxy on the supplied HTTP client" }
+                client.fetch(request)
+            }
         }
 }
 
 internal expect fun defaultFetch(followsRedirects: Boolean): suspend (Request) -> SkrapeResponse
+
+internal expect suspend fun fetchViaProxy(request: Request, proxy: ProxyConfig): SkrapeResponse
 
 internal fun HttpClientConfig<*>.configureDefaultClient(followsRedirects: Boolean) {
     expectSuccess = false

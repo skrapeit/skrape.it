@@ -6,6 +6,10 @@ import it.skrape.SkrapeItDsl
 import it.skrape.SkrapeTimeoutException
 import it.skrape.fetcher.Cookie
 import it.skrape.fetcher.Fetcher
+import it.skrape.fetcher.ProxyConfig
+import it.skrape.fetcher.ProxyRequest
+import it.skrape.fetcher.request.HeadersBuilder
+import it.skrape.fetcher.request.buildHeaders
 import it.skrape.fetcher.SkrapeResponse
 import it.skrape.fetcher.toCookie
 import it.skrape.fetcher.requestTimeoutMillis
@@ -18,7 +22,24 @@ public data class BrowserRequest(
     var steps: List<BrowserStep> = emptyList(),
     /** A positive whole-millisecond duration. See [requestTimeoutMillis]. */
     var timeout: Duration = 5.seconds,
-) {
+    override var proxyConfig: ProxyConfig? = null,
+    var proxyProfile: String? = null,
+    var headers: Map<String, String> = emptyMap(),
+) : ProxyRequest {
+    /** Select a named route on the remote renderer. */
+    public fun proxyProfile(name: String) {
+        proxyProfile = name
+    }
+
+    /** Additional headers scoped to the initial origin. */
+    public fun headers(init: HeadersBuilder.() -> Unit) {
+        headers = buildHeaders(headers, init)
+    }
+
+    public fun snapshot(): BrowserRequest = copy(steps = steps.toList(), headers = headers.toMap())
+
+    override fun toString(): String = "BrowserRequest(url=$url, timeout=$timeout, proxy=$proxyConfig)"
+
     public fun actions(init: BrowserActions.() -> Unit) {
         steps = steps + BrowserActions().apply(init).steps
     }
@@ -80,9 +101,9 @@ public fun BrowserBackend.asFetcher(): Fetcher<BrowserRequest> =
         override val requestBuilder: BrowserRequest get() = BrowserRequest()
 
         override suspend fun fetch(request: BrowserRequest): SkrapeResponse {
-            val input = request.copy(steps = request.steps.toList())
+            val input = request.snapshot()
             val mode = capabilities(input.steps)
-            mode.validate(input.steps)
+            mode.validate(input)
             if (mode.navigation.status == BrowserSupport.UNSUPPORTED) {
                 throw NavigationUnavailable("${mode.backend} cannot report HTTP status for these steps. Use render().")
             }

@@ -108,12 +108,73 @@ public final class it/skrape/fetcher/Method : java/lang/Enum {
 	public static fun values ()[Lit/skrape/fetcher/Method;
 }
 
-public final class it/skrape/fetcher/Request {
+public final class it/skrape/fetcher/ProxyBuilder {
+	public final fun connectHeaders (Lkotlin/jvm/functions/Function1;)V
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getPassword ()Ljava/lang/String;
+	public final fun getPort ()I
+	public final fun getProtocol ()Lit/skrape/fetcher/ProxyProtocol;
+	public final fun getUsername ()Ljava/lang/String;
+	public final fun setHost (Ljava/lang/String;)V
+	public final fun setPassword (Ljava/lang/String;)V
+	public final fun setPort (I)V
+	public final fun setProtocol (Lit/skrape/fetcher/ProxyProtocol;)V
+	public final fun setUsername (Ljava/lang/String;)V
+}
+
+public final class it/skrape/fetcher/ProxyConfig {
+	public final fun component1 ()Lit/skrape/fetcher/ProxyProtocol;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConnectHeaders ()Ljava/util/Map;
+	public final fun getEndpoint ()Ljava/lang/String;
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getPassword ()Ljava/lang/String;
+	public final fun getPort ()I
+	public final fun getProtocol ()Lit/skrape/fetcher/ProxyProtocol;
+	public final fun getUsername ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/fetcher/ProxyKt {
+	public static final fun proxyConfig (Lkotlin/jvm/functions/Function1;)Lit/skrape/fetcher/ProxyConfig;
+}
+
+public final class it/skrape/fetcher/ProxyProtocol : java/lang/Enum {
+	public static final field HTTP Lit/skrape/fetcher/ProxyProtocol;
+	public static final field SOCKS5 Lit/skrape/fetcher/ProxyProtocol;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/fetcher/ProxyProtocol;
+	public static fun values ()[Lit/skrape/fetcher/ProxyProtocol;
+}
+
+public abstract interface class it/skrape/fetcher/ProxyRequest {
+	public fun getProxy ()Ljava/lang/String;
+	public abstract fun getProxyConfig ()Lit/skrape/fetcher/ProxyConfig;
+	public fun proxy (Lit/skrape/fetcher/ProxyConfig;)V
+	public fun proxy (Lkotlin/jvm/functions/Function1;)V
+	public fun setProxy (Ljava/lang/String;)V
+	public abstract fun setProxyConfig (Lit/skrape/fetcher/ProxyConfig;)V
+}
+
+public final class it/skrape/fetcher/ProxyRequest$DefaultImpls {
+	public static fun getProxy (Lit/skrape/fetcher/ProxyRequest;)Ljava/lang/String;
+	public static fun proxy (Lit/skrape/fetcher/ProxyRequest;Lit/skrape/fetcher/ProxyConfig;)V
+	public static fun proxy (Lit/skrape/fetcher/ProxyRequest;Lkotlin/jvm/functions/Function1;)V
+	public static fun setProxy (Lit/skrape/fetcher/ProxyRequest;Ljava/lang/String;)V
+}
+
+public final class it/skrape/fetcher/Request : it/skrape/fetcher/ProxyRequest {
 	public fun <init> ()V
-	public synthetic fun <init> (Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;Lit/skrape/fetcher/ProxyConfig;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;Lit/skrape/fetcher/ProxyConfig;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun body (Lkotlin/jvm/functions/Function1;)V
 	public final fun component1 ()Lit/skrape/fetcher/Method;
+	public final fun component10 ()Lit/skrape/fetcher/ProxyConfig;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/util/Map;
@@ -122,8 +183,8 @@ public final class it/skrape/fetcher/Request {
 	public final fun component7 ()Z
 	public final fun component8 ()Lit/skrape/fetcher/Authentication;
 	public final fun component9 ()Ljava/lang/String;
-	public final fun copy-Tu6dINM (Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;)Lit/skrape/fetcher/Request;
-	public static synthetic fun copy-Tu6dINM$default (Lit/skrape/fetcher/Request;Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/fetcher/Request;
+	public final fun copy-uXu1xCo (Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;Lit/skrape/fetcher/ProxyConfig;)Lit/skrape/fetcher/Request;
+	public static synthetic fun copy-uXu1xCo$default (Lit/skrape/fetcher/Request;Lit/skrape/fetcher/Method;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;JZLit/skrape/fetcher/Authentication;Ljava/lang/String;Lit/skrape/fetcher/ProxyConfig;ILjava/lang/Object;)Lit/skrape/fetcher/Request;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAuthentication ()Lit/skrape/fetcher/Authentication;
 	public final fun getBody ()Ljava/lang/String;
@@ -131,17 +192,23 @@ public final class it/skrape/fetcher/Request {
 	public final fun getFollowRedirects ()Z
 	public final fun getHeaders ()Ljava/util/Map;
 	public final fun getMethod ()Lit/skrape/fetcher/Method;
+	public fun getProxy ()Ljava/lang/String;
+	public fun getProxyConfig ()Lit/skrape/fetcher/ProxyConfig;
 	public final fun getTimeout-UwyO8pc ()J
 	public final fun getUrl ()Ljava/lang/String;
 	public final fun getUserAgent ()Ljava/lang/String;
 	public fun hashCode ()I
 	public final fun headers (Lkotlin/jvm/functions/Function1;)V
+	public fun proxy (Lit/skrape/fetcher/ProxyConfig;)V
+	public fun proxy (Lkotlin/jvm/functions/Function1;)V
 	public final fun setAuthentication (Lit/skrape/fetcher/Authentication;)V
 	public final fun setBody (Ljava/lang/String;)V
 	public final fun setCookies (Ljava/util/Map;)V
 	public final fun setFollowRedirects (Z)V
 	public final fun setHeaders (Ljava/util/Map;)V
 	public final fun setMethod (Lit/skrape/fetcher/Method;)V
+	public fun setProxy (Ljava/lang/String;)V
+	public fun setProxyConfig (Lit/skrape/fetcher/ProxyConfig;)V
 	public final fun setTimeout-LRDsOJo (J)V
 	public final fun setUrl (Ljava/lang/String;)V
 	public final fun setUserAgent (Ljava/lang/String;)V
@@ -225,6 +292,10 @@ public final class it/skrape/fetcher/request/Form {
 
 public final class it/skrape/fetcher/request/HeadersBuilder {
 	public final fun to (Ljava/lang/String;Ljava/lang/String;)V
+}
+
+public final class it/skrape/fetcher/request/HeadersBuilderKt {
+	public static final fun buildHeaders (Ljava/util/Map;Lkotlin/jvm/functions/Function1;)Ljava/util/Map;
 }
 
 public final class it/skrape/fetcher/request/Json {

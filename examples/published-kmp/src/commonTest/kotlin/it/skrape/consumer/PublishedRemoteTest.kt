@@ -23,10 +23,16 @@ class PublishedRemoteTest {
     }
 
     @Test
-    fun rendersThroughThePublishedRemoteAdapter() = runTest {
+    fun rendersThroughThePublishedRemoteAdapter() = runTest { render(null) }
+
+    @Test
+    fun sendsOnlyTheProxyProfileToTheRemoteRenderer() = runTest { render("residential-de") }
+
+    private suspend fun render(profile: String?) {
         skrape(RemoteBackend("http://127.0.0.1:18765/render", "test-fixture")) {
             request {
                 url = "https://example.test/form"
+                if (profile != null) proxyProfile(profile)
                 actions {
                     fill("input", "Kotlin")
                     press(Key.Enter)

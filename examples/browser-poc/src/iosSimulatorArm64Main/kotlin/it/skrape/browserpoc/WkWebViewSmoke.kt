@@ -11,6 +11,7 @@ fun runWkWebViewSmoke(report: (String) -> Unit) {
     scope.launch {
         try {
             val backend = WkWebViewBackend()
+            checkWebViewProxyRejection(backend)
             val page = checkFormFixture(backend)
             check(page.navigation?.status == 418)
             checkDetachedWebViewForm(backend)

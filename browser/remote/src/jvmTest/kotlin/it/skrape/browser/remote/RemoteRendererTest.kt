@@ -14,6 +14,12 @@ import it.skrape.browser.Key
 import it.skrape.browser.Navigation
 import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.UnsupportedBrowserAction
+import it.skrape.browser.UnsupportedBrowserOption
+import it.skrape.browser.htmlunit.HtmlUnitBackend
+import it.skrape.fetcher.proxyConfig
+import it.skrape.test.ProxyFixture
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import it.skrape.fetcher.Cookie
 import it.skrape.fetcher.Domain
 import it.skrape.fetcher.Expires
@@ -26,6 +32,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.util.concurrent.Executors
 import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.contains
@@ -36,6 +43,57 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class RemoteRendererTest {
+    @Test
+    fun onlyAuthorizedNamesSelectServerOwnedRoutes() {
+        ProxyFixture("first", "private").use { first ->
+            ProxyFixture("second", "private").use { second ->
+                withRenderer(
+                    HtmlUnitBackend(),
+                    allowRequest = { it.proxyProfile != "denied" && it.proxyConfig == null },
+                    proxies = {
+                        register("east", first.route())
+                        register("west", second.route())
+                        register("denied", first.route())
+                    },
+                ) { endpoint ->
+                    val remote = RemoteBackend(endpoint, TOKEN)
+                    for (name in listOf("denied", "missing")) {
+                        expectThrows<BrowserFailure> {
+                            remote.render(BrowserRequest(first.url, proxyProfile = name))
+                        }.message.isNotNull().contains("403")
+                    }
+                    runBlocking {
+                        listOf("east", "west").map { name ->
+                            async {
+                                val input = BrowserRequest("${first.url}/$name", timeout = 15.seconds)
+                                val result = remote.render(input.apply { proxyProfile(name) })
+                                expectThat(result.navigation?.status).isEqualTo(200)
+                            }
+                        }.awaitAll()
+                    }
+                    expectThat(first.originRequests.map { it.path }).isEqualTo(listOf("/east"))
+                    expectThat(second.originRequests.map { it.path }).isEqualTo(listOf("/west"))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun rejectsAnUnsupportedProfileBeforeCallingTheRenderer() {
+        val route = proxyConfig { host = "localhost"; port = 8080 }
+        withRenderer({ error("must not render") }, proxies = { register("internal", route) }) { endpoint ->
+            val remote = RemoteBackend(endpoint, TOKEN)
+            expectThrows<UnsupportedBrowserOption> { remote.render(BrowserRequest(TARGET, proxyProfile = "internal")) }
+        }
+    }
+
+    private fun ProxyFixture.route() = proxyConfig {
+        host = this@route.host
+        port = this@route.port
+        username = this@route.username
+        password = this@route.password
+    }
+
     @Test
     fun rendersTheSameActionsAndMetadataOnTheServer() {
         val request = BrowserRequest(TARGET).apply {
@@ -175,15 +233,19 @@ class RemoteRendererTest {
     private fun withRenderer(
         backend: BrowserBackend,
         allowRequest: (BrowserRequest) -> Boolean = { it.url == TARGET },
+        proxies: ProxyProfiles.() -> Unit = {},
         block: (String) -> Unit,
     ) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/render", RemoteRenderer(backend, TOKEN, allowRequest))
+        val executor = Executors.newCachedThreadPool()
+        server.executor = executor
+        server.createContext("/render", RemoteRenderer(backend, TOKEN, allowRequest, proxies = proxies))
         server.start()
         try {
             block("http://127.0.0.1:${server.address.port}/render")
         } finally {
             server.stop(0)
+            executor.shutdownNow()
         }
     }
 }

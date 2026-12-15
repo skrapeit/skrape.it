@@ -34,21 +34,26 @@ public final class it/skrape/browser/BrowserBackendKt {
 }
 
 public final class it/skrape/browser/BrowserCapabilities {
-	public fun <init> (Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;Lit/skrape/browser/ProxyCapabilities;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;Lit/skrape/browser/ProxyCapabilities;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/util/Set;
 	public final fun component3 ()Ljava/lang/Integer;
 	public final fun component4 ()Lit/skrape/browser/NavigationCapabilities;
-	public final fun copy (Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;)Lit/skrape/browser/BrowserCapabilities;
-	public static synthetic fun copy$default (Lit/skrape/browser/BrowserCapabilities;Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;ILjava/lang/Object;)Lit/skrape/browser/BrowserCapabilities;
+	public final fun component5 ()Lit/skrape/browser/ProxyCapabilities;
+	public final fun component6 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;Lit/skrape/browser/ProxyCapabilities;Z)Lit/skrape/browser/BrowserCapabilities;
+	public static synthetic fun copy$default (Lit/skrape/browser/BrowserCapabilities;Ljava/lang/String;Ljava/util/Set;Ljava/lang/Integer;Lit/skrape/browser/NavigationCapabilities;Lit/skrape/browser/ProxyCapabilities;ZILjava/lang/Object;)Lit/skrape/browser/BrowserCapabilities;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getActions ()Ljava/util/Set;
 	public final fun getBackend ()Ljava/lang/String;
 	public final fun getMaxWaits ()Ljava/lang/Integer;
 	public final fun getNavigation ()Lit/skrape/browser/NavigationCapabilities;
+	public final fun getProxy ()Lit/skrape/browser/ProxyCapabilities;
+	public final fun getRequestHeaders ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+	public final fun validate (Lit/skrape/browser/BrowserRequest;)V
 	public final fun validate (Ljava/util/List;)V
 }
 
@@ -66,24 +71,40 @@ public final class it/skrape/browser/BrowserFailure : it/skrape/SkrapeException 
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class it/skrape/browser/BrowserRequest {
+public final class it/skrape/browser/BrowserRequest : it/skrape/fetcher/ProxyRequest {
 	public fun <init> ()V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;JLit/skrape/fetcher/ProxyConfig;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;JLit/skrape/fetcher/ProxyConfig;Ljava/lang/String;Ljava/util/Map;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun actions (Lkotlin/jvm/functions/Function1;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/util/List;
 	public final fun component3-UwyO8pc ()J
-	public final fun copy-SxA4cEA (Ljava/lang/String;Ljava/util/List;J)Lit/skrape/browser/BrowserRequest;
-	public static synthetic fun copy-SxA4cEA$default (Lit/skrape/browser/BrowserRequest;Ljava/lang/String;Ljava/util/List;JILjava/lang/Object;)Lit/skrape/browser/BrowserRequest;
+	public final fun component4 ()Lit/skrape/fetcher/ProxyConfig;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/util/Map;
+	public final fun copy-WPi__2c (Ljava/lang/String;Ljava/util/List;JLit/skrape/fetcher/ProxyConfig;Ljava/lang/String;Ljava/util/Map;)Lit/skrape/browser/BrowserRequest;
+	public static synthetic fun copy-WPi__2c$default (Lit/skrape/browser/BrowserRequest;Ljava/lang/String;Ljava/util/List;JLit/skrape/fetcher/ProxyConfig;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lit/skrape/browser/BrowserRequest;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeaders ()Ljava/util/Map;
+	public fun getProxy ()Ljava/lang/String;
+	public fun getProxyConfig ()Lit/skrape/fetcher/ProxyConfig;
+	public final fun getProxyProfile ()Ljava/lang/String;
 	public final fun getSteps ()Ljava/util/List;
 	public final fun getTimeout-UwyO8pc ()J
 	public final fun getUrl ()Ljava/lang/String;
 	public fun hashCode ()I
+	public final fun headers (Lkotlin/jvm/functions/Function1;)V
+	public fun proxy (Lit/skrape/fetcher/ProxyConfig;)V
+	public fun proxy (Lkotlin/jvm/functions/Function1;)V
+	public final fun proxyProfile (Ljava/lang/String;)V
+	public final fun setHeaders (Ljava/util/Map;)V
+	public fun setProxy (Ljava/lang/String;)V
+	public fun setProxyConfig (Lit/skrape/fetcher/ProxyConfig;)V
+	public final fun setProxyProfile (Ljava/lang/String;)V
 	public final fun setSteps (Ljava/util/List;)V
 	public final fun setTimeout-LRDsOJo (J)V
 	public final fun setUrl (Ljava/lang/String;)V
+	public final fun snapshot ()Lit/skrape/browser/BrowserRequest;
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -237,10 +258,37 @@ public final class it/skrape/browser/NavigationUnavailable : java/lang/IllegalSt
 	public fun <init> (Ljava/lang/String;)V
 }
 
+public final class it/skrape/browser/ProxyCapabilities {
+	public fun <init> ()V
+	public fun <init> (ZZZZZZ)V
+	public synthetic fun <init> (ZZZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun component6 ()Z
+	public final fun copy (ZZZZZZ)Lit/skrape/browser/ProxyCapabilities;
+	public static synthetic fun copy$default (Lit/skrape/browser/ProxyCapabilities;ZZZZZZILjava/lang/Object;)Lit/skrape/browser/ProxyCapabilities;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuthentication ()Z
+	public final fun getConnectHeaders ()Z
+	public final fun getHttp ()Z
+	public final fun getHttpsTargets ()Z
+	public final fun getProfiles ()Z
+	public final fun getSocks5 ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class it/skrape/browser/UnsupportedBrowserAction : java/lang/UnsupportedOperationException {
 	public fun <init> (Ljava/lang/String;ILit/skrape/browser/BrowserAction;Ljava/lang/String;)V
 	public final fun getAction ()Lit/skrape/browser/BrowserAction;
 	public final fun getBackend ()Ljava/lang/String;
 	public final fun getStepIndex ()I
+}
+
+public final class it/skrape/browser/UnsupportedBrowserOption : java/lang/UnsupportedOperationException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 }
 

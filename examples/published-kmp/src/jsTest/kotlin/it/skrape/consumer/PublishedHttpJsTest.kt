@@ -6,10 +6,17 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class PublishedHttpJsTest {
     private val isBrowser: Boolean = js("typeof window !== 'undefined'")
+
+    @Test
+    fun rejectsAnUnsupportedProxyBeforeFetching() = runTest {
+        val request = Request(url = "http://127.0.0.1:18765/page").apply { proxy = "http://localhost:8080" }
+        assertFailsWith<UnsupportedOperationException> { HttpFetcher.fetch(request) }
+    }
 
     @Test
     fun exposesTheRedirectResponseAllowedByFetchWhenFollowingIsDisabled() = runTest {

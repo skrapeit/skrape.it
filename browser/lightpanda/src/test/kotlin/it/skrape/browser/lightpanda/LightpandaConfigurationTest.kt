@@ -6,6 +6,7 @@ import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserSupport
 import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.NavigationUnavailable
+import it.skrape.browser.UnsupportedBrowserOption
 import it.skrape.browser.asFetcher
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -19,6 +20,23 @@ import strikt.assertions.isEqualTo
 import strikt.assertions.isFalse
 
 class LightpandaConfigurationTest {
+    @Test
+    fun neitherModeAcceptsCredentialsInCommandArguments(@TempDir directory: Path) {
+        val backend = LightpandaBackend(cacheDirectory = directory.resolve("cache"))
+        for (steps in listOf(emptyList(), listOf(BrowserStep.Click("button")))) {
+            val request = BrowserRequest("https://example.test/", steps).apply {
+                proxy {
+                    host = "proxy.test"
+                    port = 8080
+                    username = "user"
+                    password = "secret"
+                }
+            }
+            expectThrows<UnsupportedBrowserOption> { backend.render(request) }
+        }
+        expectThat(Files.exists(directory.resolve("cache"))).isFalse()
+    }
+
     @Test
     fun checksTheRequestedModeBeforeProvisioning(@TempDir directory: Path) {
         val backend = LightpandaBackend(directory.resolve("missing"))

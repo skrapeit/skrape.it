@@ -45,8 +45,8 @@ public class BrowserScraper internal constructor(private val browser: BrowserBac
     }
 
     public suspend fun <T> response(init: suspend BrowserSnapshot.() -> T): T {
-        val request = preparedRequest.copy(steps = preparedRequest.steps.toList())
-        browser.capabilities(request.steps).validate(request.steps)
+        val request = preparedRequest.snapshot()
+        browser.capabilities(request.steps).validate(request)
         return browser.render(request).init()
     }
 }

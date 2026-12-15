@@ -11,6 +11,7 @@ import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Navigation
 import it.skrape.browser.NavigationCapabilities
+import it.skrape.browser.ProxyCapabilities
 import it.skrape.browser.validate
 import java.io.IOException
 import java.nio.file.Files
@@ -41,6 +42,7 @@ public class LightpandaBackend @JvmOverloads constructor(
         navigation = NavigationCapabilities(
             if (steps.usesFetch()) BrowserSupport.GUARANTEED else BrowserSupport.UNSUPPORTED,
         ),
+        proxy = ProxyCapabilities(http = true),
     )
 
     /** Resolves the runnable Lightpanda binary without rendering a page. */
@@ -53,8 +55,9 @@ public class LightpandaBackend @JvmOverloads constructor(
 
     @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
-        val input = request.copy(steps = request.steps.toList())
+        val input = request.snapshot()
         input.validate()
+        capabilities(input.steps).validate(input)
         val binary = prepare()
         return try {
             runInterruptible(Dispatchers.IO) {
@@ -75,7 +78,7 @@ public class LightpandaBackend @JvmOverloads constructor(
         val millis = request.timeout.inWholeMilliseconds.toString()
         val args = listOf("fetch", "--json", "--dump", "html", "--wait-ms", millis) +
             if (selector == null) emptyList() else listOf("--wait-selector", selector)
-        return execute(binary, request, args + request.url)
+        return execute(binary, request, args)
     }
 
     private fun runActions(binary: Path, request: BrowserRequest): BrowserSnapshot {
@@ -98,7 +101,7 @@ public class LightpandaBackend @JvmOverloads constructor(
             }
             appendLine("console.log(await page.evaluate(${jsString(SNAPSHOT_SCRIPT)}));")
         }
-        return execute(binary, request, listOf("run", "-"), script)
+        return execute(binary, request, listOf("run"), script)
     }
 
     private fun execute(
@@ -112,8 +115,18 @@ public class LightpandaBackend @JvmOverloads constructor(
         val stderr = directory.resolve("stderr")
         val stdin = directory.resolve("stdin")
         try {
-            val builder = ProcessBuilder(listOf(binary.toAbsolutePath().toString()) + args)
-                .redirectOutput(stdout.toFile()).redirectError(stderr.toFile())
+            val command = buildList {
+                add(binary.toAbsolutePath().toString())
+                addAll(args)
+                request.proxyConfig?.let { addAll(listOf("--http-proxy", it.endpoint)) }
+                add(if (script == null) request.url else "-")
+            }
+            val builder = ProcessBuilder(command).redirectOutput(stdout.toFile()).redirectError(stderr.toFile())
+            // libcurl can bypass an explicit proxy when the parent process has NO_PROXY set.
+            if (request.proxyConfig != null) {
+                builder.environment().remove("no_proxy")
+                builder.environment().remove("NO_PROXY")
+            }
             builder.environment()["LIGHTPANDA_DISABLE_TELEMETRY"] = "true"
             if (script != null) {
                 Files.writeString(stdin, script)

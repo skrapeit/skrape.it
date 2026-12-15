@@ -8,8 +8,12 @@ import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
 import it.skrape.browser.NavigationCapabilities
+import it.skrape.browser.UnsupportedBrowserOption
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.skrape
+import it.skrape.fetcher.ProxyProtocol
+import it.skrape.test.BrowserProxyContract
+import it.skrape.test.ProxyFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -24,6 +28,7 @@ import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD
 import java.net.InetSocketAddress
 import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.Executors
 import strikt.api.expectThat
 import strikt.api.expectThrows
@@ -40,6 +45,22 @@ import kotlin.time.Duration.Companion.seconds
 
 class PlaywrightConfigurationTest {
     @Test
+    fun rejectsAuthenticatedSocksBeforeProvisioning() = runBlocking<Unit> {
+        val request = BrowserRequest("https://example.test/").apply {
+            proxy {
+                protocol = ProxyProtocol.SOCKS5
+                host = "localhost"
+                port = 1080
+                username = "fixture"
+                password = "secret"
+            }
+        }
+        expectThrows<UnsupportedBrowserOption> {
+            PlaywrightBackend(Path.of("missing")).render(request)
+        }
+    }
+
+    @Test
     fun rejectsInvalidExecutableBeforeStartingTheDriver() {
         val missing = Files.createTempDirectory("skrape-playwright-test")
         try {
@@ -55,7 +76,7 @@ class PlaywrightConfigurationTest {
 
 @Tag("playwright-runtime")
 @Execution(SAME_THREAD)
-class PlaywrightBackendTest {
+class PlaywrightBackendTest : BrowserProxyContract(PlaywrightBackend()) {
     companion object {
         @BeforeAll
         @JvmStatic
@@ -65,6 +86,17 @@ class PlaywrightBackendTest {
                 .isEqualTo(NavigationCapabilities(BrowserSupport.CONDITIONAL))
             val page = backend.render(BrowserRequest(fixture.url + "/page", timeout = 15.seconds))
             expectThat(page.html).contains("<title>Fixture</title>")
+        }
+    }
+
+    @Test
+    fun routesUnauthenticatedSocksThroughTheContext() = runBlocking<Unit> {
+        ProxyFixture().use { fixture ->
+            val page = PlaywrightBackend().render(BrowserRequest(fixture.url + "/ok", timeout = 20.seconds).apply {
+                proxy = fixture.socksEndpoint
+            })
+            expectThat(page.navigation?.status).isEqualTo(200)
+            expectThat(fixture.proxyRequests.any { it.method == "SOCKS5" && it.path == "origin.test:80" }).isTrue()
         }
     }
 

@@ -10,5 +10,9 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
         }
+        jvmTest.dependencies {
+            implementation(projects.browser.htmlunit)
+            implementation(projects.testUtils)
+        }
     }
 }

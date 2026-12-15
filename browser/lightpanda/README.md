@@ -30,6 +30,20 @@ architecture. The Linux releases require a compatible glibc.
 [Release binaries and checksums](https://github.com/lightpanda-io/browser/releases/expanded_assets/1.0.8)
 · [Upstream licensing](https://github.com/lightpanda-io/browser/blob/1.0.8/LICENSING.md)
 
+## Proxy support
+
+Set `proxy = "http://localhost:8080"` inside `request { … }` for HTTP or HTTPS
+destinations. Lightpanda 1.0.8 accepts [`--http-proxy`](https://lightpanda.io/docs/guides/configure-a-proxy)
+in both `fetch` and interactive `run` mode, verified on macOS ARM64. A supplied executable
+must support that flag in the selected mode. The adapter clears `NO_PROXY` and `no_proxy` in the child process
+when a proxy is selected. Runtime downloads use their existing connection.
+
+Use an anonymous or IP-authorized HTTP proxy. The CLI accepts credentials in command
+arguments, which could expose them to process inspection. The adapter rejects credentials,
+SOCKS5, CONNECT headers and origin-scoped custom headers before installation or launch.
+
+## Render lifecycle
+
 - Each call starts a separate Lightpanda process with telemetry disabled. The adapter closes
   that process when the call completes, times out or is cancelled.
 - Rendering with zero actions or one selector wait returns HTTP status and headers. Interactive

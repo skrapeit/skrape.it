@@ -11,6 +11,7 @@ import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
 import it.skrape.browser.NavigationCapabilities
+import it.skrape.browser.ProxyCapabilities
 import it.skrape.browser.validate
 import java.io.IOException
 import java.nio.file.Files
@@ -38,12 +39,15 @@ public class CdpBackend(private val executable: Path) : BrowserBackend {
         backend = "Chromium CDP",
         actions = BrowserAction.entries.toSet(),
         navigation = NavigationCapabilities(BrowserSupport.CONDITIONAL),
+        proxy = ProxyCapabilities(http = true, authentication = true, socks5 = true),
+        requestHeaders = true,
     )
 
     @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
-        val input = request.copy(steps = request.steps.toList())
+        val input = request.snapshot()
         input.validate()
+        capabilities(input.steps).validate(input)
         require(Files.isRegularFile(executable) && executable.isExecutable()) {
             "Expected a runnable Chromium executable at $executable"
         }
@@ -61,18 +65,25 @@ public class CdpBackend(private val executable: Path) : BrowserBackend {
     private fun renderInProcess(request: BrowserRequest): BrowserSnapshot {
         val deadline = Deadline(requestTimeoutMillis(request.timeout))
         val profile = Files.createTempDirectory("skrape-cdp-")
-        val log = profile.resolve("chromium.log")
+        val log = if (request.proxyConfig?.username == null && request.headers.isEmpty()) {
+            profile.resolve("chromium.log")
+        } else null
         try {
             // Map the child's inherited DevTools FDs to the Java process streams.
-            val browser = ProcessBuilder(
+            val builder = ProcessBuilder(
                 "/bin/sh", "-c", """exec "$@" 3<&0 4>&1 </dev/null >&2""", "skrape-cdp",
                 executable.toAbsolutePath().toString(),
                 "--headless",
                 "--user-data-dir=$profile",
                 "--remote-debugging-pipe",
                 "--disable-dev-shm-usage",
-                "about:blank",
-            ).redirectError(log.toFile()).start()
+            ).redirectError(log?.let { ProcessBuilder.Redirect.to(it.toFile()) } ?: ProcessBuilder.Redirect.DISCARD)
+            request.proxyConfig?.let { proxy ->
+                // Chromium would otherwise send requests to local destinations directly.
+                builder.command().addAll(listOf("--proxy-server=${proxy.endpoint}", "--proxy-bypass-list=<-loopback>"))
+            }
+            builder.command().add("about:blank")
+            val browser = builder.start()
             try {
                 return CdpConnection(browser, deadline).use { connection ->
                     val target = connection.command("Target.createTarget", buildJsonObject {
@@ -88,6 +99,7 @@ public class CdpBackend(private val executable: Path) : BrowserBackend {
                 stop(browser)
             }
         } catch (error: BrowserFailure) {
+            if (log == null) throw error
             val detail = Files.readString(log).lineSequence().firstOrNull()
             throw BrowserFailure(listOfNotNull(error.message, detail).joinToString(" | "), error)
         } finally {
@@ -117,7 +129,16 @@ private class CdpPage(
     fun render(request: BrowserRequest): BrowserSnapshot {
         command("Page.enable")
         val navigation = CdpNavigation(session, checkNotNull(mainFrame().text("id")))
-        connection.onEvent = navigation::receive
+        // Use the same URL normalization as the browser for every intercepted hop.
+        val origin = if (request.headers.isEmpty()) null else {
+            evaluate("new URL(${JsonPrimitive(request.url)}).origin + '/'").jsonPrimitive.content
+        }
+        val intercept = CdpInterception(request, session, connection, origin)
+        connection.onEvent = { event ->
+            navigation.receive(event)
+            intercept.receive(event)
+        }
+        intercept.enable()
         command("Network.enable")
         command("Page.setLifecycleEventsEnabled", buildJsonObject { put("enabled", true) })
         val started = command("Page.navigate", buildJsonObject { put("url", request.url) })

@@ -39,6 +39,22 @@ For an offline deployment, provision the binary yourself and pass it to
 `MoliFetchBackend(executable = path)`. Include any native libraries required
 by the upstream build on your target system.
 
+## Proxy support
+
+Set `proxy = "http://localhost:8080"` or `proxy = "socks5://localhost:1080"`
+inside `request { … }` to route HTTP and HTTPS destinations through an anonymous
+or IP-authorized gateway. Moli v1.1.31 accepts both schemes via `fetch --http-proxy`,
+verified on macOS ARM64 with the managed binary and a supplied executable path.
+A supplied executable must implement the same flag. Moli resolves SOCKS5 destinations
+at the proxy. The adapter clears `NO_PROXY` and `no_proxy` in the child process when a
+proxy is selected. Proxy selection applies to the page and its loaded resources.
+Runtime downloads use their existing connection.
+
+The adapter rejects credentials before provisioning to avoid exposing them in process
+arguments. Custom CONNECT headers and origin-scoped request headers are also unsupported.
+
+## Render lifecycle
+
 Each render starts a separate Moli process and returns HTML, final URL, HTTP
 status and response headers, including repeated headers. It captures the DOM
 after `DOMContentLoaded` by default. Use one `waitFor` to capture a DOM change

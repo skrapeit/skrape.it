@@ -6,6 +6,7 @@ dependencies {
     api(projects.browser)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.playwright)
+    testImplementation(projects.testUtils)
 }
 
 val runBrowserTests: Provider<Boolean> =

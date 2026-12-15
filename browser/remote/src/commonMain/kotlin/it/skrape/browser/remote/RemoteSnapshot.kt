@@ -6,6 +6,7 @@ import it.skrape.fetcher.Cookie
 import it.skrape.fetcher.Domain
 import it.skrape.fetcher.Expires
 import it.skrape.fetcher.SameSite
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
@@ -17,16 +18,18 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-internal fun encodeSnapshot(snapshot: BrowserSnapshot): String = buildJsonObject {
-    put("version", PROTOCOL_VERSION)
+internal fun encodeSnapshot(snapshot: BrowserSnapshot, version: Int = PROTOCOL_VERSION): String = buildJsonObject {
+    put("version", version)
     put("url", snapshot.url)
     put("html", snapshot.html)
     snapshot.navigation?.let { put("navigation", it.encode()) }
 }.toString()
 
-internal fun decodeSnapshot(body: String): BrowserSnapshot = parseEnvelope(body).run {
-    BrowserSnapshot(string("html"), string("url"), get("navigation")?.jsonObject?.decodeNavigation())
-}
+internal fun decodeSnapshot(body: String, version: Int = PROTOCOL_VERSION): BrowserSnapshot =
+    Json.parseToJsonElement(body).jsonObject.run {
+        require(required("version").jsonPrimitive.int == version) { "Unsupported browser protocol version" }
+        BrowserSnapshot(string("html"), string("url"), get("navigation")?.jsonObject?.decodeNavigation())
+    }
 
 private fun Navigation.encode(): JsonObject = buildJsonObject {
     put("status", status)

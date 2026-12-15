@@ -6,6 +6,7 @@ import it.skrape.SkrapeItDsl
 import it.skrape.fetcher.request.BodyBuilder
 import it.skrape.fetcher.request.HeadersBuilder
 import it.skrape.fetcher.request.UrlBuilder
+import it.skrape.fetcher.request.buildHeaders
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -36,7 +37,8 @@ public data class Request(
     var followRedirects: Boolean = true,
     var authentication: Authentication? = null,
     var body: String? = null,
-) {
+    override var proxyConfig: ProxyConfig? = null,
+) : ProxyRequest {
     public fun url(init: UrlBuilder.() -> Unit) {
         val formerUrl = Url(url)
         val rawQuery = url.substringBefore('#').substringAfter('?', missingDelimiterValue = "")
@@ -54,7 +56,7 @@ public data class Request(
 
     /** Adds to the current headers. The last value for a name wins, ignoring case. */
     public fun headers(init: HeadersBuilder.() -> Unit) {
-        headers = HeadersBuilder(headers).apply(init).build()
+        headers = buildHeaders(headers, init)
     }
 
     public fun body(init: BodyBuilder.() -> Unit) {
