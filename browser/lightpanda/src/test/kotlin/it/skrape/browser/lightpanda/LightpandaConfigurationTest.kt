@@ -1,5 +1,6 @@
 package it.skrape.browser.lightpanda
 
+import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserSupport
@@ -12,6 +13,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import strikt.api.expectThat
 import strikt.api.expectThrows
+import strikt.assertions.cause
+import strikt.assertions.isA
 import strikt.assertions.isEqualTo
 import strikt.assertions.isFalse
 
@@ -27,6 +30,18 @@ class LightpandaConfigurationTest {
             .isEqualTo(NavigationCapabilities(BrowserSupport.UNSUPPORTED))
         expectThrows<NavigationUnavailable> {
             backend.asFetcher().fetch(BrowserRequest("https://example.test/", steps))
+        }
+    }
+
+    @Test
+    fun preservesParsingErrorsAndMissingFieldsInBothModes() {
+        for (interactive in listOf(true, false)) {
+            expectThrows<BrowserFailure> {
+                parseLightpandaSnapshot("{", interactive)
+            }.cause.isA<IllegalArgumentException>()
+            expectThrows<BrowserFailure> {
+                parseLightpandaSnapshot("{}", interactive)
+            }.cause.isA<NoSuchElementException>()
         }
     }
 

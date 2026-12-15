@@ -17,7 +17,7 @@ import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.contains
 import strikt.assertions.isEqualTo
-import io.ktor.client.plugins.HttpRequestTimeoutException
+import it.skrape.SkrapeTimeoutException
 import kotlin.time.Duration.Companion.milliseconds
 
 private val wiremock = Testcontainer.wiremock
@@ -187,7 +187,7 @@ class HttpFetcherTest {
     fun `will throw exception on timeout`() {
         wiremock.setupStub(path = "/delayed", delay = 6000)
 
-        expectThrows<HttpRequestTimeoutException> {
+        expectThrows<SkrapeTimeoutException> {
             HttpFetcher.fetch(baseRequest.copy(url = "${wiremock.httpUrl}/delayed"))
         }
     }

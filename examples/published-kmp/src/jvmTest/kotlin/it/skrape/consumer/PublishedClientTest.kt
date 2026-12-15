@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
+import it.skrape.SkrapeTimeoutException
 import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.Request
 import kotlin.test.Test
@@ -12,6 +13,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import strikt.api.expectThat
 import strikt.api.expectThrows
+import strikt.assertions.cause
+import strikt.assertions.isA
 import strikt.assertions.isEqualTo
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -32,9 +35,9 @@ class PublishedClientTest {
             expectThrows<IllegalArgumentException> {
                 fetcher.fetch(redirect.copy(timeout = Duration.INFINITE))
             }
-            expectThrows<HttpRequestTimeoutException> {
+            expectThrows<SkrapeTimeoutException> {
                 fetcher.fetch(Request(url = "$server/slow", timeout = 250.milliseconds))
-            }
+            }.cause.isA<HttpRequestTimeoutException>()
             expectThrows<TimeoutCancellationException> {
                 withTimeout(250.milliseconds) { fetcher.fetch(Request(url = "$server/slow")) }
             }

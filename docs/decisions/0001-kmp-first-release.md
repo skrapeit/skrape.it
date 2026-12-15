@@ -22,7 +22,7 @@ Defer `wasmJs`, desktop Native, `iosX64` and other targets until they have an ex
 
 | Module | Responsibility |
 | --- | --- |
-| `dsl` | Shared DSL markers. Use this module to establish reusable KMP build conventions. |
+| `dsl` | Shared DSL markers and operational failure types for independent parser, HTTP and browser consumers. Use this module to establish reusable KMP build conventions. |
 | `fetcher/base` | Shared request and response models, suspend-based fetching and factory-based extraction. Use Kotlin's standard library for Base64 and invariant comparisons. Reuse Ktor's URL utilities for encoding and resolution. |
 | `html-parser` | Shared Ksoup-backed HTML/XML parsing, CSS selectors, `Doc` and `DocElement`. Encapsulate the parser's raw nodes. Parse decoded strings. Evaluate shared byte/source I/O when a caller needs it. |
 | `assertions` | Shared DOM and HTTP assertions using the parser DSL and response models. |
@@ -48,7 +48,7 @@ Earlier snapshot users must switch the skrape.it import from `AsyncFetcher` to `
 | `fetcher/base` | `ktor-http` | URL parsing, query and form encoding |
 | `fetcher/async` | `ktor-client-engine-defaults` | Platform HTTP engines |
 | `browser` | `ktor-http` | Navigation cookie origins |
-| `browser/remote` | `fetcher/async` | Transport and timeout mapping through the fetcher |
+| `browser/remote` | `fetcher/async` | Transport through the fetcher and mapping of shared timeout failures |
 
 [Publication verification](../../examples/published-kmp/verify-publication.py) checks direct
 Ktor dependencies in Gradle metadata and Maven POMs. JVM, Android and JS separate API from

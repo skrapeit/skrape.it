@@ -6,11 +6,29 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import strikt.api.expectThat
+import strikt.api.expectThrows
+import strikt.assertions.cause
+import strikt.assertions.isA
+import java.io.IOException
 import strikt.assertions.isEqualTo
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicInteger
 
 class HttpFetcherContractTest {
+    @Test
+    fun `preserves the cause of an aborted HTTP response`() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange -> exchange.close() }
+        server.start()
+        try {
+            expectThrows<FetchException> {
+                HttpFetcher.fetch(Request(url = "http://127.0.0.1:${server.address.port}/"))
+            }.cause.isA<IOException>()
+        } finally {
+            server.stop(0)
+        }
+    }
+
     @Test
     fun `reading status and body submits the POST only once`() = runBlocking<Unit> {
         val calls = AtomicInteger()

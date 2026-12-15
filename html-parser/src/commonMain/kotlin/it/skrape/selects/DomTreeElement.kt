@@ -2,6 +2,8 @@ package it.skrape.selects
 
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.select.Elements
+import com.fleeksoft.ksoup.select.Selector
+import it.skrape.SkrapeException
 
 public abstract class DomTreeElement internal constructor() : CssSelectable() {
     internal abstract val element: Element
@@ -75,13 +77,23 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
     /** Distinct alt text and URL pairs in first occurrence order. */
     public val eachImage: List<Image> get() = images.distinct()
 
-    override fun applySelector(rawCssSelector: String): List<DocElement> =
-        if (rawCssSelector.isEmpty()) allElements else element.children().select(rawCssSelector).map(::DocElement)
+    override fun applySelector(rawCssSelector: String): List<DocElement> {
+        if (rawCssSelector.isEmpty()) return allElements
+        val selected = try {
+            element.children().select(rawCssSelector)
+        } catch (error: Selector.SelectorParseException) {
+            throw InvalidSelectorException(rawCssSelector, error)
+        }
+        return selected.map(::DocElement)
+    }
 
     override fun toString(): String = element.toString()
 }
 
-public open class ElementNotFoundException : Exception {
+public class InvalidSelectorException(public val selector: String, cause: Throwable) :
+    SkrapeException("Invalid CSS selector \"$selector\"", cause)
+
+public open class ElementNotFoundException : SkrapeException {
     public constructor(selector: String, tag: String = "") : super("Could not find element \"$tag$selector\"")
 
     internal constructor(selector: String, index: Int, count: Int) :

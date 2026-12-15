@@ -26,7 +26,7 @@ import strikt.api.expect
 import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.*
-import io.ktor.client.plugins.HttpRequestTimeoutException
+import it.skrape.SkrapeTimeoutException
 import kotlin.system.measureTimeMillis
 import kotlin.time.Duration.Companion.seconds
 
@@ -235,7 +235,7 @@ class DslTest {
     fun `dsl will throw exception on timeout`() = runBlocking<Unit> {
         wiremock.setupStub(delay = 3000)
 
-        expectThrows<HttpRequestTimeoutException> {
+        expectThrows<SkrapeTimeoutException> {
             skrape(HttpFetcher) {
                 request {
                     url = "${wiremock.httpUrl}/"

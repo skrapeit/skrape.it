@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.seconds
@@ -19,6 +20,18 @@ class BrowserCapabilitiesTest {
         for (invalid in listOf(Duration.ZERO, 500.microseconds, Duration.INFINITE)) {
             assertFailsWith<IllegalArgumentException> { BrowserRequest(url, timeout = invalid).validate() }
         }
+    }
+
+    @Test
+    fun neverWrapsAnExceptionFromTheResponseBlock() = runTest {
+        val original = IllegalStateException("caller")
+        val thrown = assertFailsWith<IllegalStateException> {
+            skrape(RenderOnly()) {
+                request { url = "https://example.test/" }
+                response<Unit> { throw original }
+            }
+        }
+        assertSame(original, thrown)
     }
 
     @Test
