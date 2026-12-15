@@ -542,6 +542,8 @@ lists the public receivers and entry points.
 
 ## Moving from 1.x to 2.0.0
 
+[Run the migration examples](docs/2.0/migration.md) against staged artifacts and a local HTTP server.
+
 The 2.0 HTTP API uses `it.skrape.fetcher` for requests, responses and fetchers. If you tried
 an earlier 2.0 snapshot, update these Kotlin imports. This Kotlin rename leaves the current Maven coordinates unchanged.
 
