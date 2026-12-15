@@ -204,11 +204,11 @@ jobs:
           from xml.etree import ElementTree
 
           results = Path("examples/published-kmp/build/test-results")
-          expected_tests = {"iosSimulatorArm64Test": 11} if sys.argv[1] == "ios" else {
-              "jvmTest": 14,
-              "testAndroidHostTest": 11,
-              "jsNodeTest": 13,
-              "jsBrowserTest": 13,
+          expected_tests = {"iosSimulatorArm64Test": 13} if sys.argv[1] == "ios" else {
+              "jvmTest": 16,
+              "testAndroidHostTest": 13,
+              "jsNodeTest": 15,
+              "jsBrowserTest": 15,
           }
           for task, expected in expected_tests.items():
               suites = [ElementTree.parse(path).getroot() for path in (results / task).glob("TEST-*.xml")]
@@ -373,7 +373,7 @@ jobs:
           reports = Path("examples/android/app/build/outputs/androidTest-results/connected/release").glob("TEST-*.xml")
           suites = [ET.parse(path).getroot() for path in reports]
           count = sum(int(suite.get("tests", 0)) for suite in suites)
-          assert count >= 2, f"Expected at least 2 Android tests, found {count}"
+          assert count >= 4, f"Expected at least 4 Android tests, found {count}"
           assert all(int(suite.get(key, 0)) == 0 for suite in suites for key in ("failures", "errors", "skipped"))
           print(f"Verified {count} Android tests")
           PY

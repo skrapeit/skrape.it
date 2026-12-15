@@ -1,12 +1,34 @@
 package it.skrape.browser.remote
 
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.UnsupportedBrowserOption
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.milliseconds
 
 class RemoteProtocolTest {
+    @Test
+    fun namedProfilesRequireMatchingPeersAndNeverSerializeTheGateway() {
+        val request = BrowserRequest("https://example.test/").apply { proxyProfile("residential-de") }
+        val encoded = encodeRequest(request)
+        assertContains(encoded, "\"version\":2")
+        assertContains(encoded, """"proxyProfile":"residential-de"""")
+        assertEquals(request, decodeRequest(encoded))
+        assertFailsWith<IllegalArgumentException> { decodeRequest(encoded.replace("\"version\":2", "\"version\":1")) }
+        assertFailsWith<IllegalArgumentException> { decodeRequest(encoded.replace("residential-de", "user:pass@host")) }
+        assertFailsWith<IllegalArgumentException> { decodeRequest(encoded.dropLast(1) + ",\"proxy\":{}}") }
+        val snapshot = BrowserSnapshot("html", request.url)
+        assertFailsWith<IllegalArgumentException> { decodeSnapshot(encodeSnapshot(snapshot), request.wireVersion) }
+        assertFailsWith<IllegalArgumentException> { decodeSnapshot(encodeSnapshot(snapshot, request.wireVersion)) }
+        val raw = BrowserRequest(request.url).apply { proxy = "http://127.0.0.1:8080" }
+        assertFailsWith<UnsupportedBrowserOption> { encodeRequest(raw) }
+        assertFailsWith<IllegalArgumentException> { encodeRequest(raw.copy(proxyProfile = "name")) }
+        assertFailsWith<UnsupportedBrowserOption> { encodeRequest(request.copy(headers = mapOf("X-Site" to "key"))) }
+    }
+
     @Test
     fun keepsTheVersionOneMillisecondWireFormat() {
         val request = BrowserRequest("https://example.test/", timeout = 1_234.milliseconds)

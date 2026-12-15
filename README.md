@@ -287,6 +287,42 @@ client after a request times out. The [published JVM consumer](examples/publishe
 exercises this contract. The [module decision](docs/decisions/0001-kmp-first-release.md#ktor-integration)
 lists the two public Ktor integration points.
 
+### Request proxies
+
+On JVM and Android, add `proxy = "http://localhost:8080"` to the HTTP `request` block.
+Use the same syntax for a browser render. For a gateway with authentication, keep the
+login and password separate from the endpoint.
+
+```kotlin
+import it.skrape.fetcher.proxyConfig
+import it.skrape.fetcher.response
+import it.skrape.fetcher.skrape
+
+suspend fun status(hostname: String, portNumber: Int, login: String, secret: String): Int {
+    val gateway = proxyConfig {
+        host = hostname
+        port = portNumber
+        username = login
+        password = secret
+    }
+    return skrape {
+        request {
+            url = "https://example.org"
+            proxy(gateway)
+        }
+        response { responseStatus.code }
+    }
+}
+```
+
+For a single request you can also write `proxy { host = hostname; port = portNumber }`.
+Use a trusted connection to an HTTP gateway. HTTPS protects the destination traffic
+inside the tunnel, while the initial proxy handshake travels in clear text.
+`HttpFetcher.withClient` rejects request overrides. JS and iOS can select a
+[remote browser profile](browser/remote/README.md#proxy-profiles).
+See the [proxy guide and support matrix](docs/decisions/0003-request-proxies.md)
+for Byteful, MangoProxy, SOCKS5, browser routing and separate site and CONNECT headers.
+
 ### Request timeouts
 
 Use Kotlin `Duration` for both HTTP and browser requests. Both default to `5.seconds`.
@@ -465,6 +501,10 @@ fun keyboardBackend(engines: List<BrowserBackend>): BrowserBackend? {
 | WKWebView | All except press | Conditional on a matching WebKit response |
 | Remote or custom backend without a declaration | Unknown | Unknown |
 
+`capabilities(steps).proxy` and `requestHeaders` describe the network options for the
+selected mode. Call `backend.capabilities(request.steps).validate(request)` to check a
+combination before rendering. Unsupported options raise `UnsupportedBrowserOption`.
+
 `capabilities(steps).navigation` describes `status`, `headers`, `cookies` and `responseUrl`
 separately. Headers and cookies reflect what the engine exposes and can be empty. Browser
 cookie storage can contain additional values. The DSL checks the entire sequence before
@@ -577,7 +617,7 @@ an earlier 2.0 snapshot, update these Kotlin imports. This Kotlin rename leaves 
 | Parser file and charset overloads | Read and decode the input before calling `htmlDocument` or `xmlDocument`. |
 | `BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit` and use `it.skrape.browser.skrape(HtmlUnitBackend())` or the matching `skrapeBlocking` overload. |
 | `htmlDocument(html, jsExecution = true)` | Use `HtmlUnitBackend().renderHtml(html)` from the optional JVM module and parse the returned HTML. |
-| Per-request proxy and relaxed TLS options | Configure those options on a Ktor client you supply to `HttpFetcher.withClient(client)`. |
+| Per-request proxy and relaxed TLS options | Use [request proxies](#request-proxies) where supported. For custom TLS, supply a Ktor client to `HttpFetcher.withClient(client)` and configure any proxy there too. |
 | Single-value response header map | Use `SkrapeResponse.headers` or `httpHeaderValues(name)` for lists of values. `httpHeader(name)` still returns the first value. |
 | Maven artifact `skrapeit` | Use `it.skrape:skrapeit-jvm` for Maven JVM projects. |
 

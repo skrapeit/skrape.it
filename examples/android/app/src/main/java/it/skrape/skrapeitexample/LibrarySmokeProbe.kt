@@ -16,9 +16,24 @@ object LibrarySmokeProbe {
     fun sampleProfiles(resources: Resources): List<String> =
         loadSampleProfiles(resources).map { "${it.name} — ${it.role}" }
 
-    fun fetch(url: String): String = runBlocking {
+    fun fetch(
+        url: String,
+        proxyPort: Int? = null,
+        proxyUser: String? = null,
+        proxyPassword: String? = null,
+    ): String = runBlocking {
         skrape(HttpFetcher) {
-            request { this.url = url }
+            request {
+                this.url = url
+                if (proxyPort != null) {
+                    proxy {
+                        host = "127.0.0.1"
+                        port = proxyPort
+                        username = proxyUser
+                        password = proxyPassword
+                    }
+                }
+            }
             response { htmlDocument { titleText } }
         }
     }

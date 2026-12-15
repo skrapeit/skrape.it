@@ -2,6 +2,12 @@ package it.skrape.fetcher.request
 
 import it.skrape.SkrapeItDsl
 
+/** Build a fresh header map using the same case-insensitive replacement rules as a request. */
+public fun buildHeaders(
+    initial: Map<String, String>,
+    init: HeadersBuilder.() -> Unit,
+): Map<String, String> = HeadersBuilder(initial).apply(init).build()
+
 @SkrapeItDsl
 public class HeadersBuilder internal constructor(headers: Map<String, String>) {
     private val values = headers.toMutableMap()

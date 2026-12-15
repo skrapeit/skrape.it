@@ -1,5 +1,8 @@
 package it.skrape.browser.playwright
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.microsoft.playwright.Browser
 import com.microsoft.playwright.BrowserType
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
@@ -8,6 +11,7 @@ import com.microsoft.playwright.PlaywrightException
 import com.microsoft.playwright.Response
 import com.microsoft.playwright.TimeoutError
 import com.microsoft.playwright.options.LoadState
+import com.microsoft.playwright.options.Proxy
 import com.microsoft.playwright.options.WaitForSelectorState
 import com.microsoft.playwright.options.WaitUntilState
 import it.skrape.browser.BrowserAction
@@ -21,6 +25,7 @@ import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Navigation
 import it.skrape.browser.NavigationCapabilities
+import it.skrape.browser.ProxyCapabilities
 import it.skrape.browser.validate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -48,6 +53,8 @@ public class PlaywrightBackend @JvmOverloads constructor(
         backend = "Playwright",
         actions = BrowserAction.entries.toSet(),
         navigation = NavigationCapabilities(BrowserSupport.CONDITIONAL),
+        proxy = ProxyCapabilities(http = true, authentication = true, socks5 = true),
+        requestHeaders = true,
     )
 
     /** Prepares Chromium ahead of the first render, for example before starting a server. */
@@ -62,8 +69,9 @@ public class PlaywrightBackend @JvmOverloads constructor(
 
     @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
-        val input = request.copy(steps = request.steps.toList())
+        val input = request.snapshot()
         input.validate()
+        capabilities(input.steps).validate(input)
         prepare()
 
         val deadline = RenderDeadline(requestTimeoutMillis(input.timeout))
@@ -116,8 +124,9 @@ public class PlaywrightBackend @JvmOverloads constructor(
             )
         }
         browser.use {
-            browser.newContext().use { context ->
+            browser.newContext(request.contextOptions()).use { context ->
                 val page = context.newPage()
+                if (request.headers.isNotEmpty()) page.setOriginHeaders(request)
                 val navigations = DocumentResponses(page)
                 val response = page.navigate(
                     request.url,
@@ -135,6 +144,44 @@ public class PlaywrightBackend @JvmOverloads constructor(
             }
         }
     }
+}
+
+private fun BrowserRequest.contextOptions(): Browser.NewContextOptions = Browser.NewContextOptions().apply {
+    proxyConfig?.let { config ->
+        val gateway = Proxy(config.endpoint)
+        config.username?.let { gateway.setUsername(it).setPassword(checkNotNull(config.password)) }
+        setProxy(gateway)
+    }
+}
+
+// Playwright route overrides follow redirects. CDP Fetch overrides apply to a single hop.
+private fun Page.setOriginHeaders(request: BrowserRequest) {
+    // Let Chromium normalize the hostname and default port on the blank page.
+    val origin = evaluate("url => new URL(url).origin + '/'", request.url) as String
+    val session = context().newCDPSession(this)
+    session.on("Fetch.requestPaused") { event ->
+        val paused = event.getAsJsonObject("request")
+        val params = JsonObject().apply { addProperty("requestId", event.get("requestId").asString) }
+        if (paused.get("url").asString.startsWith(origin)) {
+            params.add("headers", mergeHeaders(paused.getAsJsonObject("headers"), request.headers))
+        }
+        session.send("Fetch.continueRequest", params)
+    }
+    session.send("Fetch.enable")
+}
+
+private fun mergeHeaders(original: JsonObject, extra: Map<String, String>): JsonArray {
+    val merged = sortedMapOf<String, String>(String.CASE_INSENSITIVE_ORDER)
+    original.entrySet().forEach { (key, value) -> merged[key] = value.asString }
+    merged.putAll(extra)
+    val result = JsonArray()
+    merged.forEach { (key, value) ->
+        result.add(JsonObject().apply {
+            addProperty("name", key)
+            addProperty("value", value)
+        })
+    }
+    return result
 }
 
 private class RenderDeadline(private val timeoutMillis: Int) {

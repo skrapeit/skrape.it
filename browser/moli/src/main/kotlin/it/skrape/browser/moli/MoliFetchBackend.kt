@@ -11,6 +11,7 @@ import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Navigation
 import it.skrape.browser.NavigationCapabilities
+import it.skrape.browser.ProxyCapabilities
 import it.skrape.browser.validate
 import java.io.IOException
 import java.nio.file.Path
@@ -39,6 +40,7 @@ public class MoliFetchBackend @JvmOverloads constructor(
         actions = setOf(BrowserAction.WAIT_FOR),
         maxWaits = 1,
         navigation = NavigationCapabilities(BrowserSupport.GUARANTEED),
+        proxy = ProxyCapabilities(http = true, socks5 = true),
     )
 
     /** Resolves the supplied executable or installs the pinned Moli release in the cache. */
@@ -48,9 +50,9 @@ public class MoliFetchBackend @JvmOverloads constructor(
     }
 
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
-        val input = request.copy(steps = request.steps.toList())
+        val input = request.snapshot()
         input.validate()
-        capabilities(input.steps).validate(input.steps)
+        capabilities(input.steps).validate(input)
         val selector = (input.steps.singleOrNull() as? BrowserStep.WaitFor)?.selector
         val binary = prepare()
         val command = buildList {
@@ -58,6 +60,7 @@ public class MoliFetchBackend @JvmOverloads constructor(
             addAll(listOf("fetch", "--dump", "json", "--wait", "domcontentloaded", "--redirect-wait-ms", "0"))
             add("--timeout-ms")
             add(input.timeout.inWholeMilliseconds.toString())
+            input.proxyConfig?.let { addAll(listOf("--http-proxy", it.endpoint)) }
             if (selector != null) {
                 add("--wait-selector")
                 add(selector)
@@ -67,7 +70,7 @@ public class MoliFetchBackend @JvmOverloads constructor(
 
         return withTimeoutOrNull(input.timeout) {
             try {
-                execute(command)
+                execute(command, input.proxyConfig != null)
             } catch (error: IOException) {
                 currentCoroutineContext().ensureActive()
                 throw BrowserFailure("Could not run Moli from $binary", error)
@@ -77,8 +80,13 @@ public class MoliFetchBackend @JvmOverloads constructor(
 }
 
 @Suppress("InjectDispatcher")
-private suspend fun execute(command: List<String>): BrowserSnapshot = withContext(Dispatchers.IO) {
-    val process = ProcessBuilder(command).start()
+private suspend fun execute(command: List<String>, proxied: Boolean): BrowserSnapshot = withContext(Dispatchers.IO) {
+    val builder = ProcessBuilder(command)
+    if (proxied) {
+        builder.environment().remove("no_proxy")
+        builder.environment().remove("NO_PROXY")
+    }
+    val process = builder.start()
     try {
         process.outputStream.close()
         // Drain both pipes while Moli runs. Windows can keep redirected files locked after a timeout.

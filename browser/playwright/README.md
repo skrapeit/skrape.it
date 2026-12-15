@@ -32,6 +32,37 @@ suspend fun wikipediaTitle(): String = skrape(PlaywrightBackend()) {
 
 For blocking JVM callers, use `skrapeBlocking(PlaywrightBackend()) { ... }`.
 
+## Proxies and page headers
+
+Select the proxy on each request. Chromium routes the initial navigation, redirects,
+resources, JavaScript requests and subsequent actions through the same browser context.
+Installation uses its own network settings.
+
+```kotlin
+request {
+    url = productUrl
+    proxy {
+        host = proxyHost
+        port = proxyPort
+        username = proxyUser
+        password = proxyPassword
+    }
+    headers { "Accept-Language" to "de-DE" }
+    actions { waitFor(".products") }
+}
+```
+
+An anonymous gateway also accepts `proxy = "http://localhost:8080"` or
+`proxy = "socks5://localhost:1080"`. Chromium resolves SOCKS5 destination names
+through the proxy. The backend rejects authenticated SOCKS5 and custom CONNECT headers
+before provisioning Chromium.
+
+Page headers apply only to requests on the initial scheme, host and effective port.
+The backend checks each redirect hop via Chromium's Fetch domain. Requests from
+separate targets such as service workers can fall outside this page-level interception.
+Keep proxy credentials in the proxy block and use a trusted connection to an HTTP gateway.
+See the [shared proxy guide](../../docs/decisions/0003-request-proxies.md).
+
 ## Provision Chromium
 
 The Java dependency includes the Playwright driver and its Node runtime. On the first render,

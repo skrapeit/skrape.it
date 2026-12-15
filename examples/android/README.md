@@ -25,8 +25,10 @@ With an emulator running:
 ./gradlew -p examples/android :app:connectedReleaseAndroidTest
 ```
 
-Instrumentation tests cover the bundled page, HTML parsing and suspend-based HTTP fetching. Network fixtures run
-on the device's loopback interface. HTTP cleartext is allowed only for localhost. The release is
+Instrumentation tests cover the bundled page, HTML parsing and suspend-based HTTP fetching.
+Two loopback servers verify that the selected HTTP proxy receives the full destination URL
+and Basic credentials. A subsequent direct request reaches the origin without those credentials.
+HTTP cleartext is allowed only for localhost. The release is
 minified and resource-shrunk, and uses the debug signing key to allow installation of this example.
 The instrumentation entry point is kept while R8 processes the library code.
 

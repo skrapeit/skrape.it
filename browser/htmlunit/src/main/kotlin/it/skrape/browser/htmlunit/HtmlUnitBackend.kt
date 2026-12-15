@@ -12,7 +12,9 @@ import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
 import it.skrape.browser.Navigation
 import it.skrape.browser.NavigationCapabilities
+import it.skrape.browser.ProxyCapabilities
 import it.skrape.browser.validate
+import it.skrape.fetcher.ProxyConfig
 import it.skrape.fetcher.Request
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -20,9 +22,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 import org.htmlunit.BrowserVersion
+import org.htmlunit.DefaultCredentialsProvider
 import org.htmlunit.HttpMethod
 import org.htmlunit.NicelyResynchronizingAjaxController
 import org.htmlunit.Page
+import org.htmlunit.ProxyConfig as HtmlUnitProxy
 import org.htmlunit.ScriptException
 import org.htmlunit.StringWebResponse
 import org.htmlunit.WebClient
@@ -34,10 +38,12 @@ import org.htmlunit.html.HtmlInput
 import org.htmlunit.html.HtmlPage
 import org.htmlunit.html.HtmlTextArea
 import org.htmlunit.http.Cookie
+import org.htmlunit.util.UrlUtils
 import org.htmlunit.util.WebConnectionWrapper
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URI
+import java.net.URL
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.time.Duration.Companion.milliseconds
@@ -57,16 +63,24 @@ public class HtmlUnitBackend(
         backend = "HtmlUnit",
         actions = BrowserAction.entries.toSet(),
         navigation = NavigationCapabilities(BrowserSupport.CONDITIONAL),
+        proxy = ProxyCapabilities(http = true, authentication = true),
+        requestHeaders = true,
     )
 
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
-        request.validate()
+        val input = request.snapshot()
+        input.validate()
+        capabilities(input.steps).validate(input)
         val navigation = Request(userAgent = BrowserVersion.BEST_SUPPORTED.userAgent)
             .apply(configureNavigation)
-            .copy(url = request.url, timeout = request.timeout)
-        return withTimeoutOrNull(request.timeout) {
-            renderPage(request, navigation)
-        } ?: throw BrowserTimeout("HtmlUnit request exceeded ${request.timeout}")
+            .copy(url = input.url, timeout = input.timeout)
+        require(navigation.proxyConfig == null) { "Select the HtmlUnit proxy on BrowserRequest" }
+        require(navigation.headers.keys.none { it.startsWith("Proxy-", ignoreCase = true) }) {
+            "Proxy headers cannot be sent as page headers"
+        }
+        return withTimeoutOrNull(input.timeout) {
+            renderPage(input, navigation)
+        } ?: throw BrowserTimeout("HtmlUnit request exceeded ${input.timeout}")
     }
 
     /** Renders supplied HTML in a fresh session and waits up to five seconds for background scripts. */
@@ -100,6 +114,7 @@ public class HtmlUnitBackend(
 
     private fun loadPage(request: BrowserRequest, navigation: Request): BrowserSnapshot =
         WebClient(BrowserVersion.BEST_SUPPORTED).use { client ->
+            request.proxyConfig?.let { client.configureProxy(it) }
             client.options.apply {
                 timeout = requestTimeoutMillis(navigation.timeout)
                 isRedirectEnabled = navigation.followRedirects
@@ -122,12 +137,8 @@ public class HtmlUnitBackend(
                 navigation.headers.forEach { [name, value] -> setAdditionalHeader(name, value) }
                 navigation.body?.let { requestBody = it }
             }
-            // HtmlUnit mutates the WebRequest URL on pushState and replaceState.
-            val origins = Collections.synchronizedMap(WeakHashMap<WebResponse, String>())
-            client.webConnection = object : WebConnectionWrapper(client.webConnection) {
-                override fun getResponse(request: WebRequest): WebResponse =
-                    super.getResponse(request).also { origins[it] = request.url.toExternalForm() }
-            }
+            val connection = PageConnection(client, url, request)
+            client.webConnection = connection
             val initialPage = client.getPage<Page>(initialRequest)
             if (request.steps.isEmpty() && initialPage is HtmlPage) {
                 client.awaitBackgroundScripts(request.timeout.inWholeMilliseconds)
@@ -137,7 +148,8 @@ public class HtmlUnitBackend(
             val page = client.currentWindow.enclosedPage
             val response = page.webResponse
             val finalUrl = page.url.toExternalForm()
-            val origin = origins[response]?.takeIf { it.substringBefore('#') == finalUrl.substringBefore('#') }
+            val origin = connection.origins[response]
+                ?.takeIf { it.substringBefore('#') == finalUrl.substringBefore('#') }
             BrowserSnapshot(
                 if (page is HtmlPage) page.asXml() else response.contentAsString,
                 finalUrl,
@@ -210,5 +222,43 @@ public class HtmlUnitBackend(
         const val INLINE_SCRIPT_WAIT_MILLIS = 5_000L
         const val INLINE_HTML_URL = "https://www.htmlunit.org/dummy.html"
         val textInputTypes = setOf("text", "search", "email", "url", "tel", "password", "number")
+    }
+}
+
+private fun WebClient.configureProxy(proxy: ProxyConfig) {
+    options.proxyConfig = HtmlUnitProxy(proxy.host, proxy.port, "http")
+    val user = proxy.username ?: return
+    credentialsProvider = DefaultCredentialsProvider().apply {
+        addCredentials(user, checkNotNull(proxy.password).toCharArray(), proxy.host, proxy.port, null)
+    }
+}
+
+private class PageConnection(
+    client: WebClient,
+    private val origin: URL,
+    private val page: BrowserRequest,
+) : WebConnectionWrapper(client.webConnection) {
+    // HtmlUnit mutates the WebRequest URL on pushState and replaceState.
+    val origins: MutableMap<WebResponse, String> = Collections.synchronizedMap(WeakHashMap())
+
+    override fun getResponse(request: WebRequest): WebResponse {
+        // HtmlUnit's credential store matches host and port for both proxy and origin challenges.
+        val proxy = page.proxyConfig
+        val port = request.url.port.takeIf { it != -1 } ?: request.url.defaultPort
+        val host = request.url.host.removeSurrounding("[", "]")
+        if (proxy?.username != null && proxy.port == port && proxy.host.equals(host, ignoreCase = true)) {
+            throw BrowserFailure("Cannot use the authenticated proxy as a page origin")
+        }
+        val headers = request.additionalHeaders
+        if (page.headers.isNotEmpty() && UrlUtils.isSameOrigin(origin, request.url)) {
+            request.additionalHeaders = headers.toMutableMap()
+            page.headers.forEach { (name, value) -> request.setAdditionalHeader(name, value) }
+        }
+        return try {
+            super.getResponse(request).also { origins[it] = request.url.toExternalForm() }
+        } finally {
+            // HtmlUnit copies these headers when following redirects.
+            request.additionalHeaders = headers
+        }
     }
 }

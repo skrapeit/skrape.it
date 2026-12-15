@@ -13,6 +13,12 @@ import strikt.assertions.isEqualTo
 @RunWith(AndroidJUnit4::class)
 class AndroidWebViewTest {
     @Test
+    fun rejectsPerRenderProxy() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        checkWebViewProxyRejection(AndroidWebViewBackend(context))
+    }
+
+    @Test
     fun renderAndInteract() = runBlocking<Unit> {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val page = checkFormFixture(AndroidWebViewBackend(context))

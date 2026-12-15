@@ -1,9 +1,18 @@
 package it.skrape.browserpoc
 
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.UnsupportedBrowserOption
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.skrape
 import kotlin.time.Duration.Companion.seconds
+
+internal suspend fun checkWebViewProxyRejection(backend: BrowserBackend) {
+    val request = BrowserRequest("http://127.0.0.1:38716/mobile-form").apply {
+        proxy = "http://127.0.0.1:1"
+    }
+    check(runCatching { backend.render(request) }.exceptionOrNull() is UnsupportedBrowserOption)
+}
 
 internal suspend fun checkDetachedWebViewForm(backend: BrowserBackend) = skrape(backend) {
     request {

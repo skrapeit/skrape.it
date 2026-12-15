@@ -31,7 +31,8 @@ internal class CdpConnection(
     private var nextId = 0
     var onEvent: (JsonObject) -> Unit = {}
 
-    fun command(method: String, params: JsonObject? = null, session: String? = null): JsonObject {
+    // Resuming an intercepted request must not consume the reply to the pending navigation.
+    fun send(method: String, params: JsonObject?, session: String?): Int {
         val id = ++nextId
         val message = buildJsonObject {
             put("id", id)
@@ -49,6 +50,11 @@ internal class CdpConnection(
         } catch (error: ExecutionException) {
             throw BrowserFailure("Could not send Chromium CDP command $method", error)
         }
+        return id
+    }
+
+    fun command(method: String, params: JsonObject? = null, session: String? = null): JsonObject {
+        val id = send(method, params, session)
         while (true) {
             val reply = read()
             if (reply["id"]?.jsonPrimitive?.intOrNull == id) {
@@ -56,12 +62,17 @@ internal class CdpConnection(
                 if (error != null) throw BrowserFailure("$method: " + error.text("message"))
                 return reply.getValue("result").jsonObject
             }
-            onEvent(reply)
+            dispatch(reply)
         }
     }
 
     fun dispatchNextEvent() {
-        onEvent(read())
+        dispatch(read())
+    }
+
+    private fun dispatch(message: JsonObject) {
+        if ("error" in message) throw BrowserFailure("Chromium failed to resume an intercepted request")
+        if ("method" in message) onEvent(message)
     }
 
     private fun read(): JsonObject {
@@ -104,7 +115,8 @@ internal class CdpConnection(
 
 private fun JsonObject.isRelevant(): Boolean {
     val method = text("method")
-    return "id" in this || method == "Page.lifecycleEvent" || method == "Network.responseReceivedExtraInfo" ||
+    return "id" in this || method == "Fetch.requestPaused" || method == "Fetch.authRequired" ||
+        method == "Page.lifecycleEvent" || method == "Network.responseReceivedExtraInfo" ||
         (method == "Network.requestWillBeSent" || method == "Network.responseReceived") &&
         getValue("params").jsonObject.text("type") == "Document"
 }

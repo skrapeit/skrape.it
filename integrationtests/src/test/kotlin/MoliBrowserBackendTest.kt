@@ -24,6 +24,7 @@ class MoliBrowserBackendTest {
             runBlocking {
                 val executable = backend.prepare()
                 expectThat(MoliFetchBackend(cacheDirectory = cache).prepare()).isEqualTo(executable)
+                MoliFetchBackend(executable).checkProxyRouting()
                 skrape(backend) {
                     request {
                         url = fixture.url + "/start"

@@ -2,6 +2,7 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import it.skrape.browser.BrowserActions
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSupport
 import it.skrape.browser.BrowserTimeout
@@ -11,14 +12,19 @@ import it.skrape.browser.cdp.CdpBackend
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.lightpanda.LightpandaBackend
 import it.skrape.browser.skrape
+import it.skrape.test.BrowserProxyContract
+import it.skrape.test.ProxyFixture
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 import org.junit.jupiter.api.parallel.Execution
@@ -26,12 +32,14 @@ import org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.isEqualTo
+import strikt.assertions.isFalse
 import strikt.assertions.isNotEmpty
 import strikt.assertions.isNull
 import strikt.assertions.isTrue
@@ -39,7 +47,7 @@ import strikt.assertions.isTrue
 @Tag("native-browser-runtime")
 @Execution(SAME_THREAD)
 @TestInstance(PER_CLASS)
-class NativeBrowserBackendTest {
+class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
     @BeforeAll
     fun renderWithTheConfiguredLightpandaRuntime(): Unit = NativeBrowserFixture().use { fixture ->
         val page = runBlocking {
@@ -62,6 +70,41 @@ class NativeBrowserBackendTest {
         checkNotNull(navigation)
         expectThat(navigation.responseUrl).isEqualTo(url)
         expectThat(navigation.cookiesFor(url).map { it.name }.toSet()).isEqualTo(setOf("initial", "visit"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["cdp", "lightpanda"])
+    fun routesTheCompleteRenderThroughTheProxy(name: String): Unit = runBlocking {
+        val browser = backend(name)
+        browser.checkProxyRouting()
+        ProxyFixture().use { fixture ->
+            val page = browser.render(BrowserRequest(fixture.url + "/page", timeout = 15.seconds).apply {
+                proxy = fixture.endpoint
+                actions {
+                    waitFor("#ready")
+                    click("#next")
+                    waitFor("#result")
+                }
+            })
+            expectThat(page.url).isEqualTo(fixture.url + "/result")
+            expectThat(fixture.proxyRequests.any { it.path == "/result" }).isTrue()
+        }
+    }
+
+    @Test
+    fun chromiumDoesNotRetryRejectedProxyCredentials(): Unit = ProxyFixture("user", "secret").use { fixture ->
+        val request = BrowserRequest(fixture.url + "/page", timeout = 15.seconds).apply {
+            proxy {
+                host = fixture.host
+                port = fixture.port
+                username = fixture.username
+                password = "wrong"
+            }
+        }
+        expectThrows<BrowserFailure> { backend("cdp").render(request) }
+        val attempts = fixture.proxyRequests.count { it.path == "/page" && "proxy-authorization" in it.headers }
+        expectThat(attempts).isEqualTo(1)
+        expectThat(fixture.originRequests.isEmpty()).isTrue()
     }
 
     @ParameterizedTest
@@ -135,16 +178,50 @@ class NativeBrowserBackendTest {
     }
 
     private fun backend(name: String): BrowserBackend = when (name) {
-        "cdp" -> CdpBackend(configuredExecutable("SKRAPE_CHROMIUM"))
+        "cdp" -> chromium()
         "lightpanda" -> LightpandaBackend(System.getenv("SKRAPE_LIGHTPANDA")?.let(Path::of))
         else -> error("Unknown backend $name")
     }
 
-    private fun configuredExecutable(variable: String): Path =
-        Path.of(checkNotNull(System.getenv(variable)) { "Set $variable for browser runtime tests" })
-
     private fun childProcesses(): List<ProcessHandle> =
         ProcessHandle.current().descendants().use { it.toList() }
+}
+
+private fun chromium() = CdpBackend(Path.of(checkNotNull(System.getenv("SKRAPE_CHROMIUM")) {
+    "Set SKRAPE_CHROMIUM for browser runtime tests"
+}))
+
+internal suspend fun BrowserBackend.checkProxyRouting() {
+    ProxyFixture().use { fixture ->
+        val request = BrowserRequest(fixture.url + "/redirect", timeout = 15.seconds).apply {
+            proxy = fixture.endpoint
+            actions { waitFor("#ready") }
+        }
+        val page = coroutineScope {
+            val direct = async { render(BrowserRequest(fixture.directUrl + "/result", timeout = 15.seconds)) }
+            val proxied = render(request)
+            expectThat(direct.await().navigation?.status).isEqualTo(200)
+            proxied
+        }
+        expectThat(page.navigation?.status).isEqualTo(200)
+        val paths = fixture.proxyRequests.map { it.path }
+        expectThat("/result" in paths).isFalse()
+        expectThat(paths.containsAll(listOf("/redirect", "/page", "/script.js", "/data"))).isTrue()
+        if (capabilities().proxy.socks5) {
+            val socks = request.copy(url = fixture.url + "/result", steps = emptyList()).apply {
+                proxy = fixture.socksEndpoint
+            }
+            expectThat(render(socks).navigation?.status).isEqualTo(200)
+            expectThat(fixture.proxyRequests.any { it.method == "SOCKS5" && it.path == "origin.test:80" }).isTrue()
+        }
+        // The fixture certificate is intentionally untrusted by the native runtimes.
+        expectThrows<BrowserFailure> { render(request.copy(url = fixture.secureUrl + "/page", steps = emptyList())) }
+        expectThat(fixture.proxyRequests.any { it.method == "CONNECT" }).isTrue()
+        val unreachable = ServerSocket(0).use { "http://127.0.0.1:${it.localPort}" }
+        val direct = request.copy(url = fixture.directUrl + "/ok", steps = emptyList()).apply { proxy = unreachable }
+        expectThrows<BrowserFailure> { render(direct) }
+        expectThat(fixture.originRequests.any { it.path == "/ok" }).isFalse()
+    }
 }
 
 internal class NativeBrowserFixture : AutoCloseable {

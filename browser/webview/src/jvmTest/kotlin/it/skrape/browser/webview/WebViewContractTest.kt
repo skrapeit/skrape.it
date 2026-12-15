@@ -11,6 +11,7 @@ import it.skrape.browser.Key
 import it.skrape.browser.Navigation
 import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.UnsupportedBrowserAction
+import it.skrape.browser.UnsupportedBrowserOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -31,6 +32,20 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @Execution(SAME_THREAD)
 class WebViewContractTest {
+    @Test
+    fun rejectsNetworkOptionsBeforeCreatingTheWebView() = runTest {
+        val request = BrowserRequest("https://example.test/")
+        for (input in listOf(
+            request.copy().apply { proxy = "http://localhost:8080" },
+            request.copy().apply { proxy = "socks5://localhost:1080" },
+            request.copy(proxyProfile = "residential-de"),
+            request.copy(headers = mapOf("X-Site" to "value")),
+        )) {
+            val result = runCatching { renderWithWebView(input) { error("The WebView was started") } }
+            expectThat(result).isFailure().isA<UnsupportedBrowserOption>()
+        }
+    }
+
     @Test
     fun navigationBelongsToTheDocumentThatWasActuallyRendered() = runTest {
         val tracker = WebViewSession()

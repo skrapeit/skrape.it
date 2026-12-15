@@ -48,6 +48,20 @@ The [fixture test](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/
 including the anonymous article where `author` is null. A missing required heading throws
 `ElementNotFoundException`. To keep a mutable model, use `extractIt({ Story() }) { story -> … }`.
 
+## Proxy configuration
+
+On JVM and Android, set `proxy = "http://localhost:8080"` inside `request`. For an
+authenticated gateway, use `proxy { … }` or share an immutable `proxyConfig` between
+HTTP and browser requests as in the [JVM consumer](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserTest.kt).
+Supply the proxy login and password in their own fields. Keep custom TLS and proxy
+settings on the client when using `HttpFetcher.withClient(client)`.
+
+Check the [support matrix](../decisions/0003-request-proxies.md#backend-support) for
+your browser and platform. Upgrade both ends of a remote connection before using
+`proxyProfile`. Existing jobs without a profile keep the original wire format.
+Recompile consumers of earlier 2.0 snapshots because public request constructors
+and generated `copy` signatures changed.
+
 ## Selectors, attributes and assertions
 
 In 1.x a document-wide setting controlled misses. Missing and empty attributes both read as `""`.

@@ -8,8 +8,11 @@ kotlin {
         val nonJsMain by creating {
             dependsOn(commonMain.get())
         }
-        jvmMain.get().dependsOn(nonJsMain)
-        named("androidMain") { dependsOn(nonJsMain) }
+        val okHttpMain by creating {
+            dependsOn(nonJsMain)
+        }
+        jvmMain.get().dependsOn(okHttpMain)
+        named("androidMain") { dependsOn(okHttpMain) }
         named("iosMain") { dependsOn(nonJsMain) }
 
         commonMain.dependencies {

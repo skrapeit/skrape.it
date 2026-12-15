@@ -21,6 +21,17 @@ final enum class it.skrape.fetcher/Method : kotlin/Enum<it.skrape.fetcher/Method
     final fun values(): kotlin/Array<it.skrape.fetcher/Method> // it.skrape.fetcher/Method.values|values#static(){}[0]
 }
 
+final enum class it.skrape.fetcher/ProxyProtocol : kotlin/Enum<it.skrape.fetcher/ProxyProtocol> { // it.skrape.fetcher/ProxyProtocol|null[0]
+    enum entry HTTP // it.skrape.fetcher/ProxyProtocol.HTTP|null[0]
+    enum entry SOCKS5 // it.skrape.fetcher/ProxyProtocol.SOCKS5|null[0]
+
+    final val entries // it.skrape.fetcher/ProxyProtocol.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<it.skrape.fetcher/ProxyProtocol> // it.skrape.fetcher/ProxyProtocol.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): it.skrape.fetcher/ProxyProtocol // it.skrape.fetcher/ProxyProtocol.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<it.skrape.fetcher/ProxyProtocol> // it.skrape.fetcher/ProxyProtocol.values|values#static(){}[0]
+}
+
 final enum class it.skrape.fetcher/SameSite : kotlin/Enum<it.skrape.fetcher/SameSite> { // it.skrape.fetcher/SameSite|null[0]
     enum entry LAX // it.skrape.fetcher/SameSite.LAX|null[0]
     enum entry NONE // it.skrape.fetcher/SameSite.NONE|null[0]
@@ -42,6 +53,18 @@ abstract interface <#A: kotlin/Any?> it.skrape.fetcher/Fetcher { // it.skrape.fe
 
 abstract interface it.skrape.fetcher/Authentication { // it.skrape.fetcher/Authentication|null[0]
     abstract fun toHeaderValue(): kotlin/String // it.skrape.fetcher/Authentication.toHeaderValue|toHeaderValue(){}[0]
+}
+
+abstract interface it.skrape.fetcher/ProxyRequest { // it.skrape.fetcher/ProxyRequest|null[0]
+    abstract var proxyConfig // it.skrape.fetcher/ProxyRequest.proxyConfig|{}proxyConfig[0]
+        abstract fun <get-proxyConfig>(): it.skrape.fetcher/ProxyConfig? // it.skrape.fetcher/ProxyRequest.proxyConfig.<get-proxyConfig>|<get-proxyConfig>(){}[0]
+        abstract fun <set-proxyConfig>(it.skrape.fetcher/ProxyConfig?) // it.skrape.fetcher/ProxyRequest.proxyConfig.<set-proxyConfig>|<set-proxyConfig>(it.skrape.fetcher.ProxyConfig?){}[0]
+    open var proxy // it.skrape.fetcher/ProxyRequest.proxy|{}proxy[0]
+        open fun <get-proxy>(): kotlin/String? // it.skrape.fetcher/ProxyRequest.proxy.<get-proxy>|<get-proxy>(){}[0]
+        open fun <set-proxy>(kotlin/String?) // it.skrape.fetcher/ProxyRequest.proxy.<set-proxy>|<set-proxy>(kotlin.String?){}[0]
+
+    open fun proxy(it.skrape.fetcher/ProxyConfig) // it.skrape.fetcher/ProxyRequest.proxy|proxy(it.skrape.fetcher.ProxyConfig){}[0]
+    open fun proxy(kotlin/Function1<it.skrape.fetcher/ProxyBuilder, kotlin/Unit>) // it.skrape.fetcher/ProxyRequest.proxy|proxy(kotlin.Function1<it.skrape.fetcher.ProxyBuilder,kotlin.Unit>){}[0]
 }
 
 final class <#A: kotlin/Any?> it.skrape.fetcher/Scraper { // it.skrape.fetcher/Scraper|null[0]
@@ -206,8 +229,54 @@ final class it.skrape.fetcher/Domain { // it.skrape.fetcher/Domain|null[0]
     final fun toString(): kotlin/String // it.skrape.fetcher/Domain.toString|toString(){}[0]
 }
 
-final class it.skrape.fetcher/Request { // it.skrape.fetcher/Request|null[0]
-    constructor <init>(it.skrape.fetcher/Method = ..., kotlin/String = ..., kotlin/String = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.time/Duration = ..., kotlin/Boolean = ..., it.skrape.fetcher/Authentication? = ..., kotlin/String? = ...) // it.skrape.fetcher/Request.<init>|<init>(it.skrape.fetcher.Method;kotlin.String;kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.time.Duration;kotlin.Boolean;it.skrape.fetcher.Authentication?;kotlin.String?){}[0]
+final class it.skrape.fetcher/ProxyBuilder { // it.skrape.fetcher/ProxyBuilder|null[0]
+    final var host // it.skrape.fetcher/ProxyBuilder.host|{}host[0]
+        final fun <get-host>(): kotlin/String // it.skrape.fetcher/ProxyBuilder.host.<get-host>|<get-host>(){}[0]
+        final fun <set-host>(kotlin/String) // it.skrape.fetcher/ProxyBuilder.host.<set-host>|<set-host>(kotlin.String){}[0]
+    final var password // it.skrape.fetcher/ProxyBuilder.password|{}password[0]
+        final fun <get-password>(): kotlin/String? // it.skrape.fetcher/ProxyBuilder.password.<get-password>|<get-password>(){}[0]
+        final fun <set-password>(kotlin/String?) // it.skrape.fetcher/ProxyBuilder.password.<set-password>|<set-password>(kotlin.String?){}[0]
+    final var port // it.skrape.fetcher/ProxyBuilder.port|{}port[0]
+        final fun <get-port>(): kotlin/Int // it.skrape.fetcher/ProxyBuilder.port.<get-port>|<get-port>(){}[0]
+        final fun <set-port>(kotlin/Int) // it.skrape.fetcher/ProxyBuilder.port.<set-port>|<set-port>(kotlin.Int){}[0]
+    final var protocol // it.skrape.fetcher/ProxyBuilder.protocol|{}protocol[0]
+        final fun <get-protocol>(): it.skrape.fetcher/ProxyProtocol // it.skrape.fetcher/ProxyBuilder.protocol.<get-protocol>|<get-protocol>(){}[0]
+        final fun <set-protocol>(it.skrape.fetcher/ProxyProtocol) // it.skrape.fetcher/ProxyBuilder.protocol.<set-protocol>|<set-protocol>(it.skrape.fetcher.ProxyProtocol){}[0]
+    final var username // it.skrape.fetcher/ProxyBuilder.username|{}username[0]
+        final fun <get-username>(): kotlin/String? // it.skrape.fetcher/ProxyBuilder.username.<get-username>|<get-username>(){}[0]
+        final fun <set-username>(kotlin/String?) // it.skrape.fetcher/ProxyBuilder.username.<set-username>|<set-username>(kotlin.String?){}[0]
+
+    final fun connectHeaders(kotlin/Function1<it.skrape.fetcher.request/HeadersBuilder, kotlin/Unit>) // it.skrape.fetcher/ProxyBuilder.connectHeaders|connectHeaders(kotlin.Function1<it.skrape.fetcher.request.HeadersBuilder,kotlin.Unit>){}[0]
+}
+
+final class it.skrape.fetcher/ProxyConfig { // it.skrape.fetcher/ProxyConfig|null[0]
+    final val connectHeaders // it.skrape.fetcher/ProxyConfig.connectHeaders|{}connectHeaders[0]
+        final fun <get-connectHeaders>(): kotlin.collections/Map<kotlin/String, kotlin/String> // it.skrape.fetcher/ProxyConfig.connectHeaders.<get-connectHeaders>|<get-connectHeaders>(){}[0]
+    final val endpoint // it.skrape.fetcher/ProxyConfig.endpoint|{}endpoint[0]
+        final fun <get-endpoint>(): kotlin/String // it.skrape.fetcher/ProxyConfig.endpoint.<get-endpoint>|<get-endpoint>(){}[0]
+    final val host // it.skrape.fetcher/ProxyConfig.host|{}host[0]
+        final fun <get-host>(): kotlin/String // it.skrape.fetcher/ProxyConfig.host.<get-host>|<get-host>(){}[0]
+    final val password // it.skrape.fetcher/ProxyConfig.password|{}password[0]
+        final fun <get-password>(): kotlin/String? // it.skrape.fetcher/ProxyConfig.password.<get-password>|<get-password>(){}[0]
+    final val port // it.skrape.fetcher/ProxyConfig.port|{}port[0]
+        final fun <get-port>(): kotlin/Int // it.skrape.fetcher/ProxyConfig.port.<get-port>|<get-port>(){}[0]
+    final val protocol // it.skrape.fetcher/ProxyConfig.protocol|{}protocol[0]
+        final fun <get-protocol>(): it.skrape.fetcher/ProxyProtocol // it.skrape.fetcher/ProxyConfig.protocol.<get-protocol>|<get-protocol>(){}[0]
+    final val username // it.skrape.fetcher/ProxyConfig.username|{}username[0]
+        final fun <get-username>(): kotlin/String? // it.skrape.fetcher/ProxyConfig.username.<get-username>|<get-username>(){}[0]
+
+    final fun component1(): it.skrape.fetcher/ProxyProtocol // it.skrape.fetcher/ProxyConfig.component1|component1(){}[0]
+    final fun component2(): kotlin/String // it.skrape.fetcher/ProxyConfig.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // it.skrape.fetcher/ProxyConfig.component3|component3(){}[0]
+    final fun component4(): kotlin/String? // it.skrape.fetcher/ProxyConfig.component4|component4(){}[0]
+    final fun component5(): kotlin/String? // it.skrape.fetcher/ProxyConfig.component5|component5(){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.fetcher/ProxyConfig.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // it.skrape.fetcher/ProxyConfig.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // it.skrape.fetcher/ProxyConfig.toString|toString(){}[0]
+}
+
+final class it.skrape.fetcher/Request : it.skrape.fetcher/ProxyRequest { // it.skrape.fetcher/Request|null[0]
+    constructor <init>(it.skrape.fetcher/Method = ..., kotlin/String = ..., kotlin/String = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.time/Duration = ..., kotlin/Boolean = ..., it.skrape.fetcher/Authentication? = ..., kotlin/String? = ..., it.skrape.fetcher/ProxyConfig? = ...) // it.skrape.fetcher/Request.<init>|<init>(it.skrape.fetcher.Method;kotlin.String;kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.time.Duration;kotlin.Boolean;it.skrape.fetcher.Authentication?;kotlin.String?;it.skrape.fetcher.ProxyConfig?){}[0]
 
     final var authentication // it.skrape.fetcher/Request.authentication|{}authentication[0]
         final fun <get-authentication>(): it.skrape.fetcher/Authentication? // it.skrape.fetcher/Request.authentication.<get-authentication>|<get-authentication>(){}[0]
@@ -227,6 +296,9 @@ final class it.skrape.fetcher/Request { // it.skrape.fetcher/Request|null[0]
     final var method // it.skrape.fetcher/Request.method|{}method[0]
         final fun <get-method>(): it.skrape.fetcher/Method // it.skrape.fetcher/Request.method.<get-method>|<get-method>(){}[0]
         final fun <set-method>(it.skrape.fetcher/Method) // it.skrape.fetcher/Request.method.<set-method>|<set-method>(it.skrape.fetcher.Method){}[0]
+    final var proxyConfig // it.skrape.fetcher/Request.proxyConfig|{}proxyConfig[0]
+        final fun <get-proxyConfig>(): it.skrape.fetcher/ProxyConfig? // it.skrape.fetcher/Request.proxyConfig.<get-proxyConfig>|<get-proxyConfig>(){}[0]
+        final fun <set-proxyConfig>(it.skrape.fetcher/ProxyConfig?) // it.skrape.fetcher/Request.proxyConfig.<set-proxyConfig>|<set-proxyConfig>(it.skrape.fetcher.ProxyConfig?){}[0]
     final var timeout // it.skrape.fetcher/Request.timeout|{}timeout[0]
         final fun <get-timeout>(): kotlin.time/Duration // it.skrape.fetcher/Request.timeout.<get-timeout>|<get-timeout>(){}[0]
         final fun <set-timeout>(kotlin.time/Duration) // it.skrape.fetcher/Request.timeout.<set-timeout>|<set-timeout>(kotlin.time.Duration){}[0]
@@ -239,6 +311,7 @@ final class it.skrape.fetcher/Request { // it.skrape.fetcher/Request|null[0]
 
     final fun body(kotlin/Function1<it.skrape.fetcher.request/BodyBuilder, kotlin/Unit>) // it.skrape.fetcher/Request.body|body(kotlin.Function1<it.skrape.fetcher.request.BodyBuilder,kotlin.Unit>){}[0]
     final fun component1(): it.skrape.fetcher/Method // it.skrape.fetcher/Request.component1|component1(){}[0]
+    final fun component10(): it.skrape.fetcher/ProxyConfig? // it.skrape.fetcher/Request.component10|component10(){}[0]
     final fun component2(): kotlin/String // it.skrape.fetcher/Request.component2|component2(){}[0]
     final fun component3(): kotlin/String // it.skrape.fetcher/Request.component3|component3(){}[0]
     final fun component4(): kotlin.collections/Map<kotlin/String, kotlin/String> // it.skrape.fetcher/Request.component4|component4(){}[0]
@@ -247,7 +320,7 @@ final class it.skrape.fetcher/Request { // it.skrape.fetcher/Request|null[0]
     final fun component7(): kotlin/Boolean // it.skrape.fetcher/Request.component7|component7(){}[0]
     final fun component8(): it.skrape.fetcher/Authentication? // it.skrape.fetcher/Request.component8|component8(){}[0]
     final fun component9(): kotlin/String? // it.skrape.fetcher/Request.component9|component9(){}[0]
-    final fun copy(it.skrape.fetcher/Method = ..., kotlin/String = ..., kotlin/String = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.time/Duration = ..., kotlin/Boolean = ..., it.skrape.fetcher/Authentication? = ..., kotlin/String? = ...): it.skrape.fetcher/Request // it.skrape.fetcher/Request.copy|copy(it.skrape.fetcher.Method;kotlin.String;kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.time.Duration;kotlin.Boolean;it.skrape.fetcher.Authentication?;kotlin.String?){}[0]
+    final fun copy(it.skrape.fetcher/Method = ..., kotlin/String = ..., kotlin/String = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin.time/Duration = ..., kotlin/Boolean = ..., it.skrape.fetcher/Authentication? = ..., kotlin/String? = ..., it.skrape.fetcher/ProxyConfig? = ...): it.skrape.fetcher/Request // it.skrape.fetcher/Request.copy|copy(it.skrape.fetcher.Method;kotlin.String;kotlin.String;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.time.Duration;kotlin.Boolean;it.skrape.fetcher.Authentication?;kotlin.String?;it.skrape.fetcher.ProxyConfig?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.fetcher/Request.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // it.skrape.fetcher/Request.hashCode|hashCode(){}[0]
     final fun headers(kotlin/Function1<it.skrape.fetcher.request/HeadersBuilder, kotlin/Unit>) // it.skrape.fetcher/Request.headers|headers(kotlin.Function1<it.skrape.fetcher.request.HeadersBuilder,kotlin.Unit>){}[0]
@@ -313,8 +386,10 @@ sealed class it.skrape.fetcher/Expires { // it.skrape.fetcher/Expires|null[0]
 }
 
 final fun (kotlin/String).it.skrape.fetcher/toCookie(kotlin/String): it.skrape.fetcher/Cookie? // it.skrape.fetcher/toCookie|toCookie@kotlin.String(kotlin.String){}[0]
+final fun it.skrape.fetcher.request/buildHeaders(kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/Function1<it.skrape.fetcher.request/HeadersBuilder, kotlin/Unit>): kotlin.collections/Map<kotlin/String, kotlin/String> // it.skrape.fetcher.request/buildHeaders|buildHeaders(kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Function1<it.skrape.fetcher.request.HeadersBuilder,kotlin.Unit>){}[0]
 final fun it.skrape.fetcher/basic(kotlin/Function1<it.skrape.fetcher/BasicAuth, kotlin/Unit>): it.skrape.fetcher/Authentication // it.skrape.fetcher/basic|basic(kotlin.Function1<it.skrape.fetcher.BasicAuth,kotlin.Unit>){}[0]
 final fun it.skrape.fetcher/bearer(kotlin/String): it.skrape.fetcher/Authentication // it.skrape.fetcher/bearer|bearer(kotlin.String){}[0]
+final fun it.skrape.fetcher/proxyConfig(kotlin/Function1<it.skrape.fetcher/ProxyBuilder, kotlin/Unit>): it.skrape.fetcher/ProxyConfig // it.skrape.fetcher/proxyConfig|proxyConfig(kotlin.Function1<it.skrape.fetcher.ProxyBuilder,kotlin.Unit>){}[0]
 final fun it.skrape.fetcher/requestTimeoutMillis(kotlin.time/Duration): kotlin/Int // it.skrape.fetcher/requestTimeoutMillis|requestTimeoutMillis(kotlin.time.Duration){}[0]
 final suspend fun <#A: kotlin/Any> (it.skrape.fetcher/Scraper<*>).it.skrape.fetcher/extractIt(kotlin/Function0<#A>, kotlin/Function2<it.skrape.fetcher/SkrapeResponse, #A, kotlin/Unit>): #A // it.skrape.fetcher/extractIt|extractIt@it.skrape.fetcher.Scraper<*>(kotlin.Function0<0:0>;kotlin.Function2<it.skrape.fetcher.SkrapeResponse,0:0,kotlin.Unit>){0§<kotlin.Any>}[0]
 final suspend fun <#A: kotlin/Any?, #B: kotlin/Any?> it.skrape.fetcher/skrape(it.skrape.fetcher/Fetcher<#A>, kotlin.coroutines/SuspendFunction1<it.skrape.fetcher/Scraper<#A>, #B>): #B // it.skrape.fetcher/skrape|skrape(it.skrape.fetcher.Fetcher<0:0>;kotlin.coroutines.SuspendFunction1<it.skrape.fetcher.Scraper<0:0>,0:1>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]

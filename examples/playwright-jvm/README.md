@@ -34,8 +34,9 @@ docker run --rm --init --network none --shm-size=256m \
 ```
 
 The helper prepares a pinned Docker baseline with the namespace operations Chromium needs
-for sandboxing. The smoke check uses Remote and Playwright to render its own loopback page
-and submits a form while external networking is disabled.
+for sandboxing. The smoke check selects the renderer's `loopback` proxy profile.
+Playwright opens `http://origin.test/page` and submits a form while external networking
+is disabled. A local HTTP server verifies the proxy requests for both navigations.
 To render a site from the container, pass its HTTP(S) URL
 and use the container's normal network. [Playwright's Chromium sandbox setup](https://playwright.dev/java/docs/docker#crawling-and-scraping)
 

@@ -5,6 +5,9 @@ Start with the smallest option that gives you the content you need.
 
 [Moving from 1.x](migration.md) · [2.0.0 release notes](../releases/2.0.0.md) · [1.x documentation](https://docs.skrape.it)
 
+To route a request through a local or commercial gateway, see
+[request proxies](../../README.md#request-proxies) and the [support matrix](../decisions/0003-request-proxies.md#backend-support).
+
 ## Install
 
 Use Maven Central. Examples show the planned stable version `2.0.0`. Until it is published,
