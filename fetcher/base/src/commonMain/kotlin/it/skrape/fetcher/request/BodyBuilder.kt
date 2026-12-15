@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 @SkrapeItDsl
-public class BodyBuilder {
+public class BodyBuilder internal constructor() {
     public var contentType: String = "text/plain"
     public var data: String = ""
 
@@ -48,7 +48,7 @@ public class BodyBuilder {
 }
 
 @SkrapeItDsl
-public class Json {
+public class Json internal constructor() {
     private val elements = linkedMapOf<String, JsonElement>()
 
     @Suppress("MemberNameEqualsClassName")
@@ -91,7 +91,7 @@ public class Json {
 }
 
 @SkrapeItDsl
-public class Form {
+public class Form internal constructor() {
     private val elements = mutableListOf<Pair<String, String>>()
 
     public infix fun String.to(string: String?) {

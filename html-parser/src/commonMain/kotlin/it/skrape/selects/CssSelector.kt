@@ -5,7 +5,7 @@ import it.skrape.SkrapeItDsl
 
 @Suppress("LongParameterList")
 @SkrapeItDsl
-public class CssSelector(
+public class CssSelector internal constructor(
     public var rawCssSelector: String = "",
     public var withClass: CssClassName? = null,
     public var withId: String? = null,
@@ -13,7 +13,7 @@ public class CssSelector(
     public var withAttributeKeys: List<String>? = null,
     public var withAttribute: Pair<String, String>? = null,
     public var withAttributes: List<Pair<String, String>>? = null,
-    public val doc: CssSelectable = Doc(Document(""))
+    private val doc: CssSelectable = Doc(Document(""))
 ) : CssSelectable() {
     override val toCssSelector: String
         get() = ("${doc.toCssSelector} $this").trim()

@@ -5,8 +5,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-public class Scraper<R>(public val fetcher: Fetcher<R>, public val preparedRequest: R) {
-    public constructor(client: Fetcher<R>) : this(client, client.requestBuilder)
+public class Scraper<R> internal constructor(private val fetcher: Fetcher<R>) {
+    public val preparedRequest: R = fetcher.requestBuilder
 
     private val execution = Mutex()
     private var outcome: Result<SkrapeResponse>? = null

@@ -5,7 +5,7 @@ import it.skrape.SkrapeItDsl
 /** Select elements with raw CSS or with the tag DSL. Only required lookups throw on a miss. */
 @Suppress("TooManyFunctions")
 @SkrapeItDsl
-public abstract class CssSelectable {
+public abstract class CssSelectable internal constructor() {
     public abstract val toCssSelector: String
 
     internal abstract fun applySelector(rawCssSelector: String): List<DocElement>

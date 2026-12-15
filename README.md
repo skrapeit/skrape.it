@@ -530,6 +530,16 @@ in an optional module. The browser DSL works with any implementation of that int
 | [Ktor](extension/ktor/README.md) | `it.skrape:skrapeit-extension-ktor:2.0.0` | Parse a client response in `testApplication` with `expectHtml`. |
 | [Spring MockMvc](extension/mock-mvc/README.md) | `it.skrape:skrapeit-extension-mock-mvc:2.0.0` | Assert HTML in a MockMvc test with `andExpectHtml`. |
 
+## Extending the DSL
+
+Implement [`Fetcher<T>`](examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedImportsTest.kt)
+to supply a suspending transport. Give each call a fresh request builder and return a
+`SkrapeResponse`. Response headers and cookies are copied when the response is constructed.
+Implement [`BrowserBackend`](examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTest.kt)
+to render a page and return a `BrowserSnapshot`. Declare capabilities when known and validate
+the steps before performing actions. The [module guide](docs/decisions/0001-kmp-first-release.md#supported-extension-points)
+lists the public receivers and entry points.
+
 ## Moving from 1.x to 2.0.0
 
 The 2.0 HTTP API uses `it.skrape.fetcher` for requests, responses and fetchers. If you tried
@@ -538,6 +548,11 @@ an earlier 2.0 snapshot, update these Kotlin imports. This Kotlin rename leaves 
 | Earlier snapshot | 2.0 Kotlin API |
 | --- | --- |
 | Engine-specific exceptions | [Catch the typed failures](#handling-failures) for transport errors, timeouts and invalid CSS. |
+| Direct construction of `Scraper` or access to `Scraper.fetcher` | Pass the fetcher to `skrape(fetcher) { … }`. Keep your own reference to the fetcher. |
+| Direct `CssSelector` construction or `CssSelector.doc` | Keep a reference to the document and create a scoped selector with `selection("article") { … }`. |
+| Constructing or copying request builders | Use `url { queryParam { … } }` and `body { json { … } }` in a request. Use `Request.copy()` to retain the encoded request. |
+| Destructuring or comparing `UrlBuilder` instances | Read `protocol`, `host`, `port`, `path` and `fragment` directly. Builders now use identity equality. Compare the rendered URLs for value equality. |
+| `generalAssertion` or `statusAssertion` | Use the typed matchers, or raise `AssertionError` in your own matcher. |
 | Integer `Request.timeout` and `BrowserRequest.timeoutMillis` | Use [`timeout = 5.seconds`](#request-timeouts) or `timeout = value.milliseconds` for either request. Use `maxTimeout` on `RemoteRenderer`. |
 | `it.skrape.fetcher.Result` | `it.skrape.fetcher.SkrapeResponse`. Use Kotlin's `Result<SkrapeResponse>` to represent success or failure. |
 | `it.skrape.fetcher.NonBlockingFetcher<T>` | Implement `it.skrape.fetcher.Fetcher<T>` with a suspending `fetch` function and a fresh request builder. |
