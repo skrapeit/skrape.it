@@ -10,8 +10,10 @@ To route a request through a local or commercial gateway, see
 
 ## Install
 
-Use Maven Central. Examples show the planned stable version `2.0.0`. Until it is published,
-substitute the [snapshot version and repository](../../README.md#installation) or use staged artifacts.
+The examples target `2.0.0`. Use the same version for all modules. Check
+[Maven Central](https://central.sonatype.com/artifact/it.skrape/skrapeit/versions) for published
+versions. For development builds, use the [snapshot repository](../../README.md#installation)
+or locally staged artifacts.
 
 | Project | Dependency |
 | --- | --- |
@@ -39,8 +41,8 @@ gradle run --args=https://example.org/
 
 The first command parses local HTML, checks the heading with `toBe` and prints
 `News by Anonymous` and `/news`. The second also fetches the given URL and prints its title.
-Before the stable release, point Gradle at an existing [staged repository](../../examples/README.md#test-a-local-publication).
-CI runs the same files against a local HTTP fixture.
+To test a [locally staged build](../../examples/README.md#test-a-local-publication), pass its
+repository path and version to Gradle. CI runs the same files against a local HTTP fixture.
 
 ```sh
 gradle run -PskrapeitRepository=/absolute/path/to/repo -PskrapeitVersion=2.0.0-SNAPSHOT
