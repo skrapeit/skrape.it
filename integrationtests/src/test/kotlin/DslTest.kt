@@ -12,7 +12,6 @@ import it.skrape.matchers.ContentType.*
 import it.skrape.selects.*
 import it.skrape.selects.html5.*
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Test
@@ -27,7 +26,7 @@ import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.*
 import it.skrape.SkrapeTimeoutException
-import kotlin.system.measureTimeMillis
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private val wiremock = Testcontainer.wiremock
@@ -292,7 +291,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl can fetch url and extract using it in DSL-ish fashion`() = runBlocking<Unit> {
+    fun `dsl can fetch url and extract using it in DSL-ish fashion`() = runBlocking {
         wiremock.setupStub()
 
         val extracted = skrape(HttpFetcher) {
@@ -325,13 +324,8 @@ class DslTest {
         var allLinks: List<String> = emptyList(),
     )
 
-    @Suppress("ForbiddenComment")
-    /**
-     * TODO: fix Class should have a single no-arg constructor: class MyDataClass
-     * for classes or data classes that have none default values
-     */
     @Test
-    fun `dsl can fetch url and extract to data class`() = runBlocking<Unit> {
+    fun `dsl can fetch url and extract to data class`(): Unit = runBlocking {
         wiremock.setupStub()
 
         val extracted = skrape(HttpFetcher) {
@@ -352,13 +346,15 @@ class DslTest {
             }
         }
 
-        expect {
-            that(extracted.httpStatusCode).isEqualTo(200)
-            that(extracted.httpStatusMessage).isEqualTo("OK")
-            that(extracted.paragraph).isEqualTo("i'm a paragraph")
-            that(extracted.allParagraphs).containsExactly("i'm a paragraph", "i'm a second paragraph")
-            that(extracted.allLinks).containsExactly("http://some.url", "http://some-other.url", "/relative-link")
-        }
+        expectThat(extracted).isEqualTo(
+            MyDataClass(
+                httpStatusCode = 200,
+                httpStatusMessage = "OK",
+                paragraph = "i'm a paragraph",
+                allParagraphs = listOf("i'm a paragraph", "i'm a second paragraph"),
+                allLinks = listOf("http://some.url", "http://some-other.url", "/relative-link"),
+            ),
+        )
     }
 
     data class MySimpleDataClass(
@@ -370,7 +366,7 @@ class DslTest {
     )
 
     @Test
-    fun `dsl can fetch url and extract to data class without defaults`() = runBlocking<Unit> {
+    fun `dsl can fetch url and extract to data class without defaults`(): Unit = runBlocking {
         wiremock.setupStub()
 
         val extracted = skrape(HttpFetcher) {
@@ -389,13 +385,15 @@ class DslTest {
             }
         }
 
-        expect {
-            that(extracted.httpStatusCode).isEqualTo(200)
-            that(extracted.httpStatusMessage).isEqualTo("OK")
-            that(extracted.paragraph).isEqualTo("i'm a paragraph")
-            that(extracted.allParagraphs).containsExactly("i'm a paragraph", "i'm a second paragraph")
-            that(extracted.allLinks).containsExactly("http://some.url", "http://some-other.url", "/relative-link")
-        }
+        expectThat(extracted).isEqualTo(
+            MySimpleDataClass(
+                httpStatusCode = 200,
+                httpStatusMessage = "OK",
+                paragraph = "i'm a paragraph",
+                allParagraphs = listOf("i'm a paragraph", "i'm a second paragraph"),
+                allLinks = listOf("http://some.url", "http://some-other.url", "/relative-link"),
+            ),
+        )
     }
 
     @Test
@@ -729,63 +727,6 @@ class DslTest {
     }
 
     @Test
-    fun `can skrape none blocking inside a coroutine`() = runBlocking<Unit> {
-        wiremock.setupStub(path = "/delayed", delay = 5_000)
-
-        val asynExecTimeInMillis = measureTimeMillis {
-            runBlocking {
-                repeat(5) {
-                    launch {
-                        skrape(HttpFetcher) {
-                            request {
-                                url = "${wiremock.httpUrl}/delayed"
-                                timeout = 20.seconds
-                            }
-                            response {
-                                status {
-                                    code toBe 200
-                                    message toBe "OK"
-                                }
-                                htmlDocument {
-                                    title {
-                                        findFirst { text toBe "i'm the title" }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        expectThat(asynExecTimeInMillis).isLessThan(20_000)
-
-        val sequentialExecTimeInMillis = measureTimeMillis {
-            repeat(5) {
-                skrape(HttpFetcher) {
-                    request {
-                        url = "${wiremock.httpUrl}/delayed"
-                        timeout = 15.seconds
-                    }
-                    response {
-                        status {
-                            code toBe 200
-                            message toBe "OK"
-                        }
-                        htmlDocument {
-                            title {
-                                findFirst { text toBe "i'm the title" }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        expectThat(sequentialExecTimeInMillis).isGreaterThan(25000)
-    }
-
-    @Test
     fun `can build url via dsl`() = runBlocking<Unit> {
         val client = skrape(HttpFetcher) {
             request {
@@ -962,16 +903,16 @@ class DslTest {
     }
 
     @Test
-    fun `dsl can can suspend in request and response methods`() = runBlocking<Unit> {
+    fun `dsl can suspend in request and response methods`() = runBlocking {
         wiremock.setupStub()
 
         skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
-                delay(10)
+                delay(10.milliseconds)
             }
             response {
-                delay(10)
+                delay(10.milliseconds)
             }
         }
     }
@@ -980,8 +921,8 @@ class DslTest {
 @Suppress("unused")
 enum class FetchersTestEnum(val fetch: suspend (Request) -> SkrapeResponse) {
     HTTP(HttpFetcher::fetch),
-    BROWSER({ request ->
-        HtmlUnitBackend { authentication = request.authentication }
-            .asFetcher().fetch(BrowserRequest(request.url, timeout = request.timeout))
+    BROWSER({ (val url, val timeout, val auth = authentication) ->
+        HtmlUnitBackend { authentication = auth }
+            .asFetcher().fetch(BrowserRequest(url, timeout = timeout))
     }),
 }

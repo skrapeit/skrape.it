@@ -40,7 +40,7 @@ public class CssSelector internal constructor(
         this?.joinToString(separator = "") { it.toAttributeKeySelector() }.orEmpty()
 
     private fun Pair<String, String>?.toAttributeSelector() =
-        this?.let { "[${it.first.withoutSpaces()}='${it.second}']" }.orEmpty()
+        this?.let { [key, value] -> "[${key.withoutSpaces()}='$value']" }.orEmpty()
 
     private fun List<Pair<String, String>>?.toAttributesSelector() =
         this?.joinToString(separator = "") { it.toAttributeSelector() }.orEmpty()

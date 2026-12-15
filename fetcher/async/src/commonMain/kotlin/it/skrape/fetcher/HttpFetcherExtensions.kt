@@ -7,33 +7,30 @@ import io.ktor.http.*
 import io.ktor.http.content.TextContent
 import io.ktor.http.ContentType as HttpContentType
 
-internal fun Request.toHttpRequest(): HttpRequestBuilder {
-    val request = this
-    return HttpRequestBuilder().apply {
-        method = HttpMethod.parse(request.method.name)
-        url(request.url)
-        url.preserveQueryOrder(request.url)
-        headers {
-            request.headers.forEach { [name, value] ->
-                if (request.body == null || !name.equals(HttpHeaders.ContentType, ignoreCase = true)) {
-                    append(name, value)
-                }
-            }
-            if (!contains(HttpHeaders.UserAgent)) append(HttpHeaders.UserAgent, request.userAgent)
-            request.authentication?.let {
-                if (!contains(HttpHeaders.Authorization)) append(HttpHeaders.Authorization, it.toHeaderValue())
-            }
+internal fun Request.toHttpRequest(): HttpRequestBuilder = HttpRequestBuilder().also { builder ->
+    builder.method = HttpMethod.parse(method.name)
+    builder.url(url)
+    builder.url.preserveQueryOrder(url)
+    headers.forEach { [name, value] ->
+        if (body == null || !name.equals(HttpHeaders.ContentType, ignoreCase = true)) {
+            builder.headers.append(name, value)
         }
-        request.cookies.forEach { [name, value] -> cookie(name, value) }
-        request.body?.let {
-            val type = request.headers.entries.firstOrNull { header ->
-                header.key.equals(HttpHeaders.ContentType, ignoreCase = true)
-            }?.value?.let(HttpContentType::parse) ?: HttpContentType.Text.Plain
-            setBody(TextContent(it, type))
+    }
+    builder.headers {
+        if (!contains(HttpHeaders.UserAgent)) append(HttpHeaders.UserAgent, userAgent)
+        authentication?.let {
+            if (!contains(HttpHeaders.Authorization)) append(HttpHeaders.Authorization, it.toHeaderValue())
         }
-        timeout {
-            requestTimeoutMillis = requestTimeoutMillis(request.timeout).toLong()
-        }
+    }
+    cookies.forEach { [name, value] -> builder.cookie(name, value) }
+    body?.let {
+        val type = headers.entries.firstOrNull { header ->
+            header.key.equals(HttpHeaders.ContentType, ignoreCase = true)
+        }?.value?.let(HttpContentType::parse) ?: HttpContentType.Text.Plain
+        builder.setBody(TextContent(it, type))
+    }
+    builder.timeout {
+        requestTimeoutMillis = requestTimeoutMillis(timeout).toLong()
     }
 }
 
