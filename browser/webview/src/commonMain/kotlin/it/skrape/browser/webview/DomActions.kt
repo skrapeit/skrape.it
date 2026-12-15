@@ -56,7 +56,7 @@ private suspend fun performElementAction(step: BrowserStep.Element, evaluate: su
 }
 
 private val SELECTOR_POLL_INTERVAL = 40.milliseconds
-private val SNAPSHOT_SCRIPT = """
+private const val SNAPSHOT_SCRIPT = """
     JSON.stringify({
         url: location.href,
         html: (document.doctype ? new XMLSerializer().serializeToString(document.doctype) : '') +

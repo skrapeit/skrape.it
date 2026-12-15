@@ -130,7 +130,7 @@ public class PlaywrightBackend @JvmOverloads constructor(
                     LoadState.DOMCONTENTLOADED,
                     Page.WaitForLoadStateOptions().setTimeout(deadline.remainingMillis().toDouble()),
                 )
-                val (url, html) = page.evaluate(SNAPSHOT_SCRIPT) as List<*>
+                val [url, html] = page.evaluate(SNAPSHOT_SCRIPT) as List<*>
                 return BrowserSnapshot(html as String, url as String, navigations.snapshot(url))
             }
         }
@@ -209,7 +209,7 @@ private fun Page.perform(step: BrowserStep, timeout: Double) {
 private const val NO_CONTENT = 204
 private const val RESET_CONTENT = 205
 
-private val SNAPSHOT_SCRIPT = """
+private const val SNAPSHOT_SCRIPT = """
     () => {
         const doctype = document.doctype ? new XMLSerializer().serializeToString(document.doctype) : '';
         return [location.href, doctype + document.documentElement.outerHTML];

@@ -55,13 +55,13 @@ class NativeBrowserBackendTest {
         val expected = if (name == "cdp") BrowserSupport.CONDITIONAL else BrowserSupport.GUARANTEED
         expectThat(engine.capabilities().navigation)
             .isEqualTo(NavigationCapabilities(expected))
-        val snapshot = runBlocking {
+        (val url, val navigation) = runBlocking {
             engine.render(BrowserRequest(fixture.url + "/start", timeout = 15.seconds))
         }
-        expectThat(snapshot.url).isEqualTo(fixture.url + "/form")
-        val navigation = checkNotNull(snapshot.navigation)
-        expectThat(navigation.responseUrl).isEqualTo(snapshot.url)
-        expectThat(navigation.cookiesFor(snapshot.url).map { it.name }.toSet()).isEqualTo(setOf("initial", "visit"))
+        expectThat(url).isEqualTo(fixture.url + "/form")
+        checkNotNull(navigation)
+        expectThat(navigation.responseUrl).isEqualTo(url)
+        expectThat(navigation.cookiesFor(url).map { it.name }.toSet()).isEqualTo(setOf("initial", "visit"))
     }
 
     @ParameterizedTest

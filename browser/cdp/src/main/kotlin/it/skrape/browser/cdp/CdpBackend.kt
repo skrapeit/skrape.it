@@ -238,7 +238,7 @@ internal class Deadline(private val timeoutMillis: Int) {
     }
 }
 
-private val SNAPSHOT_SCRIPT = """
+private const val SNAPSHOT_SCRIPT = """
     (() => {
         const doctype = document.doctype ? new XMLSerializer().serializeToString(document.doctype) : '';
         return { url: location.href, html: doctype + document.documentElement.outerHTML };

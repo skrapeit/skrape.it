@@ -31,7 +31,7 @@ import kotlin.coroutines.resumeWithException
 public class WkWebViewBackend : BrowserBackend {
     override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = webViewCapabilities()
 
-    override suspend fun render(request: BrowserRequest): BrowserSnapshot = renderWithWebView(request) { input ->
+    override suspend fun render(request: BrowserRequest): BrowserSnapshot = renderWithWebView(request) { (url, steps) ->
         val config = WKWebViewConfiguration().apply {
             websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore()
         }
@@ -39,9 +39,9 @@ public class WkWebViewBackend : BrowserBackend {
         val delegate = WkNavigationDelegate(WebViewSession())
         try {
             view.navigationDelegate = delegate
-            val url = requireNotNull(NSURL.URLWithString(input.url)) { "Expected an HTTP(S) URL" }
-            view.loadRequest(NSURLRequest.requestWithURL(url))
-            val page = renderDom(input.steps) { script ->
+            val target = requireNotNull(NSURL.URLWithString(url)) { "Expected an HTTP(S) URL" }
+            view.loadRequest(NSURLRequest.requestWithURL(target))
+            val page = renderDom(steps) { script ->
                 delegate.session.awaitPage()
                 view.evaluate(script)
             }
@@ -69,7 +69,7 @@ private class WkNavigationDelegate(val session: WebViewSession) : NSObject(), WK
             if (response != null) {
                 session.navigation = Navigation(
                     status = response.statusCode.toInt(),
-                    headers = response.allHeaderFields.entries.map { (name, value) ->
+                    headers = response.allHeaderFields.entries.map { [name, value] ->
                         name.toString() to value.toString()
                     },
                     responseUrl = response.URL?.absoluteString,

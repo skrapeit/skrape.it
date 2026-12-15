@@ -113,13 +113,13 @@ public class HtmlUnitBackend(
             client.javaScriptTimeout = navigation.timeout.inWholeMilliseconds
             client.ajaxController = NicelyResynchronizingAjaxController()
             val url = URI(navigation.url).toURL()
-            navigation.cookies.forEach { (name, value) ->
+            navigation.cookies.forEach { [name, value] ->
                 client.cookieManager.addCookie(Cookie(url.host, name, value))
             }
             val initialRequest = WebRequest(url, HttpMethod.valueOf(navigation.method.name)).apply {
                 setAdditionalHeader("User-Agent", navigation.userAgent)
                 navigation.authentication?.let { setAdditionalHeader("Authorization", it.toHeaderValue()) }
-                navigation.headers.forEach { (name, value) -> setAdditionalHeader(name, value) }
+                navigation.headers.forEach { [name, value] -> setAdditionalHeader(name, value) }
                 navigation.body?.let { requestBody = it }
             }
             // HtmlUnit mutates the WebRequest URL on pushState and replaceState.
