@@ -117,12 +117,12 @@ class ScraperTest {
     }
 
     private fun reply(body: String) =
-        Result(body, Result.Status(200, "OK"), null, emptyMap(), cookies = emptyList())
+        SkrapeResponse(body, SkrapeResponse.Status(200, "OK"), null, emptyMap(), cookies = emptyList())
 
     @Test
     fun extractsIntoAValueWithARequiredConstructorArgument() = runTest {
         val result = skrape(fetcher { request ->
-            Result(request.url, Result.Status(200, "OK"), null, emptyMap(), cookies = emptyList())
+            SkrapeResponse(request.url, SkrapeResponse.Status(200, "OK"), null, emptyMap(), cookies = emptyList())
         }) {
             request { url = "https://example.test/" }
             extractIt({ StringBuilder("URL: ") }) { it.append(responseBody) }.toString()
@@ -151,9 +151,9 @@ class ScraperTest {
         assertTrue(ended)
     }
 
-    private fun fetcher(block: suspend (Request) -> Result): NonBlockingFetcher<Request> =
-        object : NonBlockingFetcher<Request> {
+    private fun fetcher(block: suspend (Request) -> SkrapeResponse): Fetcher<Request> =
+        object : Fetcher<Request> {
             override val requestBuilder: Request get() = Request()
-            override suspend fun fetch(request: Request): Result = block(request)
+            override suspend fun fetch(request: Request): SkrapeResponse = block(request)
         }
 }

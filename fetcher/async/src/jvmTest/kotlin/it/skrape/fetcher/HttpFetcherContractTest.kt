@@ -10,7 +10,7 @@ import strikt.assertions.isEqualTo
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicInteger
 
-class AsyncFetcherContractTest {
+class HttpFetcherContractTest {
     @Test
     fun `reading status and body submits the POST only once`() = runBlocking<Unit> {
         val calls = AtomicInteger()
@@ -90,7 +90,7 @@ class AsyncFetcherContractTest {
                 url = "http://127.0.0.1:${server.address.port}/",
                 cookies = mapOf("session" to "example"),
             )
-            expectThat(AsyncFetcher.fetch(request).responseBody).isEqualTo("Grüße: session=example")
+            expectThat(HttpFetcher.fetch(request).responseBody).isEqualTo("Grüße: session=example")
         } finally {
             server.stop(0)
         }

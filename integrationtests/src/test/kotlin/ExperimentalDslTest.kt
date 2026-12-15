@@ -1,5 +1,5 @@
 import it.skrape.core.htmlDocument
-import it.skrape.fetcher.AsyncFetcher
+import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
 import it.skrape.matchers.toBe
@@ -24,7 +24,7 @@ class ExperimentalDslTest {
     fun `can use latest features`(): Unit = runBlocking {
         wiremock.setupStub(path = "/example")
 
-        val myText = skrape(AsyncFetcher) {
+        val myText = skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/example"
             }

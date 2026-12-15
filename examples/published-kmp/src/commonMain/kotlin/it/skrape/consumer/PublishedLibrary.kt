@@ -1,8 +1,8 @@
 package it.skrape.consumer
 
 import it.skrape.core.htmlDocument
-import it.skrape.fetcher.AsyncFetcher
-import it.skrape.fetcher.NonBlockingFetcher
+import it.skrape.fetcher.HttpFetcher
+import it.skrape.fetcher.Fetcher
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
@@ -21,7 +21,7 @@ data class Article(val title: String, val author: String?)
 
 suspend fun fetchArticle(
     pageUrl: String,
-    fetcher: NonBlockingFetcher<Request> = AsyncFetcher,
+    fetcher: Fetcher<Request> = HttpFetcher,
 ): Article = skrape(fetcher) {
     request { url = pageUrl }
     response {

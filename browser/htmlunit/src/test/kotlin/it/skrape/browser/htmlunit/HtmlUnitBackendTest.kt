@@ -9,7 +9,7 @@ import it.skrape.fetcher.Domain
 import it.skrape.fetcher.Expires
 import it.skrape.fetcher.Method
 import it.skrape.fetcher.Request
-import it.skrape.fetcher.Result
+import it.skrape.fetcher.SkrapeResponse
 import it.skrape.fetcher.SameSite
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -204,7 +204,7 @@ class HtmlUnitBackendTest {
         }
     }
 
-    private suspend fun render(request: Request): Result = HtmlUnitBackend {
+    private suspend fun render(request: Request): SkrapeResponse = HtmlUnitBackend {
         method = request.method
         followRedirects = request.followRedirects
         body = request.body

@@ -1,6 +1,6 @@
 package it.skrape.consumer
 
-import it.skrape.fetcher.AsyncFetcher
+import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.Request
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -13,7 +13,7 @@ class PublishedHttpJsTest {
 
     @Test
     fun exposesTheRedirectResponseAllowedByFetchWhenFollowingIsDisabled() = runTest {
-        val result = AsyncFetcher.fetch(Request(
+        val result = HttpFetcher.fetch(Request(
             url = "http://127.0.0.1:18765/redirect",
             followRedirects = false,
         ))
@@ -31,8 +31,8 @@ class PublishedHttpJsTest {
 
     @Test
     fun preservesHeadersExposedByFetchAndKeepsConcurrentUrlsSeparate() = runTest {
-        val redirected = async { AsyncFetcher.fetch(Request(url = "http://127.0.0.1:18765/redirect")) }
-        val direct = AsyncFetcher.fetch(Request(url = "http://127.0.0.1:18765/page"))
+        val redirected = async { HttpFetcher.fetch(Request(url = "http://127.0.0.1:18765/redirect")) }
+        val direct = HttpFetcher.fetch(Request(url = "http://127.0.0.1:18765/page"))
 
         assertEquals("http://127.0.0.1:18765/page", direct.baseUri)
         assertEquals("http://127.0.0.1:18765/redirected/page", redirected.await().baseUri)

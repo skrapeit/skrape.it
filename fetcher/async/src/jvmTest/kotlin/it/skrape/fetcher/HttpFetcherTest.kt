@@ -23,7 +23,7 @@ private val wiremock = Testcontainer.wiremock
 private val httpBin = Testcontainer.httpBin
 
 @DisabledOnOs(OS.WINDOWS)
-class AsyncFetcherTest {
+class HttpFetcherTest {
 
     private val baseRequest by lazy { Request(url = "${wiremock.httpUrl}/") }
 
@@ -34,7 +34,7 @@ class AsyncFetcherTest {
             url = "${wiremock.httpUrl}/example",
         )
 
-        val fetched = runBlocking { AsyncFetcher.fetch(request) }
+        val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.status { code }).isEqualTo(200)
         expectThat(fetched.contentType).isEqualTo("text/html;charset=UTF-8")
@@ -46,7 +46,7 @@ class AsyncFetcherTest {
     fun `will not throw exception on non existing url`() {
         val request = baseRequest.copy(url = "${wiremock.httpUrl}/not-existing", timeout = 9999999)
 
-        val fetched = runBlocking { AsyncFetcher.fetch(request) }
+        val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.status { code }).isEqualTo(404)
     }
@@ -57,7 +57,7 @@ class AsyncFetcherTest {
         val request = baseRequest.copy(followRedirects = false)
 
         runBlocking {
-            val fetched = AsyncFetcher.fetch(request)
+            val fetched = HttpFetcher.fetch(request)
 
             expectThat(fetched.status { code }).isEqualTo(302)
         }
@@ -69,7 +69,7 @@ class AsyncFetcherTest {
         wiremock.setupRedirect()
 
         runBlocking {
-            val fetched = AsyncFetcher.fetch(baseRequest)
+            val fetched = HttpFetcher.fetch(baseRequest)
 
             expectThat(fetched.status { code }).isEqualTo(404)
         }
@@ -81,7 +81,7 @@ class AsyncFetcherTest {
         val request = baseRequest.copy(
             url = "${wiremock.httpUrl}/cookies",
         )
-        val fetched = runBlocking { AsyncFetcher.fetch(request) }
+        val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.cookies).isEqualTo(
             listOf(
@@ -113,7 +113,7 @@ class AsyncFetcherTest {
         wiremock.setupPostStub()
         val request = baseRequest.copy(method = Method.POST)
 
-        val fetched = runBlocking { AsyncFetcher.fetch(request) }
+        val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.status { code }).isEqualTo(200)
         expectThat(fetched.contentType).isEqualTo("application/json;charset=UTF-8")
@@ -134,7 +134,7 @@ class AsyncFetcherTest {
             }
         }
 
-        val fetched = runBlocking { AsyncFetcher.fetch(request) }
+        val fetched = runBlocking { HttpFetcher.fetch(request) }
         expectThat(fetched.responseBody).contains(""""data": "{\"foo\":\"bar\"}"""")
     }
 
@@ -143,7 +143,7 @@ class AsyncFetcherTest {
         wiremock.setupPutStub()
         val request = baseRequest.copy(method = Method.PUT)
 
-        val fetched = runBlocking { AsyncFetcher.fetch(request) }
+        val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.status { code }).isEqualTo(201)
         expectThat(fetched.responseBody).isEqualTo("i'm a PUT stub")
@@ -154,7 +154,7 @@ class AsyncFetcherTest {
         wiremock.setupDeleteStub()
         val request = baseRequest.copy(method = Method.DELETE)
 
-        val fetched = runBlocking { AsyncFetcher.fetch(request) }
+        val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.status { code }).isEqualTo(201)
         expectThat(fetched.responseBody).isEqualTo("i'm a DELETE stub")
@@ -165,7 +165,7 @@ class AsyncFetcherTest {
         wiremock.setupPatchStub()
         val request = baseRequest.copy(method = Method.PATCH)
 
-        val fetched = runBlocking { AsyncFetcher.fetch(request) }
+        val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.status { code }).isEqualTo(201)
         expectThat(fetched.responseBody).isEqualTo("i'm a PATCH stub")
@@ -176,7 +176,7 @@ class AsyncFetcherTest {
         wiremock.setupHeadStub()
         val request = baseRequest.copy(method = Method.HEAD)
 
-        val fetched = runBlocking { AsyncFetcher.fetch(request) }
+        val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.status { code }).isEqualTo(201)
         expectThat(fetched.httpHeader("result")).isEqualTo("i'm a HEAD stub")
@@ -187,7 +187,7 @@ class AsyncFetcherTest {
         wiremock.setupStub(path = "/delayed", delay = 6000)
 
         expectThrows<HttpRequestTimeoutException> {
-            AsyncFetcher.fetch(baseRequest.copy(url = "${wiremock.httpUrl}/delayed"))
+            HttpFetcher.fetch(baseRequest.copy(url = "${wiremock.httpUrl}/delayed"))
         }
     }
 }

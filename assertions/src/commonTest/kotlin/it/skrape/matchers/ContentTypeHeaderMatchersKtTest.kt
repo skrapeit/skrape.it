@@ -7,7 +7,7 @@ class ContentTypeHeaderMatchersKtTest {
 
     @Test
     fun matchesExactContentTypes() {
-        for (contentType in ContentTypes.entries) {
+        for (contentType in ContentType.entries) {
             assertEquals(contentType.value, contentType.value toBe contentType)
             "${contentType.value}foo" toBeNot contentType
         }
@@ -15,7 +15,7 @@ class ContentTypeHeaderMatchersKtTest {
 
     @Test
     fun matchesPartialContentTypes() {
-        for (contentType in ContentTypes.entries) {
+        for (contentType in ContentType.entries) {
             "${contentType.value}foo" toContain contentType
             "${contentType.value}bar" toContain contentType
         }
@@ -23,7 +23,7 @@ class ContentTypeHeaderMatchersKtTest {
 
     @Test
     fun distinguishesPngAndSvgContentTypes() {
-        "image/png" toBe ContentTypes.IMAGE_PNG
-        "image/svg" toBeNot ContentTypes.IMAGE_PNG
+        "image/png" toBe ContentType.IMAGE_PNG
+        "image/svg" toBeNot ContentType.IMAGE_PNG
     }
 }

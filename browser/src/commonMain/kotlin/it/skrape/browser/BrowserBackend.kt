@@ -3,8 +3,8 @@ package it.skrape.browser
 import io.ktor.http.Url
 import it.skrape.SkrapeItDsl
 import it.skrape.fetcher.Cookie
-import it.skrape.fetcher.NonBlockingFetcher
-import it.skrape.fetcher.Result
+import it.skrape.fetcher.Fetcher
+import it.skrape.fetcher.SkrapeResponse
 import it.skrape.fetcher.toCookie
 
 @SkrapeItDsl
@@ -69,11 +69,11 @@ public fun interface BrowserBackend {
  * Adapt an HTTP navigation to a fetch result. For conditional or unknown support the render
  * may have side effects before [NavigationUnavailable] is thrown. Prefer [BrowserBackend.render] for HTML alone.
  */
-public fun BrowserBackend.asFetcher(): NonBlockingFetcher<BrowserRequest> =
-    object : NonBlockingFetcher<BrowserRequest> {
+public fun BrowserBackend.asFetcher(): Fetcher<BrowserRequest> =
+    object : Fetcher<BrowserRequest> {
         override val requestBuilder: BrowserRequest get() = BrowserRequest()
 
-        override suspend fun fetch(request: BrowserRequest): Result {
+        override suspend fun fetch(request: BrowserRequest): SkrapeResponse {
             val input = request.copy(steps = request.steps.toList())
             val mode = capabilities(input.steps)
             mode.validate(input.steps)
@@ -86,9 +86,9 @@ public fun BrowserBackend.asFetcher(): NonBlockingFetcher<BrowserRequest> =
             if (navigation == null || origin.substringBefore('#') != url.substringBefore('#')) {
                 throw NavigationUnavailable("${mode.backend} returned no matching HTTP response. Use render().")
             }
-            return Result(
+            return SkrapeResponse(
                 responseBody = html,
-                responseStatus = Result.Status(navigation.status, navigation.statusText),
+                responseStatus = SkrapeResponse.Status(navigation.status, navigation.statusText),
                 contentType = navigation.headers.firstOrNull { [name, _] ->
                     name.equals("Content-Type", ignoreCase = true)
                 }?.second,

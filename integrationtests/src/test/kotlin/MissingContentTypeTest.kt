@@ -1,7 +1,7 @@
 import com.sun.net.httpserver.HttpServer
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
-import it.skrape.matchers.ContentTypes
+import it.skrape.matchers.ContentType
 import it.skrape.matchers.toBe
 import org.junit.jupiter.api.Test
 import strikt.api.expectThrows
@@ -23,7 +23,7 @@ class MissingContentTypeTest {
             expectThrows<AssertionError> {
                 skrape {
                     request { url = "http://127.0.0.1:${server.address.port}/" }
-                    response { contentType toBe ContentTypes.TEXT_HTML }
+                    response { contentType toBe ContentType.TEXT_HTML }
                 }
             }.message.isNotNull().contains("Content-Type").contains("text/html")
         } finally {

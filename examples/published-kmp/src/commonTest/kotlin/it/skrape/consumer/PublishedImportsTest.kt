@@ -2,6 +2,8 @@ package it.skrape.consumer
 
 import it.skrape.*
 import it.skrape.fetcher.*
+import it.skrape.matchers.ContentType
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,6 +12,25 @@ class PublishedImportsTest {
     @Test
     fun acceptsBothWildcardImports() = runTest {
         assertEquals(1, skrape { 1 })
-        assertEquals(2, skrape(AsyncFetcher) { 2 })
+        assertEquals(2, skrape(HttpFetcher) { 2 })
+    }
+
+    @Test
+    fun customFetchersAndKotlinResultsCanShareImports() = runTest {
+        val custom = object : Fetcher<Unit> {
+            override val requestBuilder = Unit
+
+            override suspend fun fetch(request: Unit) = SkrapeResponse(
+                responseBody = "OK",
+                responseStatus = SkrapeResponse.Status(200, "OK"),
+                contentType = "text/plain",
+                headers = emptyMap(),
+                cookies = emptyList(),
+            )
+        }
+        val outcome: Result<SkrapeResponse> = runCatching { skrape(custom) { response { this } } }
+        val page = outcome.getOrThrow()
+        page.contentType toBe ContentType.TEXT_PLAIN
+        assertEquals("OK", page.responseBody)
     }
 }
