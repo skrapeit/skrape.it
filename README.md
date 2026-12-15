@@ -79,6 +79,9 @@ skrape{it} in a Kotlin project.
 npx skills add skrapeit/skrape.it --skill skrapeit
 ```
 
+Use Context7 library ID `/websites/skrape_it` to retrieve examples from the published docs.
+[Open the Context7 entry](https://context7.com/websites/skrape_it).
+
 Read the [AI integration guide](https://docs.skrape.it/ai) for machine-readable documentation
 and hosted agent tools. The [evaluation tasks](docs/2.0/ai-evaluation.md) exercise Kotlin code
 against the version declared by the consumer and use deterministic HTML fixtures.
