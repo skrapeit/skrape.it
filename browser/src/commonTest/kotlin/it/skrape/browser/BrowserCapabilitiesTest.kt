@@ -6,9 +6,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.seconds
 
 class BrowserCapabilitiesTest {
     private val url = "https://example.test/"
+
+    @Test
+    fun validatesTheDurationBeforeStartingTheBrowser() {
+        assertEquals(5.seconds, BrowserRequest(url).timeout)
+        for (invalid in listOf(Duration.ZERO, 500.microseconds, Duration.INFINITE)) {
+            assertFailsWith<IllegalArgumentException> { BrowserRequest(url, timeout = invalid).validate() }
+        }
+    }
 
     @Test
     fun rejectsTheWholeSequenceBeforeAnEarlierClick() = runTest {

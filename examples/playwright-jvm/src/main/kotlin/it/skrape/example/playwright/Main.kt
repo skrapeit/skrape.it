@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import java.net.InetSocketAddress
 import java.util.concurrent.Executors
 import kotlin.system.exitProcess
+import kotlin.time.Duration.Companion.seconds
 
 fun main(args: Array<String>) {
     val target = args.singleOrNull() ?: error("Usage: playwright-jvm <http(s) URL | --smoke | --serve>")
@@ -27,7 +28,7 @@ fun main(args: Array<String>) {
 private fun title(url: String): String = skrapeBlocking(PlaywrightBackend()) {
     request {
         this.url = url
-        timeoutMillis = 20_000
+        timeout = 20.seconds
     }
     response { htmlDocument { titleText } }
 }
@@ -71,7 +72,7 @@ private fun smoke() {
         skrapeBlocking(RemoteBackend("$base/render", token)) {
             request {
                 url = "$base/page"
-                timeoutMillis = 20_000
+                timeout = 20.seconds
                 actions {
                     waitFor("#ready")
                     fill("input", "Kotlin")

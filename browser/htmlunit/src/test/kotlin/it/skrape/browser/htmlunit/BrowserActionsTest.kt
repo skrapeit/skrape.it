@@ -15,8 +15,9 @@ import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 import strikt.assertions.isNull
 import java.net.InetSocketAddress
+import kotlin.time.Duration.Companion.seconds
 
-private const val SCRIPT_TEST_TIMEOUT_MILLIS = 15_000
+private val SCRIPT_TEST_TIMEOUT = 15.seconds
 private const val DELAYED_PAGE = """
     <html><head><title>Before</title></head><body>
     <script>setTimeout(() => { document.title = "After"; }, 100);</script>
@@ -33,7 +34,7 @@ class BrowserActionsTest {
     fun `waits for delayed JavaScript without actions and preserves navigation metadata`() =
         withPage(html = DELAYED_PAGE, status = 418) { url ->
             val result = runBlocking {
-                HtmlUnitBackend().asFetcher().fetch(BrowserRequest(url, timeoutMillis = SCRIPT_TEST_TIMEOUT_MILLIS))
+                HtmlUnitBackend().asFetcher().fetch(BrowserRequest(url, timeout = SCRIPT_TEST_TIMEOUT))
             }
 
             expectThat(result.responseBody).contains("<title>After</title>")
@@ -50,7 +51,7 @@ class BrowserActionsTest {
         val snapshot = skrapeBlocking(backend) {
             request {
                 this.url = url
-                timeoutMillis = SCRIPT_TEST_TIMEOUT_MILLIS
+                timeout = SCRIPT_TEST_TIMEOUT
                 actions { javascript("history.pushState({}, '', '/local-route')") }
             }
             response { this }
@@ -66,7 +67,7 @@ class BrowserActionsTest {
         val snapshot = skrapeBlocking(HtmlUnitBackend()) {
             request {
                 this.url = url
-                timeoutMillis = SCRIPT_TEST_TIMEOUT_MILLIS
+                timeout = SCRIPT_TEST_TIMEOUT
                 actions {
                     fill("#query", "Kotlin")
                     press(Key.Enter)
@@ -83,7 +84,7 @@ class BrowserActionsTest {
         val text = skrapeBlocking(HtmlUnitBackend()) {
             request {
                 this.url = url
-                timeoutMillis = SCRIPT_TEST_TIMEOUT_MILLIS
+                timeout = SCRIPT_TEST_TIMEOUT
                 actions {
                     fill("#query", "Kotlin")
                     javascript("""
@@ -107,7 +108,7 @@ class BrowserActionsTest {
             skrapeBlocking(HtmlUnitBackend()) {
                 request {
                     this.url = url
-                    timeoutMillis = SCRIPT_TEST_TIMEOUT_MILLIS
+                    timeout = SCRIPT_TEST_TIMEOUT
                     actions { javascript("throw new Error('test script failed')") }
                 }
                 response { html }

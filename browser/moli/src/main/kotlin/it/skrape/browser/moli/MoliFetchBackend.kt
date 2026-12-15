@@ -28,7 +28,6 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.time.Duration.Companion.milliseconds
 
 /** Renders HTML with Moli, with an optional CSS selector wait before taking the snapshot. */
 public class MoliFetchBackend @JvmOverloads constructor(
@@ -58,7 +57,7 @@ public class MoliFetchBackend @JvmOverloads constructor(
             add(binary.toAbsolutePath().toString())
             addAll(listOf("fetch", "--dump", "json", "--wait", "domcontentloaded", "--redirect-wait-ms", "0"))
             add("--timeout-ms")
-            add(input.timeoutMillis.toString())
+            add(input.timeout.inWholeMilliseconds.toString())
             if (selector != null) {
                 add("--wait-selector")
                 add(selector)
@@ -66,7 +65,7 @@ public class MoliFetchBackend @JvmOverloads constructor(
             add(input.url)
         }
 
-        return withTimeoutOrNull(input.timeoutMillis.milliseconds) {
+        return withTimeoutOrNull(input.timeout) {
             try {
                 execute(command)
             } catch (error: IOException) {

@@ -7,10 +7,14 @@ import io.ktor.client.request.get
 import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.Request
 import kotlin.test.Test
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.isEqualTo
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 class PublishedClientTest {
     @Test
@@ -25,8 +29,14 @@ class PublishedClientTest {
             val redirect = Request(url = "$server/redirect")
             val status = runBlocking { fetcher.fetch(redirect).responseStatus.code }
             expectThat(status).isEqualTo(302)
+            expectThrows<IllegalArgumentException> {
+                fetcher.fetch(redirect.copy(timeout = Duration.INFINITE))
+            }
             expectThrows<HttpRequestTimeoutException> {
-                fetcher.fetch(Request(url = "$server/slow", timeout = 250))
+                fetcher.fetch(Request(url = "$server/slow", timeout = 250.milliseconds))
+            }
+            expectThrows<TimeoutCancellationException> {
+                withTimeout(250.milliseconds) { fetcher.fetch(Request(url = "$server/slow")) }
             }
             expectThat(runBlocking { client.get("$server/page").status.value }).isEqualTo(200)
         } finally {

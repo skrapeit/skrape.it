@@ -37,6 +37,7 @@ import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
+import it.skrape.fetcher.requestTimeoutMillis
 
 /**
  * Renders pages using a dedicated HtmlUnit session per request.
@@ -56,9 +57,9 @@ public class HtmlUnitBackend(
     @Suppress("InjectDispatcher")
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         request.validate()
-        val timeoutMessage = "HtmlUnit request exceeded ${request.timeoutMillis} ms"
+        val timeoutMessage = "HtmlUnit request exceeded ${request.timeout}"
         return try {
-            withTimeoutOrNull(request.timeoutMillis.milliseconds) {
+            withTimeoutOrNull(request.timeout) {
                 runInterruptible(Dispatchers.IO) { renderPage(request) }
             } ?: throw BrowserTimeout(timeoutMessage)
         } catch (error: SocketTimeoutException) {
@@ -83,10 +84,10 @@ public class HtmlUnitBackend(
     private fun renderPage(request: BrowserRequest): BrowserSnapshot {
         val navigation = Request(userAgent = BrowserVersion.BEST_SUPPORTED.userAgent)
             .apply(configureNavigation)
-            .copy(url = request.url, timeout = request.timeoutMillis)
+            .copy(url = request.url, timeout = request.timeout)
         return WebClient(BrowserVersion.BEST_SUPPORTED).use { client ->
             client.options.apply {
-                timeout = navigation.timeout
+                timeout = requestTimeoutMillis(navigation.timeout)
                 isRedirectEnabled = navigation.followRedirects
                 isCssEnabled = false
                 isDownloadImages = false
@@ -95,7 +96,7 @@ public class HtmlUnitBackend(
                 isThrowExceptionOnFailingStatusCode = false
                 isPrintContentOnFailingStatusCode = false
             }
-            client.javaScriptTimeout = navigation.timeout.toLong()
+            client.javaScriptTimeout = navigation.timeout.inWholeMilliseconds
             client.ajaxController = NicelyResynchronizingAjaxController()
             val url = URI(navigation.url).toURL()
             navigation.cookies.forEach { (name, value) ->
@@ -115,7 +116,7 @@ public class HtmlUnitBackend(
             }
             val initialPage = client.getPage<Page>(initialRequest)
             if (request.steps.isEmpty() && initialPage is HtmlPage) {
-                client.awaitBackgroundScripts(request.timeoutMillis.toLong())
+                client.awaitBackgroundScripts(request.timeout.inWholeMilliseconds)
             }
             request.steps.forEach { step -> client.perform(step) }
 

@@ -28,6 +28,7 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import it.skrape.fetcher.requestTimeoutMillis
 
 /** Controls a supplied Chromium executable over its private DevTools pipe on Linux and macOS. */
 public class CdpBackend(private val executable: Path) : BrowserBackend {
@@ -54,7 +55,7 @@ public class CdpBackend(private val executable: Path) : BrowserBackend {
     }
 
     private fun renderInProcess(request: BrowserRequest): BrowserSnapshot {
-        val deadline = Deadline(request.timeoutMillis)
+        val deadline = Deadline(requestTimeoutMillis(request.timeout))
         val profile = Files.createTempDirectory("skrape-cdp-")
         val log = profile.resolve("chromium.log")
         try {

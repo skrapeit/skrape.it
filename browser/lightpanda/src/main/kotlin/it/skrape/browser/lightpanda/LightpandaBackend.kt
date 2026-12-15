@@ -70,7 +70,8 @@ public class LightpandaBackend @JvmOverloads constructor(
     }
 
     private fun fetch(binary: Path, request: BrowserRequest, selector: String?): BrowserSnapshot {
-        val args = listOf("fetch", "--json", "--dump", "html", "--wait-ms", request.timeoutMillis.toString()) +
+        val millis = request.timeout.inWholeMilliseconds.toString()
+        val args = listOf("fetch", "--json", "--dump", "html", "--wait-ms", millis) +
             if (selector == null) emptyList() else listOf("--wait-selector", selector)
         val page = execute(binary, request, args + request.url)
         val headers = page.getValue("headers").jsonArray.map { header ->
@@ -125,7 +126,7 @@ public class LightpandaBackend @JvmOverloads constructor(
             val process = builder.start()
             try {
                 process.outputStream.close()
-                if (!process.waitFor(request.timeoutMillis.toLong(), TimeUnit.MILLISECONDS)) {
+                if (!process.waitFor(request.timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)) {
                     throw BrowserTimeout("Lightpanda exceeded its process deadline")
                 }
                 return readResult(process.exitValue(), stdout, stderr)

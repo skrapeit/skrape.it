@@ -6,6 +6,9 @@ import it.skrape.SkrapeItDsl
 import it.skrape.fetcher.request.BodyBuilder
 import it.skrape.fetcher.request.HeadersBuilder
 import it.skrape.fetcher.request.UrlBuilder
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @SkrapeItDsl
 public data class Request(
@@ -28,7 +31,8 @@ public data class Request(
     var userAgent: String = "Mozilla/5.0 skrape.it",
     var headers: Map<String, String> = emptyMap(),
     var cookies: Map<String, String> = emptyMap(),
-    var timeout: Int = 5000,
+    /** A positive whole-millisecond duration. See [requestTimeoutMillis]. */
+    var timeout: Duration = 5.seconds,
     var followRedirects: Boolean = true,
     var authentication: Authentication? = null,
     var body: String? = null,
@@ -67,4 +71,16 @@ public enum class Method {
     DELETE,
     PATCH,
     HEAD
+}
+
+/**
+ * Validate and convert [timeout] at an HTTP or browser engine boundary.
+ * Only whole milliseconds from 1 to [Int.MAX_VALUE] fit every supported engine and the remote protocol.
+ */
+public fun requestTimeoutMillis(timeout: Duration): Int {
+    val millis = timeout.inWholeMilliseconds
+    require(millis in 1..Int.MAX_VALUE.toLong() && timeout == millis.milliseconds) {
+        "Expected a timeout of 1 to ${Int.MAX_VALUE} whole milliseconds, got $timeout"
+    }
+    return millis.toInt()
 }

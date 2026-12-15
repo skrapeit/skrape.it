@@ -3,11 +3,12 @@ package it.skrape.browserpoc
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.skrape
+import kotlin.time.Duration.Companion.seconds
 
 internal suspend fun checkDetachedWebViewForm(backend: BrowserBackend) = skrape(backend) {
     request {
         url = "http://127.0.0.1:38716/mobile-form"
-        timeoutMillis = 15_000
+        timeout = 15.seconds
         actions {
             waitFor("#ready")
             fill("input", "mobile")

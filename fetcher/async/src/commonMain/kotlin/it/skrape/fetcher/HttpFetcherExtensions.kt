@@ -32,7 +32,7 @@ internal fun Request.toHttpRequest(): HttpRequestBuilder {
             setBody(TextContent(it, type))
         }
         timeout {
-            requestTimeoutMillis = request.timeout.toLong()
+            requestTimeoutMillis = requestTimeoutMillis(request.timeout).toLong()
         }
     }
 }

@@ -32,6 +32,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
+import it.skrape.fetcher.requestTimeoutMillis
 
 /**
  * Runs each request in a fresh headless Chromium session on the JVM.
@@ -65,7 +66,7 @@ public class PlaywrightBackend @JvmOverloads constructor(
         input.validate()
         prepare()
 
-        val deadline = RenderDeadline(input.timeoutMillis)
+        val deadline = RenderDeadline(requestTimeoutMillis(input.timeout))
         return try {
             withContext(Dispatchers.IO) {
                 deadline.remainingMillis()

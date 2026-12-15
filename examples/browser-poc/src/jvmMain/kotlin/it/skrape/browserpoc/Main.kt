@@ -23,6 +23,7 @@ import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlin.time.TimeSource
+import kotlin.time.Duration.Companion.milliseconds
 
 fun main(args: Array<String>): Unit = runBlocking {
     val backends = buildMap<String, () -> BrowserBackend> {
@@ -175,7 +176,7 @@ private suspend fun compare(backends: Map<String, BrowserBackend>) {
             }
             scenario("missing selector reaches a bounded timeout") {
                 val error = runCatching {
-                    backend.render(BrowserRequest(start, listOf(BrowserStep.WaitFor("#missing")), 2_500))
+                    backend.render(BrowserRequest(start, listOf(BrowserStep.WaitFor("#missing")), 2_500.milliseconds))
                 }.exceptionOrNull()
                 if (error is CancellationException) throw error
                 check(error is BrowserTimeout) { error?.message ?: "Missing selector unexpectedly succeeded" }

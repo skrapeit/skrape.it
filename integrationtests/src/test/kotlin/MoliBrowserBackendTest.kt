@@ -13,6 +13,7 @@ import strikt.api.expectThat
 import strikt.assertions.isA
 import strikt.assertions.isEqualTo
 import strikt.assertions.isFailure
+import kotlin.time.Duration.Companion.milliseconds
 
 @Tag("moli-runtime")
 class MoliBrowserBackendTest {
@@ -44,7 +45,11 @@ class MoliBrowserBackendTest {
                     .isEqualTo(setOf("sent", "accepted"))
                 expectThat(navigation.headers.count { it.first.equals("Set-Cookie", ignoreCase = true) }).isEqualTo(2)
 
-                val missing = BrowserRequest(fixture.url + "/form", listOf(BrowserStep.WaitFor("#missing")), 800)
+                val missing = BrowserRequest(
+                    fixture.url + "/form",
+                    listOf(BrowserStep.WaitFor("#missing")),
+                    timeout = 800.milliseconds,
+                )
                 val result = runCatching { backend.render(missing) }
                 expectThat(result).isFailure().isA<BrowserTimeout>()
             }

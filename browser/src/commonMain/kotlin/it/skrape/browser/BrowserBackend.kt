@@ -6,12 +6,16 @@ import it.skrape.fetcher.Cookie
 import it.skrape.fetcher.Fetcher
 import it.skrape.fetcher.SkrapeResponse
 import it.skrape.fetcher.toCookie
+import it.skrape.fetcher.requestTimeoutMillis
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 @SkrapeItDsl
 public data class BrowserRequest(
     var url: String = "",
     var steps: List<BrowserStep> = emptyList(),
-    var timeoutMillis: Int = 5_000,
+    /** A positive whole-millisecond duration. See [requestTimeoutMillis]. */
+    var timeout: Duration = 5.seconds,
 ) {
     public fun actions(init: BrowserActions.() -> Unit) {
         steps = steps + BrowserActions().apply(init).steps
@@ -101,7 +105,7 @@ public fun BrowserBackend.asFetcher(): Fetcher<BrowserRequest> =
 
 public fun BrowserRequest.validate() {
     require(url.startsWith("http://") || url.startsWith("https://")) { "Expected an HTTP(S) URL" }
-    require(timeoutMillis > 0) { "Expected a positive timeout" }
+    requestTimeoutMillis(timeout)
 }
 
 /** A browser driver or engine failed to complete the request. */

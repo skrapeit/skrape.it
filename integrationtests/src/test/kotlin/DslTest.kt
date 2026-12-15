@@ -28,10 +28,11 @@ import strikt.api.expectThrows
 import strikt.assertions.*
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlin.system.measureTimeMillis
+import kotlin.time.Duration.Companion.seconds
 
 private val wiremock = Testcontainer.wiremock
 private val httpBin = Testcontainer.httpBin
-private const val BASIC_AUTH_TEST_TIMEOUT_MILLIS = 15_000
+private val BASIC_AUTH_TEST_TIMEOUT = 15.seconds
 
 @Execution(ExecutionMode.SAME_THREAD)
 @DisabledOnOs(OS.WINDOWS)
@@ -238,7 +239,7 @@ class DslTest {
             skrape(HttpFetcher) {
                 request {
                     url = "${wiremock.httpUrl}/"
-                    timeout = 2000
+                    timeout = 2.seconds
                 }
                 response {}
             }
@@ -738,7 +739,7 @@ class DslTest {
                         skrape(HttpFetcher) {
                             request {
                                 url = "${wiremock.httpUrl}/delayed"
-                                timeout = 20_000
+                                timeout = 20.seconds
                             }
                             response {
                                 status {
@@ -764,7 +765,7 @@ class DslTest {
                 skrape(HttpFetcher) {
                     request {
                         url = "${wiremock.httpUrl}/delayed"
-                        timeout = 15_000
+                        timeout = 15.seconds
                     }
                     response {
                         status {
@@ -815,7 +816,7 @@ class DslTest {
     @EnumSource(FetchersTestEnum::class)
     fun `cannot fetch without basic auth credentials`(fetcherMode: FetchersTestEnum) = runBlocking<Unit> {
         val result = fetcherMode.fetch(
-            Request(url = "$httpBin/basic-auth/cr1z/secure", timeout = BASIC_AUTH_TEST_TIMEOUT_MILLIS),
+            Request(url = "$httpBin/basic-auth/cr1z/secure", timeout = BASIC_AUTH_TEST_TIMEOUT),
         )
         result.status {
             code toBe 401
@@ -829,7 +830,7 @@ class DslTest {
         val result = fetcherMode.fetch(
             Request(
                 url = "$httpBin/basic-auth/cr1z/secure",
-                timeout = BASIC_AUTH_TEST_TIMEOUT_MILLIS,
+                timeout = BASIC_AUTH_TEST_TIMEOUT,
                 authentication = basic {
                     username = "cr1z"
                     password = "secure"
@@ -981,6 +982,6 @@ enum class FetchersTestEnum(val fetch: suspend (Request) -> SkrapeResponse) {
     HTTP(HttpFetcher::fetch),
     BROWSER({ request ->
         HtmlUnitBackend { authentication = request.authentication }
-            .asFetcher().fetch(BrowserRequest(request.url, timeoutMillis = request.timeout))
+            .asFetcher().fetch(BrowserRequest(request.url, timeout = request.timeout))
     }),
 }

@@ -37,7 +37,7 @@ class GeckoViewBackend(private val runtime: GeckoRuntime) : BrowserBackend {
         request.validate()
         capabilities(request.steps).validate(request.steps)
         val message = JSONObject(request.encodeGeckoRequest().toString())
-        withTimeoutOrNull(request.timeoutMillis.toLong()) {
+        withTimeoutOrNull(request.timeout) {
             val extension = runtime.webExtensionController.ensureBuiltIn(
                 "resource://android/assets/skrape-gecko/", "browser-poc@skrape.it",
             ).await()
