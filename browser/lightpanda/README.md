@@ -4,7 +4,7 @@ Use the optional JVM artifact with Java 17 or newer.
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-browser-lightpanda:2.0.0")
+    implementation("it.skrape:skrapeit-browser-lightpanda:2.0.0-rc.1")
 }
 ```
 

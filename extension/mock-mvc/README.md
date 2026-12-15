@@ -5,8 +5,8 @@ The integration uses Spring Framework 7.1 and Jakarta Servlet 6.1.
 
 ```kotlin
 dependencies {
-    testImplementation("it.skrape:skrapeit:2.0.0")
-    testImplementation("it.skrape:skrapeit-extension-mock-mvc:2.0.0")
+    testImplementation("it.skrape:skrapeit:2.0.0-rc.1")
+    testImplementation("it.skrape:skrapeit-extension-mock-mvc:2.0.0-rc.1")
 }
 ```
 

@@ -43,7 +43,7 @@ android {
 }
 
 dependencies {
-    implementation("it.skrape:skrapeit:2.0.0")
+    implementation("it.skrape:skrapeit:2.0.0-rc.1")
 }
 ```
 

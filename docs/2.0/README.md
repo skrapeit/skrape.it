@@ -3,23 +3,22 @@
 Parse a string locally, fetch an HTTP response or render a page that needs JavaScript.
 Start with the smallest option that gives you the content you need.
 
-[Moving from 1.x](migration.md) · [2.0.0 release notes](../releases/2.0.0.md) · [1.x documentation](https://docs.skrape.it)
+[Moving from 1.x](migration.md) · [2.0.0 release notes](../releases/2.0.0.md) · [1.x archive](https://github.com/skrapeit/skrapeit-docs)
 
 To route a request through a local or commercial gateway, see
 [request proxies](../../README.md#request-proxies) and the [support matrix](../decisions/0003-request-proxies.md#backend-support).
 
 ## Install
 
-The examples target `2.0.0`. Use the same version for all modules. Check
-[Maven Central](https://central.sonatype.com/artifact/it.skrape/skrapeit/versions) for published
-versions. For development builds, use the [snapshot repository](../../README.md#installation)
-or locally staged artifacts.
+Use [`2.0.0-rc.1`](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.1)
+from Maven Central for all modules. This is the first 2.0 release candidate.
+The [installation guide](../../README.md#installation) covers Gradle and Maven.
 
 | Project | Dependency |
 | --- | --- |
-| Gradle, including KMP `commonMain.dependencies` | `implementation("it.skrape:skrapeit:2.0.0")` |
-| Maven on the JVM | `it.skrape:skrapeit-jvm:2.0.0` ([POM example](../../README.md#installation)) |
-| HTML and XML without HTTP | `it.skrape:skrapeit-html-parser:2.0.0` for Gradle, `it.skrape:skrapeit-html-parser-jvm:2.0.0` for Maven |
+| Gradle, including KMP `commonMain.dependencies` | `implementation("it.skrape:skrapeit:2.0.0-rc.1")` |
+| Maven on the JVM | `it.skrape:skrapeit-jvm:2.0.0-rc.1` ([POM example](../../README.md#installation)) |
+| HTML and XML without HTTP | `it.skrape:skrapeit-html-parser:2.0.0-rc.1` for Gradle, `it.skrape:skrapeit-html-parser-jvm:2.0.0-rc.1` for Maven |
 
 The tested Kotlin compiler is 2.5.0. Target JDK 17+, Android API 26+, iOS arm64 devices or
 Apple Silicon simulators, or Kotlin/JS on Node.js and in browsers. Browser requests follow
