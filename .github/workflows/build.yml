@@ -1,11 +1,11 @@
 name: CI
-run-name: ${{ inputs.candidate_commit && format('Rehearse 2.0.0-rc.1 at {0}', github.sha) || github.event.pull_request.title || github.event.head_commit.message || 'CI' }}
+run-name: ${{ inputs.candidate_commit && format('Rehearse 2.0.0-rc.2 at {0}', github.sha) || github.event.pull_request.title || github.event.head_commit.message || 'CI' }}
 
 on:
   workflow_dispatch:
     inputs:
       candidate_commit:
-        description: "Full master SHA to rehearse 2.0.0-rc.1 locally in CI. Leave blank for snapshot checks."
+        description: "Full master SHA to rehearse 2.0.0-rc.2 locally in CI. Leave blank for snapshot checks."
         type: string
         required: false
   push:
@@ -20,7 +20,7 @@ on:
       - "LICENSE"
 
 env:
-  STAGED_VERSION: ${{ inputs.candidate_commit && '2.0.0-rc.1' || '2.0.0-SNAPSHOT' }}
+  STAGED_VERSION: ${{ inputs.candidate_commit && '2.0.0-rc.2' || '2.0.0-SNAPSHOT' }}
 
 concurrency:
   group: "${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}${{ inputs.candidate_commit && ' / RC' || '' }}"

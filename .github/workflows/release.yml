@@ -9,7 +9,7 @@ on:
         required: true
         default: automatic
         options:
-          - "2.0.0-rc.1"
+          - "2.0.0-rc.2"
           - "2.0.0"
           - automatic
           - major
@@ -21,7 +21,7 @@ on:
           - rc
           - stable
       candidate_commit:
-        description: "For 2.0.0-rc.1 only, enter the full master SHA from the successful CI rehearsal."
+        description: "For 2.0.0-rc.2 only, enter the full master SHA from the successful CI rehearsal."
         type: string
         required: false
 
@@ -62,7 +62,7 @@ jobs:
           fallbackTag: 0.0.0
 
       - name: Get next version from selected release type
-        if: inputs.release_type != 'automatic' && inputs.release_type != '2.0.0' && inputs.release_type != '2.0.0-rc.1'
+        if: inputs.release_type != 'automatic' && inputs.release_type != '2.0.0' && inputs.release_type != '2.0.0-rc.2'
         id: version_by_fragment
         uses: christian-draeger/increment-semantic-version@1.2.3
         with:
@@ -74,10 +74,10 @@ jobs:
         env:
           CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
           PREVIOUS_VERSION: ${{ steps.previous_tag.outputs.tag }}
-          NEXT_VERSION: ${{ (inputs.release_type == '2.0.0' || inputs.release_type == '2.0.0-rc.1') && inputs.release_type || steps.version_by_conventional_commit.outputs.nextStrict || steps.version_by_fragment.outputs.next-version }}
+          NEXT_VERSION: ${{ (inputs.release_type == '2.0.0' || inputs.release_type == '2.0.0-rc.2') && inputs.release_type || steps.version_by_conventional_commit.outputs.nextStrict || steps.version_by_fragment.outputs.next-version }}
         run: |
-          if [[ -n "$CANDIDATE_COMMIT" && "$NEXT_VERSION" != 2.0.0-rc.1 ]]; then
-            echo "A candidate SHA can only be used with 2.0.0-rc.1." >&2
+          if [[ -n "$CANDIDATE_COMMIT" && "$NEXT_VERSION" != 2.0.0-rc.2 ]]; then
+            echo "A candidate SHA can only be used with 2.0.0-rc.2." >&2
             exit 1
           fi
           if [[ -z "$NEXT_VERSION" || "$NEXT_VERSION" == "${PREVIOUS_VERSION#v}" ]]; then
@@ -96,7 +96,7 @@ jobs:
           echo "Release $NEXT_VERSION from commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Require a successful rehearsal for exactly this candidate
-        if: steps.release_version.outputs.version == '2.0.0-rc.1'
+        if: steps.release_version.outputs.version == '2.0.0-rc.2'
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
@@ -148,7 +148,7 @@ jobs:
           python3 examples/published-kmp/verify-publication.py "$RUNNER_TEMP/skrapeit-release-repository" "$RELEASE_VERSION"
 
       - name: Confirm master still points at the rehearsed commit
-        if: steps.release_version.outputs.version == '2.0.0-rc.1'
+        if: steps.release_version.outputs.version == '2.0.0-rc.2'
         run: |
           set -o pipefail
           current=$(git ls-remote --exit-code origin refs/heads/master | cut -f1)
