@@ -71,7 +71,7 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
     /** Every img with a src, including this element, in document order. */
     public val images: List<Image> get() = Elements(element).collectImages()
 
-    internal override val searchRoot: DomTreeElement get() = this
+    override val searchRoot: DomTreeElement get() = this
 
     internal fun applySelector(rawCssSelector: String): List<DocElement> {
         if (rawCssSelector.isEmpty()) return allElements

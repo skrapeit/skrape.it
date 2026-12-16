@@ -31,8 +31,9 @@ import kotlin.coroutines.resumeWithException
 public class WkWebViewBackend : BrowserBackend {
     override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = webViewCapabilities()
 
-    override suspend fun render(request: BrowserRequest): BrowserSnapshot = renderWithWebView(request) { input ->
-        (val url, val steps) = input
+    override suspend fun render(
+        request: BrowserRequest,
+    ): BrowserSnapshot = renderWithWebView(request) { (val url, val steps) ->
         val config = WKWebViewConfiguration().apply {
             websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore()
         }

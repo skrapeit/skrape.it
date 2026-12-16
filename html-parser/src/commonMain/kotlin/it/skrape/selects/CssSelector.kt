@@ -37,8 +37,8 @@ public class CssSelector internal constructor(
 
     override val toCssSelector: String get() = doc.toCssSelector.descendants(toString())
 
-    internal override val searchRoot: DomTreeElement get() = doc.searchRoot
-    internal override val query: String get() = doc.query.descendants(toString())
+    override val searchRoot: DomTreeElement get() = doc.searchRoot
+    override val query: String get() = doc.query.descendants(toString())
 
     /** Normalized text of the first match. Throws [ElementNotFoundException] on a miss. */
     public val text: String get() = findFirst().text
