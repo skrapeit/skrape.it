@@ -1,5 +1,7 @@
 # Working on skrape{it}
 
+- Use [skrapeit-kotlin](.agents/skills/skrapeit-kotlin/SKILL.md) when writing,
+  refactoring or reviewing Kotlin in the library and its tests.
 - Follow [CONTRIBUTE.md](CONTRIBUTE.md) for JDK 25, Gradle and the target matrix. Run the
   affected module tests and use `./gradlew check` for broader verification.
 - Keep shared implementation and portable tests in `commonMain` and `commonTest`.
