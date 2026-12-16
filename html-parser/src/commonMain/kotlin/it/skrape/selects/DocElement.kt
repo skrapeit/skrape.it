@@ -147,12 +147,7 @@ public class DocElement internal constructor(
         get() = element.cssSelector()
 
     public val parentsCssSelector: String by lazy {
-        parents {
-            when {
-                isNotEmpty() -> reversed().joinToString(separator = " > ") { it.tagName }
-                else -> ""
-            }
-        }
+        parents.asReversed().joinToString(" > ") { it.tagName }
     }
 
     public val ownCssSelector: String by lazy {
