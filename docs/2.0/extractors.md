@@ -4,8 +4,8 @@ A bookshop page lists staff picks alongside other books. We want only the picks,
 each book's own author, tags and absolute link. We'll read the same page twice, once with reusable
 extractors and once inline. Both versions return the same immutable `Bookshop`.
 
-> **Development preview.** The new selector shortcuts, `extractor`, `extract(read)` and
-> `skrape(url, read)` require a build from the library repository. The published `2.0.0-rc.1` predates them.
+Use `2.0.0-rc.2` for all modules in this guide. If you have an earlier version, see
+[Switch to extract](migration.md#switch-to-extract) for the new imports.
 
 ## Try it locally
 
@@ -16,19 +16,16 @@ from the repository root. It compares both versions with the expected objects us
 ./gradlew :html-parser:jvmTest --tests 'it.skrape.examples.BookshopTest'
 ```
 
-For your own project, [stage a local publication](../../examples/README.md#test-a-local-publication)
-and point your build at that repository. Use `skrapeit-html-parser` for HTML and XML strings or
-`skrapeit` for HTTP as well. Both expose the parser API in `commonMain`. Here is a Gradle JVM
-example for the default development version. Keep `mavenCentral()` for transitive dependencies.
+Use `skrapeit-html-parser` for HTML and XML strings or `skrapeit` for HTTP as well.
+Both expose the parser API in `commonMain`. For Gradle on the JVM, add the following.
 
 ```kotlin
 repositories {
-    maven { url = uri("/absolute/path/to/skrape.it/build/maven-smoke-test") }
     mavenCentral()
 }
 
 dependencies {
-    val skrapeVersion = "2.0.0-SNAPSHOT"
+    val skrapeVersion = "2.0.0-rc.2"
     implementation("it.skrape:skrapeit:$skrapeVersion")
 }
 ```
@@ -362,7 +359,7 @@ covers response sharing, timeouts and explicit retries.
 ## Render a page
 
 With JavaScript, the source of the HTML changes. Keep `bookshop`, `book` and `author`.
-Add the `skrapeit-browser` module from the same local build, or a backend such as
+Add the `skrapeit-browser` module at the same version, or a backend such as
 `skrapeit-browser-htmlunit` on the JVM. Add the imports alongside the HTTP imports.
 Kotlin picks the matching `skrape` and `extract` by receiver and argument type.
 

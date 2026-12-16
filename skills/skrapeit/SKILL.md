@@ -19,7 +19,9 @@ license: MIT
    [Ktor](https://docs.skrape.it/ktor) or [MockMvc](https://docs.skrape.it/mockmvc) integration.
 3. In 2.x, make required and optional matches explicit. `findFirst` reports a missing
    required element, `findFirstOrNull` returns null, and `findAll` returns an empty list.
-   For HTTP extraction, return the value from `response { htmlDocument { ... } }`.
+   From 2.0.0-rc.2, [extract a Kotlin object](https://docs.skrape.it/extractors) with
+   `extract { ... }` or share an `extractor` across documents, HTTP and browsers. For rc.1,
+   return the value from `response { htmlDocument { ... } }` in the HTTP DSL.
    Use `skrapeBlocking` only for blocking JVM callers. The browser DSL has its own entry points.
 4. Compile or run the smallest consumer test you changed. Use a fixed HTML fixture
    or a loopback HTTP fixture and assert the resulting values. The

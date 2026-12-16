@@ -5,8 +5,8 @@ supplied by Ktor's `testApplication`.
 
 ```kotlin
 dependencies {
-    testImplementation("it.skrape:skrapeit:2.0.0-rc.1")
-    testImplementation("it.skrape:skrapeit-extension-ktor:2.0.0-rc.1")
+    testImplementation("it.skrape:skrapeit:2.0.0-rc.2")
+    testImplementation("it.skrape:skrapeit-extension-ktor:2.0.0-rc.2")
     testImplementation("io.ktor:ktor-server-test-host:3.6.2")
 }
 ```

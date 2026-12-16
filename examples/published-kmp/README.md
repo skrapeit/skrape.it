@@ -21,7 +21,7 @@ without an author and `/page` without a required heading. Each extraction makes 
 The [extractor example](src/commonTest/kotlin/it/skrape/consumer/PublishedLibraryTest.kt)
 applies one mapping to a local document with `page.extract(readArticle)`, to a GET with
 `skrape(url, readArticle)` and to a configured request with `extract(readArticle)`. It also checks
-relative links after redirects. These tests require a [local build with the extractor API](../../docs/2.0/extractors.md).
+relative links after redirects. See the [extractor guide](../../docs/2.0/extractors.md) for the same API with nested models.
 
 The [browser example](src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTest.kt)
 reuses one render for `response` and `extract`. The same extractor works without HTTP metadata.

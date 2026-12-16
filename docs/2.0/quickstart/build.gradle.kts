@@ -18,7 +18,7 @@ kotlin {
 }
 
 dependencies {
-    val version = providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-rc.1")
+    val version = providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-rc.2")
     implementation("it.skrape:skrapeit:$version")
 }
 

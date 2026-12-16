@@ -7,28 +7,28 @@ Start with the smallest option that gives you the content you need.
 
 ## Map HTML to Kotlin objects
 
-**Development preview.** [Build a bookshop catalogue](extractors.md) with nested CSS
+[Build a bookshop catalogue](extractors.md) with nested CSS
 and HTML tag selectors. Start with `"h1" { text }`, collect cards with `each { … }`,
 then reuse a mapping with `each(book)`. The guide compares inline and named extractors,
 shows when to require a field or accept a missing value, and turns the result into JSON.
 Apply the same mapping with `page.extract(bookshop)` on a document or `extract(bookshop)`
 inside a configured HTTP or browser request. See [Switch to extract](migration.md#switch-to-extract) for imports
-and examples. Use a local build for these APIs. The quickstart below targets the published candidate.
+and examples.
 
 To route a request through a local or commercial gateway, see
 [request proxies](../../README.md#request-proxies) and the [support matrix](../decisions/0003-request-proxies.md#backend-support).
 
 ## Install
 
-Use [`2.0.0-rc.1`](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.1)
-from Maven Central for all modules. This is the first 2.0 release candidate.
+Use [`2.0.0-rc.2`](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.2)
+from Maven Central for all modules. This is the second 2.0 release candidate.
 The [installation guide](../../README.md#installation) covers Gradle and Maven.
 
 | Project | Dependency |
 | --- | --- |
-| Gradle, including KMP `commonMain.dependencies` | `implementation("it.skrape:skrapeit:2.0.0-rc.1")` |
-| Maven on the JVM | `it.skrape:skrapeit-jvm:2.0.0-rc.1` ([POM example](../../README.md#installation)) |
-| HTML and XML without HTTP | `it.skrape:skrapeit-html-parser:2.0.0-rc.1` for Gradle, `it.skrape:skrapeit-html-parser-jvm:2.0.0-rc.1` for Maven |
+| Gradle, including KMP `commonMain.dependencies` | `implementation("it.skrape:skrapeit:2.0.0-rc.2")` |
+| Maven on the JVM | `it.skrape:skrapeit-jvm:2.0.0-rc.2` ([POM example](../../README.md#installation)) |
+| HTML and XML without HTTP | `it.skrape:skrapeit-html-parser:2.0.0-rc.2` for Gradle, `it.skrape:skrapeit-html-parser-jvm:2.0.0-rc.2` for Maven |
 
 The tested Kotlin compiler is 2.5.0. Target JDK 17+, Android API 26+, iOS arm64 devices or
 Apple Silicon simulators, or Kotlin/JS on Node.js and in browsers. Browser requests follow

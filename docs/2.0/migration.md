@@ -1,7 +1,7 @@
 # Migrate to 2.0
 
 Coming from rc.1? Start with [DSL changes after rc1](#dsl-changes-after-rc1)
-and [Switch to extract](#switch-to-extract). The published candidate still uses the earlier names.
+and [Switch to extract](#switch-to-extract).
 
 The 1.x snippets follow the [1.2.1 API](https://github.com/skrapeit/skrape.it/tree/1.2.1).
 Run the replacements in the [independent consumer](../../examples/published-kmp/README.md).
@@ -11,10 +11,10 @@ It resolves the published coordinates and serves its HTTP pages locally.
 
 | 1.x | 2.0 |
 | --- | --- |
-| Gradle `implementation("it.skrape:skrapeit:1.2.1")` | [`implementation("it.skrape:skrapeit:2.0.0-rc.1")`](../../examples/published-kmp/build.gradle.kts) in `commonMain` or the JVM dependencies |
-| Maven `it.skrape:skrapeit:1.2.1` | [`it.skrape:skrapeit-jvm:2.0.0-rc.1`](../../examples/published-kmp/maven/pom.xml) |
+| Gradle `implementation("it.skrape:skrapeit:1.2.1")` | [`implementation("it.skrape:skrapeit:2.0.0-rc.2")`](../../examples/published-kmp/build.gradle.kts) in `commonMain` or the JVM dependencies |
+| Maven `it.skrape:skrapeit:1.2.1` | [`it.skrape:skrapeit-jvm:2.0.0-rc.2`](../../examples/published-kmp/maven/pom.xml) |
 | `import it.skrape.fetcher.AsyncFetcher` | Use the default [`it.skrape.fetcher.skrape`](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedImportsTest.kt) or pass `it.skrape.fetcher.HttpFetcher` |
-| `import it.skrape.fetcher.BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit:2.0.0-rc.1` and import `it.skrape.browser.htmlunit.HtmlUnitBackend` |
+| `import it.skrape.fetcher.BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit:2.0.0-rc.2` and import `it.skrape.browser.htmlunit.HtmlUnitBackend` |
 
 Use the same release candidate version for every module. See the [installation guide](README.md#install).
 
@@ -53,14 +53,13 @@ including the anonymous article where `author` is null. A missing required headi
 
 ## DSL changes after rc1
 
-The following changes are in the development build after `2.0.0-rc.1`. Use the same
-[locally staged version](../../examples/README.md#test-a-local-publication) for all modules.
+These changes ship in `2.0.0-rc.2`. Use the same version for all modules.
 The old signatures were removed without a deprecation period. Update imports, named
 constructor arguments and custom fetchers, then recompile all consumers.
 
 ### Reading a response
 
-| Earlier API | Development build |
+| Earlier API | 2.0.0-rc.2 |
 | --- | --- |
 | `responseBody`, `responseStatus` | `body`, `status`, including the names passed to `SkrapeResponse(…)` |
 | `responseStatus.code`, `responseStatus.message` | `status.code`, `status.message`. The existing `status { code }` still works. |
@@ -74,7 +73,7 @@ and parsed fields together, see [the mutable model example](#switch-to-extract).
 
 ### Selectors and assertions
 
-| Earlier API | Development build |
+| Earlier API | 2.0.0-rc.2 |
 | --- | --- |
 | `customTag("x-author") { … }` | `"x-author" { … }` or `page.selection("x-author") { … }` |
 | `customTag(tag, suffix) { … }` | `selection(tag + suffix) { … }` |
@@ -110,12 +109,12 @@ to use before calling the filter. Pass one class per argument. See [dynamic filt
 
 ## Switch to extract
 
-The [extractor guide](extractors.md) uses the development build **after 2.0.0-rc.1**.
+The [extractor guide](extractors.md) uses `2.0.0-rc.2`.
 The factory overload of `extractIt` was removed without a deprecation period.
 This is a source and binary break. Update the imports and recompile code that used it.
-The published rc.1 still supports `response { htmlDocument { … } }`.
+Both rc.1 and rc.2 support `response { htmlDocument { … } }`.
 
-| Earlier code | Replacement in the development build |
+| Earlier code | Replacement in 2.0.0-rc.2 |
 | --- | --- |
 | 1.x `extractIt<Story> { … }` or rc.1 `extractIt({ Story() }) { … }` | Return a value from `extract { … }`. For HTTP metadata use `response { … }`. |
 | Preview `extractIt(readArticle)` or `extractIt { … }` | Import `it.skrape.fetcher.extract` for a configured scraper and call `extract(readArticle)` or `extract { … }`. |
@@ -219,7 +218,7 @@ page.findAll(".error").toBeNotPresent
 an image with no `alt` (null) and one with `alt=""` (empty string).
 Use `attribute("alt").orEmpty()` to restore the previous fallback.
 
-In the development build, `"h1" { text }` reads the first match. Existing `findAll { text }` still joins
+`"h1" { text }` reads the first match. Existing `findAll { text }` still joins
 the list's text. If you have custom extensions on `CssSelector` with the same names
 as the new members, check their call sites when recompiling. Member functions take precedence.
 

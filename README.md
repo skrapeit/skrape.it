@@ -30,8 +30,7 @@ or use the [1.x archive](https://github.com/skrapeit/skrapeit-docs) for older pr
 
 ## Turn a page into Kotlin objects
 
-**Development preview** · [Run the bookshop example and explore the API](docs/2.0/extractors.md).
-These shortcuts require a build from this checkout. For the published `2.0.0-rc.1`, see [Fetch and extract](#fetch-and-extract).
+[Run the bookshop example and explore the API](docs/2.0/extractors.md) with `2.0.0-rc.2`.
 
 A bookshop has hundreds of books. Read just the staff picks, keep each author's details with
 the right book and resolve links against the page URL. The selector says where to look.
@@ -127,7 +126,7 @@ custom requests, browser actions, local tests and JSON output.
 
 ## Installation
 
-The first 2.0 release candidate, [`2.0.0-rc.1`](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.1),
+The second 2.0 release candidate, [`2.0.0-rc.2`](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.2),
 is available from Maven Central. Use `mavenCentral()` and keep every skrape{it} module on this version.
 
 In a Kotlin Multiplatform Gradle project, add the dependency to `commonMain`. For a JVM or
@@ -137,7 +136,7 @@ Android Gradle project, use the same coordinate in the usual dependencies block.
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("it.skrape:skrapeit:2.0.0-rc.1")
+            implementation("it.skrape:skrapeit:2.0.0-rc.2")
         }
     }
 }
@@ -149,7 +148,7 @@ With Maven, use the JVM artifact.
 <dependency>
     <groupId>it.skrape</groupId>
     <artifactId>skrapeit-jvm</artifactId>
-    <version>2.0.0-rc.1</version>
+    <version>2.0.0-rc.2</version>
 </dependency>
 ```
 
@@ -185,8 +184,7 @@ against the version declared by the consumer and use deterministic HTML fixtures
 
 ## Parse and assert
 
-For immutable models, see the [extractor preview](docs/2.0/extractors.md).
-The following examples also work with the published release candidate.
+For immutable models, see the [extractor guide](docs/2.0/extractors.md).
 
 ```kotlin
 import it.skrape.core.htmlDocument
@@ -296,7 +294,7 @@ checking for empty inner markup.
 
 ### Match markup with kotlinx.html
 
-Add `it.skrape:skrapeit-assertions-kotlinx-html:2.0.0-rc.1` to your test dependencies.
+Add `it.skrape:skrapeit-assertions-kotlinx-html:2.0.0-rc.2` to your test dependencies.
 This optional module brings in the kotlinx.html DSL. Use `toMatchHtml` for the selected
 element or `toHaveInnerHtml` for its contents.
 
@@ -324,10 +322,9 @@ from `findFirstOrNull` to a matcher raises an assertion error, even for empty ex
 
 ## Fetch and extract
 
-The [extractor preview](docs/2.0/extractors.md) adds `skrape(pageUrl, read)` for a simple GET
-and `extract(read)` for a configured request. The first example works on rc.1. Use a
-[local build](examples/README.md#test-a-local-publication) for the short response names
-and request builder changes below. [See the upgrade table](docs/2.0/migration.md#dsl-changes-after-rc1).
+Use `skrape(pageUrl, read)` for a simple GET and `extract(read)` for a configured request.
+The [extractor guide](docs/2.0/extractors.md) shows how to share a mapping across sources.
+If you are upgrading from rc.1, [check the changed response names](docs/2.0/migration.md#dsl-changes-after-rc1).
 
 ```kotlin
 import it.skrape.core.htmlDocument
@@ -368,7 +365,7 @@ Return an immutable value directly from `response`. A missing author becomes `nu
 A missing heading raises `ElementNotFoundException`. The [runnable example](examples/published-kmp)
 checks both cases against a local server.
 
-In the development build, import `it.skrape.fetcher.extract` to return an HTML value
+Import `it.skrape.fetcher.extract` to return an HTML value
 directly with `extract { "h1" { text } }` or `extract(readArticle)`. Use `response` for the
 status, headers or raw body. The [migration guide](docs/2.0/migration.md#switch-to-extract) also shows how to populate a mutable model.
 
@@ -574,7 +571,7 @@ encoded query as one unit. Custom Ktor plugins that inspect such requests should
 order, including repeated names. An empty form field produces `key=`, and a null
 form value retains its literal `null` text.
 
-In the development build, `"discount" to null` works without a cast. It produces JSON `null`,
+`"discount" to null` works without a cast. It produces JSON `null`,
 the form field `discount=null` or a query flag. Header values must be strings. Write
 `"X-Retries" to retries.toString()`. Forms accept strings, numbers, booleans and null.
 JSON also accepts nested `json { … }` objects and lists. An unsupported value in a header,
@@ -650,7 +647,7 @@ change, the adapter requires a matching `responseUrl`. A fragment change alone k
 
 ### Extract from a rendered page
 
-**Development preview.** Import `it.skrape.browser.extract` and pass the same mapping used
+Import `it.skrape.browser.extract` and pass the same mapping used
 for local HTML or HTTP. The first `response` or `extract` runs the actions. Both read the
 same snapshot, even if the backend has no HTTP metadata. Call `render()` explicitly to
 run the actions again. This can submit a form twice. A failed or cancelled render also
@@ -660,7 +657,7 @@ requires explicit retry. Start a new `skrape` block to change the request.
 
 ### HtmlUnit
 
-Add `it.skrape:skrapeit-browser-htmlunit:2.0.0-rc.1` for the optional JVM backend. It brings the
+Add `it.skrape:skrapeit-browser-htmlunit:2.0.0-rc.2` for the optional JVM backend. It brings the
 shared `it.skrape:skrapeit-browser` API and runs on Java 17 or newer without a separate browser
 executable. HtmlUnit logs through Apache Commons Logging. The application can supply its own
 SLF4J provider or Log4j implementation and configure logging as usual.
@@ -706,8 +703,8 @@ in an optional module. The browser DSL works with any implementation of that int
 
 | Integration | Test dependency | Use |
 | --- | --- | --- |
-| [Ktor](extension/ktor/README.md) | `it.skrape:skrapeit-extension-ktor:2.0.0-rc.1` | Parse a client response in `testApplication` with `expectHtml`. |
-| [Spring MockMvc](extension/mock-mvc/README.md) | `it.skrape:skrapeit-extension-mock-mvc:2.0.0-rc.1` | Assert HTML in a MockMvc test with `andExpectHtml`. |
+| [Ktor](extension/ktor/README.md) | `it.skrape:skrapeit-extension-ktor:2.0.0-rc.2` | Parse a client response in `testApplication` with `expectHtml`. |
+| [Spring MockMvc](extension/mock-mvc/README.md) | `it.skrape:skrapeit-extension-mock-mvc:2.0.0-rc.2` | Assert HTML in a MockMvc test with `andExpectHtml`. |
 
 ## Extending the DSL
 
@@ -754,13 +751,13 @@ an earlier 2.0 snapshot, update these Kotlin imports. This Kotlin rename leaves 
 | `import it.skrape.skrape` | Import `it.skrape.fetcher.skrape` for default HTTP and custom fetchers. On the JVM, import `it.skrape.fetcher.skrapeBlocking` for blocking calls. |
 | Parser and fetcher modules used together | For response parsing add the main artifact. Keep `it.skrape.core.document` and `it.skrape.core.htmlDocument`, or pass the body and base URI to the standalone parser. |
 | `skrape(HttpFetcher)` and blocking extraction | The new `HttpFetcher` suspends. Use `skrapeBlocking { ... }` on the JVM or `skrape { ... }` from a coroutine. |
-| Reflection-based model population | [Return the model from `response`](#fetch-and-extract) or [migrate to `extract`](docs/2.0/migration.md#switch-to-extract) in the development build. |
+| Reflection-based model population | [Return the model from `response`](#fetch-and-extract) or [migrate to `extract`](docs/2.0/migration.md#switch-to-extract). |
 | Public Jsoup nodes | Use `Doc` and `DocElement` for selections, text and attributes. |
 | Parser file and charset overloads | Read and decode the input before calling `htmlDocument` or `xmlDocument`. |
 | `BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit` and use `it.skrape.browser.skrape(HtmlUnitBackend())` or the matching `skrapeBlocking` overload. |
 | `htmlDocument(html, jsExecution = true)` | Use `HtmlUnitBackend().renderHtml(html)` from the optional JVM module and parse the returned HTML. |
 | Per-request proxy and relaxed TLS options | Use [request proxies](#request-proxies) where supported. For custom TLS, supply a Ktor client to `HttpFetcher.withClient(client)` and configure any proxy there too. |
-| Single-value response header map | Use `SkrapeResponse.headers` or `headerValues(name)` for lists of values. `header(name)` returns the first value in the development build. |
+| Single-value response header map | Use `SkrapeResponse.headers` or `headerValues(name)` for lists of values. `header(name)` returns the first value. |
 | Maven artifact `skrapeit` | Use `it.skrape:skrapeit-jvm` for Maven JVM projects. |
 
 ## Get in touch
