@@ -7,6 +7,35 @@ The 1.x snippets follow the [1.2.1 API](https://github.com/skrapeit/skrape.it/tr
 Run the replacements in the [independent consumer](../../examples/published-kmp/README.md).
 It resolves the published coordinates and serves its HTTP pages locally.
 
+## Kotlin 2.5 and changes in the current 2.0 source build
+
+These changes require no new compiler flags or opt-ins in consumer projects. Kotlin 2.5's default
+[return value checker](https://kotlinlang.org/docs/unused-return-value-checker.html)
+warns when you discard a nested JSON object, credentials from `basic` or `bearer`, a map
+from `buildHeaders`, an `extractor`, a parsed document or the Boolean from `matchesHtml`
+or `matchesInnerHtml`. These warnings can fail a build that treats warnings as errors.
+
+For example, the inner `json` call creates an object. Assign it to a key so it appears in the
+body. Likewise, set the authentication property to use the credentials.
+
+```kotlin
+request {
+    authentication = bearer(token)
+    body { json { "child" to json { "id" to 7 } } }
+}
+```
+
+A parser block or an `extract` block can still just run assertions. A required lookup such as
+`findFirst("h1")` can still be used to check presence. See the [compiler examples](../../examples/published-kmp/ReturnValues.kt).
+
+| Area | Behavior to check when upgrading |
+| --- | --- |
+| Nested selectors | In `"article" { findAll("p, a") }`, both alternatives stay inside articles. Filters on a group apply to every alternative. |
+| Cookies | Names like `Path`, `Domain` and `Max-Age` no longer set attributes. Only the parts after the first semicolon do. |
+| URL edits | `url { ... }` accepts HTTP, HTTPS, FTP and file URLs. Editing an unsupported scheme throws `IllegalArgumentException` and leaves the original URL intact. Assign a custom fetcher's URL directly with `url = ...`. |
+| Numeric assertions | `isInteger`, `isDecimal` and `isNumeric` allow a leading minus. `"-2.5".isDecimal` succeeds. Decimals need ASCII digits on both sides of the dot. `containsNumeric` also finds ASCII digits across lines. |
+| Diagnostics | Request descriptions omit URLs, bodies and header and cookie values. Cookies and browser fill actions omit their values. Read the corresponding properties directly if needed. |
+
 ## Dependencies and imports
 
 | 1.x | 2.0 |

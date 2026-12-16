@@ -3,7 +3,10 @@ package it.skrape.core
 import it.skrape.fetcher.SkrapeResponse
 import it.skrape.selects.Doc
 
-/** Parses the response as HTML, resolving relative URLs against the final response URL. */
+/**
+ * Parses the body as HTML on each access, resolving relative URLs against the final response URL.
+ * Read several fields from a local document or a single [htmlDocument] block to parse only once.
+ */
 public val SkrapeResponse.document: Doc
     get() = htmlDocument(body, baseUri)
 
