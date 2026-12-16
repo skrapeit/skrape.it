@@ -31,7 +31,8 @@ import it.skrape.SkrapeTimeoutException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-private val BASIC_AUTH_TEST_TIMEOUT = 15.seconds
+// The first HtmlUnit render includes browser initialization on the test JVM.
+private val INTEGRATION_TEST_TIMEOUT = 15.seconds
 
 @Execution(ExecutionMode.SAME_THREAD)
 @Suppress("LargeClass")
@@ -678,6 +679,7 @@ class DslTest {
         skrape(HtmlUnitBackend()) {
             request {
                 url = "${wiremock.httpUrl}$interestingLink"
+                timeout = INTEGRATION_TEST_TIMEOUT
             }
             response {
                 htmlDocument {
@@ -696,6 +698,7 @@ class DslTest {
         skrape(HtmlUnitBackend()) {
             request {
                 url = "${wiremock.httpUrl}/"
+                timeout = INTEGRATION_TEST_TIMEOUT
             }
             response {
                 htmlDocument {
@@ -741,7 +744,7 @@ class DslTest {
     @DisabledOnOs(OS.WINDOWS)
     fun `cannot fetch without basic auth credentials`(fetcherMode: FetchersTestEnum) = runBlocking<Unit> {
         val result = fetcherMode.fetch(
-            Request(url = "${Testcontainer.httpBin}/basic-auth/cr1z/secure", timeout = BASIC_AUTH_TEST_TIMEOUT),
+            Request(url = "${Testcontainer.httpBin}/basic-auth/cr1z/secure", timeout = INTEGRATION_TEST_TIMEOUT),
         )
         result.status {
             code toBe 401
@@ -756,7 +759,7 @@ class DslTest {
         val result = fetcherMode.fetch(
             Request(
                 url = "${Testcontainer.httpBin}/basic-auth/cr1z/secure",
-                timeout = BASIC_AUTH_TEST_TIMEOUT,
+                timeout = INTEGRATION_TEST_TIMEOUT,
                 authentication = basic {
                     username = "cr1z"
                     password = "secure"
