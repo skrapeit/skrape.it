@@ -2,6 +2,8 @@ package it.skrape.fetcher
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 class RequestUrlTest {
     @Test
@@ -18,5 +20,24 @@ class RequestUrlTest {
         request.url { queryParam { "page" to 2 } }
 
         assertEquals("https://example.test/a?page=2#results", request.url)
+    }
+
+    @Test
+    fun refusesToRewriteAnUnknownProtocolAsHttp() {
+        val original = "custom://example.test/a"
+        val request = Request(url = original)
+        assertFailsWith<IllegalArgumentException> { request.url { queryParam { "q" to 1 } } }
+        assertEquals(original, request.url)
+    }
+
+    @Test
+    fun requestDescriptionOmitsPrivateValues() {
+        val request = Request(
+            url = "https://example.test/?q=private-query",
+            headers = mapOf("Authorization" to "private-header"),
+            cookies = mapOf("session" to "private-cookie"),
+            body = "private-body",
+        )
+        assertFalse("private-" in request.toString())
     }
 }

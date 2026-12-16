@@ -24,7 +24,9 @@ public data class Cookie(
     val sameSite: SameSite = SameSite.LAX,
     val secure: Boolean = false,
     val httpOnly: Boolean = false
-)
+) {
+    override fun toString(): String = "Cookie(name=$name, secure=$secure, httpOnly=$httpOnly)"
+}
 
 /** SameSite policies for cookies. */
 public enum class SameSite {
@@ -47,13 +49,13 @@ public data class Domain(val domain: String, val includesSubdomains: Boolean)
 
 /** Parse a Set-Cookie value, or return null if it is missing a cookie name or value delimiter. */
 public fun String.toCookie(origin: String): Cookie? {
-    val attributes = this.split(";").map { it.trim() }
-    val pair = attributes.first()
+    val pair = substringBefore(';').trim()
     val delimiter = pair.indexOf('=')
     if (delimiter <= 0) return null
     val name = pair.substring(0, delimiter).trimEnd()
     val value = pair.substring(delimiter + 1)
 
+    val attributes = substringAfter(';', "").split(';').map(String::trim)
     val path = attributes.getAttribute("path") ?: "/"
     val expires = attributes.getAttribute("expires").toExpires()
     val maxAge = attributes.getAttribute("max-age")?.toIntOrNull()
