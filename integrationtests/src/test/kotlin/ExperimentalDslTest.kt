@@ -6,17 +6,15 @@ import it.skrape.matchers.toBe
 import it.skrape.matchers.toBePresentTimes
 import it.skrape.selects.html5.div
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.condition.DisabledOnOs
-import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 
-private val wiremock = Testcontainer.wiremock
-
 @Execution(ExecutionMode.SAME_THREAD)
-@DisabledOnOs(OS.WINDOWS)
 class ExperimentalDslTest {
+    @AutoClose
+    private val wiremock = WireMockFixture()
 
     @Test
     fun `can use latest features`(): Unit = runBlocking {

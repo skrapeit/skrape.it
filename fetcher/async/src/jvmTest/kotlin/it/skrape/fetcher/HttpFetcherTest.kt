@@ -1,7 +1,9 @@
 package it.skrape.fetcher
 
 import Testcontainer
+import WireMockFixture
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
@@ -20,11 +22,9 @@ import strikt.assertions.isEqualTo
 import it.skrape.SkrapeTimeoutException
 import kotlin.time.Duration.Companion.milliseconds
 
-private val wiremock = Testcontainer.wiremock
-private val httpBin = Testcontainer.httpBin
-
-@DisabledOnOs(OS.WINDOWS)
 class HttpFetcherTest {
+    @AutoClose
+    private val wiremock = WireMockFixture()
 
     private val baseRequest by lazy { Request(url = "${wiremock.httpUrl}/") }
 
@@ -122,10 +122,11 @@ class HttpFetcherTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     fun `can POST body`() {
 
         val request = Request(
-            url = "$httpBin/post",
+            url = "${Testcontainer.httpBin}/post",
             method = Method.POST
         ).apply {
             body {

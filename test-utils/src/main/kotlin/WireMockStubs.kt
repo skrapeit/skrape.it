@@ -4,7 +4,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.*
 import com.github.tomakehurst.wiremock.stubbing.StubMapping
 import java.util.*
 
-public fun Testcontainer.Wiremock.setupStub(
+public fun WireMockFixture.setupStub(
     path: String = "/",
     statusCode: Int = 200,
     contentType: String = "text/html; charset=UTF-8",
@@ -20,7 +20,7 @@ public fun Testcontainer.Wiremock.setupStub(
         ),
 )
 
-public fun Testcontainer.Wiremock.setupPostStub(): StubMapping =
+public fun WireMockFixture.setupPostStub(): StubMapping =
     client.register(
         post(urlEqualTo("/"))
             .willReturn(
@@ -30,7 +30,7 @@ public fun Testcontainer.Wiremock.setupPostStub(): StubMapping =
             ),
     )
 
-public fun Testcontainer.Wiremock.setupRedirect(): StubMapping =
+public fun WireMockFixture.setupRedirect(): StubMapping =
     client.register(
         get(urlEqualTo("/"))
             .willReturn(
@@ -39,7 +39,7 @@ public fun Testcontainer.Wiremock.setupRedirect(): StubMapping =
             ),
     )
 
-public fun Testcontainer.Wiremock.setupPutStub(): StubMapping =
+public fun WireMockFixture.setupPutStub(): StubMapping =
     client.register(
         put(urlEqualTo("/"))
             .willReturn(
@@ -49,7 +49,7 @@ public fun Testcontainer.Wiremock.setupPutStub(): StubMapping =
             ),
     )
 
-public fun Testcontainer.Wiremock.setupDeleteStub(): StubMapping =
+public fun WireMockFixture.setupDeleteStub(): StubMapping =
     client.register(
         delete(urlEqualTo("/"))
             .willReturn(
@@ -59,7 +59,7 @@ public fun Testcontainer.Wiremock.setupDeleteStub(): StubMapping =
             ),
     )
 
-public fun Testcontainer.Wiremock.setupPatchStub(): StubMapping =
+public fun WireMockFixture.setupPatchStub(): StubMapping =
     client.register(
         patch(urlEqualTo("/"))
             .willReturn(
@@ -69,7 +69,7 @@ public fun Testcontainer.Wiremock.setupPatchStub(): StubMapping =
             ),
     )
 
-public fun Testcontainer.Wiremock.setupHeadStub(): StubMapping =
+public fun WireMockFixture.setupHeadStub(): StubMapping =
     client.register(
         head(urlEqualTo("/"))
             .willReturn(
@@ -79,7 +79,7 @@ public fun Testcontainer.Wiremock.setupHeadStub(): StubMapping =
             ),
     )
 
-public fun Testcontainer.Wiremock.setupCookiesStub(path: String = "/"): StubMapping =
+public fun WireMockFixture.setupCookiesStub(path: String = "/"): StubMapping =
     client.register(
         get(urlEqualTo(path))
             .willReturn(
@@ -97,7 +97,7 @@ public fun Testcontainer.Wiremock.setupCookiesStub(path: String = "/"): StubMapp
             ),
     )
 
-public fun Testcontainer.Wiremock.setupBasicAuthStub(
+public fun WireMockFixture.setupBasicAuthStub(
     username: String,
     password: String,
 ): StubMapping = client.register(
