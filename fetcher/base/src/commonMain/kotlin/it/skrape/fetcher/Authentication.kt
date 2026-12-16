@@ -1,3 +1,5 @@
+@file:MustUseReturnValues
+
 package it.skrape.fetcher
 
 import it.skrape.SkrapeItDsl

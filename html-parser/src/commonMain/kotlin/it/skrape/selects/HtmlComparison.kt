@@ -1,3 +1,5 @@
+@file:MustUseReturnValues
+
 package it.skrape.selects
 
 import com.fleeksoft.ksoup.nodes.Element

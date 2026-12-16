@@ -1,3 +1,5 @@
+@file:MustUseReturnValues
+
 package it.skrape.core
 
 import com.fleeksoft.ksoup.Ksoup
@@ -7,6 +9,7 @@ import it.skrape.selects.Doc
 /** Parses a decoded HTML string. [baseUri] is used when resolving relative URLs. */
 public fun htmlDocument(html: String, baseUri: String = ""): Doc = Doc(Ksoup.parse(html, baseUri))
 
+@IgnorableReturnValue
 public fun <T> htmlDocument(html: String, baseUri: String = "", init: Doc.() -> T): T =
     htmlDocument(html, baseUri).init()
 
@@ -14,5 +17,6 @@ public fun <T> htmlDocument(html: String, baseUri: String = "", init: Doc.() -> 
 public fun xmlDocument(xml: String, baseUri: String = ""): Doc =
     Doc(Ksoup.parse(xml, parser = Parser.xmlParser(), baseUri = baseUri))
 
+@IgnorableReturnValue
 public fun <T> xmlDocument(xml: String, baseUri: String = "", init: Doc.() -> T): T =
     xmlDocument(xml, baseUri).init()

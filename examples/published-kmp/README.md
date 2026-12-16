@@ -36,11 +36,16 @@ default and explicit fetcher overloads with both wildcard imports. CI also runs
 [ParseTitle.java](maven/ParseTitle.java) twice on Java 17, once with `skrapeit-jvm` and once with
 only `skrapeit-html-parser-jvm`. The latter classpath must be free of fetchers and Ktor.
 
+[ReturnValues.kt](ReturnValues.kt) is a separate compiler fixture. The checker compiles it against
+the staged JVM artifact and verifies the exact calls that should warn. Ordinary assignments,
+assertions and presence checks must stay free of unused-result warnings.
+
 On an Apple Silicon Mac with JDK 17, JDK 25, Xcode with an iOS simulator runtime, Android SDK 37 and Chrome, run these commands from the repository root:
 
 ```sh
 ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test"
 python3 examples/published-kmp/verify-publication.py build/maven-smoke-test 2.0.0-SNAPSHOT
+python3 examples/published-kmp/verify-return-values.py build/maven-smoke-test 2.0.0-SNAPSHOT
 python3 examples/published-kmp/serve-fixture.py
 ```
 

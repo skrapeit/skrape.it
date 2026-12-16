@@ -191,6 +191,7 @@ jobs:
             grep -Fx "News by Anonymous" "$RUNNER_TEMP/quickstart.log"
             grep -Fx "/news" "$RUNNER_TEMP/quickstart.log"
             grep -Fx "Published library" "$RUNNER_TEMP/quickstart.log"
+            python3 examples/published-kmp/verify-return-values.py build/maven-smoke-test "$STAGED_VERSION"
             CHROME_BIN=$(command -v google-chrome)
             export CHROME_BIN
             ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" jvmTest testAndroidHostTest jsNodeTest jsBrowserTest --stacktrace
