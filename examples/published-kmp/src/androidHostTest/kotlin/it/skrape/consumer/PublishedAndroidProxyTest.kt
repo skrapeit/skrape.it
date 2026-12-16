@@ -4,7 +4,8 @@ import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
+import strikt.api.expectThat
+import strikt.assertions.isEqualTo
 
 class PublishedAndroidProxyTest {
     @Test
@@ -22,7 +23,7 @@ class PublishedAndroidProxyTest {
             response { status.code }
         }
 
-        assertEquals(200, status("pass:@%"))
-        assertEquals(407, status("wrong"))
+        expectThat(status("pass:@%")).isEqualTo(200)
+        expectThat(status("wrong")).isEqualTo(407)
     }
 }
