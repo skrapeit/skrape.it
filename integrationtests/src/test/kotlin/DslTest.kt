@@ -182,8 +182,10 @@ class DslTest {
         skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
+                timeout = INTEGRATION_TEST_TIMEOUT
             }
             response {
+                baseUri toBe "${wiremock.httpUrl}/redirected"
                 status {
                     code toBe 404
                     message toBe "Not Found"

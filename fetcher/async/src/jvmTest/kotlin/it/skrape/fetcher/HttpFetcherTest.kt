@@ -2,11 +2,14 @@ package it.skrape.fetcher
 
 import Testcontainer
 import WireMockFixture
+import it.skrape.SkrapeTimeoutException
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.api.parallel.Execution
+import org.junit.jupiter.api.parallel.ExecutionMode
 import setupCookiesStub
 import setupDeleteStub
 import setupHeadStub
@@ -19,14 +22,14 @@ import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.contains
 import strikt.assertions.isEqualTo
-import it.skrape.SkrapeTimeoutException
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
+@Execution(ExecutionMode.SAME_THREAD)
 class HttpFetcherTest {
     @AutoClose
     private val wiremock = WireMockFixture()
 
-    private val baseRequest by lazy { Request(url = "${wiremock.httpUrl}/") }
+    private val baseRequest by lazy { Request(url = "${wiremock.httpUrl}/", timeout = 15.seconds) }
 
     @Test
     fun `can fetch http url and use HTTP verb GET by default`() {
@@ -45,7 +48,7 @@ class HttpFetcherTest {
 
     @Test
     fun `will not throw exception on non existing url`() {
-        val request = baseRequest.copy(url = "${wiremock.httpUrl}/not-existing", timeout = 9999999.milliseconds)
+        val request = baseRequest.copy(url = "${wiremock.httpUrl}/not-existing")
 
         val fetched = runBlocking { HttpFetcher.fetch(request) }
 
@@ -66,14 +69,13 @@ class HttpFetcherTest {
     }
 
     @Test
-    fun `will follow redirect by default`() {
+    fun `will follow redirect by default`() = runBlocking<Unit> {
         wiremock.setupRedirect()
 
-        runBlocking {
-            val fetched = HttpFetcher.fetch(baseRequest)
+        val fetched = HttpFetcher.fetch(baseRequest)
 
-            expectThat(fetched.status { code }).isEqualTo(404)
-        }
+        expectThat(fetched.baseUri).isEqualTo("${wiremock.httpUrl}/redirected")
+        expectThat(fetched.status.code).isEqualTo(404)
     }
 
     @Test
@@ -189,7 +191,7 @@ class HttpFetcherTest {
         wiremock.setupStub(path = "/delayed", delay = 6000)
 
         expectThrows<SkrapeTimeoutException> {
-            HttpFetcher.fetch(baseRequest.copy(url = "${wiremock.httpUrl}/delayed"))
+            HttpFetcher.fetch(Request(url = "${wiremock.httpUrl}/delayed"))
         }
     }
 }

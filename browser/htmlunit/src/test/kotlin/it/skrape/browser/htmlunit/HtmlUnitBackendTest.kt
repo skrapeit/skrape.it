@@ -35,7 +35,7 @@ class HtmlUnitBackendTest {
     @AutoClose
     private val wiremock = WireMockFixture()
 
-    private val baseRequest by lazy { Request(url = wiremock.httpUrl) }
+    private val baseRequest by lazy { Request(url = wiremock.httpUrl, timeout = 15.seconds) }
 
     @Test
     fun `can render from string`() = runBlocking<Unit> {
@@ -99,6 +99,7 @@ class HtmlUnitBackendTest {
 
         val fetched = render(baseRequest)
 
+        expectThat(fetched.baseUri).isEqualTo("${wiremock.httpUrl}/redirected")
         expectThat(fetched.status { code }).isEqualTo(404)
     }
 

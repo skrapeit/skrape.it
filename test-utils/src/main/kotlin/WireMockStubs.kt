@@ -30,14 +30,18 @@ public fun WireMockFixture.setupPostStub(): StubMapping =
             ),
     )
 
-public fun WireMockFixture.setupRedirect(): StubMapping =
-    client.register(
+public fun WireMockFixture.setupRedirect(): StubMapping {
+    // Serve the expected 404 directly so WireMock need not diagnose an unmatched request.
+    val target = "/redirected"
+    setupStub(path = target, statusCode = 404)
+    return client.register(
         get(urlEqualTo("/"))
             .willReturn(
-                temporaryRedirect("/redirected")
+                temporaryRedirect(target)
                     .withHeader("Content-Type", "text/html").withBody(UUID.randomUUID().toString()),
             ),
     )
+}
 
 public fun WireMockFixture.setupPutStub(): StubMapping =
     client.register(
