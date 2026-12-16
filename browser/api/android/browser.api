@@ -62,6 +62,7 @@ public final class it/skrape/browser/BrowserCapabilitiesKt {
 }
 
 public final class it/skrape/browser/BrowserDslKt {
+	public static final fun extract (Lit/skrape/browser/BrowserScraper;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun htmlDocument (Lit/skrape/browser/BrowserSnapshot;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public static final fun skrape (Lit/skrape/browser/BrowserBackend;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -94,9 +95,7 @@ public final class it/skrape/browser/BrowserRequest : it/skrape/fetcher/ProxyReq
 	public final fun getUrl ()Ljava/lang/String;
 	public fun hashCode ()I
 	public final fun headers (Lkotlin/jvm/functions/Function1;)V
-	public fun proxy (Lit/skrape/fetcher/ProxyConfig;)V
 	public fun proxy (Lkotlin/jvm/functions/Function1;)V
-	public final fun proxyProfile (Ljava/lang/String;)V
 	public final fun setHeaders (Ljava/util/Map;)V
 	public fun setProxy (Ljava/lang/String;)V
 	public fun setProxyConfig (Lit/skrape/fetcher/ProxyConfig;)V
@@ -109,6 +108,7 @@ public final class it/skrape/browser/BrowserRequest : it/skrape/fetcher/ProxyReq
 }
 
 public final class it/skrape/browser/BrowserScraper {
+	public final fun render (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun request (Lkotlin/jvm/functions/Function1;)V
 	public final fun response (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

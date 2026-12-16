@@ -23,14 +23,14 @@ Defer `wasmJs`, desktop Native, `iosX64` and other targets until they have an ex
 | Module | Responsibility |
 | --- | --- |
 | `dsl` | Shared DSL markers and operational failure types for independent parser, HTTP and browser consumers. Use this module to establish reusable KMP build conventions. |
-| `fetcher/base` | Shared request and response models, suspend-based fetching and factory-based extraction. Use Kotlin's standard library for Base64 and invariant comparisons. Reuse Ktor's URL utilities for encoding and resolution. |
-| `html-parser` | Shared Ksoup-backed HTML/XML parsing, CSS selectors, `Doc` and `DocElement`. Encapsulate the parser's raw nodes. Parse decoded strings. Evaluate shared byte/source I/O when a caller needs it. |
+| `fetcher/base` | Shared request and response models, suspend-based fetching and the `response` DSL. Use Kotlin's standard library for Base64 and invariant comparisons. Reuse Ktor's URL utilities for encoding and resolution. |
+| `html-parser` | Shared Ksoup-backed HTML/XML parsing, CSS selectors, `Doc`, `DocElement` and reusable extractors. Encapsulate the parser's raw nodes. Parse decoded strings. Evaluate shared byte/source I/O when a caller needs it. |
 | `assertions` | Shared DOM and HTTP assertions using the parser DSL and response models. |
 | `assertions/kotlinx-html` | Optional HTML matchers for all KMP targets. The module depends on `assertions` and exposes the kotlinx.html DSL only to consumers that select it. |
 | `fetcher/async` | Shared Ktor request/response mapping and execution. Evaluate Ktor's default engine bundle first and use explicit target dependencies when needed for predictable selection or configuration. Support an injected client, define who closes it and test engine-specific options. Browser headers, cookies, proxies and TLS are limited by the runtime. |
 | `browser`, `browser/htmlunit`, `extension/ktor`, `extension/mock-mvc` | Optional rendering and framework integrations. Keep them out of the main artifact's dependency graph. Use the suspend-based HTTP API in place of the blocking `http-fetcher`. |
 
-The shared aggregate exposes `assertions` and `fetcher/async` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `fetcher/base`. `html-parser` depends only on `dsl` and Ksoup. The aggregate provides `SkrapeResponse.document` and `SkrapeResponse.htmlDocument` so parsing strings never requires `fetcher/base` or Ktor. `fetcher/async` depends on `fetcher/base` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
+The shared aggregate exposes `assertions` and `fetcher/async` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `fetcher/base`. `html-parser` depends only on `dsl` and Ksoup. The aggregate provides `Scraper.extract`, `SkrapeResponse.document` and `SkrapeResponse.htmlDocument` so parsing strings never requires `fetcher/base` or Ktor. `fetcher/async` depends on `fetcher/base` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
 
 Use the existing Kotlin 2.5.0, Gradle 9.9.4 and JDK 25 build toolchain for the first implementation and preserve the Java 17 runtime baseline. Test the project's Kotlin version in external consumers before documenting any lower compiler baseline. Use the Android-KMP library plugin from the project's AGP line for the AAR, with the example app remaining a consumer. Align Ktor and coroutine versions when the HTTP path is migrated, including the JVM Ktor extension. [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
 
@@ -73,7 +73,7 @@ Kotlin signature. The root KMP POM uses runtime scope. Maven JVM clients select 
 - Publish a prerelease for consumer validation before 2.0.0. Use the 2.0.0 API and module boundaries throughout. Existing signatures, binary compatibility and module coordinates may change.
 - `Doc.document`, `DomTreeElement.element` and the raw DOM constructors currently expose Jsoup. Removing them breaks source and binary compatibility for direct callers and subclasses. Document how to use the wrapper DSL and identify any concrete use case that needs an explicit interop API before adding one.
 - Parse decoded strings through the same API on all targets. Decode bytes at the input boundary and honor explicit encodings. Let callers use the file and stream APIs of their platform.
-- Keep engine and TLS configuration in the Ktor client. Use the suspending scraper and pass an explicit factory or instance to extraction.
+- Keep engine and TLS configuration in the Ktor client. Return HTML values from `extract` and read HTTP metadata inside `response`.
 - Publish to a temporary Maven repository and run separate consumers before the first Central preview. Check required artifacts, Gradle module metadata and POMs. Keep the existing signing setup. Use macOS for the Apple link and simulator checks.
 
 ## Rendering and earlier contributions

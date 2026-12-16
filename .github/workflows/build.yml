@@ -204,11 +204,11 @@ jobs:
           from xml.etree import ElementTree
 
           results = Path("examples/published-kmp/build/test-results")
-          expected_tests = {"iosSimulatorArm64Test": 13} if sys.argv[1] == "ios" else {
-              "jvmTest": 16,
-              "testAndroidHostTest": 13,
-              "jsNodeTest": 15,
-              "jsBrowserTest": 15,
+          expected_tests = {"iosSimulatorArm64Test": 14} if sys.argv[1] == "ios" else {
+              "jvmTest": 17,
+              "testAndroidHostTest": 14,
+              "jsNodeTest": 16,
+              "jsBrowserTest": 16,
           }
           for task, expected in expected_tests.items():
               suites = [ElementTree.parse(path).getroot() for path in (results / task).glob("TEST-*.xml")]

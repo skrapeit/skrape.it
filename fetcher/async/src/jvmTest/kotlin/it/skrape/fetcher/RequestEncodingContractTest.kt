@@ -36,10 +36,10 @@ class RequestEncodingContractTest {
             response { this }
         }
         val fields = listOf("a&b" to value, "tag" to "one", "tag" to "two")
-        expectThat(decode(result.responseBody)).isEqualTo(fields)
-        val query = decode(requireNotNull(result.httpHeader("X-Query")))
+        expectThat(decode(result.body)).isEqualTo(fields)
+        val query = decode(requireNotNull(result.header("X-Query")))
         expectThat(query).isEqualTo(listOf("a&b" to value, "tag" to "one", "preview" to null, "tag" to "two"))
-        expectThat(result.httpHeader("X-Type")).isEqualTo("application/x-www-form-urlencoded")
+        expectThat(result.header("X-Type")).isEqualTo("application/x-www-form-urlencoded")
     }
 
     @Test
@@ -53,8 +53,8 @@ class RequestEncodingContractTest {
             }
             response { this }
         }
-        expectThat(result.httpHeader("X-Query")).isEqualTo("flag&a=one%26two&flag")
-        expectThat(result.responseBody).isEqualTo(encoded)
+        expectThat(result.header("X-Query")).isEqualTo("flag&a=one%26two&flag")
+        expectThat(result.body).isEqualTo(encoded)
     }
 
     @Test
@@ -67,8 +67,8 @@ class RequestEncodingContractTest {
             }
             response { this }
         }
-        expectThat(result.httpHeader("X-Type")).isEqualTo("application/json")
-        expectThat(result.responseBody).isEqualTo("""{"name":"Lena \"L\" Müller"}""")
+        expectThat(result.header("X-Type")).isEqualTo("application/json")
+        expectThat(result.body).isEqualTo("""{"name":"Lena \"L\" Müller"}""")
     }
 
     private fun decode(encoded: String) = encoded.split("&").map { field ->

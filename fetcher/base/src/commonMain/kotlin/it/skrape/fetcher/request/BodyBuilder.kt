@@ -54,37 +54,23 @@ public class Json internal constructor() {
     @Suppress("MemberNameEqualsClassName")
     public fun json(init: Json.() -> Unit): Json = Json().also(init)
 
-    public infix fun String.to(list: List<*>) {
-        elements[this] = element(list)
+    /** Capture all types so an unsupported field cannot fall back to Kotlin's Pair builder. */
+    public infix fun String.to(value: Any?) {
+        elements[this] = element(this, value)
     }
 
-    public infix fun String.to(string: String?) {
-        elements[this] = JsonPrimitive(string)
-    }
-
-    public infix fun String.to(number: Number?) {
-        elements[this] = element(number)
-    }
-
-    public infix fun String.to(json: Json?) {
-        elements[this] = element(json)
-    }
-
-    public infix fun String.to(boolean: Boolean?) {
-        elements[this] = JsonPrimitive(boolean)
-    }
-
-    private fun element(value: Any?): JsonElement = when (value) {
+    private fun element(field: String, value: Any?): JsonElement = when (value) {
         null -> JsonNull
+        is String -> JsonPrimitive(value)
         is Boolean -> JsonPrimitive(value)
         is Number -> {
-            require(value !is Double || value.isFinite()) { "JSON requires finite numbers" }
-            require(value !is Float || value.isFinite()) { "JSON requires finite numbers" }
+            require(value !is Double || value.isFinite()) { "JSON field '$field' requires finite numbers" }
+            require(value !is Float || value.isFinite()) { "JSON field '$field' requires finite numbers" }
             JsonPrimitive(value)
         }
         is Json -> JsonObject(value.elements.toMap())
-        is List<*> -> JsonArray(value.map(::element))
-        else -> JsonPrimitive(value.toString())
+        is List<*> -> JsonArray(value.map { element(field, it) })
+        else -> throw IllegalArgumentException("Unsupported JSON value for field '$field'")
     }
 
     override fun toString(): String = JsonObject(elements).toString()
@@ -94,16 +80,12 @@ public class Json internal constructor() {
 public class Form internal constructor() {
     private val elements = mutableListOf<Pair<String, String>>()
 
-    public infix fun String.to(string: String?) {
-        elements += Pair(this, string.toString())
-    }
-
-    public infix fun String.to(number: Number?) {
-        elements += Pair(this, number.toString())
-    }
-
-    public infix fun String.to(boolean: Boolean?) {
-        elements += Pair(this, boolean.toString())
+    /** Append a scalar field. A null value is encoded as the literal text "null". */
+    public infix fun String.to(value: Any?) {
+        require(value == null || value is String || value is Number || value is Boolean) {
+            "Unsupported form value for field '$this'"
+        }
+        elements += Pair(this, value.toString())
     }
 
     override fun toString(): String = elements.formUrlEncode()

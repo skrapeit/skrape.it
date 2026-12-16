@@ -1,10 +1,11 @@
 package it.skrape.consumer
 
+import it.skrape.core.extractor
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.Fetcher
 import it.skrape.fetcher.Request
-import it.skrape.fetcher.response
+import it.skrape.fetcher.extract
 import it.skrape.fetcher.skrape
 
 fun parseTitle(html: String): String = htmlDocument(html) { titleText }
@@ -14,22 +15,19 @@ suspend fun fetchTitle(pageUrl: String): String = skrape {
         url = pageUrl
         headers { "Accept" to "text/html" }
     }
-    response { htmlDocument { titleText } }
+    extract { titleText }
 }
 
 data class Article(val title: String, val author: String?)
+
+internal val readArticle = extractor {
+    Article("h1" { text }, ".author" { textOrNull })
+}
 
 suspend fun fetchArticle(
     pageUrl: String,
     fetcher: Fetcher<Request> = HttpFetcher,
 ): Article = skrape(fetcher) {
     request { url = pageUrl }
-    response {
-        htmlDocument {
-            Article(
-                title = findFirst("h1").text,
-                author = findFirstOrNull(".author") { text },
-            )
-        }
-    }
+    extract(readArticle)
 }

@@ -9,13 +9,13 @@ kotlin {
             api(projects.htmlParser)
             implementation(projects.dsl)
             implementation(libs.ktor.http)
+            implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)
         }
         jvmMain.dependencies {
             compileOnly(libs.jetbrains.annotations)
-            implementation(libs.kotlinx.coroutines.core)
         }
     }
 }

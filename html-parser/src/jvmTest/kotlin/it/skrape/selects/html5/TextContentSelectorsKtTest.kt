@@ -154,11 +154,11 @@ class TextContentSelectorsKtTest {
     @Test
     fun `can cascade p-tag`() {
         val selector = aValidDocument().p {
-            withClass = "first"
+            withClass("first")
             p {
-                withClass = "second"
+                withClass("second")
                 p {
-                    withClass = "third"
+                    withClass("third")
                     toCssSelector
                 }
             }

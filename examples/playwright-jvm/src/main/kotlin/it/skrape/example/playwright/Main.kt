@@ -2,7 +2,7 @@ package it.skrape.example.playwright
 
 import com.sun.net.httpserver.HttpServer
 import it.skrape.browser.Key
-import it.skrape.browser.htmlDocument
+import it.skrape.browser.extract
 import it.skrape.browser.playwright.PlaywrightBackend
 import it.skrape.browser.remote.RemoteBackend
 import it.skrape.browser.remote.RemoteRenderer
@@ -31,7 +31,7 @@ private fun title(url: String): String = skrapeBlocking(PlaywrightBackend()) {
         this.url = url
         timeout = 20.seconds
     }
-    response { htmlDocument { titleText } }
+    extract { titleText }
 }
 
 private fun smoke() {
@@ -86,7 +86,7 @@ private fun smoke() {
         skrapeBlocking(RemoteBackend("$base/render", token)) {
             request {
                 url = "$origin/page"
-                proxyProfile("loopback")
+                proxyProfile = "loopback"
                 timeout = 20.seconds
                 actions {
                     waitFor("#ready")
@@ -101,8 +101,8 @@ private fun smoke() {
                 val http = checkNotNull(navigation)
                 check(http.responseUrl == url && http.status == 418)
                 check(http.cookiesFor(url).map { it.name }.toSet() == setOf("first", "second"))
-                check(htmlDocument { findFirst("#result").text } == "Kotlin")
             }
+            check(extract { "#result" { text } } == "Kotlin")
         }
         println("Published Remote and Playwright backends submitted the form through the loopback proxy")
     } finally {

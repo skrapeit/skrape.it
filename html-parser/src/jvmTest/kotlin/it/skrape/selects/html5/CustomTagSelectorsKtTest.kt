@@ -14,16 +14,16 @@ class CustomTagSelectorsKtTest {
     @Test
     fun `can pick html5 custom-tag`() {
         val selector = aValidDocument(aStandardTag("custom-tag")) {
-            customTag("header") {
+            "header" {
                 findFirst {
-                    customTag("h1") {
+                    "h1" {
                         findFirst {
                             expectThat(text).isEqualTo("i'm the headline")
                         }
                     }
                 }
             }
-            customTag("custom-tag") {
+            "custom-tag" {
                 findFirst {
                     expectThat(text).isEqualTo("i'm a custom-tag")
                 }
@@ -36,9 +36,9 @@ class CustomTagSelectorsKtTest {
     }
 
     @Test
-    fun `can pick html5 custom selector via invoked string`() {
+    fun `can pick a custom tag by an explicit selector`() {
         val selector = aValidDocument(aStandardTag("custom-tag")) {
-            "custom-tag" {
+            selection("custom-tag") {
                 findFirst {
                     expectThat(text).isEqualTo("i'm a custom-tag")
                 }
@@ -51,10 +51,10 @@ class CustomTagSelectorsKtTest {
     @Test
     fun `can cascade custom tag selectors`() {
         val selector = aValidDocument {
-            customTag("div") {
+            "div" {
                 withId = "schnitzel"
-                customTag("bar") {
-                    withClass = "foobar"
+                "bar" {
+                    withClass("foobar")
                     toCssSelector
                 }
             }
@@ -69,9 +69,9 @@ class CustomTagSelectorsKtTest {
                 "div" {
                     withId = "schnitzel"
                     "bar" {
-                        withClass = "foobar"
+                        withClass("foobar")
                         "foo" {
-                            withAttributeKey = "xxx"
+                            withAttribute("xxx")
                             toCssSelector
                             findFirst {}
                         }
@@ -87,9 +87,9 @@ class CustomTagSelectorsKtTest {
             "div" {
                 withId = "schnitzel"
                 "bar" {
-                    withClass = "foobar"
+                    withClass("foobar")
                     "foo" {
-                        withAttributeKey = "xxx"
+                        withAttribute("xxx")
                         listOf(toCssSelector)
                     }
                 }

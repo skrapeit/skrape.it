@@ -36,10 +36,6 @@ public interface ProxyRequest {
             proxyConfig = value?.let(::parseProxy)
         }
 
-    public fun proxy(config: ProxyConfig) {
-        proxyConfig = config
-    }
-
     public fun proxy(init: ProxyBuilder.() -> Unit) {
         proxyConfig = proxyConfig(init)
     }

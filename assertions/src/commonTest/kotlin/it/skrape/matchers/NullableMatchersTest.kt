@@ -46,8 +46,8 @@ class NullableMatchersTest {
     @Test
     fun allMediaTypeChecksRequireAContentTypeHeader() {
         val response = SkrapeResponse(
-            responseBody = "",
-            responseStatus = SkrapeResponse.Status(204, "No Content"),
+            body = "",
+            status = SkrapeResponse.Status(204, "No Content"),
             contentType = null,
             headers = emptyMap(),
             cookies = emptyList(),

@@ -9,8 +9,8 @@ import it.skrape.SkrapeItDsl
 @Suppress("LongParameterList")
 @SkrapeItDsl
 public class SkrapeResponse(
-    public val responseBody: String,
-    public val responseStatus: Status,
+    public val body: String,
+    public val status: Status,
     public val contentType: String?,
     headers: Map<String, List<String>>,
     public val baseUri: String = "",
@@ -20,30 +20,14 @@ public class SkrapeResponse(
     public val cookies: List<Cookie> = cookies.toList()
 
     /** Returns the first value of the header matching [name] case-insensitively, or null if absent. */
-    public infix fun httpHeader(name: String): String? =
-        httpHeaderValues(name).firstOrNull()
+    public infix fun header(name: String): String? =
+        headerValues(name).firstOrNull()
 
     /** Returns all available values for a header, matching its name case-insensitively. */
-    public fun httpHeaderValues(name: String): List<String> =
+    public fun headerValues(name: String): List<String> =
         headers.entries.filter { it.key.equals(name, ignoreCase = true) }.flatMap { it.value }
 
-    public fun httpHeaders(init: Map<String, List<String>>.() -> Unit): Map<String, List<String>> {
-        headers.apply(init)
-        return headers
-    }
-
-    public fun httpHeader(name: String, init: String?.() -> Unit): String? {
-        val header = httpHeader(name)
-        header.apply(init)
-        return header
-    }
-
-    public fun <T> status(init: Status.() -> T): T {
-        return responseStatus.init()
-    }
-
-    public fun cookies(init: List<Cookie>.() -> Unit): List<Cookie> =
-        cookies.apply(init)
+    public fun <T> status(init: Status.() -> T): T = status.init()
 
     @SkrapeItDsl
     public data class Status(

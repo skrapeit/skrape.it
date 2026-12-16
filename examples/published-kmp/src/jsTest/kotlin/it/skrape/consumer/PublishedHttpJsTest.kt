@@ -25,14 +25,14 @@ class PublishedHttpJsTest {
             followRedirects = false,
         ))
 
-        assertEquals("", result.responseBody)
+        assertEquals("", result.body)
         assertEquals("http://127.0.0.1:18765/redirect", result.baseUri)
         if (isBrowser) {
-            assertEquals(0, result.responseStatus.code)
+            assertEquals(0, result.status.code)
             assertTrue(result.headers.isEmpty())
         } else {
-            assertEquals(302, result.responseStatus.code)
-            assertEquals(listOf("/redirected/hop"), result.httpHeaderValues("location"))
+            assertEquals(302, result.status.code)
+            assertEquals(listOf("/redirected/hop"), result.headerValues("location"))
         }
     }
 
@@ -43,14 +43,14 @@ class PublishedHttpJsTest {
 
         assertEquals("http://127.0.0.1:18765/page", direct.baseUri)
         assertEquals("http://127.0.0.1:18765/redirected/page", redirected.await().baseUri)
-        assertEquals(listOf("first, second"), direct.httpHeaderValues("x-trace"))
+        assertEquals(listOf("first, second"), direct.headerValues("x-trace"))
         if (isBrowser) {
-            assertTrue(direct.httpHeaderValues("Set-Cookie").isEmpty())
+            assertTrue(direct.headerValues("Set-Cookie").isEmpty())
             assertTrue(direct.cookies.isEmpty())
         } else {
             assertEquals(
                 listOf("first=one; HttpOnly", "second=two; Expires=Wed, 21 Oct 2037 07:28:00 GMT"),
-                direct.httpHeaderValues("Set-Cookie"),
+                direct.headerValues("Set-Cookie"),
             )
             assertEquals(listOf("first", "second"), direct.cookies.map { it.name })
         }

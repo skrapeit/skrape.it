@@ -30,7 +30,7 @@ class PublishedClientTest {
         try {
             val fetcher = HttpFetcher.withClient(client)
             val redirect = Request(url = "$server/redirect")
-            val status = runBlocking { fetcher.fetch(redirect).responseStatus.code }
+            val status = runBlocking { fetcher.fetch(redirect).status.code }
             expectThat(status).isEqualTo(302)
             expectThrows<IllegalArgumentException> {
                 fetcher.fetch(redirect.copy(timeout = Duration.INFINITE))

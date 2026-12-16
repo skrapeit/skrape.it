@@ -50,12 +50,6 @@ public infix fun List<DocElement>.toBePresentTimes(amount: Int): List<DocElement
     }
 }
 
-public val List<DocElement>.toBePresentExactlyOnce: List<DocElement>
-    get() = this toBePresentTimes 1
-
-public val List<DocElement>.toBePresentExactlyTwice: List<DocElement>
-    get() = this toBePresentTimes 2
-
 /** Asserts that an optional lookup found a match and returns the element. */
 public val DocElement?.toBePresent: DocElement
     get() = this ?: throw AssertionError("Expected an element, but the selection was empty")

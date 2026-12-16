@@ -1,6 +1,9 @@
-# Migrate from 1.x to 2.0
+# Migrate to 2.0
 
-The old snippets follow the [1.2.1 API](https://github.com/skrapeit/skrape.it/tree/1.2.1).
+Coming from rc.1? Start with [DSL changes after rc1](#dsl-changes-after-rc1)
+and [Switch to extract](#switch-to-extract). The published candidate still uses the earlier names.
+
+The 1.x snippets follow the [1.2.1 API](https://github.com/skrapeit/skrape.it/tree/1.2.1).
 Run the replacements in the [independent consumer](../../examples/published-kmp/README.md).
 It resolves the published coordinates and serves its HTTP pages locally.
 
@@ -15,7 +18,7 @@ It resolves the published coordinates and serves its HTTP pages locally.
 
 Use the same release candidate version for every module. See the [installation guide](README.md#install).
 
-## HTTP and extraction
+## HTTP and extraction from 1.x
 
 In 1.x, `skrape(HttpFetcher)` blocked and `skrape(AsyncFetcher)` suspended. A mutable
 model with a no-argument constructor could be populated through reflection.
@@ -46,7 +49,135 @@ suspend fun article(pageUrl: String): Article = skrape {
 
 The [fixture test](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedLibraryTest.kt) counts one fetch per article,
 including the anonymous article where `author` is null. A missing required heading throws
-`ElementNotFoundException`. To keep a mutable model, use `extractIt({ Story() }) { story -> … }`.
+`ElementNotFoundException`.
+
+## DSL changes after rc1
+
+The following changes are in the development build after `2.0.0-rc.1`. Use the same
+[locally staged version](../../examples/README.md#test-a-local-publication) for all modules.
+The old signatures were removed without a deprecation period. Update imports, named
+constructor arguments and custom fetchers, then recompile all consumers.
+
+### Reading a response
+
+| Earlier API | Development build |
+| --- | --- |
+| `responseBody`, `responseStatus` | `body`, `status`, including the names passed to `SkrapeResponse(…)` |
+| `responseStatus.code`, `responseStatus.message` | `status.code`, `status.message`. The existing `status { code }` still works. |
+| `httpHeader("N")`, `httpHeaderValues("N")` | `header("N")`, `headerValues("N")` use case-insensitive lookup. |
+| `httpHeader("N") { this?.toInt() }` | `header("N")?.toInt()` returns the converted number. |
+| `httpHeaders { size }`, `cookies { size }` | `headers.size`, `cookies.size` |
+
+The removed block variants discarded their lambda's return value. To make an assertion and
+pass the original value on, write `headers.apply { check(isNotEmpty()) }`. To read metadata
+and parsed fields together, see [the mutable model example](#switch-to-extract).
+
+### Selectors and assertions
+
+| Earlier API | Development build |
+| --- | --- |
+| `customTag("x-author") { … }` | `"x-author" { … }` or `page.selection("x-author") { … }` |
+| `customTag(tag, suffix) { … }` | `selection(tag + suffix) { … }` |
+| `1()`, `1 { text }` | `findByIndex(1)`, `findByIndex(1) { text }`. Indices start at zero. |
+| `regex()`, `regex { … }` | `findBySelectorMatching(regex)` with or without a block |
+| `withClass = "book" and "featured"` | `withClass("book", "featured")`. Replace `CssClassName` with `String`. |
+| `withAttributeKey = "hidden"`, `withAttributeKeys = keys` | `withAttribute("hidden")`, `keys.forEach { withAttribute(it) }` |
+| `withAttribute = "lang" to "de"`, `withAttributes = pairs` | `withAttribute("lang", "de")`, `pairs.forEach { withAttribute(it.first, it.second) }` |
+| `matches.isPresent`, `matches.isNotPresent` | `matches.isNotEmpty()`, `matches.isEmpty()` |
+| `matches.toBePresentExactlyOnce`, `matches.toBePresentExactlyTwice` | `matches toBePresentTimes 1`, `matches toBePresentTimes 2` |
+| `eachLink`, `eachImage` on a document, element or list | `links.distinct()`, `images.distinct()` |
+| `matches.forEachLink { text, url -> … }` | `matches.links.forEach { link -> … }` with `link.text` and `link.url` |
+| `matches.forEachImage { alt, url -> … }` | `matches.images.forEach { image -> … }` with `image.altText` and `image.url` |
+
+Remove imports of `and` and `customTag`. Import `it.skrape.matchers.toBePresentTimes` for
+counts and `it.skrape.selects.links` or `it.skrape.selects.images` for lists. Repeated filters
+now accumulate. If two branches used to overwrite the same property, decide which value
+to use before calling the filter. Pass one class per argument. See [dynamic filters](extractors.md#choose-a-selector-style).
+
+### Requests and browser actions
+
+- Replace `proxy(gateway)` with `proxyConfig = gateway` and `proxyProfile("de")` with
+  `proxyProfile = "de"`. The string shorthand and `proxy { … }` builder still work.
+- Keep `"key" to value`. Pass a string for each header, even for counts. Unsupported header,
+  JSON and form values now throw `IllegalArgumentException` naming the field. Literal `null`
+  writes JSON null, form text `null` or a query flag according to the surrounding builder.
+- Browser `response` used to replay the actions on each call. Now `response` and `extract`
+  share one render per `skrape(backend)`, including a failed or cancelled attempt. To reload
+  deliberately, call `render()`. This repeats all actions, including clicks. For a different
+  request, start a new block. HTTP keeps `scrape()` for explicit retries.
+- Import `it.skrape.browser.extract` to read rendered HTML with `extract(readArticle)`.
+  [The browser walkthrough](extractors.md#render-a-page) shows how to share an extractor across sources.
+
+## Switch to extract
+
+The [extractor guide](extractors.md) uses the development build **after 2.0.0-rc.1**.
+The factory overload of `extractIt` was removed without a deprecation period.
+This is a source and binary break. Update the imports and recompile code that used it.
+The published rc.1 still supports `response { htmlDocument { … } }`.
+
+| Earlier code | Replacement in the development build |
+| --- | --- |
+| 1.x `extractIt<Story> { … }` or rc.1 `extractIt({ Story() }) { … }` | Return a value from `extract { … }`. For HTTP metadata use `response { … }`. |
+| Preview `extractIt(readArticle)` or `extractIt { … }` | Import `it.skrape.fetcher.extract` for a configured scraper and call `extract(readArticle)` or `extract { … }`. |
+| Preview `page.extractIt(readArticle)` | Import `it.skrape.core.extract` and call `page.extract(readArticle)`. The same import works on elements. |
+
+### Return a value from the document
+
+The block receives a parsed document. Return the constructed object directly. Both `extract`
+and `response` use the same request. The main `skrapeit` artifact supplies the HTTP extension.
+For local HTML or XML, `skrapeit-html-parser` is enough.
+
+```kotlin
+import it.skrape.core.extract
+import it.skrape.core.extractor
+import it.skrape.core.htmlDocument
+import it.skrape.fetcher.extract
+import it.skrape.fetcher.skrape
+
+data class Article(val title: String, val author: String?)
+
+val readArticle = extractor {
+    Article("h1" { text }, ".author" { textOrNull })
+}
+
+fun parseArticle(html: String): Article = htmlDocument(html).extract(readArticle)
+
+suspend fun fetchArticle(pageUrl: String): Article = skrape {
+    request { url = pageUrl }
+    extract(readArticle)
+}
+```
+
+For a single field, use `extract { "h1" { text } }` in the request above.
+For a simple GET, `skrape(pageUrl, readArticle)` remains available. The `extractor`
+function and `Extractor<T>` type keep their names.
+
+### Keep HTTP metadata or an existing mutable model
+
+The old factory callback received a `SkrapeResponse`. If you need the status, headers
+or raw body, keep that receiver with `response`. Construct and return the model yourself.
+The example uses the new `status` property. Use `status { code }` to support rc.1 as well.
+
+```kotlin
+import it.skrape.core.htmlDocument
+import it.skrape.fetcher.response
+import it.skrape.fetcher.skrape
+
+class Story {
+    var status: Int = 0
+    var title: String = ""
+}
+
+suspend fun fetchStory(pageUrl: String): Story = skrape {
+    request { url = pageUrl }
+    response {
+        Story().also { story ->
+            story.status = status.code
+            story.title = htmlDocument { findFirst("h1").text }
+        }
+    }
+}
+```
 
 ## Proxy configuration
 
@@ -88,6 +219,10 @@ page.findAll(".error").toBeNotPresent
 an image with no `alt` (null) and one with `alt=""` (empty string).
 Use `attribute("alt").orEmpty()` to restore the previous fallback.
 
+In the development build, `"h1" { text }` reads the first match. Existing `findAll { text }` still joins
+the list's text. If you have custom extensions on `CssSelector` with the same names
+as the new members, check their call sites when recompiling. Member functions take precedence.
+
 ## Links and images
 
 In 1.x, `val byText: Map<String, String> = page.eachLink` and
@@ -96,8 +231,8 @@ The [2.0 example](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/c
 
 | Input order | Keep every occurrence | Keep distinct pairs |
 | --- | --- | --- |
-| Read → /1, Read → /2, Read → /1 | `page.links.map { it.url }` gives `[/1, /2, /1]` | `page.eachLink.map { it.url }` gives `[/1, /2]` |
-| Logo → a.png, Logo → b.png, Logo → a.png | `page.images.size` is 3 | `page.eachImage.size` is 2 |
+| Read → /1, Read → /2, Read → /1 | `page.links.map { it.url }` gives `[/1, /2, /1]` | `page.links.distinct().map { it.url }` gives `[/1, /2]` |
+| Logo → a.png, Logo → b.png, Logo → a.png | `page.images.size` is 3 | `page.images.distinct().size` is 2 |
 
 Use `page.links.associate { it.text to it.url }` only when the last URL for each label should win.
 

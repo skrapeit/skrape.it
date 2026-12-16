@@ -2,7 +2,8 @@
 
 This Jetpack Compose app extracts contributor profiles from a bundled HTML page. Tap
 **Parse sample HTML** to run the selector DSL and display the results offline. The example also
-verifies the published Android variant in an R8-optimized build.
+verifies the published Android variant in an R8-optimized build. The [profile extractor](app/src/main/java/it/skrape/skrapeitexample/SampleProfiles.kt)
+reads one name and role per row with `"#profiles > li" { each(profile) }`.
 
 Use JDK 25, Android SDK Platform 37.2 and an API 36 emulator. The app uses AGP 9.5.3 with built-in
 Kotlin, targets Java 17 bytecode and has `minSdk = 26`. Set `ANDROID_HOME` to your SDK

@@ -53,7 +53,7 @@ class HtmlUnitBackendTest {
 
         expect {
             that(fetched.status { code }).isEqualTo(200)
-            that(fetched.responseBody).contains("i'm the title")
+            that(fetched.body).contains("i'm the title")
         }
     }
 
@@ -70,7 +70,7 @@ class HtmlUnitBackendTest {
 
         expect {
             that(fetched.status { code }).isEqualTo(200)
-            that(fetched.responseBody).contains("i'm the title")
+            that(fetched.body).contains("i'm the title")
         }
     }
 
@@ -112,7 +112,7 @@ class HtmlUnitBackendTest {
         )
         val fetched = render(request)
 
-        expectThat(fetched.httpHeaderValues("Set-Cookie").size).isEqualTo(3)
+        expectThat(fetched.headerValues("Set-Cookie").size).isEqualTo(3)
         expectThat(fetched.cookies).isEqualTo(
             listOf(
                 Cookie("basic", "value", Expires.Session, null, Domain("localhost", false)),
@@ -145,7 +145,7 @@ class HtmlUnitBackendTest {
 
         val fetched = render(request)
 
-        expectThat(fetched.responseBody).contains("""{"data":"some value"}""")
+        expectThat(fetched.body).contains("""{"data":"some value"}""")
         expectThat(fetched.contentType).isEqualTo("application/json; charset=UTF-8")
     }
 
@@ -163,7 +163,7 @@ class HtmlUnitBackendTest {
         }
 
         val fetched = render(request)
-        expectThat(fetched.responseBody).contains(""""data": "{\"foo\":\"bar\"}"""")
+        expectThat(fetched.body).contains(""""data": "{\"foo\":\"bar\"}"""")
     }
 
     @Test
@@ -172,7 +172,7 @@ class HtmlUnitBackendTest {
 
         val fetched = render(baseRequest)
 
-        expectThat(fetched.responseBody).contains("I have been dynamically added via Javascript")
+        expectThat(fetched.body).contains("I have been dynamically added via Javascript")
     }
 
     @Test
@@ -185,7 +185,7 @@ class HtmlUnitBackendTest {
 
         val fetched = render(request)
 
-        expectThat(fetched.responseBody).contains("I have been dynamically added via Javascript")
+        expectThat(fetched.body).contains("I have been dynamically added via Javascript")
     }
 
     @Test
@@ -193,7 +193,7 @@ class HtmlUnitBackendTest {
         wiremock.setupStub(fileName = "es6.html")
 
         val fetched = render(baseRequest)
-        expectThat(fetched.responseBody).contains("dynamically added")
+        expectThat(fetched.body).contains("dynamically added")
     }
 
     @Test

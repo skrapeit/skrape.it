@@ -20,7 +20,7 @@ val title = skrapeBlocking(HtmlUnitBackend()) {
 
 The HTTP proxy applies to the document, redirects, loaded resources, JavaScript requests
 and actions. For authentication, pass a [shared `proxyConfig`](../../docs/decisions/0003-request-proxies.md)
-using `proxy(gateway)`. Use a trusted link to the gateway. HTTPS destinations use CONNECT
+using `proxyConfig = gateway`. Use a trusted link to the gateway. HTTPS destinations use CONNECT
 and keep certificate validation enabled. HtmlUnit rejects SOCKS5 and custom CONNECT headers.
 
 The browser request's `headers` apply only to the initial scheme, host and effective port.

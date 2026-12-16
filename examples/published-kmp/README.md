@@ -10,13 +10,22 @@ and `it.skrape:skrapeit-browser-remote` for the remote browser tests. The tests 
 
 The fixture doubles as an authenticated HTTP proxy for `http://origin.test/page`.
 JVM and Android exercise the published proxy DSL, including a password with URL delimiters.
-The JVM also renders through HtmlUnit. JS and iOS verify that the default HTTP fetcher
+The JVM also renders through HtmlUnit and reads the title with `extract { titleText }`. JS and iOS verify that the default HTTP fetcher
 rejects a request proxy. Every target tests both ordinary remote jobs and jobs with a
 server-side [proxy profile](../../browser/remote/README.md#proxy-profiles).
 
 The [article example](src/commonMain/kotlin/it/skrape/consumer/PublishedLibrary.kt) returns an
-immutable value from `response`. The test requests `/article` with an author, `/anonymous`
+immutable value from `extract(readArticle)`. The test requests `/article` with an author, `/anonymous`
 without an author and `/page` without a required heading. Each extraction makes one HTTP call.
+
+The [extractor example](src/commonTest/kotlin/it/skrape/consumer/PublishedLibraryTest.kt)
+applies one mapping to a local document with `page.extract(readArticle)`, to a GET with
+`skrape(url, readArticle)` and to a configured request with `extract(readArticle)`. It also checks
+relative links after redirects. These tests require a [local build with the extractor API](../../docs/2.0/extractors.md).
+
+The [browser example](src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTest.kt)
+reuses one render for `response` and `extract`. The same extractor works without HTTP metadata.
+It combines `withClass("page", "title")` and two `withAttribute` filters.
 
 The [parser example](src/commonTest/kotlin/it/skrape/consumer/PublishedLibraryTest.kt) mixes
 required and optional selections, checks for an absent error message and compares all link
@@ -42,4 +51,4 @@ In another terminal:
   linkDebugFrameworkIosArm64 iosSimulatorArm64Test jsNodeTest jsBrowserTest
 ```
 
-Set `ANDROID_HOME`, `DEVELOPER_DIR` or `CHROME_BIN` if those tools are in non-default locations. Use `-PskrapeitRepository=/path/to/repository` and `-PskrapeitVersion=2.0.0-rc.1` to test a different publication. The Android emulator runs the [Android example](../android) against the same staged artifacts in CI.
+Set `ANDROID_HOME`, `DEVELOPER_DIR` or `CHROME_BIN` if those tools are in non-default locations. Use `-PskrapeitRepository=/path/to/repository` and `-PskrapeitVersion=your-version` to test a different build with extractors. The Android emulator runs the [Android example](../android) against the same staged artifacts in CI.

@@ -92,9 +92,9 @@ class BrowserCapabilitiesTest {
             BrowserSnapshot("done", "$target#details", Navigation(201, headers = headers, responseUrl = target))
         }
         val result = backend.asFetcher().fetch(BrowserRequest(url))
-        assertEquals(201, result.responseStatus.code)
+        assertEquals(201, result.status.code)
         assertEquals("$target#details", result.baseUri)
-        assertEquals(listOf("a", "b"), result.httpHeaderValues("x-trace"))
+        assertEquals(listOf("a", "b"), result.headerValues("x-trace"))
         assertEquals(listOf("x", "y"), result.cookies.map { it.name })
     }
 

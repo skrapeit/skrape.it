@@ -9,7 +9,7 @@ suspend fun main(args: Array<String>) {
     val author = page.findFirstOrNull(".author")?.text ?: "Anonymous"
     title toBe "News"
     println("$title by $author")
-    println(page.eachLink.single().url)
+    println(page.links.single().url)
 
     if (args.isNotEmpty()) {
         val remoteTitle = skrape {

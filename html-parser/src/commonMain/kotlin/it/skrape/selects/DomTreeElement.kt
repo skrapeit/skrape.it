@@ -71,12 +71,6 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
     /** Every img with a src, including this element, in document order. */
     public val images: List<Image> get() = Elements(element).collectImages()
 
-    /** Distinct text and URL pairs in first occurrence order. */
-    public val eachLink: List<Link> get() = links.distinct()
-
-    /** Distinct alt text and URL pairs in first occurrence order. */
-    public val eachImage: List<Image> get() = images.distinct()
-
     override fun applySelector(rawCssSelector: String): List<DocElement> {
         if (rawCssSelector.isEmpty()) return allElements
         val selected = try {

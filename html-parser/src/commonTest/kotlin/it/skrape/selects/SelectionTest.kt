@@ -97,13 +97,13 @@ class SelectionTest {
     fun multipleAttributeKeysMatchTheSameElementsAsRawCss() {
         val html = htmlDocument("""<p data-id="1">first</p><p data-id="2" hidden>second</p>""")
         val selected = html.p {
-            withAttributeKeys = listOf("data-id", "hidden")
+            withAttribute("data-id")
+            withAttribute("hidden")
             findSingle().text
         }
         assertEquals("second", selected)
         assertEquals(html.findSingle("p[data-id][hidden]").text, selected)
         val unconstrained = html.p {
-            withAttributeKeys = emptyList()
             findAll().size
         }
         assertEquals(2, unconstrained)

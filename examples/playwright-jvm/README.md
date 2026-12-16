@@ -2,6 +2,8 @@
 
 This independent application uses the published `skrapeit-browser-playwright` and `skrapeit-browser-remote`
 coordinates. It reads the title of a URL, serves render requests and runs a loopback smoke test.
+The test submits one form, checks navigation metadata in `response`, then reads the same
+snapshot with `extract { "#result" { text } }`.
 
 From the skrape.it repository root, stage the Maven publications and package the application.
 

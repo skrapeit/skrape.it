@@ -23,14 +23,10 @@ public data class BrowserRequest(
     /** A positive whole-millisecond duration. See [requestTimeoutMillis]. */
     var timeout: Duration = 5.seconds,
     override var proxyConfig: ProxyConfig? = null,
+    /** Named route on the remote renderer. */
     var proxyProfile: String? = null,
     var headers: Map<String, String> = emptyMap(),
 ) : ProxyRequest {
-    /** Select a named route on the remote renderer. */
-    public fun proxyProfile(name: String) {
-        proxyProfile = name
-    }
-
     /** Additional headers scoped to the initial origin. */
     public fun headers(init: HeadersBuilder.() -> Unit) {
         headers = buildHeaders(headers, init)
@@ -114,8 +110,8 @@ public fun BrowserBackend.asFetcher(): Fetcher<BrowserRequest> =
                 throw NavigationUnavailable("${mode.backend} returned no matching HTTP response. Use render().")
             }
             return SkrapeResponse(
-                responseBody = html,
-                responseStatus = SkrapeResponse.Status(navigation.status, navigation.statusText),
+                body = html,
+                status = SkrapeResponse.Status(navigation.status, navigation.statusText),
                 contentType = navigation.headers.firstOrNull { [name, _] ->
                     name.equals("Content-Type", ignoreCase = true)
                 }?.second,

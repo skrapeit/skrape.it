@@ -4,7 +4,7 @@ import android.content.res.Resources
 import androidx.annotation.Keep
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.HttpFetcher
-import it.skrape.fetcher.response
+import it.skrape.fetcher.extract
 import it.skrape.fetcher.skrape
 import kotlinx.coroutines.runBlocking
 
@@ -34,7 +34,7 @@ object LibrarySmokeProbe {
                     }
                 }
             }
-            response { htmlDocument { titleText } }
+            extract { titleText }
         }
     }
 }

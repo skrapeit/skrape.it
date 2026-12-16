@@ -11,12 +11,11 @@ import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
 import it.skrape.browser.asFetcher
-import it.skrape.browser.htmlDocument
+import it.skrape.browser.extract
 import it.skrape.browser.htmlunit.HtmlUnitBackend
 import it.skrape.browser.playwright.PlaywrightBackend
 import it.skrape.browser.skrape
-import it.skrape.core.htmlDocument as parseFetchedDocument
-import it.skrape.fetcher.response
+import it.skrape.fetcher.extract
 import it.skrape.fetcher.skrape
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
@@ -78,7 +77,7 @@ private suspend fun compare(backends: Map<String, BrowserBackend>) {
             scenario("static HTML through skrape() DSL") {
                 val text = skrape(backend.asFetcher()) {
                     request { url = fixtures.baseUrl + "/static" }
-                    response { parseFetchedDocument { findFirst("#static").text } }
+                    extract { "#static" { text } }
                 }
                 check(text == "Static fixture")
             }
@@ -114,8 +113,8 @@ private suspend fun compare(backends: Map<String, BrowserBackend>) {
                     }
                     response {
                         check(url == fixtures.baseUrl + "/plain-result?q=Kotlin") { "Wrong form destination: $url" }
-                        check(htmlDocument { findFirst("#plain-result").text } == "Kotlin")
                     }
+                    check(extract { "#plain-result" { text } } == "Kotlin")
                 }
             }
             if (backend is HtmlUnitBackend) {
@@ -146,10 +145,10 @@ private suspend fun compare(backends: Map<String, BrowserBackend>) {
                             waitFor("#submitted")
                         }
                     }
+                    check(extract { "#submitted" { text } } == "submitted:skrape \"it\"") {
+                        "Submitted DOM marker absent"
+                    }
                     response {
-                        check(htmlDocument { findFirst("#submitted").text } == "submitted:skrape \"it\"") {
-                            "Submitted DOM marker absent"
-                        }
                         val inputTrusted = "data-trusted-input=\"true\"" in html
                         val clickTrusted = "data-trusted-click=\"true\"" in html
                         println("        DOM event isTrusted: input=$inputTrusted, click=$clickTrusted")
@@ -170,8 +169,8 @@ private suspend fun compare(backends: Map<String, BrowserBackend>) {
                     }
                     response {
                         check("data-trusted-enter=\"true\"" in html) { "Expected a browser Enter keydown on the field" }
-                        check(htmlDocument { findFirst("#submitted").text } == "submitted:keyboard")
                     }
+                    check(extract { "#submitted" { text } } == "submitted:keyboard")
                 }
             }
             scenario("missing selector reaches a bounded timeout") {
@@ -201,8 +200,8 @@ private suspend fun submitPlainForm(
         }
         response {
             check(url == "$baseUrl/plain-result?q=Kotlin") { "Wrong form destination: $url" }
-            check(htmlDocument { findFirst("#plain-result").text } == "Kotlin")
         }
+        check(extract { "#plain-result" { text } } == "Kotlin")
     }
 }
 

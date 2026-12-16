@@ -4,6 +4,7 @@ import it.skrape.browser.htmlDocument
 import it.skrape.browser.htmlunit.HtmlUnitBackend
 import it.skrape.browser.skrape
 import it.skrape.core.document
+import it.skrape.core.extractor
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.*
 import it.skrape.fetcher.request.UrlBuilder
@@ -132,15 +133,8 @@ class DslTest {
                 url = "${wiremock.httpUrl}/"
             }
             response {
-                val header = httpHeader("Content-Type") {
-                    expectThat(this).isEqualTo("text/html; charset=UTF-8")
-                }
-                expectThat(header).isEqualTo("text/html; charset=UTF-8")
-
-                val nonExistingHeader = httpHeader("Non-Existing") {
-                    expectThat(this).isNull()
-                }
-                expectThat(nonExistingHeader).isNull()
+                expectThat(header("Content-Type")).isEqualTo("text/html; charset=UTF-8")
+                expectThat(header("Non-Existing")).isNull()
             }
         }
     }
@@ -155,9 +149,6 @@ class DslTest {
             }
             response {
                 val contentType = listOf("text/html; charset=UTF-8")
-                val headers = httpHeaders {
-                    expectThat(this.mapKeys { it.key.lowercase() }).hasEntry("content-type", contentType)
-                }
                 expectThat(headers.mapKeys { it.key.lowercase() }).hasEntry("content-type", contentType)
             }
         }
@@ -217,12 +208,12 @@ class DslTest {
                     message toBe "OK"
                 }
 
-                responseStatus toBe HttpStatus.`2xx_Successful`
-                responseStatus toBe HttpStatus.`200_OK`
-                responseStatus toBeNot HttpStatus.`1xx_Informational_response`
-                responseStatus toBeNot HttpStatus.`3xx_Redirection`
-                responseStatus toBeNot HttpStatus.`4xx_Client_error`
-                responseStatus toBeNot HttpStatus.`5xx_Server_error`
+                status toBe HttpStatus.`2xx_Successful`
+                status toBe HttpStatus.`200_OK`
+                status toBeNot HttpStatus.`1xx_Informational_response`
+                status toBeNot HttpStatus.`3xx_Redirection`
+                status toBeNot HttpStatus.`4xx_Client_error`
+                status toBeNot HttpStatus.`5xx_Server_error`
 
                 contentType toBe APPLICATION_JSON_UTF8
                 contentType toBe "application/json;charset=UTF-8"
@@ -275,7 +266,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl can fetch url and extract using it`() = runBlocking<Unit> {
+    fun `response can populate a mutable model with HTTP metadata`() = runBlocking<Unit> {
         wiremock.setupStub()
 
         val extracted = skrape(HttpFetcher) {
@@ -283,15 +274,15 @@ class DslTest {
                 url = "${wiremock.httpUrl}/"
             }
 
-            extractIt({ MyOtherObject() }) {
-                it.message = status { message }
+            response {
+                MyOtherObject().also { it.message = status.message }
             }
         }
         expectThat(extracted.message).isEqualTo("OK")
     }
 
     @Test
-    fun `dsl can fetch url and extract using it in DSL-ish fashion`() = runBlocking {
+    fun `extract can combine inline HTML fields with a previously read status`() = runBlocking {
         wiremock.setupStub()
 
         val extracted = skrape(HttpFetcher) {
@@ -299,13 +290,14 @@ class DslTest {
                 url = "${wiremock.httpUrl}/"
             }
 
-            extractIt({ MyObject() }) {
-                it.message = status { message }
-                htmlDocument {
-                    it.allParagraphs = p { findAll { eachText } }
-                    it.paragraph = findFirst("p").text
-                    it.allLinks = findAll("[href]").eachHref
-                }
+            val statusMessage = response { status.message }
+            extract {
+                MyObject(
+                    message = statusMessage,
+                    paragraph = p { text },
+                    allParagraphs = p { eachText },
+                    allLinks = findAll("[href]").eachHref,
+                )
             }
         }
         expect {
@@ -316,40 +308,33 @@ class DslTest {
         }
     }
 
-    data class MyDataClass(
-        var httpStatusCode: Int = 0,
-        var httpStatusMessage: String = "",
-        var paragraph: String = "",
-        var allParagraphs: List<String> = emptyList(),
-        var allLinks: List<String> = emptyList(),
+    data class PageContent(
+        val paragraph: String,
+        val allParagraphs: List<String>,
+        val allLinks: List<String>,
     )
 
     @Test
-    fun `dsl can fetch url and extract to data class`(): Unit = runBlocking {
+    fun `extract accepts a reusable mapping for an immutable page`(): Unit = runBlocking {
         wiremock.setupStub()
+        val page = extractor {
+            PageContent(
+                paragraph = p { text },
+                allParagraphs = p { eachText },
+                allLinks = a { findAll { eachHref } },
+            )
+        }
 
         val extracted = skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
             }
 
-            extractIt({ MyDataClass() }) {
-                it.httpStatusCode = status { code }
-                it.httpStatusMessage = status { message }
-                htmlDocument {
-                    it.allParagraphs = p { findAll { eachText } }
-                    it.paragraph = p { findFirst { text } }
-                    it.allLinks = a {
-                        findAll { eachHref }
-                    }
-                }
-            }
+            extract(page)
         }
 
         expectThat(extracted).isEqualTo(
-            MyDataClass(
-                httpStatusCode = 200,
-                httpStatusMessage = "OK",
+            PageContent(
                 paragraph = "i'm a paragraph",
                 allParagraphs = listOf("i'm a paragraph", "i'm a second paragraph"),
                 allLinks = listOf("http://some.url", "http://some-other.url", "/relative-link"),
@@ -440,11 +425,9 @@ class DslTest {
                     htmlDocument {
                         div {
                             withId = "non-existend"
-                            withClass = "non-existend"
-                            withAttribute = "non" to "existend"
-                            withAttributeKey = "non-existend"
-                            withAttributes = listOf("non" to "existend")
-                            withAttributeKeys = listOf("non-existend")
+                            withClass("non-existend")
+                            withAttribute("non", "existend")
+                            withAttribute("non-existend")
                             findFirst {}
                         }
                     }
@@ -499,7 +482,7 @@ class DslTest {
                 }
             }
             p {
-                withClass = "foo"
+                withClass("foo")
                 findFirst {
                     text toBe "some p-element"
                     className toBe "foo"
@@ -779,8 +762,8 @@ class DslTest {
             ),
         )
         result.status { code toBe 200 }
-        result.responseBody toContain """authenticated": true"""
-        result.responseBody toContain """user": "cr1z"""
+        result.body toContain """authenticated": true"""
+        result.body toContain """user": "cr1z"""
     }
 
     @Test
@@ -801,7 +784,7 @@ class DslTest {
 
         val tdsWithLink = htmlDocument(myMarkUp) {
             "table tr td a" {
-                withAttributeKey = "href"
+                withAttribute("href")
                 findAll { this }
             }
         }
@@ -830,10 +813,10 @@ class DslTest {
 
         htmlDocument(myMarkUp) {
             div {
-                withClass = "foo"
+                withClass("foo")
 
                 div {
-                    withClass = "bar"
+                    withClass("bar")
 
                     findAll {
                         text toBe "first nested div other nested div"
@@ -864,21 +847,21 @@ class DslTest {
 
         htmlDocument(myMarkUp) {
             div {
-                withAttribute = Pair("data-status", "NoSpaceInThisOne")
+                withAttribute("data-status", "NoSpaceInThisOne")
                 findAll {
                     text toBe "Text2"
                 }
             }
 
             div {
-                withAttribute = Pair("data-status", "Important Value")
+                withAttribute("data-status", "Important Value")
                 findAll {
                     text toBe "Text1"
                 }
             }
 
             div {
-                withAttribute = "data-status" to " Spaces everywhere  "
+                withAttribute("data-status", " Spaces everywhere  ")
                 findAll {
                     text toBe "Text3"
                 }
@@ -890,11 +873,11 @@ class DslTest {
     fun `optional and required selections work in the same scope`() {
         htmlDocument("""<span class="xxx">hello</span>""") {
             span {
-                withClass = "xxx"
+                withClass("xxx")
                 findSingle { text toBe "hello" }
             }
             span {
-                withClass = "yyy"
+                withClass("yyy")
                 findAll { toBeNotPresent }
                 findFirstOrNull { text }.orEmpty() toBe ""
             }

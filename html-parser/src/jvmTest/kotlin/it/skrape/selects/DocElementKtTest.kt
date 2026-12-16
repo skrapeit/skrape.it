@@ -111,26 +111,6 @@ class DocElementKtTest {
     }
 
     @Test
-    fun `'isPresent' will return true if list of elements are present`() {
-        expectThat(aValidElement.allElements.isPresent).isTrue()
-    }
-
-    @Test
-    fun `'isPresent' will return false if list of elements are not present`() {
-        expectThat(emptyList<DocElement>().isPresent).isFalse()
-    }
-
-    @Test
-    fun `'isNotPresent' will return false if list of elements are present`() {
-        expectThat(aValidElement.allElements.isNotPresent).isFalse()
-    }
-
-    @Test
-    fun `'isNotPresent' will return true if list of elements are not present`() {
-        expectThat(emptyList<DocElement>().isNotPresent).isTrue()
-    }
-
-    @Test
     fun `can get all elements under this element including itself`() {
         expectThat(aValidElement.allElements).hasSize(7)
         expectThat(aValidElement.allElements[1].outerHtml).isEqualTo("""<h2 class="welcome" disabled>headline</h2>""")
@@ -324,11 +304,11 @@ class DocElementKtTest {
 
         val text = htmlDocument(markup) {
             div {
-                withClass = "my-class"
+                withClass("my-class")
                 findAll {
                     expectThat(size).isEqualTo(2)
                     "h1" {
-                        withClass = "welcome"
+                        withClass("welcome")
                         findFirst { text }
                     }
                 }
@@ -428,10 +408,10 @@ class DocElementKtTest {
             Link("nested link", "http://nested.link"),
             Link("i'm an anchor", "http://some.link"),
         )
-        expectThat(doc.eachLink).isEqualTo(listOf(Link("", "https://some.url/icon")) + anchors)
-        expectThat(doc.a { findAll { eachLink } }).isEqualTo(anchors)
-        expectThat(doc.findFirst("a").eachLink).containsExactly(anchors.first())
-        expectThat(doc.findAll("div").eachLink).contains(anchors[3])
+        expectThat(doc.links.distinct()).isEqualTo(listOf(Link("", "https://some.url/icon")) + anchors)
+        expectThat(doc.a { findAll { links.distinct() } }).isEqualTo(anchors)
+        expectThat(doc.findFirst("a").links.distinct()).containsExactly(anchors.first())
+        expectThat(doc.findAll("div").links.distinct()).contains(anchors[3])
     }
 
     @Test
@@ -512,9 +492,9 @@ class DocElementKtTest {
             Image("yummi", "http://schnitzel.de"),
             Image("nested", "http://nested.image"),
         )
-        expectThat(doc.eachImage).isEqualTo(expected)
-        expectThat(doc.img { findAll { eachImage } }).isEqualTo(expected)
+        expectThat(doc.images.distinct()).isEqualTo(expected)
+        expectThat(doc.img { findAll { images.distinct() } }).isEqualTo(expected)
         expectThat(doc.findAll("div").images).isEqualTo(expected)
-        expectThat(doc.findFirst("img").eachImage).containsExactly(expected.first())
+        expectThat(doc.findFirst("img").images.distinct()).containsExactly(expected.first())
     }
 }

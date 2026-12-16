@@ -66,7 +66,7 @@ class RemoteRendererTest {
                         listOf("east", "west").map { name ->
                             async {
                                 val input = BrowserRequest("${first.url}/$name", timeout = 15.seconds)
-                                val result = remote.render(input.apply { proxyProfile(name) })
+                                val result = remote.render(input.apply { proxyProfile = name })
                                 expectThat(result.navigation?.status).isEqualTo(200)
                             }
                         }.awaitAll()

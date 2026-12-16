@@ -12,7 +12,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class RemoteProtocolTest {
     @Test
     fun namedProfilesRequireMatchingPeersAndNeverSerializeTheGateway() {
-        val request = BrowserRequest("https://example.test/").apply { proxyProfile("residential-de") }
+        val request = BrowserRequest("https://example.test/").apply { proxyProfile = "residential-de" }
         val encoded = encodeRequest(request)
         assertContains(encoded, "\"version\":2")
         assertContains(encoded, """"proxyProfile":"residential-de"""")

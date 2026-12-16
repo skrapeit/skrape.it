@@ -21,7 +21,7 @@ skrape {
         url = "https://example.org"
         proxy = "http://localhost:8080"
     }
-    response { responseStatus.code }
+    response { status.code }
 }
 ```
 
@@ -56,15 +56,15 @@ val gateway = proxyConfig {
 val status = skrape {
     request {
         url = productUrl
-        proxy(gateway)
+        proxyConfig = gateway
     }
-    response { responseStatus.code }
+    response { status.code }
 }
 
 val title = skrape(PlaywrightBackend()) {
     request {
         url = productUrl
-        proxy(gateway)
+        proxyConfig = gateway
         timeout = 30.seconds
         actions {
             click("#load-more")
@@ -101,7 +101,7 @@ use. [Request](../../fetcher/base/src/commonMain/kotlin/it/skrape/fetcher/Reques
 share the DSL. Platform adapters translate it to engine settings.
 
 - Store one optional `ProxyConfig` per request. The string shorthand, inline builder and
-  `proxy(gateway)` replace the whole value. A new endpoint cannot inherit old credentials.
+  `proxyConfig = gateway` replace the whole value. A new endpoint cannot inherit old credentials.
   `proxy = null` clears the selection. Preserve the configuration across `copy()` and
   snapshot mutable inputs before execution.
 - The inline builder defaults to HTTP. Validate a nonempty host, a port in `1..65535`
@@ -243,7 +243,7 @@ The client selects an authorized name. The renderer token authenticates only the
 skrape(RemoteBackend(endpoint, token)) {
     request {
         url = productUrl
-        proxyProfile("residential-de")
+        proxyProfile = "residential-de"
         actions { waitFor(".products") }
     }
     response { htmlDocument { titleText } }

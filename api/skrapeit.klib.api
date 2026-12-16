@@ -10,3 +10,5 @@ final val it.skrape.core/document // it.skrape.core/document|@it.skrape.fetcher.
     final fun (it.skrape.fetcher/SkrapeResponse).<get-document>(): it.skrape.selects/Doc // it.skrape.core/document.<get-document>|<get-document>@it.skrape.fetcher.SkrapeResponse(){}[0]
 
 final fun <#A: kotlin/Any?> (it.skrape.fetcher/SkrapeResponse).it.skrape.core/htmlDocument(kotlin/Function1<it.skrape.selects/Doc, #A>): #A // it.skrape.core/htmlDocument|htmlDocument@it.skrape.fetcher.SkrapeResponse(kotlin.Function1<it.skrape.selects.Doc,0:0>){0§<kotlin.Any?>}[0]
+final suspend fun <#A: kotlin/Any?> (it.skrape.fetcher/Scraper<*>).it.skrape.fetcher/extract(kotlin/Function1<it.skrape.selects/Doc, #A>): #A // it.skrape.fetcher/extract|extract@it.skrape.fetcher.Scraper<*>(kotlin.Function1<it.skrape.selects.Doc,0:0>){0§<kotlin.Any?>}[0]
+final suspend fun <#A: kotlin/Any?> it.skrape.fetcher/skrape(kotlin/String, kotlin/Function1<it.skrape.selects/Doc, #A>): #A // it.skrape.fetcher/skrape|skrape(kotlin.String;kotlin.Function1<it.skrape.selects.Doc,0:0>){0§<kotlin.Any?>}[0]

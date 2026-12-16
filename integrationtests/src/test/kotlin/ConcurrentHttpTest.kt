@@ -52,8 +52,8 @@ class ConcurrentHttpTest {
                 timeout = 30.seconds
             }
             response {
-                expectThat(responseStatus.code).isEqualTo(200)
-                expectThat(responseStatus.message).isEqualTo("OK")
+                expectThat(status.code).isEqualTo(200)
+                expectThat(status.message).isEqualTo("OK")
                 expectThat(document.findFirst("title").text).isEqualTo(path)
             }
         }

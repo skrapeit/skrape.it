@@ -70,7 +70,7 @@ suspend fun loadPage(endpoint: String, token: String, page: String): String =
     skrape(RemoteBackend(endpoint, token)) {
         request {
             url = page
-            proxyProfile("residential-de")
+            proxyProfile = "residential-de"
         }
         response { html }
     }

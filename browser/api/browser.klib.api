@@ -198,7 +198,6 @@ final class it.skrape.browser/BrowserRequest : it.skrape.fetcher/ProxyRequest { 
     final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.browser/BrowserRequest.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // it.skrape.browser/BrowserRequest.hashCode|hashCode(){}[0]
     final fun headers(kotlin/Function1<it.skrape.fetcher.request/HeadersBuilder, kotlin/Unit>) // it.skrape.browser/BrowserRequest.headers|headers(kotlin.Function1<it.skrape.fetcher.request.HeadersBuilder,kotlin.Unit>){}[0]
-    final fun proxyProfile(kotlin/String) // it.skrape.browser/BrowserRequest.proxyProfile|proxyProfile(kotlin.String){}[0]
     final fun snapshot(): it.skrape.browser/BrowserRequest // it.skrape.browser/BrowserRequest.snapshot|snapshot(){}[0]
     final fun toString(): kotlin/String // it.skrape.browser/BrowserRequest.toString|toString(){}[0]
 }
@@ -206,6 +205,7 @@ final class it.skrape.browser/BrowserRequest : it.skrape.fetcher/ProxyRequest { 
 final class it.skrape.browser/BrowserScraper { // it.skrape.browser/BrowserScraper|null[0]
     final fun request(kotlin/Function1<it.skrape.browser/BrowserRequest, kotlin/Unit>) // it.skrape.browser/BrowserScraper.request|request(kotlin.Function1<it.skrape.browser.BrowserRequest,kotlin.Unit>){}[0]
     final suspend fun <#A1: kotlin/Any?> response(kotlin.coroutines/SuspendFunction1<it.skrape.browser/BrowserSnapshot, #A1>): #A1 // it.skrape.browser/BrowserScraper.response|response(kotlin.coroutines.SuspendFunction1<it.skrape.browser.BrowserSnapshot,0:0>){0§<kotlin.Any?>}[0]
+    final suspend fun render(): it.skrape.browser/BrowserSnapshot // it.skrape.browser/BrowserScraper.render|render(){}[0]
 }
 
 final class it.skrape.browser/BrowserSnapshot { // it.skrape.browser/BrowserSnapshot|null[0]
@@ -333,4 +333,5 @@ final val it.skrape.browser/action // it.skrape.browser/action|@it.skrape.browse
 final fun (it.skrape.browser/BrowserBackend).it.skrape.browser/asFetcher(): it.skrape.fetcher/Fetcher<it.skrape.browser/BrowserRequest> // it.skrape.browser/asFetcher|asFetcher@it.skrape.browser.BrowserBackend(){}[0]
 final fun (it.skrape.browser/BrowserRequest).it.skrape.browser/validate() // it.skrape.browser/validate|validate@it.skrape.browser.BrowserRequest(){}[0]
 final fun <#A: kotlin/Any?> (it.skrape.browser/BrowserSnapshot).it.skrape.browser/htmlDocument(kotlin/Function1<it.skrape.selects/Doc, #A>): #A // it.skrape.browser/htmlDocument|htmlDocument@it.skrape.browser.BrowserSnapshot(kotlin.Function1<it.skrape.selects.Doc,0:0>){0§<kotlin.Any?>}[0]
+final suspend fun <#A: kotlin/Any?> (it.skrape.browser/BrowserScraper).it.skrape.browser/extract(kotlin/Function1<it.skrape.selects/Doc, #A>): #A // it.skrape.browser/extract|extract@it.skrape.browser.BrowserScraper(kotlin.Function1<it.skrape.selects.Doc,0:0>){0§<kotlin.Any?>}[0]
 final suspend fun <#A: kotlin/Any?> it.skrape.browser/skrape(it.skrape.browser/BrowserBackend, kotlin.coroutines/SuspendFunction1<it.skrape.browser/BrowserScraper, #A>): #A // it.skrape.browser/skrape|skrape(it.skrape.browser.BrowserBackend;kotlin.coroutines.SuspendFunction1<it.skrape.browser.BrowserScraper,0:0>){0§<kotlin.Any?>}[0]

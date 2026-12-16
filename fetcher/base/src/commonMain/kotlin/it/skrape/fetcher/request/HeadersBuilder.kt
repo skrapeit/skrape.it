@@ -13,7 +13,8 @@ public class HeadersBuilder internal constructor(headers: Map<String, String>) {
     private val values = headers.toMutableMap()
 
     /** Sets one request header, replacing any previous spelling of the same name. */
-    public infix fun String.to(value: String) {
+    public infix fun String.to(value: Any?) {
+        require(value is String) { "Header '$this' requires a String value" }
         values.keys.removeAll { it.equals(this, ignoreCase = true) }
         values[this] = value
     }

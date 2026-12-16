@@ -36,11 +36,11 @@ public class RemoteBackend(
         val input = request.snapshot()
         input.validate()
         val response = execute(input, encodeRequest(input))
-        val status = response.responseStatus.code
-        if (status == HTTP_OK) return decodeResponse(response.responseBody, input.wireVersion)
+        val status = response.status.code
+        if (status == HTTP_OK) return decodeResponse(response.body, input.wireVersion)
         throw when (status) {
             HTTP_UNSUPPORTED_OPTION -> UnsupportedBrowserOption("Remote renderer", "the selected profile")
-            HTTP_UNSUPPORTED_ACTION -> actionError(input, response.responseBody)
+            HTTP_UNSUPPORTED_ACTION -> actionError(input, response.body)
             HTTP_GATEWAY_TIMEOUT -> BrowserTimeout("Remote browser render timed out")
             else -> BrowserFailure("Remote renderer returned HTTP $status")
         }

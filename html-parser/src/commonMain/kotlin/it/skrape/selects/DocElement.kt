@@ -156,17 +156,15 @@ public class DocElement internal constructor(
     }
 
     public val ownCssSelector: String by lazy {
-        CssSelector(
-            rawCssSelector = tagName,
-            withClass = classNames.joinToString(separator = ".").ifBlank { null },
-            withId = id.ifBlank { null },
-            withAttributes = attributes
-                .filterNot { it.key == "id" }
-                .filterNot { it.key == "class" }
-                .filterNot { it.value.isBlank() }
-                .toList(),
-            withAttributeKeys = attributes.filterValues { it.isBlank() }.map { it.key }.ifEmpty { null },
-        ).toString()
+        formatCssSelector(
+            selector = tagName,
+            id = id.ifBlank { null },
+            classes = classNames,
+            attributeKeys = attributes.filterValues { it.isBlank() }.keys,
+            attributes = attributes.filter { [key, value] ->
+                key != "id" && key != "class" && value.isNotBlank()
+            }.toList(),
+        )
     }
 
     internal companion object {
@@ -194,12 +192,6 @@ public val List<DocElement>.text: String
 
 public val List<DocElement>.html: String
     get(): String = joinToString(separator = "\n") { it.outerHtml }
-
-public val List<DocElement>.isPresent: Boolean
-    get(): Boolean = isNotEmpty()
-
-public val List<DocElement>.isNotPresent: Boolean
-    get(): Boolean = !isPresent
 
 public val List<DocElement>.eachText: List<String>
     get(): List<String> = map { it.text }

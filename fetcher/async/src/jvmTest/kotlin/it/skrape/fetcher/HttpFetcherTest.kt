@@ -39,7 +39,7 @@ class HttpFetcherTest {
 
         expectThat(fetched.status { code }).isEqualTo(200)
         expectThat(fetched.contentType).isEqualTo("text/html;charset=UTF-8")
-        expectThat(fetched.responseBody).contains("i'm the title")
+        expectThat(fetched.body).contains("i'm the title")
 
     }
 
@@ -118,7 +118,7 @@ class HttpFetcherTest {
 
         expectThat(fetched.status { code }).isEqualTo(200)
         expectThat(fetched.contentType).isEqualTo("application/json;charset=UTF-8")
-        expectThat(fetched.responseBody).isEqualTo("""{"data":"some value"}""")
+        expectThat(fetched.body).isEqualTo("""{"data":"some value"}""")
     }
 
     @Test
@@ -136,7 +136,7 @@ class HttpFetcherTest {
         }
 
         val fetched = runBlocking { HttpFetcher.fetch(request) }
-        expectThat(fetched.responseBody).contains(""""data": "{\"foo\":\"bar\"}"""")
+        expectThat(fetched.body).contains(""""data": "{\"foo\":\"bar\"}"""")
     }
 
     @Test
@@ -147,7 +147,7 @@ class HttpFetcherTest {
         val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.status { code }).isEqualTo(201)
-        expectThat(fetched.responseBody).isEqualTo("i'm a PUT stub")
+        expectThat(fetched.body).isEqualTo("i'm a PUT stub")
     }
 
     @Test
@@ -158,7 +158,7 @@ class HttpFetcherTest {
         val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.status { code }).isEqualTo(201)
-        expectThat(fetched.responseBody).isEqualTo("i'm a DELETE stub")
+        expectThat(fetched.body).isEqualTo("i'm a DELETE stub")
     }
 
     @Test
@@ -169,7 +169,7 @@ class HttpFetcherTest {
         val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.status { code }).isEqualTo(201)
-        expectThat(fetched.responseBody).isEqualTo("i'm a PATCH stub")
+        expectThat(fetched.body).isEqualTo("i'm a PATCH stub")
     }
 
     @Test
@@ -180,7 +180,7 @@ class HttpFetcherTest {
         val fetched = runBlocking { HttpFetcher.fetch(request) }
 
         expectThat(fetched.status { code }).isEqualTo(201)
-        expectThat(fetched.httpHeader("result")).isEqualTo("i'm a HEAD stub")
+        expectThat(fetched.header("result")).isEqualTo("i'm a HEAD stub")
     }
 
     @Test

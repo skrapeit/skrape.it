@@ -22,7 +22,7 @@ class BrowserBackendTest {
 
         val values = skrapeBlocking(backend.asFetcher()) {
             request { url = "https://example.test/" }
-            response { httpHeaderValues("X-Trace") }
+            response { headerValues("X-Trace") }
         }
 
         expectThat(values).isEqualTo(listOf("first", "second"))

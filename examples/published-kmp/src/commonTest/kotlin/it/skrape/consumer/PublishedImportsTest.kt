@@ -21,8 +21,8 @@ class PublishedImportsTest {
             override val requestBuilder = Unit
 
             override suspend fun fetch(request: Unit) = SkrapeResponse(
-                responseBody = "OK",
-                responseStatus = SkrapeResponse.Status(200, "OK"),
+                body = "OK",
+                status = SkrapeResponse.Status(200, "OK"),
                 contentType = "text/plain",
                 headers = emptyMap(),
                 cookies = emptyList(),
@@ -31,6 +31,6 @@ class PublishedImportsTest {
         val outcome: Result<SkrapeResponse> = runCatching { skrape(custom) { response { this } } }
         val page = outcome.getOrThrow()
         page.contentType toBe ContentType.TEXT_PLAIN
-        assertEquals("OK", page.responseBody)
+        assertEquals("OK", page.body)
     }
 }

@@ -87,7 +87,7 @@ From any supported client, select the profile in the browser DSL.
 val title = skrape(RemoteBackend(endpoint, token)) {
     request {
         url = "https://example.org/"
-        proxyProfile("residential-de")
+        proxyProfile = "residential-de"
     }
     response { htmlDocument { titleText } }
 }

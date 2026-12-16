@@ -31,13 +31,8 @@ public abstract class CssSelectable internal constructor() {
     public fun findByIndexOrNull(index: Int, cssSelector: String = ""): DocElement? =
         findAll(cssSelector).getOrNull(index)
 
-    public operator fun Int.invoke(cssSelector: String = ""): DocElement =
-        findByIndex(this, cssSelector)
-
     public fun findBySelectorMatching(regex: Regex): List<DocElement> =
         findAll("*").filter { it.ownCssSelector.matches(regex) }
-
-    public operator fun Regex.invoke(): List<DocElement> = findBySelectorMatching(this)
 
     /** Returns the first match or throws [ElementNotFoundException]. */
     public infix fun findFirst(cssSelector: String): DocElement =
@@ -78,13 +73,8 @@ public abstract class CssSelectable internal constructor() {
     public fun <T> findByIndexOrNull(index: Int, cssSelector: String = "", init: DocElement.() -> T): T? =
         findByIndexOrNull(index, cssSelector)?.init()
 
-    public operator fun <T> Int.invoke(cssSelector: String = "", init: DocElement.() -> T): T =
-        this(cssSelector).init()
-
     public fun <T> findBySelectorMatching(regex: Regex, init: List<DocElement>.() -> T): T =
         findBySelectorMatching(regex).init()
-
-    public operator fun <T> Regex.invoke(init: List<DocElement>.() -> T): T = this().init()
 
     public fun <T> findFirst(cssSelector: String = "", init: DocElement.() -> T): T =
         findFirst(cssSelector).init()

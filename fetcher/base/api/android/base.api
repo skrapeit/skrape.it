@@ -151,7 +151,6 @@ public final class it/skrape/fetcher/ProxyProtocol : java/lang/Enum {
 public abstract interface class it/skrape/fetcher/ProxyRequest {
 	public fun getProxy ()Ljava/lang/String;
 	public abstract fun getProxyConfig ()Lit/skrape/fetcher/ProxyConfig;
-	public fun proxy (Lit/skrape/fetcher/ProxyConfig;)V
 	public fun proxy (Lkotlin/jvm/functions/Function1;)V
 	public fun setProxy (Ljava/lang/String;)V
 	public abstract fun setProxyConfig (Lit/skrape/fetcher/ProxyConfig;)V
@@ -159,7 +158,6 @@ public abstract interface class it/skrape/fetcher/ProxyRequest {
 
 public final class it/skrape/fetcher/ProxyRequest$DefaultImpls {
 	public static fun getProxy (Lit/skrape/fetcher/ProxyRequest;)Ljava/lang/String;
-	public static fun proxy (Lit/skrape/fetcher/ProxyRequest;Lit/skrape/fetcher/ProxyConfig;)V
 	public static fun proxy (Lit/skrape/fetcher/ProxyRequest;Lkotlin/jvm/functions/Function1;)V
 	public static fun setProxy (Lit/skrape/fetcher/ProxyRequest;Ljava/lang/String;)V
 }
@@ -195,7 +193,6 @@ public final class it/skrape/fetcher/Request : it/skrape/fetcher/ProxyRequest {
 	public final fun getUserAgent ()Ljava/lang/String;
 	public fun hashCode ()I
 	public final fun headers (Lkotlin/jvm/functions/Function1;)V
-	public fun proxy (Lit/skrape/fetcher/ProxyConfig;)V
 	public fun proxy (Lkotlin/jvm/functions/Function1;)V
 	public final fun setAuthentication (Lit/skrape/fetcher/Authentication;)V
 	public final fun setBody (Ljava/lang/String;)V
@@ -232,7 +229,6 @@ public final class it/skrape/fetcher/Scraper {
 }
 
 public final class it/skrape/fetcher/ScraperKt {
-	public static final fun extractIt (Lit/skrape/fetcher/Scraper;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun response (Lit/skrape/fetcher/Scraper;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun skrape (Lit/skrape/fetcher/Fetcher;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -240,17 +236,14 @@ public final class it/skrape/fetcher/ScraperKt {
 public final class it/skrape/fetcher/SkrapeResponse {
 	public fun <init> (Ljava/lang/String;Lit/skrape/fetcher/SkrapeResponse$Status;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/util/List;)V
 	public synthetic fun <init> (Ljava/lang/String;Lit/skrape/fetcher/SkrapeResponse$Status;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun cookies (Lkotlin/jvm/functions/Function1;)Ljava/util/List;
 	public final fun getBaseUri ()Ljava/lang/String;
+	public final fun getBody ()Ljava/lang/String;
 	public final fun getContentType ()Ljava/lang/String;
 	public final fun getCookies ()Ljava/util/List;
 	public final fun getHeaders ()Ljava/util/Map;
-	public final fun getResponseBody ()Ljava/lang/String;
-	public final fun getResponseStatus ()Lit/skrape/fetcher/SkrapeResponse$Status;
-	public final fun httpHeader (Ljava/lang/String;)Ljava/lang/String;
-	public final fun httpHeader (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
-	public final fun httpHeaderValues (Ljava/lang/String;)Ljava/util/List;
-	public final fun httpHeaders (Lkotlin/jvm/functions/Function1;)Ljava/util/Map;
+	public final fun getStatus ()Lit/skrape/fetcher/SkrapeResponse$Status;
+	public final fun header (Ljava/lang/String;)Ljava/lang/String;
+	public final fun headerValues (Ljava/lang/String;)Ljava/util/List;
 	public final fun status (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 }
 
@@ -280,14 +273,12 @@ public final class it/skrape/fetcher/request/BodyBuilder {
 }
 
 public final class it/skrape/fetcher/request/Form {
-	public final fun to (Ljava/lang/String;Ljava/lang/Boolean;)V
-	public final fun to (Ljava/lang/String;Ljava/lang/Number;)V
-	public final fun to (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun to (Ljava/lang/String;Ljava/lang/Object;)V
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class it/skrape/fetcher/request/HeadersBuilder {
-	public final fun to (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun to (Ljava/lang/String;Ljava/lang/Object;)V
 }
 
 public final class it/skrape/fetcher/request/HeadersBuilderKt {
@@ -296,11 +287,7 @@ public final class it/skrape/fetcher/request/HeadersBuilderKt {
 
 public final class it/skrape/fetcher/request/Json {
 	public final fun json (Lkotlin/jvm/functions/Function1;)Lit/skrape/fetcher/request/Json;
-	public final fun to (Ljava/lang/String;Lit/skrape/fetcher/request/Json;)V
-	public final fun to (Ljava/lang/String;Ljava/lang/Boolean;)V
-	public final fun to (Ljava/lang/String;Ljava/lang/Number;)V
-	public final fun to (Ljava/lang/String;Ljava/lang/String;)V
-	public final fun to (Ljava/lang/String;Ljava/util/List;)V
+	public final fun to (Ljava/lang/String;Ljava/lang/Object;)V
 	public fun toString ()Ljava/lang/String;
 }
 

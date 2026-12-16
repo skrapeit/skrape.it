@@ -30,13 +30,13 @@ class ProxyFetchTest {
                     url = "${fixture.url}/redirect"
                     proxy = fixture.endpoint
                 }
-                expectThat(response { responseStatus.code }).isEqualTo(200)
-                expectThat(response { responseBody }).contains("Fixture")
+                expectThat(response { status.code }).isEqualTo(200)
+                expectThat(response { body }).contains("Fixture")
             }
             val redirect = Request(url = "${fixture.url}/redirect", followRedirects = false).apply {
                 proxy = fixture.endpoint
             }
-            expectThat(runBlocking { HttpFetcher.fetch(redirect) }.responseStatus.code).isEqualTo(302)
+            expectThat(runBlocking { HttpFetcher.fetch(redirect) }.status.code).isEqualTo(302)
             expectThat(fixture.originRequests.map { it.path }).isEqualTo(listOf("/redirect", "/page", "/redirect"))
             expectThat(fixture.proxyRequests.size).isEqualTo(3)
         }
@@ -48,16 +48,16 @@ class ProxyFetchTest {
             val first = Request(url = "${fixture.url}/ok", proxyConfig = fixture.gateway())
             val second = first.copy(proxyConfig = fixture.gateway(secret = "different"))
             val results = listOf(first, second, first).map { request ->
-                async { HttpFetcher.fetch(request).responseStatus.code }
+                async { HttpFetcher.fetch(request).status.code }
             }.awaitAll()
             expectThat(results).isEqualTo(listOf(200, 407, 200))
             val challenge = HttpFetcher.fetch(first.copy(url = "${fixture.url}/unauthorized"))
-            expectThat(challenge.responseStatus.code).isEqualTo(401)
+            expectThat(challenge.status.code).isEqualTo(401)
             expectThat(fixture.originRequests.size).isEqualTo(3)
             expectThat(fixture.originRequests.any {
                 "proxy-authorization" in it.headers || "authorization" in it.headers
             }).isFalse()
-            expectThat(HttpFetcher.fetch(Request(url = "${fixture.directUrl}/ok")).responseStatus.code).isEqualTo(200)
+            expectThat(HttpFetcher.fetch(Request(url = "${fixture.directUrl}/ok")).status.code).isEqualTo(200)
             expectThat(fixture.proxyRequests.size).isEqualTo(4)
         }
     }
@@ -70,7 +70,7 @@ class ProxyFetchTest {
                     async {
                         val config = fixture.gateway(route = route)
                         val request = Request(url = "${fixture.secureUrl}/redirect", proxyConfig = config)
-                        expectThat(clients.fetch(request, config).responseStatus.code).isEqualTo(200)
+                        expectThat(clients.fetch(request, config).status.code).isEqualTo(200)
                     }
                 }.awaitAll()
                 expectThat(fixture.proxyRequests.all { it.method == "CONNECT" }).isEqualTo(true)
@@ -101,7 +101,7 @@ class ProxyFetchTest {
             fixture.trustedClients().use { clients ->
                 val config = fixture.gateway(route = "private")
                 val request = Request(url = "${fixture.secureUrl}/cross", proxyConfig = config)
-                expectThat(clients.fetch(request, config).responseStatus.code).isEqualTo(302)
+                expectThat(clients.fetch(request, config).status.code).isEqualTo(302)
                 expectThat(fixture.proxyRequests.single().method).isEqualTo("CONNECT")
                 expectThat(fixture.originRequests.single().path).isEqualTo("/cross")
                 expectThat("x-route" in fixture.originRequests.single().headers).isFalse()
@@ -123,10 +123,10 @@ class ProxyFetchTest {
     fun `SOCKS5 resolves HTTP and HTTPS target names at the proxy`() = runBlocking<Unit> {
         ProxyFixture().use { fixture ->
             val request = Request(url = "${fixture.url}/ok").apply { proxy = fixture.socksEndpoint }
-            expectThat(HttpFetcher.fetch(request).responseBody).isEqualTo("ok")
+            expectThat(HttpFetcher.fetch(request).body).isEqualTo("ok")
             fixture.trustedClients().use { clients ->
                 val secure = request.copy(url = "${fixture.secureUrl}/ok")
-                expectThat(clients.fetch(secure, requireNotNull(secure.proxyConfig)).responseBody).isEqualTo("ok")
+                expectThat(clients.fetch(secure, requireNotNull(secure.proxyConfig)).body).isEqualTo("ok")
             }
             expectThat(fixture.proxyRequests.map { it.method }).isEqualTo(listOf("SOCKS5", "SOCKS5"))
             expectThat(fixture.proxyRequests.map { it.path }).isEqualTo(listOf("origin.test:80", "origin.test:443"))
@@ -156,7 +156,7 @@ class ProxyFetchTest {
                 } finally {
                     resume.countDown()
                 }
-                expectThat(first.await().responseStatus.code).isEqualTo(200)
+                expectThat(first.await().status.code).isEqualTo(200)
                 clients.fetch(request, config)
                 expectThat(created).isEqualTo(3)
             }
@@ -208,7 +208,7 @@ class ProxyFetchTest {
             val request = Request(url = "${fixture.url}/slow", proxyConfig = fixture.gateway())
             expectThrows<SkrapeTimeoutException> { HttpFetcher.fetch(request.copy(timeout = 200.milliseconds)) }
             expectThrows<TimeoutCancellationException> { withTimeout(200) { HttpFetcher.fetch(request) } }
-            expectThat(HttpFetcher.fetch(request.copy(url = "${fixture.url}/ok")).responseStatus.code).isEqualTo(200)
+            expectThat(HttpFetcher.fetch(request.copy(url = "${fixture.url}/ok")).status.code).isEqualTo(200)
         }
     }
 

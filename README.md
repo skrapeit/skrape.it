@@ -28,6 +28,103 @@ Start with the [2.0 guide and runnable quickstart](docs/2.0/README.md). See the 
 [release notes](docs/releases/2.0.0.md). Browse the [2.0 documentation](https://docs.skrape.it/)
 or use the [1.x archive](https://github.com/skrapeit/skrapeit-docs) for older projects.
 
+## Turn a page into Kotlin objects
+
+**Development preview** · [Run the bookshop example and explore the API](docs/2.0/extractors.md).
+These shortcuts require a build from this checkout. For the published `2.0.0-rc.1`, see [Fetch and extract](#fetch-and-extract).
+
+A bookshop has hundreds of books. Read just the staff picks, keep each author's details with
+the right book and resolve links against the page URL. The selector says where to look.
+Inside the braces, choose what to read.
+
+```kotlin
+val author = extractor {
+    Author(name = ".name" { text }, city = ".city" { textOrNull })
+}
+
+val book = extractor {
+    Book(
+        title = h2 { text },
+        url = "h2 a" { absoluteUrl("href") },
+        author = ".byline" { findFirstOrNull(author) },
+        tags = ".tag" { eachText },
+    )
+}
+
+val bookshop = extractor {
+    Bookshop(
+        name = h1 { text },
+        picks = "#staff-picks" {
+            article(".book[data-id]") { each(book) }
+        },
+    )
+}
+
+suspend fun staffPicks(url: String): Bookshop = skrape(url, bookshop)
+```
+
+`each(book)` runs once per matching article. A missing byline gives `null`, a book without
+tags gets an empty list, and a byline missing its required name still fails.
+Reuse the mapping offline with `htmlDocument(html, baseUri).extract(bookshop)`.
+For an HTTP request with headers or a browser with actions, finish the `skrape` block with
+`extract(bookshop)`. See [the browser example](docs/2.0/extractors.md#render-a-page).
+
+<details>
+<summary>Write the same mapping inline, without named extractors</summary>
+
+```kotlin
+suspend fun staffPicks(url: String): Bookshop = skrape(url) {
+    Bookshop(
+        name = h1 { text },
+        picks = "#staff-picks" {
+            article {
+                withClass("book")
+                withAttribute("data-id")
+                each {
+                    Book(
+                        title = h2 { text },
+                        url = "h2 a" { absoluteUrl("href") },
+                        author = ".byline" {
+                            findFirstOrNull {
+                                Author(
+                                    name = ".name" { text },
+                                    city = ".city" { textOrNull },
+                                )
+                            }
+                        },
+                        tags = ".tag" { eachText },
+                    )
+                }
+            }
+        },
+    )
+}
+```
+
+</details>
+
+<details>
+<summary>Imports and immutable models for both versions</summary>
+
+```kotlin
+import it.skrape.core.extract
+import it.skrape.core.extractor
+import it.skrape.core.htmlDocument
+import it.skrape.selects.html5.article
+import it.skrape.selects.html5.h1
+import it.skrape.selects.html5.h2
+import it.skrape.fetcher.skrape
+
+data class Author(val name: String, val city: String?)
+data class Book(val title: String, val url: String, val author: Author?, val tags: List<String>)
+data class Bookshop(val name: String, val picks: List<Book>)
+```
+
+</details>
+
+[Read the full guide](docs/2.0/extractors.md) for the sample HTML, selector options, fallbacks,
+custom requests, browser actions, local tests and JSON output.
+
 ## Installation
 
 The first 2.0 release candidate, [`2.0.0-rc.1`](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.1),
@@ -88,6 +185,9 @@ against the version declared by the consumer and use deterministic HTML fixtures
 
 ## Parse and assert
 
+For immutable models, see the [extractor preview](docs/2.0/extractors.md).
+The following examples also work with the published release candidate.
+
 ```kotlin
 import it.skrape.core.htmlDocument
 import it.skrape.matchers.toBe
@@ -145,8 +245,8 @@ HTML attribute names are case-insensitive. XML preserves case.
 
 ### Links and images
 
-Use `links` and `images` for every occurrence. Use `eachLink` and `eachImage` for distinct
-pairs, keeping the first occurrence of each pair.
+Use `links` and `images` for every occurrence. To keep just the first occurrence of each
+pair, use `distinct()`. To keep one entry per URL regardless of its label, use `distinctBy`.
 
 ```kotlin
 import it.skrape.core.htmlDocument
@@ -159,9 +259,9 @@ val page = htmlDocument(
     """.trimIndent(),
 )
 val allUrls = page.links.map { it.url }             // [/1, /2, /1]
-val uniqueLinks = page.eachLink                     // Read + /1, Read + /2
+val uniqueLinks = page.links.distinct()              // Read + /1, Read + /2
 val allImages = page.images                         // three occurrences
-val uniqueImages = page.eachImage                   // Logo + a.png, Logo + b.png
+val uniqueImages = page.images.distinct()             // Logo + a.png, Logo + b.png
 val byUrl = page.findAll("a[href]").links.distinctBy { it.url }
 ```
 
@@ -174,8 +274,8 @@ empty alt (`""`). Relative URLs stay relative. Use `absoluteUrl("href")` or
 The same properties work on a document, an element and a list of selected elements.
 For lists, import the corresponding extensions from `it.skrape.selects`. Each selected
 subtree includes its root. Overlapping subtrees visit the same DOM node only once.
-`forEachLink` and `forEachImage` visit all occurrences. For distinct pairs, use
-`page.eachLink.forEach { [text, url] -> println("$text — $url") }`.
+Visit all occurrences with `page.links.forEach { link -> println(link.url) }` or
+`page.images.forEach { image -> println(image.altText) }`.
 
 ### Assertions on optional content
 
@@ -224,6 +324,11 @@ from `findFirstOrNull` to a matcher raises an assertion error, even for empty ex
 
 ## Fetch and extract
 
+The [extractor preview](docs/2.0/extractors.md) adds `skrape(pageUrl, read)` for a simple GET
+and `extract(read)` for a configured request. The first example works on rc.1. Use a
+[local build](examples/README.md#test-a-local-publication) for the short response names
+and request builder changes below. [See the upgrade table](docs/2.0/migration.md#dsl-changes-after-rc1).
+
 ```kotlin
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.HttpFetcher
@@ -263,12 +368,12 @@ Return an immutable value directly from `response`. A missing author becomes `nu
 A missing heading raises `ElementNotFoundException`. The [runnable example](examples/published-kmp)
 checks both cases against a local server.
 
-Keep `extractIt({ MyType() }) { value -> … }` when populating an existing mutable model
-or builder. Its factory creates a fresh object without reflection. To migrate to immutable
-properties, move construction inside `response` and pass the extracted fields to the constructor.
+In the development build, import `it.skrape.fetcher.extract` to return an HTML value
+directly with `extract { "h1" { text } }` or `extract(readArticle)`. Use `response` for the
+status, headers or raw body. The [migration guide](docs/2.0/migration.md#switch-to-extract) also shows how to populate a mutable model.
 
 In the HTTP DSL, finish configuring the request before reading the response. The first
-`response` or `extractIt` sends the request. Later blocks in the same `skrape` call share
+`response` or `extract` block sends the request. Later blocks in the same `skrape` call share
 that outcome, including a failure or cancellation. For example, reading the status and
 body separately sends a POST only once.
 
@@ -282,9 +387,9 @@ suspend fun submit(urlToPost: String) = skrape {
         url = urlToPost
         method = Method.POST
     }
-    val status = response { responseStatus.code }
-    val body = response { responseBody }
-    status to body
+    val code = response { status.code }
+    val text = response { body }
+    code to text
 }
 ```
 
@@ -324,9 +429,9 @@ suspend fun status(hostname: String, portNumber: Int, login: String, secret: Str
     return skrape {
         request {
             url = "https://example.org"
-            proxy(gateway)
+            proxyConfig = gateway
         }
-        response { responseStatus.code }
+        response { status.code }
     }
 }
 ```
@@ -393,8 +498,10 @@ on Node and in browsers. With `followRedirects = false`, Node exposes the redire
 supplied through `withClient` uses the response URL reported by that client. [Ktor JavaScript
 engine](https://ktor.io/docs/client-engines.html#js) · [Fetch redirect behavior](https://developer.mozilla.org/en-US/docs/Web/API/Response/type)
 
-`SkrapeResponse.headers` maps each header name to a list of values. Use `httpHeaderValues(name)` to
-look up all available values case-insensitively or `httpHeader(name)` for the first value.
+`SkrapeResponse.headers` maps each header name to a list of values. Use `headerValues(name)` to
+look up all available values case-insensitively or `header(name)` for the first value.
+Read `body`, `status.code`, `status.message` and `cookies` inside `response`. To convert a value,
+return it directly, for example `response { header("Retry-After")?.toIntOrNull() }`.
 Fetch can combine repeated headers into a single comma-separated value. Browsers also hide
 `Set-Cookie` from JavaScript. [Fetch response headers](https://developer.mozilla.org/en-US/docs/Web/API/Headers/getSetCookie)
 
@@ -431,7 +538,7 @@ suspend fun submit(pageUrl: String): Int = skrape {
         }
         body { json { "name" to "Lena \"L\" Müller" } }
     }
-    response { responseStatus.code }
+    response { status.code }
 }
 ```
 
@@ -464,8 +571,14 @@ encoded query as one unit. Custom Ktor plugins that inspect such requests should
 `url.encodedQuery` on the built URL to see the original order.
 
 `body { form { "q" to "A&B + C" } }` produces `q=A%26B+%2B+C`. Form fields keep their
-order, including repeated names. An empty form field produces `key=`, and a typed null
+order, including repeated names. An empty form field produces `key=`, and a null
 form value retains its literal `null` text.
+
+In the development build, `"discount" to null` works without a cast. It produces JSON `null`,
+the form field `discount=null` or a query flag. Header values must be strings. Write
+`"X-Retries" to retries.toString()`. Forms accept strings, numbers, booleans and null.
+JSON also accepts nested `json { … }` objects and lists. An unsupported value in a header,
+form or JSON field raises `IllegalArgumentException` naming the field before sending.
 Use `form(encodedString)` or `json(serializedString)` for a body that is already encoded.
 
 ## Browser rendering on Android and iOS
@@ -535,6 +648,16 @@ before starting a known HTML-only mode. Conditional and unknown modes can execut
 before that exception if the response is absent or belongs to a different URL. After a URL
 change, the adapter requires a matching `responseUrl`. A fragment change alone keeps the same document. Avoid retrying actions automatically.
 
+### Extract from a rendered page
+
+**Development preview.** Import `it.skrape.browser.extract` and pass the same mapping used
+for local HTML or HTTP. The first `response` or `extract` runs the actions. Both read the
+same snapshot, even if the backend has no HTTP metadata. Call `render()` explicitly to
+run the actions again. This can submit a form twice. A failed or cancelled render also
+requires explicit retry. Start a new `skrape` block to change the request.
+
+[Run the browser example](docs/2.0/extractors.md#render-a-page) with the bookshop mapping.
+
 ### HtmlUnit
 
 Add `it.skrape:skrapeit-browser-htmlunit:2.0.0-rc.1` for the optional JVM backend. It brings the
@@ -598,6 +721,9 @@ lists the public receivers and entry points.
 
 ## Moving from 1.x to 2.0.0
 
+**Already on rc.1?** The [DSL migration table](docs/2.0/migration.md#dsl-changes-after-rc1)
+covers response names, selectors, filters, assertions, proxy assignments and render reuse.
+
 [Run the migration examples](docs/2.0/migration.md) against staged artifacts and a local HTTP server.
 
 The 2.0 HTTP API uses `it.skrape.fetcher` for requests, responses and fetchers. If you tried
@@ -624,17 +750,17 @@ an earlier 2.0 snapshot, update these Kotlin imports. This Kotlin rename leaves 
 | Single-element `isPresent` / `isNotPresent` | Check the nullable result against `null`. For assertions, use `findFirstOrNull(selector).toBePresent` or `findAll(selector).toBeNotPresent`. |
 | `findSecond`, `findThird`, `findSecondLast` | Use `findByIndex(1)`, `findByIndex(2)` or `findAll { get(lastIndex - 1) }` in a selector block. |
 | `attribute(key)` with missing values | Returns `null`. Call `.orEmpty()` to treat missing and empty alike. The `eachAttribute` and `eachDataAttribute` properties now keep one map per element. |
-| Maps from `eachLink` and `eachImage` | [Distinct lists](#links-and-images) retain different URLs for the same text. Use `links` / `images` to keep duplicate pairs as well. |
+| Link and image maps | [Use `links` and `images`](#links-and-images) to keep all occurrences or call `distinct()` for unique pairs. |
 | `import it.skrape.skrape` | Import `it.skrape.fetcher.skrape` for default HTTP and custom fetchers. On the JVM, import `it.skrape.fetcher.skrapeBlocking` for blocking calls. |
 | Parser and fetcher modules used together | For response parsing add the main artifact. Keep `it.skrape.core.document` and `it.skrape.core.htmlDocument`, or pass the body and base URI to the standalone parser. |
 | `skrape(HttpFetcher)` and blocking extraction | The new `HttpFetcher` suspends. Use `skrapeBlocking { ... }` on the JVM or `skrape { ... }` from a coroutine. |
-| `extractIt<MyType>()` using reflection | [Return `MyType` directly from `response`](#fetch-and-extract). For mutable models, supply a factory to `extractIt({ MyType() }) { value -> … }`. |
+| Reflection-based model population | [Return the model from `response`](#fetch-and-extract) or [migrate to `extract`](docs/2.0/migration.md#switch-to-extract) in the development build. |
 | Public Jsoup nodes | Use `Doc` and `DocElement` for selections, text and attributes. |
 | Parser file and charset overloads | Read and decode the input before calling `htmlDocument` or `xmlDocument`. |
 | `BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit` and use `it.skrape.browser.skrape(HtmlUnitBackend())` or the matching `skrapeBlocking` overload. |
 | `htmlDocument(html, jsExecution = true)` | Use `HtmlUnitBackend().renderHtml(html)` from the optional JVM module and parse the returned HTML. |
 | Per-request proxy and relaxed TLS options | Use [request proxies](#request-proxies) where supported. For custom TLS, supply a Ktor client to `HttpFetcher.withClient(client)` and configure any proxy there too. |
-| Single-value response header map | Use `SkrapeResponse.headers` or `httpHeaderValues(name)` for lists of values. `httpHeader(name)` still returns the first value. |
+| Single-value response header map | Use `SkrapeResponse.headers` or `headerValues(name)` for lists of values. `header(name)` returns the first value in the development build. |
 | Maven artifact `skrapeit` | Use `it.skrape:skrapeit-jvm` for Maven JVM projects. |
 
 ## Get in touch

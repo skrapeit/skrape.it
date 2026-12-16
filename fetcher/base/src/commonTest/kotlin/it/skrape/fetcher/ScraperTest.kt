@@ -18,9 +18,9 @@ class ScraperTest {
     fun cannotSendAnUnfinishedRequest() = runTest {
         val scraper = Scraper(fetcher { reply("ready") })
         scraper.request {
-            assertFailsWith<IllegalStateException> { scraper.response { responseBody } }
+            assertFailsWith<IllegalStateException> { scraper.response { body } }
         }
-        assertEquals("ready", scraper.response { responseBody })
+        assertEquals("ready", scraper.response { body })
     }
 
     @Test
@@ -32,17 +32,16 @@ class ScraperTest {
         }
         skrape(client) {
             request { method = Method.POST }
-            assertEquals(200, response { responseStatus.code })
-            assertEquals("1", response { responseBody })
-            assertEquals("1", extractIt({ StringBuilder() }) { it.append(responseBody) }.toString())
+            assertEquals(200, response { status.code })
+            assertEquals("1", response { body })
             assertEquals(1, calls)
 
             assertFailsWith<IllegalStateException> { request { method = Method.GET } }
             assertEquals(Method.POST, preparedRequest.method)
-            assertEquals("2", scrape().responseBody)
-            assertEquals("2", response { responseBody })
+            assertEquals("2", scrape().body)
+            assertEquals("2", response { body })
         }
-        assertEquals("3", skrape(client) { response { responseBody } })
+        assertEquals("3", skrape(client) { response { body } })
         assertEquals(3, calls)
     }
 
@@ -50,10 +49,10 @@ class ScraperTest {
     fun directEditsOnlyAffectAnExplicitFetch() = runTest {
         skrape(fetcher { reply(it.url) }) {
             request { url = "https://example.test/first" }
-            assertEquals("https://example.test/first", response { responseBody })
+            assertEquals("https://example.test/first", response { body })
             preparedRequest.url = "https://example.test/next"
-            assertEquals("https://example.test/first", response { responseBody })
-            assertEquals("https://example.test/next", scrape().responseBody)
+            assertEquals("https://example.test/first", response { body })
+            assertEquals("https://example.test/next", scrape().body)
         }
     }
 
@@ -86,12 +85,12 @@ class ScraperTest {
             reply("ok")
         }) {
             repeat(2) {
-                assertSame(failure, assertFailsWith<IllegalArgumentException> { response { responseBody } })
+                assertSame(failure, assertFailsWith<IllegalArgumentException> { response { body } })
             }
             assertEquals(1, calls)
             scrape()
             assertFailsWith<IllegalStateException> { response { error("bad projection") } }
-            assertEquals("ok", response { responseBody })
+            assertEquals("ok", response { body })
             assertEquals(2, calls)
         }
     }
@@ -108,26 +107,26 @@ class ScraperTest {
             }
             reply("retry")
         })
-        val first = launch { scraper.response { responseBody } }
+        val first = launch { scraper.response { body } }
         started.await()
         first.cancelAndJoin()
-        assertFailsWith<CancellationException> { scraper.response { responseBody } }
+        assertFailsWith<CancellationException> { scraper.response { body } }
         assertEquals(1, calls)
-        assertEquals("retry", scraper.scrape().responseBody)
+        assertEquals("retry", scraper.scrape().body)
     }
 
     private fun reply(body: String) =
         SkrapeResponse(body, SkrapeResponse.Status(200, "OK"), null, emptyMap(), cookies = emptyList())
 
     @Test
-    fun extractsIntoAValueWithARequiredConstructorArgument() = runTest {
+    fun responseCanReturnAPopulatedBuilder() = runTest {
         val result = skrape(fetcher { request ->
             SkrapeResponse(request.url, SkrapeResponse.Status(200, "OK"), null, emptyMap(), cookies = emptyList())
         }) {
             request { url = "https://example.test/" }
-            extractIt({ StringBuilder("URL: ") }) { it.append(responseBody) }.toString()
+            response { StringBuilder("URL: ").append(body) }
         }
-        assertEquals("URL: https://example.test/", result)
+        assertEquals("URL: https://example.test/", result.toString())
     }
 
     @Test
@@ -143,7 +142,7 @@ class ScraperTest {
                     ended = true
                 }
             }) {
-                response { responseBody }
+                response { body }
             }
         }
         started.await()

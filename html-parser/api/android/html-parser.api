@@ -1,3 +1,8 @@
+public final class it/skrape/core/ExtractorKt {
+	public static final fun extract (Lit/skrape/selects/DomTreeElement;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public static final fun extractor (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
+}
+
 public final class it/skrape/core/ParserKt {
 	public static final fun htmlDocument (Ljava/lang/String;Ljava/lang/String;)Lit/skrape/selects/Doc;
 	public static final fun htmlDocument (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
@@ -49,38 +54,34 @@ public abstract class it/skrape/selects/CssSelectable {
 	public static synthetic fun findSingleOrNull$default (Lit/skrape/selects/CssSelectable;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/selects/DocElement;
 	public static synthetic fun findSingleOrNull$default (Lit/skrape/selects/CssSelectable;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun getToCssSelector ()Ljava/lang/String;
-	public final fun invoke (ILjava/lang/String;)Lit/skrape/selects/DocElement;
-	public final fun invoke (ILjava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public final fun invoke (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
-	public final fun invoke (Lkotlin/text/Regex;)Ljava/util/List;
-	public final fun invoke (Lkotlin/text/Regex;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
-	public static synthetic fun invoke$default (Lit/skrape/selects/CssSelectable;ILjava/lang/String;ILjava/lang/Object;)Lit/skrape/selects/DocElement;
-	public static synthetic fun invoke$default (Lit/skrape/selects/CssSelectable;ILjava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun selection (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 }
 
 public final class it/skrape/selects/CssSelector : it/skrape/selects/CssSelectable {
+	public final fun absoluteUrl (Ljava/lang/String;)Ljava/lang/String;
+	public final fun attribute (Ljava/lang/String;)Ljava/lang/String;
+	public final fun each (Lkotlin/jvm/functions/Function1;)Ljava/util/List;
+	public final fun findByIndex (ILkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public final fun findByIndexOrNull (ILkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public final fun findFirst (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public final fun findFirstOrNull (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public final fun findLast (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public final fun findLastOrNull (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public final fun findSingle (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public final fun findSingleOrNull (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public final fun getEachText ()Ljava/util/List;
 	public final fun getRawCssSelector ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+	public final fun getTextOrNull ()Ljava/lang/String;
 	public fun getToCssSelector ()Ljava/lang/String;
-	public final fun getWithAttribute ()Lkotlin/Pair;
-	public final fun getWithAttributeKey ()Ljava/lang/String;
-	public final fun getWithAttributeKeys ()Ljava/util/List;
-	public final fun getWithAttributes ()Ljava/util/List;
-	public final fun getWithClass ()Ljava/lang/String;
 	public final fun getWithId ()Ljava/lang/String;
 	public final fun setRawCssSelector (Ljava/lang/String;)V
-	public final fun setWithAttribute (Lkotlin/Pair;)V
-	public final fun setWithAttributeKey (Ljava/lang/String;)V
-	public final fun setWithAttributeKeys (Ljava/util/List;)V
-	public final fun setWithAttributes (Ljava/util/List;)V
-	public final fun setWithClass (Ljava/lang/String;)V
 	public final fun setWithId (Ljava/lang/String;)V
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class it/skrape/selects/CssSelectorKt {
-	public static final fun and (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-	public static final fun and (Lkotlin/Pair;Lkotlin/Pair;)Ljava/util/List;
+	public final fun withAttribute (Ljava/lang/String;)V
+	public final fun withAttribute (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun withClass ([Ljava/lang/String;)V
 }
 
 public final class it/skrape/selects/Doc : it/skrape/selects/DomTreeElement {
@@ -128,8 +129,6 @@ public final class it/skrape/selects/DocElementKt {
 	public static final fun getEachText (Ljava/util/List;)Ljava/util/List;
 	public static final fun getHtml (Ljava/util/List;)Ljava/lang/String;
 	public static final fun getText (Ljava/util/List;)Ljava/lang/String;
-	public static final fun isNotPresent (Ljava/util/List;)Z
-	public static final fun isPresent (Ljava/util/List;)Z
 }
 
 public abstract class it/skrape/selects/DomTreeElement : it/skrape/selects/CssSelectable {
@@ -138,8 +137,6 @@ public abstract class it/skrape/selects/DomTreeElement : it/skrape/selects/CssSe
 	public final fun getAllElements ()Ljava/util/List;
 	public final fun getChildren ()Ljava/util/List;
 	public final fun getEachHref ()Ljava/util/List;
-	public final fun getEachImage ()Ljava/util/List;
-	public final fun getEachLink ()Ljava/util/List;
 	public final fun getEachSrc ()Ljava/util/List;
 	public final fun getHtml ()Ljava/lang/String;
 	public final fun getImages ()Ljava/util/List;
@@ -191,17 +188,8 @@ public final class it/skrape/selects/Link {
 }
 
 public final class it/skrape/selects/LinksAndImagesKt {
-	public static final fun forEachImage (Ljava/util/List;Lkotlin/jvm/functions/Function2;)V
-	public static final fun forEachLink (Ljava/util/List;Lkotlin/jvm/functions/Function2;)V
-	public static final fun getEachImage (Ljava/util/List;)Ljava/util/List;
-	public static final fun getEachLink (Ljava/util/List;)Ljava/util/List;
 	public static final fun getImages (Ljava/util/List;)Ljava/util/List;
 	public static final fun getLinks (Ljava/util/List;)Ljava/util/List;
-}
-
-public final class it/skrape/selects/html5/CustomTagSelectorsKt {
-	public static final fun customTag (Lit/skrape/selects/CssSelectable;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
-	public static synthetic fun customTag$default (Lit/skrape/selects/CssSelectable;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class it/skrape/selects/html5/DemarcatingEditsSelectorsKt {

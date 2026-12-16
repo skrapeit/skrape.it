@@ -20,7 +20,7 @@ class ProxyTest {
             connectHeaders { "X-Route" to "first" }
             connectHeaders { "x-route" to "canary" }
         }
-        request.proxy(shared)
+        request.proxyConfig = shared
         val copy = request.copy()
         request.proxy = "HTTP://localhost:3128/"
         assertEquals("http://localhost:3128", request.proxy)

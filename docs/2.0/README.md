@@ -5,6 +5,16 @@ Start with the smallest option that gives you the content you need.
 
 [Moving from 1.x](migration.md) · [2.0.0 release notes](../releases/2.0.0.md) · [1.x archive](https://github.com/skrapeit/skrapeit-docs)
 
+## Map HTML to Kotlin objects
+
+**Development preview.** [Build a bookshop catalogue](extractors.md) with nested CSS
+and HTML tag selectors. Start with `"h1" { text }`, collect cards with `each { … }`,
+then reuse a mapping with `each(book)`. The guide compares inline and named extractors,
+shows when to require a field or accept a missing value, and turns the result into JSON.
+Apply the same mapping with `page.extract(bookshop)` on a document or `extract(bookshop)`
+inside a configured HTTP or browser request. See [Switch to extract](migration.md#switch-to-extract) for imports
+and examples. Use a local build for these APIs. The quickstart below targets the published candidate.
+
 To route a request through a local or commercial gateway, see
 [request proxies](../../README.md#request-proxies) and the [support matrix](../decisions/0003-request-proxies.md#backend-support).
 
@@ -52,8 +62,8 @@ gradle run -PskrapeitRepository=/absolute/path/to/repo -PskrapeitVersion=2.0.0-S
 - Use [`findFirst` or `findSingle`](../../README.md#required-and-optional-elements) when a missing
   element is an error. For an optional field, `findFirstOrNull(".author")?.text` returns
   `null` on a miss. `findAll` returns an empty list. A missing attribute is `null`, an empty one is `""`.
-- [`links` and `images`](../../README.md#links-and-images) keep every occurrence. `eachLink`
-  and `eachImage` keep the first occurrence of each text/URL or alt-text/URL pair. Two
+- [`links` and `images`](../../README.md#links-and-images) keep every occurrence. Use `links.distinct()`
+  and `images.distinct()` for the first occurrence of each text/URL or alt-text/URL pair. Two
   links called “Read” can lead to different articles. Relative URLs stay relative.
 - [Assert optional content](../../README.md#assertions-on-optional-content) with `toBePresent`
   and `toBeNotPresent`. The main dependency includes `skrapeit-assertions`. Add

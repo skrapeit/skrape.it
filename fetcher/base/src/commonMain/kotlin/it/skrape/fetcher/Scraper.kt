@@ -19,7 +19,7 @@ public class Scraper<R> internal constructor(private val fetcher: Fetcher<R>) {
             this
         }
 
-    /** Explicitly send the request again and replace the outcome read by [response] and [extractIt]. */
+    /** Explicitly send the request again and replace the outcome read by [response]. */
     public suspend fun scrape(): SkrapeResponse = execute(refresh = true)
 
     internal suspend fun execute(refresh: Boolean): SkrapeResponse {
@@ -40,12 +40,3 @@ public suspend fun <R, T> skrape(fetcher: Fetcher<R>, init: suspend Scraper<R>.(
 /** Read the latest outcome, fetching once on first use. Projections run outside the fetch lock. */
 public suspend fun <T> Scraper<*>.response(result: suspend SkrapeResponse.() -> T): T =
     execute(refresh = false).result()
-
-/**
- * Populate a mutable model or builder created by [factory] using the same response as [response].
- * For immutable values, call the constructor directly inside [response].
- */
-public suspend fun <T : Any> Scraper<*>.extractIt(
-    factory: () -> T,
-    result: SkrapeResponse.(T) -> Unit,
-): T = response { factory().also { result(it) } }

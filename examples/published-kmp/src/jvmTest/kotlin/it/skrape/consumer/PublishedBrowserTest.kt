@@ -1,6 +1,6 @@
 package it.skrape.consumer
 
-import it.skrape.browser.htmlDocument
+import it.skrape.browser.extract
 import it.skrape.browser.htmlunit.HtmlUnitBackend
 import it.skrape.browser.skrapeBlocking
 import it.skrape.fetcher.ProxyConfig
@@ -25,9 +25,9 @@ class PublishedBrowserTest {
         val status = skrapeBlocking {
             request {
                 url = page
-                proxy(gateway)
+                proxyConfig = gateway
             }
-            response { responseStatus.code }
+            response { status.code }
         }
         expectThat(status).isEqualTo(200)
         expectThat(renderTitle(page, gateway)).isEqualTo("Published library rendered")
@@ -42,11 +42,11 @@ class PublishedBrowserTest {
         skrapeBlocking(HtmlUnitBackend()) {
             request {
                 url = page
-                if (gateway != null) proxy(gateway)
+                if (gateway != null) proxyConfig = gateway
                 timeout = 15.seconds
                 headers { "Accept-Language" to "de-DE" }
                 actions { javascript("document.title += ' rendered'") }
             }
-            response { htmlDocument { titleText } }
+            extract { titleText }
         }
 }

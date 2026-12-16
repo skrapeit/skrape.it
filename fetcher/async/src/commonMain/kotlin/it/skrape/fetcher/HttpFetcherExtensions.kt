@@ -45,8 +45,8 @@ private fun URLBuilder.preserveQueryOrder(original: String) {
 }
 
 internal suspend fun HttpResponse.toSkrapeResponse(responseUrl: Url = request.url): SkrapeResponse = SkrapeResponse(
-    responseBody = bodyAsText(),
-    responseStatus = SkrapeResponse.Status(status.value, status.description),
+    body = bodyAsText(),
+    status = SkrapeResponse.Status(status.value, status.description),
     contentType = contentType()?.toString()?.replace(" ", ""),
     headers = headers.entries().associate { [name, values] -> name to values },
     cookies = headers.getAll(HttpHeaders.SetCookie).orEmpty().mapNotNull { it.toCookie(responseUrl.host) },

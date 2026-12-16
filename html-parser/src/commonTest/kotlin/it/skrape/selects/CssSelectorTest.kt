@@ -1,59 +1,110 @@
 package it.skrape.selects
 
+import it.skrape.core.htmlDocument
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class CssSelectorTest {
+    private val page = htmlDocument("")
+
+    @Test
+    fun filtersAccumulateOnTheSameElementAndPreserveNestedSelectors() {
+        val doc = htmlDocument(
+            """
+            <div class="book featured sale" data-id lang="de" title="Joe's"><b>One</b></div>
+            <div class="book featured sale" lang="de" title="Joe's"><b>No id</b></div>
+            <div class="book featured" data-id lang="de" title="Joe's"><b>No sale</b></div>
+            <div class="book featured sale" data-id lang="en" title="Joe's"><b>English</b></div>
+            """.trimIndent(),
+        )
+        val names = doc.selection("div") {
+            withClass("book", "featured")
+            withAttribute("data-id")
+            withClass("sale")
+            withAttribute("lang", "de")
+            withAttribute("title", "Joe's")
+            "b" { eachText }
+        }
+        assertEquals(listOf("One"), names)
+    }
+
+    @Test
+    fun matchesLiteralCssPunctuationAndRejectsMalformedConditions() {
+        val doc = htmlDocument("""<i class="a.b x:y" title="O'Reilly &quot;A&quot; [x]">Yes</i><i>No</i>""")
+        doc.selection("i") {
+            withClass("a.b", "x:y")
+            withAttribute("title", """O'Reilly "A" [x]""")
+            assertEquals("Yes", findSingle().text)
+        }
+        assertFailsWith<IllegalArgumentException> { doc.selection("i") { withClass("book featured") } }
+        assertFailsWith<IllegalArgumentException> { doc.selection("i") { withClass("") } }
+        assertFailsWith<IllegalArgumentException> { doc.selection("i") { withAttribute("id], p[hidden") } }
+    }
+
+
+    @Test
+    fun matchingASelectorPatternToleratesFrameworkAttributesOnOtherNodes() {
+        val page = htmlDocument(
+            """<div [class.active]="test" *ngIf="foo"></div><b class="one&nbsp;word"></b><div id="last">ok</div>""",
+        )
+        assertEquals("ok", page.findBySelectorMatching(Regex("div#last")).single().text)
+    }
 
     @Test
     fun canCalculateSelectorFromRawCssSelectorParam() {
-        val cssSelector = CssSelector(
-            rawCssSelector = "#foo.bar",
-        ).toCssSelector
+        val cssSelector = page.selection("#foo.bar") {
+            toCssSelector
+        }
         assertEquals("#foo.bar", cssSelector)
     }
 
     @Test
     fun canCalculateSelectorFromRawCssSelectorParamWithSpaces() {
-        val cssSelector = CssSelector(
-            rawCssSelector = "div #foo.bar",
-        ).toCssSelector
+        val cssSelector = page.selection("div #foo.bar") {
+            toCssSelector
+        }
         assertEquals("div #foo.bar", cssSelector)
     }
 
     @Test
     fun canCalculateClassSelectorFromElement() {
-        val cssSelector = CssSelector(
-            withClass = "foo",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withClass("foo")
+            toCssSelector
+        }
         assertEquals(".foo", cssSelector)
     }
 
     @Test
     fun canCalculateListOfClassesSelectorFromElement() {
-        val cssSelector = CssSelector(
-            withClass = "foo" and "bar",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withClass("foo", "bar")
+            toCssSelector
+        }
         assertEquals(".foo.bar", cssSelector)
     }
 
     @Test
     fun whitespacesInClassNamesWillBeKicked() {
-        val cssSelector = CssSelector(
-            withClass = "   foobar " and " foo " and " bar ",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withClass("   foobar ", " foo ", " bar ")
+            toCssSelector
+        }
         assertEquals(".foobar.foo.bar", cssSelector)
     }
 
     @Test
     fun canCalculateSelectorAndBeRelaxedOnMissleadingSpaces() {
-        val cssSelector = CssSelector(
-            rawCssSelector = "   div.foo span   ",
-            withClass = "   foobar " and " foo " and " bar ",
-            withAttribute = "   foooo " to "  bar   ",
-            withAttributes = "fizz" to "buzz" and Pair("skrape", "it"),
-            withAttributeKeys = listOf("key1", "key2"),
-        ).toCssSelector
+        val cssSelector = page.selection("   div.foo span   ") {
+            withClass("   foobar ", " foo ", " bar ")
+            withAttribute("key1")
+            withAttribute("key2")
+            withAttribute("   foooo ", "  bar   ")
+            withAttribute("fizz", "buzz")
+            withAttribute("skrape", "it")
+            toCssSelector
+        }
         assertEquals(
             "div.foo span.foobar.foo.bar[key1][key2][foooo='  bar   '][fizz='buzz'][skrape='it']",
             cssSelector,
@@ -62,176 +113,189 @@ class CssSelectorTest {
 
     @Test
     fun canCalculateIdSelectorFromElement() {
-        val cssSelector = CssSelector(
-            withId = "foo",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withId = "foo"
+            toCssSelector
+        }
         assertEquals("#foo", cssSelector)
     }
 
     @Test
     fun whitespacesInIdWillBeKicked() {
-        val cssSelector = CssSelector(
-            withId = " f o o  ",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withId = " f o o  "
+            toCssSelector
+        }
         assertEquals("#foo", cssSelector)
     }
 
     @Test
     fun canCalculateAttributeKeySelectorFromElement() {
-        val cssSelector = CssSelector(
-            withAttributeKey = "foo",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withAttribute("foo")
+            toCssSelector
+        }
         assertEquals("[foo]", cssSelector)
     }
 
     @Test
-    fun removesWhitespaceFromStandaloneAttributeKey() {
-        val cssSelector = CssSelector(
-            withAttributeKey = " f o o  ",
-        ).toCssSelector
+    fun trimsStandaloneAttributeKeys() {
+        val cssSelector = page.selection("") {
+            withAttribute(" foo  ")
+            toCssSelector
+        }
         assertEquals("[foo]", cssSelector)
     }
 
     @Test
     fun canCalculateAttributeSelectorFromElement() {
-        val cssSelector = CssSelector(
-            withAttribute = "foo" to "bar",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withAttribute("foo", "bar")
+            toCssSelector
+        }
         assertEquals("[foo='bar']", cssSelector)
     }
 
     @Test
     fun canCalculateAttributeSelectorWithAttributeValueContainingWhitespaces() {
-        val cssSelector = CssSelector(
-            withAttribute = "foo" to " bar foobar  ",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withAttribute("foo", " bar foobar  ")
+            toCssSelector
+        }
         assertEquals("[foo=' bar foobar  ']", cssSelector)
     }
 
     @Test
-    fun whitespacesInAttributeKeyWillBeKicked() {
-        val cssSelector = CssSelector(
-            withAttribute = "   f o o  " to "bar",
-        ).toCssSelector
+    fun trimsAttributeNames() {
+        val cssSelector = page.selection("") {
+            withAttribute("   foo  ", "bar")
+            toCssSelector
+        }
         assertEquals("[foo='bar']", cssSelector)
     }
 
     @Test
     fun canCalculateCombinationOfIdAndClassSelectorFromElement() {
-        val cssSelector = CssSelector(
-            withClass = "bar",
-            withId = "foo",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withId = "foo"
+            withClass("bar")
+            toCssSelector
+        }
         assertEquals("#foo.bar", cssSelector)
     }
 
     @Test
     fun canCalculateCombinationOfIdAndAttributeKeySelectorFromElement() {
-        val cssSelector = CssSelector(
-            withAttributeKey = "bar",
-            withId = "foo",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withId = "foo"
+            withAttribute("bar")
+            toCssSelector
+        }
         assertEquals("#foo[bar]", cssSelector)
     }
 
     @Test
     fun canCalculateCombinationOfIdAndAttributeSelectorFromElement() {
-        val cssSelector = CssSelector(
-            withAttribute = "foo" to "bar",
-            withId = "foobar",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withId = "foobar"
+            withAttribute("foo", "bar")
+            toCssSelector
+        }
         assertEquals("#foobar[foo='bar']", cssSelector)
     }
 
     @Test
     fun canCalculateCombinationOfAttributeAndClassSelectorFromElement() {
-        val cssSelector = CssSelector(
-            withClass = "foobar",
-            withAttribute = "foo" to "bar",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withClass("foobar")
+            withAttribute("foo", "bar")
+            toCssSelector
+        }
         assertEquals(".foobar[foo='bar']", cssSelector)
     }
 
     @Test
     fun canCalculateCombinationOfAttributeAndAttributeKeySelectorFromElement() {
-        val cssSelector = CssSelector(
-            withAttributeKey = "foobar",
-            withAttribute = "foo" to "bar",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withAttribute("foobar")
+            withAttribute("foo", "bar")
+            toCssSelector
+        }
         assertEquals("[foobar][foo='bar']", cssSelector)
     }
 
     @Test
     fun canCalculateCombinationOfIdAttributeKeyAndClassSelectorFromElement() {
-        val cssSelector = CssSelector(
-            withId = "foobar",
-            withAttributeKey = "foo",
-            withClass = "bar",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withId = "foobar"
+            withClass("bar")
+            withAttribute("foo")
+            toCssSelector
+        }
         assertEquals("#foobar.bar[foo]", cssSelector)
     }
 
     @Test
     fun canCalculateCombinationOfIdAttributeAndAttributeKeySelectorFromElement() {
-        val cssSelector = CssSelector(
-            withId = "fb",
-            withAttributeKey = "foobar",
-            withAttribute = "foo" to "bar",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withId = "fb"
+            withAttribute("foobar")
+            withAttribute("foo", "bar")
+            toCssSelector
+        }
         assertEquals("#fb[foobar][foo='bar']", cssSelector)
     }
 
     @Test
     fun canCalculateCombinationOfIdAttributeAndClassSelectorFromElement() {
-        val cssSelector = CssSelector(
-            withId = "fb",
-            withClass = "foobar",
-            withAttribute = "foo" to "bar",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withId = "fb"
+            withClass("foobar")
+            withAttribute("foo", "bar")
+            toCssSelector
+        }
         assertEquals("#fb.foobar[foo='bar']", cssSelector)
     }
 
     @Test
     fun canCalculateCombinationOfAttributeKeyAndClassSelectorFromElement() {
-        val cssSelector = CssSelector(
-            withAttributeKey = "foo",
-            withClass = "bar",
-        ).toCssSelector
+        val cssSelector = page.selection("") {
+            withClass("bar")
+            withAttribute("foo")
+            toCssSelector
+        }
         assertEquals(".bar[foo]", cssSelector)
     }
 
     @Test
     fun canCalculateComplexCssSelectorFromElement() {
-        val cssSelector = CssSelector(
-            rawCssSelector = "div span a",
-            withClass = "bar",
-            withId = "foo",
-            withAttributeKey = "foobar",
-            withAttribute = "fizz" to "buzz",
-        ).toCssSelector
+        val cssSelector = page.selection("div span a") {
+            withId = "foo"
+            withClass("bar")
+            withAttribute("foobar")
+            withAttribute("fizz", "buzz")
+            toCssSelector
+        }
         assertEquals("div span a#foo.bar[foobar][fizz='buzz']", cssSelector)
     }
 
     @Test
     fun parameterSelectorWillBeMergedWithElementSelector() {
-        val cssSelector = CssSelector(
-            withClass = "bar",
-            rawCssSelector = "foo",
-        ).toCssSelector
+        val cssSelector = page.selection("foo") {
+            withClass("bar")
+            toCssSelector
+        }
         assertEquals("foo.bar", cssSelector)
     }
 
     @Test
-    fun tostringImplementationReturnsCalculatedCssSelector() {
-        val cssSelector = "${
-            CssSelector(
-                rawCssSelector = "div span a",
-                withClass = "bar",
-                withId = "foo",
-                withAttributeKey = "foobar",
-                withAttribute = "fizz" to "buzz",
-            )
-        }"
-        assertEquals("div span a#foo.bar[foobar][fizz='buzz']", cssSelector)
+    fun toStringReturnsCalculatedCssSelector() {
+        page.selection("div span a") {
+            withId = "foo"
+            withClass("bar")
+            withAttribute("foobar")
+            withAttribute("fizz", "buzz")
+            assertEquals("div span a#foo.bar[foobar][fizz='buzz']", toString())
+        }
     }
 }

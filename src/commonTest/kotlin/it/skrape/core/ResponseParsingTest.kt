@@ -8,8 +8,8 @@ class ResponseParsingTest {
     @Test
     fun usesTheResponseBaseUriWhenParsingAResult() {
         val response = SkrapeResponse(
-            responseBody = """<a href="next.html">Next</a>""",
-            responseStatus = SkrapeResponse.Status(200, "OK"),
+            body = """<a href="next.html">Next</a>""",
+            status = SkrapeResponse.Status(200, "OK"),
             contentType = "text/html",
             headers = emptyMap(),
             baseUri = "https://example.test/results/current.html",

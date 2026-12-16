@@ -42,10 +42,10 @@ class BrowserActionsTest {
                 HtmlUnitBackend().asFetcher().fetch(BrowserRequest(url, timeout = SCRIPT_TEST_TIMEOUT))
             }
 
-            expectThat(result.responseBody).contains("<title>After</title>")
-            expectThat(result.responseStatus.code).isEqualTo(418)
+            expectThat(result.body).contains("<title>After</title>")
+            expectThat(result.status.code).isEqualTo(418)
             expectThat(result.baseUri).isEqualTo(url)
-            expectThat(result.httpHeaderValues("x-trace")).isEqualTo(listOf("first", "second"))
+            expectThat(result.headerValues("x-trace")).isEqualTo(listOf("first", "second"))
         }
 
     @Test

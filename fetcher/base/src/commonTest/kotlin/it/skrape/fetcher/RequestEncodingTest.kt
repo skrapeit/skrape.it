@@ -6,10 +6,38 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class RequestEncodingTest {
+    @Test
+    fun acceptsLiteralNullsAndChecksTheRuntimeTypeOfFields() {
+        val request = Request()
+        val value: Any = "hello"
+        request.headers { "Message" to value }
+        assertEquals("hello", request.headers["Message"])
+        request.body { json { "message" to value; "discount" to null } }
+        assertEquals("""{"message":"hello","discount":null}""", request.body)
+        request.body { form { "message" to value; "discount" to null } }
+        assertEquals("message=hello&discount=null", request.body)
+    }
+
+    @Test
+    fun unsupportedFieldsCannotSilentlyBecomePairs() {
+        val request = Request()
+        val headerError = assertFailsWith<IllegalArgumentException> { request.headers { "X-Retries" to 3 } }
+        assertContains(headerError.message.orEmpty(), "X-Retries")
+        val jsonError = assertFailsWith<IllegalArgumentException> {
+            request.body { json { "items" to listOf("ok", Any()) } }
+        }
+        assertContains(jsonError.message.orEmpty(), "items")
+        val formError = assertFailsWith<IllegalArgumentException> { request.body { form { "names" to listOf("a") } } }
+        assertContains(formError.message.orEmpty(), "names")
+        assertEquals(emptyMap(), request.headers)
+        assertEquals(null, request.body)
+    }
+
     @Test
     fun escapesKeysStringsAndArrayElements() {
         val key = "a\"key" + '\\' + '\n'

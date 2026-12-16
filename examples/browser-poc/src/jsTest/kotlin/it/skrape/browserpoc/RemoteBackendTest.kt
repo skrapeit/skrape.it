@@ -23,10 +23,10 @@ class RemoteBackendTest {
             }
             scrape()
         }
-        assertEquals(418, response.responseStatus.code)
+        assertEquals(418, response.status.code)
         assertEquals(setOf("first", "second"), response.cookies.map { it.name }.toSet())
         checkFormFixture(backend)
-        assertContains(response.responseBody, "async fetch completed")
+        assertContains(response.body, "async fetch completed")
     }
 
     @Test

@@ -3,3 +3,8 @@ public final class it/skrape/core/ResponseParsingKt {
 	public static final fun htmlDocument (Lit/skrape/fetcher/SkrapeResponse;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 }
 
+public final class it/skrape/fetcher/HtmlExtractionKt {
+	public static final fun extract (Lit/skrape/fetcher/Scraper;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun skrape (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

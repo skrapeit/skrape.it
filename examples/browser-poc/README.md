@@ -4,7 +4,10 @@ The optional KMP example uses one request and action model for HtmlUnit, Lightpa
 
 ## Browser actions DSL
 
-Select a browser backend and put ordered actions in `request`. The `response` block receives the rendered snapshot and can use the existing selector DSL. It also exposes the final URL and optional navigation metadata. Check [the capability matrix](../../README.md#choose-a-browser-before-rendering) before using `asFetcher()`. Only a matching HTTP response can produce a `SkrapeResponse`. Use the snapshot directly for HTML-only workflows.
+Select a browser backend and put ordered actions in `request`. Import `it.skrape.browser.extract`
+to read rendered HTML and `it.skrape.browser.skrape` for the session. Use `response` for the final
+URL and optional navigation metadata. Check [the capability matrix](../../README.md#choose-a-browser-before-rendering)
+before using `asFetcher()`. Only a matching HTTP response can produce a `SkrapeResponse`.
 
 ```kotlin
 val title = skrape(HtmlUnitBackend()) {
@@ -17,13 +20,13 @@ val title = skrape(HtmlUnitBackend()) {
             waitFor("#firstHeading")
         }
     }
-    response {
-        htmlDocument { findFirst("#firstHeading").text }
-    }
+    extract { "#firstHeading" { text } }
 }
 ```
 
-Each `response` call starts a render. It runs the recorded steps in order in one browser session and resolves document links against the final URL. `fill` replaces the field value. `waitFor` uses the request's time limit.
+The first `response` or `extract` runs the recorded steps in order. Later reads share the same
+snapshot or failure. Call `render()` to replay all actions explicitly. Document links resolve
+against the final URL. `fill` replaces the field value. `waitFor` uses the request's time limit.
 
 Use `press(Key.Enter)` after `fill` to submit through the focused field.
 

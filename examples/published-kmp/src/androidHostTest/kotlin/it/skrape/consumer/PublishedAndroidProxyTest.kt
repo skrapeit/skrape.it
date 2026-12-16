@@ -19,7 +19,7 @@ class PublishedAndroidProxyTest {
                     password = secret
                 }
             }
-            response { responseStatus.code }
+            response { status.code }
         }
 
         assertEquals(200, status("pass:@%"))

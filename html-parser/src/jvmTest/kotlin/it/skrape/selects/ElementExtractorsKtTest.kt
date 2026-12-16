@@ -24,7 +24,7 @@ class ElementExtractorsKtTest {
     @Test
     fun `can pick own element text only`() {
         val firstText = document.div {
-            withClass = "with-children"
+            withClass("with-children")
             findFirst {
                 ownText.also { expectThat(it).isEqualTo("i'm a parent div") }
             }
@@ -41,16 +41,6 @@ class ElementExtractorsKtTest {
     fun `can pick elements by index`() {
         val secondText = document.p {
             findByIndex(1) {
-                text.also { expectThat(it).isEqualTo("i'm a second paragraph") }
-            }
-        }
-        expectThat(secondText).isEqualTo("i'm a second paragraph")
-    }
-
-    @Test
-    fun `can pick elements by index via invoke index`() {
-        val secondText = document.p {
-            1 {
                 text.also { expectThat(it).isEqualTo("i'm a second paragraph") }
             }
         }
@@ -140,7 +130,7 @@ class ElementExtractorsKtTest {
         val pickedElementText = document.table {
             colgroup {
                 col {
-                    withAttributeKey = "span"
+                    withAttribute("span")
                     findFirst {
                         attribute("span")
                     }
@@ -165,16 +155,14 @@ class ElementExtractorsKtTest {
     }
 
     @Test
-    fun `can pick element by css selector matching regex DSL invoke`() {
+    fun `can pick element by css selector matching regex without a block`() {
         val someRegex = "^(ol|ul).*navigation$".toRegex()
 
         aValidDocument {
-            someRegex {
-                expectThat(map { it.toCssSelector }).containsExactly(
-                    "html > body > header > nav > ol.ordered-navigation",
-                    "html > body > header > nav > ul.unordered-navigation",
-                )
-            }
+            expectThat(findBySelectorMatching(someRegex).map { it.toCssSelector }).containsExactly(
+                "html > body > header > nav > ol.ordered-navigation",
+                "html > body > header > nav > ul.unordered-navigation",
+            )
         }
     }
 }

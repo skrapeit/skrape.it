@@ -8,8 +8,8 @@ class SkrapeResponseTest {
 
     private val aValidResult = SkrapeResponse(
             headers = mapOf("X-Foo" to listOf("bar", "baz"), "x-foo" to listOf("qux")),
-            responseBody = "",
-            responseStatus = SkrapeResponse.Status(0, ""),
+            body = "",
+            status = SkrapeResponse.Status(0, ""),
             contentType = "foo",
             cookies = listOfNotNull(
                     "foo=bar".toCookie("skrape.it"),
@@ -18,25 +18,14 @@ class SkrapeResponseTest {
     )
 
     @Test
-    fun `can get cookies from result header as lambda`() {
-        aValidResult.cookies {
-            expectThat(this.size).isEqualTo(2)
-        }
+    fun `can read the response cookies`() {
+        expectThat(aValidResult.cookies.size).isEqualTo(2)
     }
 
     @Test
     fun `can get all values or the first value regardless of header name casing`() {
-        expectThat(aValidResult.httpHeaderValues("x-foo")).isEqualTo(listOf("bar", "baz", "qux"))
-        expectThat(aValidResult.httpHeader("x-foo")).isEqualTo("bar")
-        expectThat(aValidResult.httpHeaderValues("missing")).isEqualTo(emptyList())
+        expectThat(aValidResult.headerValues("x-foo")).isEqualTo(listOf("bar", "baz", "qux"))
+        expectThat(aValidResult.header("x-foo")).isEqualTo("bar")
+        expectThat(aValidResult.headerValues("missing")).isEqualTo(emptyList())
     }
-
-//    @Test
-//    fun `can get cookie by invoked cookie name`() {
-//        val first = aValidResult.cookies {
-//            "fizz" {
-//                expectThat(this).isEqualTo("buzz")
-//            }
-//        }
-//    }
 }

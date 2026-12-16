@@ -116,8 +116,6 @@ public final class it/skrape/matchers/MatchersKt {
 	public static final fun getToBeNotPresent (Ljava/util/List;)Ljava/util/List;
 	public static final fun getToBePresent (Lit/skrape/selects/DocElement;)Lit/skrape/selects/DocElement;
 	public static final fun getToBePresent (Ljava/util/List;)Ljava/util/List;
-	public static final fun getToBePresentExactlyOnce (Ljava/util/List;)Ljava/util/List;
-	public static final fun getToBePresentExactlyTwice (Ljava/util/List;)Ljava/util/List;
 	public static final fun isDecimal (Ljava/lang/String;)Ljava/lang/String;
 	public static final fun isInteger (Ljava/lang/String;)Ljava/lang/String;
 	public static final fun isNumeric (Ljava/lang/String;)Ljava/lang/String;

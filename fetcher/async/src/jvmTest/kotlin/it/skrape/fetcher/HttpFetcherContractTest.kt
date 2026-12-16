@@ -45,8 +45,8 @@ class HttpFetcherContractTest {
                     url = "http://127.0.0.1:${server.address.port}/"
                     method = Method.POST
                 }
-                expectThat(response { responseStatus.code }).isEqualTo(201)
-                expectThat(response { responseBody }).isEqualTo("POST-1")
+                expectThat(response { status.code }).isEqualTo(201)
+                expectThat(response { body }).isEqualTo("POST-1")
             }
             expectThat(calls.get()).isEqualTo(1)
         } finally {
@@ -84,9 +84,9 @@ class HttpFetcherContractTest {
                 }
                 response { this }
             }
-            expectThat(result.httpHeader("X-Trace")).isEqualTo("second")
-            expectThat(result.httpHeader("X-Types")?.replace(" ", "")).isEqualTo("text/html;charset=ISO-8859-1")
-            expectThat(result.responseBody).isEqualTo(html)
+            expectThat(result.header("X-Trace")).isEqualTo("second")
+            expectThat(result.header("X-Types")?.replace(" ", "")).isEqualTo("text/html;charset=ISO-8859-1")
+            expectThat(result.body).isEqualTo(html)
         } finally {
             server.stop(0)
         }
@@ -108,7 +108,7 @@ class HttpFetcherContractTest {
                 url = "http://127.0.0.1:${server.address.port}/",
                 cookies = mapOf("session" to "example"),
             )
-            expectThat(HttpFetcher.fetch(request).responseBody).isEqualTo("Grüße: session=example")
+            expectThat(HttpFetcher.fetch(request).body).isEqualTo("Grüße: session=example")
         } finally {
             server.stop(0)
         }
@@ -127,7 +127,7 @@ class HttpFetcherContractTest {
         try {
             val result = skrapeBlocking {
                 request { url = "http://127.0.0.1:${server.address.port}/" }
-                response { responseBody }
+                response { body }
             }
             expectThat(result).isEqualTo("<title>Blocking HTTP</title>")
         } finally {
@@ -160,11 +160,11 @@ class HttpFetcherContractTest {
                 request { url = "http://127.0.0.1:${server.address.port}/" }
                 response { this }
             }
-            expectThat(result.responseStatus.code).isEqualTo(status)
-            expectThat(result.responseBody).isEqualTo(chunk.repeat(32))
+            expectThat(result.status.code).isEqualTo(status)
+            expectThat(result.body).isEqualTo(chunk.repeat(32))
             expectThat(result.contentType).isEqualTo("text/html;charset=UTF-8")
-            expectThat(result.httpHeaderValues("x-trace")).isEqualTo(listOf("first", "second"))
-            expectThat(result.httpHeaderValues("SET-cookie"))
+            expectThat(result.headerValues("x-trace")).isEqualTo(listOf("first", "second"))
+            expectThat(result.headerValues("SET-cookie"))
                 .isEqualTo(listOf("session=example=; SameSite=Strict", "malformed"))
             expectThat(result.cookies.single().sameSite).isEqualTo(SameSite.STRICT)
             expectThat(result.cookies.single().value).isEqualTo("example=")

@@ -15,7 +15,7 @@ class SkrapeResponseSnapshotTest {
         headers.clear()
         cookies.clear()
 
-        assertEquals(listOf("first", "second"), snapshot.httpHeaderValues("x-trace"))
+        assertEquals(listOf("first", "second"), snapshot.headerValues("x-trace"))
         assertEquals(listOf(cookie, cookie.copy(value = "baz")), snapshot.cookies)
     }
 }

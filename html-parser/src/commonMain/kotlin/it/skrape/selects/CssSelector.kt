@@ -1,56 +1,123 @@
 package it.skrape.selects
 
-import com.fleeksoft.ksoup.nodes.Document
+import com.fleeksoft.ksoup.select.Selector
 import it.skrape.SkrapeItDsl
 
-@Suppress("LongParameterList")
+@Suppress("TooManyFunctions")
 @SkrapeItDsl
 public class CssSelector internal constructor(
     public var rawCssSelector: String = "",
-    public var withClass: CssClassName? = null,
     public var withId: String? = null,
-    public var withAttributeKey: String? = null,
-    public var withAttributeKeys: List<String>? = null,
-    public var withAttribute: Pair<String, String>? = null,
-    public var withAttributes: List<Pair<String, String>>? = null,
-    private val doc: CssSelectable = Doc(Document(""))
+    private val doc: CssSelectable,
 ) : CssSelectable() {
+    private val classes = mutableListOf<String>()
+    private val attributeKeys = mutableListOf<String>()
+    private val attributes = mutableListOf<Pair<String, String>>()
+
+    /** Require every class. Pass one token per argument. Repeated calls add more conditions. */
+    public fun withClass(vararg names: String) {
+        for (name in names) {
+            val token = name.trim()
+            require(token.isNotEmpty() && token.none { it.isWhitespace() }) {
+                "Pass each class separately to withClass"
+            }
+            classes.add(token)
+        }
+    }
+
+    /** Require the attribute to exist, including when its value is empty. */
+    public fun withAttribute(name: String) {
+        attributeKeys.add(attributeName(name))
+    }
+
+    /** Require this attribute value as well as all previous conditions. */
+    public fun withAttribute(name: String, value: String) {
+        attributes.add(attributeName(name) to value)
+    }
+
     override val toCssSelector: String
         get() = ("${doc.toCssSelector} $this").trim()
 
     override fun applySelector(rawCssSelector: String): List<DocElement> =
         doc.applySelector("$this $rawCssSelector".trim())
 
-    override fun toString(): String = rawCssSelector.trim() + buildString {
-        append(withId.toIdSelector())
-        append(withClass.toClassesSelector())
-        append(withAttributeKey.toAttributeKeySelector())
-        append(withAttributeKeys.toAttributesKeysSelector())
-        append(withAttribute.toAttributeSelector())
-        append(withAttributes.toAttributesSelector())
+    /** Normalized text of the first match. Throws [ElementNotFoundException] on a miss. */
+    public val text: String get() = findFirst().text
+
+    /** Text of the first match, or null if absent. An empty element still returns "". */
+    public val textOrNull: String? get() = findFirstOrNull()?.text
+
+    /** One string per match, in document order. An empty selection gives an empty list. */
+    public val eachText: List<String> get() = findAll().eachText
+
+    /** Require the first element, preserving missing (null) and empty ("") attributes. */
+    public fun attribute(attributeKey: String): String? = findFirst().attribute(attributeKey)
+
+    /** Resolve an attribute on the first required match. See [DocElement.absoluteUrl]. */
+    public fun absoluteUrl(attributeKey: String): String = findFirst().absoluteUrl(attributeKey)
+
+    /** Run [read] once per element, scoped to that element. [findAll] still sees the whole list. */
+    public fun <T> each(read: DocElement.() -> T): List<T> = findAll().map(read)
+
+    // Let callers pass an extractor positionally inside a selector, e.g. ".lead" { findSingle(story) }.
+    // The inherited overloads take an additional CSS string as their first argument.
+    /** Read the first required match with [read]. */
+    public fun <T> findFirst(read: DocElement.() -> T): T = findFirst(init = read)
+
+    /** Skip [read] when no element matches. Errors in [read] propagate. */
+    public fun <T> findFirstOrNull(read: DocElement.() -> T): T? = findFirstOrNull(init = read)
+
+    /** Read the last required match with [read]. */
+    public fun <T> findLast(read: DocElement.() -> T): T = findLast(init = read)
+
+    /** Read the last match, or return null if the selection is empty. */
+    public fun <T> findLastOrNull(read: DocElement.() -> T): T? = findLastOrNull(init = read)
+
+    /** Require exactly one match before running [read]. */
+    public fun <T> findSingle(read: DocElement.() -> T): T = findSingle(init = read)
+
+    /** Read a single match. Zero or multiple matches return null. */
+    public fun <T> findSingleOrNull(read: DocElement.() -> T): T? = findSingleOrNull(init = read)
+
+    /** Read the match at the zero-based [index]. */
+    public fun <T> findByIndex(index: Int, read: DocElement.() -> T): T = findByIndex(index, init = read)
+
+    /** Skip [read] when [index] is outside the selection. */
+    public fun <T> findByIndexOrNull(index: Int, read: DocElement.() -> T): T? =
+        findByIndexOrNull(index, init = read)
+
+    override fun toString(): String =
+        formatCssSelector(rawCssSelector, withId, classes, attributeKeys, attributes)
+
+    private fun attributeName(name: String): String = name.trim().also { key ->
+        require(key.isNotEmpty() && key.last() !in "!~$" && key.none { it.isWhitespace() || it in "[]='\"\\^*" }) {
+            "Expected an attribute name, got '$name'"
+        }
     }
-
-    private fun String?.toIdSelector() = this?.let { "#$it" }.orEmpty().withoutSpaces()
-
-    private fun CssClassName?.toClassesSelector() = this?.let { ".$it" }.orEmpty().withoutSpaces()
-
-    private fun String?.toAttributeKeySelector() = this?.let { "[$it]" }.orEmpty().withoutSpaces()
-
-    private fun List<String>?.toAttributesKeysSelector() =
-        this?.joinToString(separator = "") { it.toAttributeKeySelector() }.orEmpty()
-
-    private fun Pair<String, String>?.toAttributeSelector() =
-        this?.let { [key, value] -> "[${key.withoutSpaces()}='$value']" }.orEmpty()
-
-    private fun List<Pair<String, String>>?.toAttributesSelector() =
-        this?.joinToString(separator = "") { it.toAttributeSelector() }.orEmpty()
-
-    private fun String.withoutSpaces() = replace("\\s".toRegex(), "")
 }
 
-public typealias CssClassName = String
+// Describing existing markup must also work for names that are invalid as DSL filter inputs.
+internal fun formatCssSelector(
+    selector: String,
+    id: String?,
+    classes: Collection<String>,
+    attributeKeys: Collection<String>,
+    attributes: List<Pair<String, String>>,
+): String = buildString {
+    append(selector.trim())
+    id?.let { append("#").append(Selector.escapeCssIdentifier(it.filterNot(Char::isWhitespace))) }
+    classes.forEach { append(".").append(Selector.escapeCssIdentifier(it)) }
+    attributeKeys.forEach { append("[$it]") }
+    attributes.forEach { [name, value] -> append("[$name").append(value.condition()).append("]") }
+}
 
-public infix fun CssClassName.and(value: String): String = "$this.$value"
-
-public infix fun Pair<String, String>.and(pair: Pair<String, String>): MutableList<Pair<String, String>> =
-    mutableListOf(this).apply { add(pair) }
+// Ksoup keeps backslashes in quoted values. Match the literal using its regex operator
+// when neither kind of quote can delimit the value safely.
+private fun String.condition(): String = when {
+    '\\' !in this && '\'' !in this -> "='$this'"
+    '\\' !in this && '"' !in this -> "=\"$this\""
+    else -> {
+        val literal = toList().joinToString("") { "\\u" + it.code.toString(16).padStart(4, '0') }
+        "~=^$literal$"
+    }
+}

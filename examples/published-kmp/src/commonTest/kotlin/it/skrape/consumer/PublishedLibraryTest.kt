@@ -1,10 +1,13 @@
 package it.skrape.consumer
 
+import it.skrape.core.extract
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.Fetcher
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
+import it.skrape.fetcher.extract
+import it.skrape.fetcher.skrape
 import it.skrape.matchers.toBeNotPresent
 import it.skrape.matchers.toBePresent
 import it.skrape.matchers.toHaveInnerHtml
@@ -24,6 +27,21 @@ import kotlin.test.assertNull
 
 class PublishedLibraryTest {
     @Test
+    fun usesTheSameMappingWithLocalHtmlAndBothHttpEntryPoints() = runTest {
+        val host = "http://127.0.0.1:18765"
+        val local = htmlDocument("<h1>News</h1>").extract(readArticle)
+        assertEquals(Article("News", null), local)
+        assertEquals(local, skrape("$host/anonymous", readArticle))
+        assertEquals(Article("News", "Alex"), skrape {
+            request { url = "$host/article" }
+            extract(readArticle)
+        })
+        assertEquals("$host/redirected/article", skrape("$host/redirect") {
+            "a" { absoluteUrl("href") }
+        })
+    }
+
+    @Test
     fun extractsOptionalContentAndDistinctPairs() {
         val doc = htmlDocument(
             """
@@ -39,9 +57,9 @@ class PublishedLibraryTest {
         assertEquals("Unknown", article.findFirstOrNull(".author") { text } ?: "Unknown")
         article.findAll(".error").toBeNotPresent
         assertEquals(listOf("/1", "/2", "/1"), doc.findAll("a").links.map { it.url })
-        assertEquals(listOf(Link("Read", "/1"), Link("Read", "/2")), article.eachLink)
+        assertEquals(listOf(Link("Read", "/1"), Link("Read", "/2")), article.links.distinct())
         assertEquals(listOf("a.png", "b.png", "a.png"), article.images.map { it.url })
-        assertEquals(listOf(Image("Logo", "a.png"), Image("Logo", "b.png")), article.eachImage)
+        assertEquals(listOf(Image("Logo", "a.png"), Image("Logo", "b.png")), article.images.distinct())
     }
 
     @Test
@@ -52,7 +70,7 @@ class PublishedLibraryTest {
         val logo = page.findFirstOrNull("img").toBePresent
         assertNull(logo.attribute("alt"))
         assertEquals("", page.findFirst("img[alt]").attribute("alt"))
-        assertEquals(listOf(Image(null, "logo.png"), Image("", "banner.png")), page.eachImage)
+        assertEquals(listOf(Image(null, "logo.png"), Image("", "banner.png")), page.images.distinct())
     }
 
     @Test
@@ -99,7 +117,7 @@ class PublishedLibraryTest {
     fun usesTheFinalUrlForRelativeLinksAfterRedirects() = runTest {
         val result = HttpFetcher.fetch(Request(url = "http://127.0.0.1:18765/redirect"))
 
-        assertEquals(200, result.responseStatus.code)
+        assertEquals(200, result.status.code)
         assertEquals("http://127.0.0.1:18765/redirected/page", result.baseUri)
         assertEquals("http://127.0.0.1:18765/redirected/article", result.htmlDocument {
             "a" { findFirst { absoluteUrl("href") } }

@@ -14,6 +14,9 @@ kotlin {
             api(projects.dsl)
             api(projects.htmlParser)
         }
+        commonTest.dependencies {
+            implementation(libs.kotlinx.coroutines.test)
+        }
     }
 }
 

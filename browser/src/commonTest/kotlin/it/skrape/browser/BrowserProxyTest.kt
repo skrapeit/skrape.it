@@ -27,7 +27,7 @@ class BrowserProxyTest {
         skrape(browser) {
             request {
                 url = page
-                proxy(gateway)
+                proxyConfig = gateway
                 headers { "X-Field" to "old" }
                 headers { "x-field" to "secret" }
             }
