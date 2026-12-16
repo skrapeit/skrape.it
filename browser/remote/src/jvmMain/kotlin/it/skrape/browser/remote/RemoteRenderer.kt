@@ -74,7 +74,7 @@ public class RemoteRenderer(
             } else {
                 try {
                     val payload = exchange.requestBody.readNBytes(MAX_REQUEST_BYTES + 1)
-                    val (status, body) = if (payload.size > MAX_REQUEST_BYTES) {
+                    (val status, val body) = if (payload.size > MAX_REQUEST_BYTES) {
                         Reply(HttpURLConnection.HTTP_ENTITY_TOO_LARGE)
                     } else {
                         renderPayload(payload.decodeToString())

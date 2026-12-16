@@ -21,11 +21,16 @@ public class SkrapeResponse(
 
     /** Returns the first value of the header matching [name] case-insensitively, or null if absent. */
     public infix fun header(name: String): String? =
-        headerValues(name).firstOrNull()
+        headers.entries.firstNotNullOfOrNull { (val key, val value) ->
+            if (key.equals(name, ignoreCase = true)) value.firstOrNull() else null
+        }
 
     /** Returns all available values for a header, matching its name case-insensitively. */
-    public fun headerValues(name: String): List<String> =
-        headers.entries.filter { it.key.equals(name, ignoreCase = true) }.flatMap { it.value }
+    public fun headerValues(name: String): List<String> = buildList {
+        for ((val key, val value) in headers) {
+            if (key.equals(name, ignoreCase = true)) addAll(value)
+        }
+    }
 
     public fun <T> status(init: Status.() -> T): T = status.init()
 
