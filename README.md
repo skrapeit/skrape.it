@@ -593,7 +593,7 @@ Use the shared browser Actions DSL with these optional backends.
 | Playwright | `it.skrape:skrapeit-browser-playwright` | Automatically prepares Headless Chromium on first use. [Setup and container example](browser/playwright/README.md) |
 | Direct CDP | `it.skrape:skrapeit-browser-cdp` | Supplied Chromium with direct keyboard and mouse input. [Setup and selector support](browser/cdp/README.md) |
 | Lightpanda | `it.skrape:skrapeit-browser-lightpanda` | Automatically prepares Lightpanda for JavaScript and common DOM workflows. [Setup and capabilities](browser/lightpanda/README.md) |
-| Moli Fetch | `it.skrape:skrapeit-browser-moli` | Automatically prepares Moli on Linux, macOS and Windows for HTML rendering and a selector wait. [Setup](browser/moli/README.md) |
+| Moli | `it.skrape:skrapeit-browser-moli` | Automatically prepares Moli. The current source build adds JavaScript and selects CDP for interactions on Linux and macOS. [Setup and rc.2 support](browser/moli/README.md) |
 | HtmlUnit | `it.skrape:skrapeit-browser-htmlunit` | In-process JavaScript rendering and form interaction on Java 17 or newer. |
 
 ### Choose a browser before rendering
@@ -619,7 +619,9 @@ fun keyboardBackend(engines: List<BrowserBackend>): BrowserBackend? {
 
 | Backend and action mode | Actions | HTTP metadata on success |
 | --- | --- | --- |
-| Moli Fetch | No action or one CSS wait | Guaranteed |
+| MoliFetchBackend (also in rc.2) | No action or one CSS wait | Guaranteed |
+| MoliBackend with fetch | Optional CSS wait followed by optional JavaScript | Guaranteed |
+| MoliBackend with CDP on Linux and macOS | Other sequences, including fill, click and press | Conditional on a matching document response |
 | Lightpanda with no action or one CSS wait | Render or wait | Guaranteed |
 | Lightpanda with other actions | All five actions | Unsupported |
 | HtmlUnit, Playwright, direct CDP | Wait, fill, click, press and JavaScript | Conditional on a matching document response |

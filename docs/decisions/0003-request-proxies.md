@@ -177,7 +177,7 @@ rejected before execution. Site headers in the browser DSL are scoped to the ini
 | [HtmlUnit](../../browser/htmlunit/README.md) | Yes | Yes | — | — | Yes |
 | [Chromium CDP](../../browser/cdp/README.md) | Yes | Yes | Yes | — | Yes |
 | [Lightpanda](../../browser/lightpanda/README.md), fetch and run | Yes | — | — | — | — |
-| [Moli](../../browser/moli/README.md), with or without a wait | Yes | — | Yes | — | — |
+| [Moli](../../browser/moli/README.md), fetch and CDP | Yes | — | Yes | — | — |
 | [Android WebView and WKWebView](../../browser/webview/README.md#proxies-on-mobile) | — | — | — | — | — |
 | [Remote](../../browser/remote/README.md#proxy-profiles) | Named profile | Server only | Server only | — | — |
 

@@ -133,6 +133,12 @@ for backend in ("cdp", "lightpanda", "moli"):
     dependencies = pom.findall(".//{*}dependency/{*}groupId")
     if any(group.text == "com.microsoft.playwright" for group in dependencies):
         raise SystemExit(f"{backend} unexpectedly requires Playwright")
+    if backend == "moli" and not any(
+        dep.findtext("{*}groupId") == "it.skrape" and dep.findtext("{*}artifactId") == f"{browser}-cdp"
+        and dep.findtext("{*}version") == version and dep.findtext("{*}scope") == "runtime"
+        for dep in pom.findall(".//{*}dependency")
+    ):
+        raise SystemExit("Moli requires the matching CDP adapter at runtime")
 
 for artifact in kmp_modules:
     print(f"Verified it.skrape:{artifact}:{version} and all {len(targets)} target publications")

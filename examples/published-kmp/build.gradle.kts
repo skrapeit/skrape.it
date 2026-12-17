@@ -51,6 +51,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.strikt.core)
             implementation("it.skrape:skrapeit-browser-htmlunit:$version")
+            implementation("it.skrape:skrapeit-browser-moli:$version")
         }
         commonTest.dependencies {
             implementation("it.skrape:skrapeit-assertions-kotlinx-html:$version")

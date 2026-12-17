@@ -33,14 +33,22 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import it.skrape.fetcher.requestTimeoutMillis
 
-/** Controls a supplied Chromium executable over its private DevTools pipe on Linux and macOS. */
-public class CdpBackend(private val executable: Path) : BrowserBackend {
+/** Controls a browser over its private DevTools pipe on Linux and macOS. */
+public class CdpBackend private constructor(private val executable: Path, private val moli: Boolean) : BrowserBackend {
+    /** Starts a supplied Chromium executable with a fresh profile for each render. */
+    public constructor(executable: Path) : this(executable, moli = false)
+
+    public companion object {
+        /** Starts a supplied Moli executable in CDP server mode with lazy layout for pointer input. */
+        public fun forMoli(executable: Path): CdpBackend = CdpBackend(executable, moli = true)
+    }
+
     override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
-        backend = "Chromium CDP",
+        backend = if (moli) "Moli CDP" else "Chromium CDP",
         actions = BrowserAction.entries.toSet(),
         navigation = NavigationCapabilities(BrowserSupport.CONDITIONAL),
-        proxy = ProxyCapabilities(http = true, authentication = true, socks5 = true),
-        requestHeaders = true,
+        proxy = ProxyCapabilities(http = true, authentication = !moli, socks5 = true),
+        requestHeaders = !moli,
     )
 
     @Suppress("InjectDispatcher")
@@ -49,16 +57,16 @@ public class CdpBackend(private val executable: Path) : BrowserBackend {
         input.validate()
         capabilities(input.steps).validate(input)
         require(Files.isRegularFile(executable) && executable.isExecutable()) {
-            "Expected a runnable Chromium executable at $executable"
+            "Expected a runnable browser executable at $executable"
         }
         return try {
             runInterruptible(Dispatchers.IO) { renderInProcess(input) }
         } catch (error: TimeoutException) {
             currentCoroutineContext().ensureActive()
-            throw BrowserTimeout("Chromium CDP command timed out", error)
+            throw BrowserTimeout("CDP command timed out", error)
         } catch (error: IOException) {
             currentCoroutineContext().ensureActive()
-            throw BrowserFailure("Could not run Chromium at $executable", error)
+            throw BrowserFailure("Could not run browser at $executable", error)
         }
     }
 
@@ -66,24 +74,12 @@ public class CdpBackend(private val executable: Path) : BrowserBackend {
         val deadline = Deadline(requestTimeoutMillis(request.timeout))
         val profile = Files.createTempDirectory("skrape-cdp-")
         val log = if (request.proxyConfig?.username == null && request.headers.isEmpty()) {
-            profile.resolve("chromium.log")
+            profile.resolve("browser.log")
         } else null
         try {
-            // Map the child's inherited DevTools FDs to the Java process streams.
-            val builder = ProcessBuilder(
-                "/bin/sh", "-c", """exec "$@" 3<&0 4>&1 </dev/null >&2""", "skrape-cdp",
-                executable.toAbsolutePath().toString(),
-                "--headless",
-                "--user-data-dir=$profile",
-                "--remote-debugging-pipe",
-                "--disable-dev-shm-usage",
-            ).redirectError(log?.let { ProcessBuilder.Redirect.to(it.toFile()) } ?: ProcessBuilder.Redirect.DISCARD)
-            request.proxyConfig?.let { proxy ->
-                // Chromium would otherwise send requests to local destinations directly.
-                builder.command().addAll(listOf("--proxy-server=${proxy.endpoint}", "--proxy-bypass-list=<-loopback>"))
-            }
-            builder.command().add("about:blank")
-            val browser = builder.start()
+            val browser = processBuilder(profile, request.proxyConfig?.endpoint)
+                .redirectError(log?.let { ProcessBuilder.Redirect.to(it.toFile()) } ?: ProcessBuilder.Redirect.DISCARD)
+                .start()
             try {
                 return CdpConnection(browser, deadline).use { connection ->
                     val target = connection.command("Target.createTarget", buildJsonObject {
@@ -93,7 +89,7 @@ public class CdpBackend(private val executable: Path) : BrowserBackend {
                         put("targetId", checkNotNull(target.text("targetId")))
                         put("flatten", true)
                     })
-                    CdpPage(connection, checkNotNull(attached.text("sessionId")), deadline).render(request)
+                    CdpPage(connection, checkNotNull(attached.text("sessionId")), deadline, moli).render(request)
                 }
             } finally {
                 stop(browser)
@@ -105,6 +101,30 @@ public class CdpBackend(private val executable: Path) : BrowserBackend {
         } finally {
             Files.walk(profile).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }
         }
+    }
+
+    private fun processBuilder(profile: Path, proxy: String?): ProcessBuilder {
+        // Keep the command fixed and pass the executable and all arguments through "$@".
+        val builder = ProcessBuilder(
+            "/bin/sh", "-c", """exec "$@" 3<&0 4>&1 </dev/null >&2""", "skrape-cdp",
+            executable.toAbsolutePath().toString(),
+        )
+        val args = builder.command()
+        if (moli) {
+            args.addAll(listOf("serve", "--remote-debugging-pipe", "--lazy"))
+            if (proxy != null) {
+                args.addAll(listOf("--http-proxy", proxy))
+                builder.environment().remove("no_proxy")
+                builder.environment().remove("NO_PROXY")
+            }
+        } else {
+            args.addAll(listOf("--headless", "--user-data-dir=$profile", "--remote-debugging-pipe"))
+            args.add("--disable-dev-shm-usage")
+            // Chromium would otherwise send requests to local destinations directly.
+            if (proxy != null) args.addAll(listOf("--proxy-server=$proxy", "--proxy-bypass-list=<-loopback>"))
+            args.add("about:blank")
+        }
+        return builder
     }
 
     private fun stop(browser: Process) {
@@ -125,6 +145,7 @@ private class CdpPage(
     private val connection: CdpConnection,
     private val session: String,
     private val deadline: Deadline,
+    private val moli: Boolean,
 ) {
     fun render(request: BrowserRequest): BrowserSnapshot {
         command("Page.enable")
@@ -142,7 +163,7 @@ private class CdpPage(
         command("Network.enable")
         command("Page.setLifecycleEventsEnabled", buildJsonObject { put("enabled", true) })
         val started = command("Page.navigate", buildJsonObject { put("url", request.url) })
-        started.text("errorText")?.let { throw BrowserFailure("Chromium navigation failed: $it") }
+        started.text("errorText")?.let { throw BrowserFailure("CDP navigation failed: $it") }
         awaitDocument(navigation, started.text("loaderId"))
 
         request.steps.forEach(::perform)
@@ -167,9 +188,12 @@ private class CdpPage(
     private fun perform(step: BrowserStep) {
         when (step) {
             is BrowserStep.Element -> performElementAction(step)
-            is BrowserStep.JavaScript -> evaluate(
-                "(function () { (function () {\n${step.source}\n})(); return 'ok'; })()",
-            )
+            is BrowserStep.JavaScript -> if (moli) {
+                // Match Moli fetch --eval-file even when a later action requires CDP.
+                evaluate("(async () => {\n${step.source}\n})().then(() => 'ok')", awaitPromise = true)
+            } else {
+                evaluate("(function () { (function () {\n${step.source}\n})(); return 'ok'; })()")
+            }
             is BrowserStep.Press -> when (step.key) {
                 Key.Enter -> dispatchKey("Enter", ENTER_KEY_CODE, "\r")
             }
@@ -233,14 +257,15 @@ private class CdpPage(
         }
     }
 
-    private fun evaluate(expression: String): kotlinx.serialization.json.JsonElement {
+    private fun evaluate(expression: String, awaitPromise: Boolean = false): kotlinx.serialization.json.JsonElement {
         val data = command("Runtime.evaluate", buildJsonObject {
             put("expression", expression)
             put("returnByValue", true)
+            if (awaitPromise) put("awaitPromise", true)
         })
         if ("exceptionDetails" in data) {
             val reason = data.getValue("result").jsonObject.text("description")
-            throw BrowserFailure(reason ?: "JavaScript failed in Chromium")
+            throw BrowserFailure(reason ?: "JavaScript failed in CDP")
         }
         return data.getValue("result").jsonObject.getValue("value")
     }
@@ -254,7 +279,7 @@ internal class Deadline(private val timeoutMillis: Int) {
 
     fun remainingMillis(): Long {
         val remaining = timeoutMillis - start.elapsedNow().inWholeMilliseconds
-        if (remaining <= 0) throw BrowserTimeout("Chromium CDP render exceeded $timeoutMillis ms")
+        if (remaining <= 0) throw BrowserTimeout("CDP render exceeded $timeoutMillis ms")
         return remaining
     }
 }
