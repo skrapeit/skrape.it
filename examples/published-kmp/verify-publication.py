@@ -2,6 +2,7 @@ import json
 import sys
 from pathlib import Path
 from xml.etree import ElementTree
+from zipfile import ZipFile
 
 
 repository, version = Path(sys.argv[1]), sys.argv[2]
@@ -86,7 +87,13 @@ for artifact in kmp_modules:
     artifacts.update(variants)
 
 for artifact, binary in artifacts.items():
-    published_file(artifact, binary)
+    package = published_file(artifact, binary)
+    if binary == ".aar":
+        with ZipFile(package) as aar:
+            manifest = ElementTree.fromstring(aar.read("AndroidManifest.xml"))
+        sdk = manifest.find("uses-sdk")
+        if sdk is None or sdk.get("{http://schemas.android.com/apk/res/android}minSdkVersion") != "28":
+            raise SystemExit(f"{artifact}: expected Android minSdk 28")
     published_file(artifact, "-sources.jar")
     published_file(artifact, "-javadoc.jar")
     metadata = json.loads(published_file(artifact, ".module").read_text())

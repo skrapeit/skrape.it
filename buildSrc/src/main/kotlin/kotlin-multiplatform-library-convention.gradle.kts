@@ -47,7 +47,7 @@ extensions.configure<KotlinMultiplatformExtension> {
     targets.withType<KotlinMultiplatformAndroidLibraryTarget>().configureEach {
         namespace = "${project.group}.${project.name.replace('-', '_')}"
         compileSdk = 37
-        minSdk = 26
+        minSdk = 28
         compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
         withHostTestBuilder {
             sourceSetTreeName = "test"

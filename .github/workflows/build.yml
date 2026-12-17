@@ -321,7 +321,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        api: [26, 36]
+        api: [28, 36]
     permissions:
       contents: read
     timeout-minutes: 45

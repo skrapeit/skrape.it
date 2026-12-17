@@ -20,7 +20,7 @@
 skrape{it} is a Kotlin Multiplatform library for testing and extracting data from HTML and XML.
 The shared API offers CSS selectors, a Kotlin DSL, assertions and suspending HTTP requests.
 
-The 2.0.0 line targets JVM 17+, Android API 26+, iOS devices and Apple Silicon simulators, and
+The current source build targets JVM 17+, Android API 28+, iOS devices and Apple Silicon simulators, and
 Kotlin/JS on Node.js and in browsers. In a browser, HTTP requests follow the host's CORS and
 header and cookie rules. Optional backends execute page JavaScript on the JVM and in Android
 and iOS WebViews. The Remote backend brings the same Actions DSL to every supported target.

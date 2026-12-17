@@ -9,6 +9,9 @@ It resolves the published coordinates and serves its HTTP pages locally.
 
 ## Kotlin 2.5 and changes in the current 2.0 source build
 
+Android consumers upgrading from rc.2 need `minSdk = 28` (Android 9) or higher across
+all modules. Apps still supporting Android 8.0 or 8.1 can stay on rc.2.
+
 These changes require no new compiler flags or opt-ins in consumer projects. Kotlin 2.5's default
 [return value checker](https://kotlinlang.org/docs/unused-return-value-checker.html)
 warns when you discard a nested JSON object, credentials from `basic` or `bearer`, a map
