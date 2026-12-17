@@ -4,7 +4,7 @@
 
 Use the parser wherever you already have the page as a string. It needs no HTTP client, browser, JavaScript engine or platform DOM. The parser core uses the Kotlin standard library. The published module also brings in our tiny `skrapeit-dsl` artifact for shared annotations and exception types.
 
-On our ten-page JVM benchmark, skrape{it} took **9.2% less time and allocated 15.6% fewer bytes than jsoup**. On the [pinned conformance suite](../tools/parser-conformance/README.md), it matched **all 7,046 tokenizer cases and all 1,959 static trees**. See [measurements](#measurements) for the scope of these results.
+On the [pinned conformance suite](../tools/parser-conformance/README.md), the parser matched all 7,046 tokenizer cases and all 1,959 static trees. The [JVM measurements](#measurements) cover ten saved pages and exclude CSS selection and extraction.
 
 ## Use it on its own
 
@@ -76,21 +76,21 @@ The dash means unmeasured. These are matches to the expected output for [14 toke
 
 ## Measurements
 
-The same ten [checksummed snapshots](measurements/pages.tsv) contained 81,380,163 bytes, 1,295,694 elements and 399,034 links. The direct JVM comparison builds a document from a decoded string. Network, CSS selection, rendering and script execution are outside this measurement.
+The ten [checksummed snapshots](measurements/pages.tsv) contained 81,380,163 bytes, 1,295,694 elements and 399,034 links. The direct JVM comparison builds a document from a decoded string. It stops before the scraper exposes template contents to selectors. Network, CSS selection, rendering and script execution are outside this measurement.
 
 | Direct parser | Parse time | Bytes allocated | Retained DOM |
 |---|---:|---:|---:|
-| **skrape{it}** | **338.76 ms** | **326.84 MiB** | **280.79 MiB** |
-| jsoup 1.23.2 | 373.01 ms | 387.13 MiB | 346.85 MiB |
-| Ksoup 0.2.6 | 475.30 ms | 620.36 MiB | 392.69 MiB |
+| **skrape{it}** | **361.65 ms** | **317.05 MiB** | **270.59 MiB** |
+| jsoup 1.23.2 | 395.82 ms | 387.13 MiB | 346.85 MiB |
+| Ksoup 0.2.6 | 719.23 ms | 649.31 MiB | 392.69 MiB |
 
-skrape{it} had the shortest median time on each page in all three rounds. The held DOM used 19.0% less heap than jsoup across this corpus. The 33 MB Debian package list took 129.19 ms against 137.43 ms for jsoup. On *War and Peace*, skrape{it} took 10.08 ms against 10.48 ms but allocated **31.4% more** memory (23.00 vs 17.51 MiB). Its retained DOM was 7.4% smaller there.
+Across these ten pages, skrape{it} used 8.6% less parse time, allocated 18.1% fewer bytes and retained 22.0% less DOM memory than jsoup. The 33 MB Debian package list took 140.05 ms against 144.52 ms for jsoup. On *War and Peace*, skrape{it} took 10.38 ms against 10.99 ms but allocated **30.7% more** memory (22.89 vs 17.51 MiB). Its retained DOM was 8.7% smaller there.
 
 [Per-page results](measurements/results.csv) · [Raw JVM measurements](measurements/jvm.csv) · [Run the benchmark](measurements/README.md)
 
 Measured on 17 December 2026 on Apple Silicon, JDK 25, G1 and a fixed 2 GiB heap. Each parser ran in three fresh JVMs in rotating order with 96 warmup calls, two extra warmups per page and five to seven timing samples per page. Each column sums per-page medians across the three process medians. Allocations cover the parsing thread, including temporary objects. Retained memory estimates the additional live heap after GC with the input already loaded. Neither measures peak process memory. JVM results do not predict performance on other targets.
 
-The same inputs took 2,308.75 ms in parse5 on Node 26.3.0 and 871.10 ms in a separate Chromium measurement using inert documents. Node heap and browser memory counters have different scopes, so the table compares JVM memory only.
+In a separate run before this revision, the same inputs took 2,308.75 ms in parse5 on Node 26.3.0 and 871.10 ms in a separate Chromium measurement using inert documents. Node heap and browser memory counters have different scopes, so the table compares JVM memory only.
 
 ## Implementation and attribution
 
