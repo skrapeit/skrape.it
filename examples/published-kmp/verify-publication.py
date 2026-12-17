@@ -2,6 +2,7 @@ import json
 import sys
 from pathlib import Path
 from xml.etree import ElementTree
+from zipfile import ZipFile
 
 
 repository, version = Path(sys.argv[1]), sys.argv[2]
@@ -86,7 +87,13 @@ for artifact in kmp_modules:
     artifacts.update(variants)
 
 for artifact, binary in artifacts.items():
-    published_file(artifact, binary)
+    package = published_file(artifact, binary)
+    if binary == ".aar":
+        with ZipFile(package) as aar:
+            manifest = ElementTree.fromstring(aar.read("AndroidManifest.xml"))
+        sdk = manifest.find("uses-sdk")
+        if sdk is None or sdk.get("{http://schemas.android.com/apk/res/android}minSdkVersion") != "28":
+            raise SystemExit(f"{artifact}: expected Android minSdk 28")
     published_file(artifact, "-sources.jar")
     published_file(artifact, "-javadoc.jar")
     metadata = json.loads(published_file(artifact, ".module").read_text())
@@ -126,6 +133,12 @@ for backend in ("cdp", "lightpanda", "moli"):
     dependencies = pom.findall(".//{*}dependency/{*}groupId")
     if any(group.text == "com.microsoft.playwright" for group in dependencies):
         raise SystemExit(f"{backend} unexpectedly requires Playwright")
+    if backend == "moli" and not any(
+        dep.findtext("{*}groupId") == "it.skrape" and dep.findtext("{*}artifactId") == f"{browser}-cdp"
+        and dep.findtext("{*}version") == version and dep.findtext("{*}scope") == "runtime"
+        for dep in pom.findall(".//{*}dependency")
+    ):
+        raise SystemExit("Moli requires the matching CDP adapter at runtime")
 
 for artifact in kmp_modules:
     print(f"Verified it.skrape:{artifact}:{version} and all {len(targets)} target publications")

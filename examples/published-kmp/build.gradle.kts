@@ -19,7 +19,7 @@ kotlin {
     android {
         namespace = "it.skrape.consumer"
         compileSdk = 37
-        minSdk = 26
+        minSdk = 28
         compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
         withHostTestBuilder {
             sourceSetTreeName = "test"
@@ -51,6 +51,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.strikt.core)
             implementation("it.skrape:skrapeit-browser-htmlunit:$version")
+            implementation("it.skrape:skrapeit-browser-moli:$version")
         }
         commonTest.dependencies {
             implementation("it.skrape:skrapeit-assertions-kotlinx-html:$version")

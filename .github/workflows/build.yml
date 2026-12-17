@@ -206,7 +206,7 @@ jobs:
 
           results = Path("examples/published-kmp/build/test-results")
           expected_tests = {"iosSimulatorArm64Test": 14} if sys.argv[1] == "ios" else {
-              "jvmTest": 17,
+              "jvmTest": 18,
               "testAndroidHostTest": 14,
               "jsNodeTest": 16,
               "jsBrowserTest": 16,
@@ -321,7 +321,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        api: [26, 36]
+        api: [28, 36]
     permissions:
       contents: read
     timeout-minutes: 45

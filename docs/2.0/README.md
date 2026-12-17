@@ -30,7 +30,8 @@ The [installation guide](../../README.md#installation) covers Gradle and Maven.
 | Maven on the JVM | `it.skrape:skrapeit-jvm:2.0.0-rc.2` ([POM example](../../README.md#installation)) |
 | HTML and XML without HTTP | `it.skrape:skrapeit-html-parser:2.0.0-rc.2` for Gradle, `it.skrape:skrapeit-html-parser-jvm:2.0.0-rc.2` for Maven |
 
-The tested Kotlin compiler is 2.5.0. Target JDK 17+, Android API 26+, iOS arm64 devices or
+The tested Kotlin compiler is 2.5.0. The current source build targets JDK 17+, Android API 28+
+(API 26+ in rc.2), iOS arm64 devices or
 Apple Silicon simulators, or Kotlin/JS on Node.js and in browsers. Browser requests follow
 CORS, header and cookie rules. For iOS, Node.js and browsers the project tests these targets
 without promising a minimum runtime version. See the [target matrix](../decisions/0001-kmp-first-release.md).
@@ -88,6 +89,9 @@ Use the same group and version for additional modules.
 | JVM framework tests | [`skrapeit-extension-ktor` or `skrapeit-extension-mock-mvc`](../../README.md#jvm-test-integrations) |
 
 Check [`capabilities(steps)`](../../README.md#choose-a-browser-before-rendering) before choosing
-an engine. Moli accepts at most one CSS wait. WebViews do not support key presses. A rendered
+an engine. The current source build adds [`MoliBackend()`](../../browser/moli/README.md).
+It handles an optional CSS wait followed by optional JavaScript and uses CDP for other
+sequences on Linux and macOS. The rc.2 `MoliFetchBackend()` accepts at most one CSS wait.
+WebViews do not support key presses. A rendered
 page may have no matching HTTP response. Use `render` for its HTML and URL. The fetcher
 adapter requires a status and can throw `NavigationUnavailable`.

@@ -2,6 +2,7 @@ package it.skrape.browserpoc
 
 import it.skrape.browser.cdp.CdpBackend
 import it.skrape.browser.lightpanda.LightpandaBackend
+import it.skrape.browser.moli.MoliBackend
 import it.skrape.browser.moli.MoliFetchBackend
 
 import it.skrape.browser.BrowserActions
@@ -31,8 +32,12 @@ fun main(args: Array<String>): Unit = runBlocking {
         val playwrightAvailable = runCatching { Class.forName("com.microsoft.playwright.Playwright") }.isSuccess
         if (playwrightAvailable) put("playwright") { PlaywrightBackend(chromium?.let(Path::of)) }
         chromium?.let { put("cdp") { CdpBackend(Path.of(it)) } }
-        System.getenv("SKRAPE_MOLI_CDP")?.let { put("moli-cdp") { CdpBackend(Path.of(it)) } }
-        System.getenv("SKRAPE_MOLI")?.let { put("moli-fetch") { MoliFetchBackend(Path.of(it)) } }
+        val moli = System.getenv("SKRAPE_MOLI")?.let(Path::of)
+        put("moli") { MoliBackend(moli) }
+        moli?.let {
+            put("moli-fetch") { MoliFetchBackend(it) }
+            put("moli-cdp") { CdpBackend.forMoli(it) }
+        }
         System.getenv("SKRAPE_LIGHTPANDA")?.let { put("lightpanda") { LightpandaBackend(Path.of(it)) } }
     }
     fun backend(name: String): BrowserBackend = requireNotNull(backends[name]) { "Backend unavailable: $name" }()
@@ -152,7 +157,9 @@ private suspend fun compare(backends: Map<String, BrowserBackend>) {
                         val inputTrusted = "data-trusted-input=\"true\"" in html
                         val clickTrusted = "data-trusted-click=\"true\"" in html
                         println("        DOM event isTrusted: input=$inputTrusted, click=$clickTrusted")
-                        if (backend is CdpBackend) check(inputTrusted && clickTrusted) { "Expected browser-dispatched input events" }
+                        if (backend is CdpBackend || backend is MoliBackend) {
+                            check(inputTrusted && clickTrusted) { "Expected browser-dispatched input events" }
+                        }
                     }
                 }
             }
