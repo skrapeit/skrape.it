@@ -3,116 +3,27 @@ package it.skrape.internal.parser.select
 import it.skrape.internal.parser.nodes.Element
 import it.skrape.internal.parser.nodes.LeafNode
 
-/**
- * Base combining (and, or) evaluator.
- */
-internal abstract class CombiningEvaluator internal constructor() : Evaluator() {
-    val evaluators: ArrayList<Evaluator> = ArrayList()
-    val sortedEvaluators: ArrayList<Evaluator> = ArrayList()
-    protected var num: Int = 0
-    private var _cost = 0
-    var wantsNodes: Boolean = false
+/** Test cheaper conditions first and keep equal-cost predicates in their original order. */
+internal sealed class CombiningEvaluator(left: Evaluator, right: Evaluator) : Evaluator {
+    private val conditions = mutableListOf(left, right).apply { sortBy { it.cost() } }
+    val evaluators: List<Evaluator> get() = conditions
 
-    internal constructor(evaluators: Collection<Evaluator>) : this() {
-        this.evaluators.addAll(evaluators)
-        updateEvaluators()
+    fun add(condition: Evaluator) {
+        val index = conditions.indexOfFirst { it.cost() > condition.cost() }
+        if (index < 0) conditions.add(condition) else conditions.add(index, condition)
     }
 
-    open fun add(e: Evaluator) {
-        evaluators.add(e)
-        updateEvaluators()
+    override fun reset() = conditions.forEach { it.reset() }
+    override fun cost(): Int = conditions.sumOf { it.cost() }
+    override fun wantsNodes(): Boolean = conditions.any { it.wantsNodes() }
+
+    class And(left: Evaluator, right: Evaluator) : CombiningEvaluator(left, right) {
+        override fun matches(root: Element, element: Element): Boolean = evaluators.all { it.matches(root, element) }
+        override fun matches(root: Element, leafNode: LeafNode): Boolean = evaluators.all { it.matches(root, leafNode) }
     }
 
-    override fun reset() {
-        for (evaluator in evaluators) {
-            evaluator.reset()
-        }
-        super.reset()
-    }
-
-    override fun cost(): Int {
-        return _cost
-    }
-
-    override fun wantsNodes(): Boolean {
-        return wantsNodes
-    }
-
-    fun updateEvaluators() {
-        // used so we don't need to bash on size() for every match test
-        num = evaluators.size
-
-        // sort the evaluators by lowest cost first, to optimize the evaluation order
-        _cost = 0
-        for (evaluator in evaluators) {
-            _cost += evaluator.cost()
-        }
-        sortedEvaluators.clear()
-        sortedEvaluators.addAll(evaluators)
-        sortedEvaluators.sortWith { a, b -> a.cost() - b.cost() }
-
-        // any want nodes?
-        for (evaluator in evaluators) {
-            if (evaluator.wantsNodes()) {
-                wantsNodes = true
-                break
-            }
-        }
-    }
-
-    // ^ comparingInt, sortedEvaluators.sort not available in targeted version
-    class And(evaluators: Collection<Evaluator>) :
-        CombiningEvaluator(evaluators) {
-        constructor(vararg evaluators: Evaluator) : this(evaluators.toList())
-
-        override fun matches(root: Element, element: Element): Boolean {
-            for (i in 0..<num) {
-                val eval = sortedEvaluators[i]
-                if (!eval.matches(root, element)) return false
-            }
-            return true
-        }
-
-        override fun matches(root: Element, leafNode: LeafNode): Boolean {
-            for (i in 0..<num) {
-                val eval = sortedEvaluators[i]
-                if (!eval.matches(root, leafNode)) return false
-            }
-            return true
-        }
-    }
-
-    class Or : CombiningEvaluator {
-        /**
-         * Create a new Or evaluator. The initial evaluators are ANDed together and used as the first clause of the OR.
-         * @param evaluators initial OR clause (these are wrapped into an AND evaluator).
-         */
-        constructor(evaluators: Collection<Evaluator>) : super() {
-            if (num > 1) {
-                this.evaluators.add(And(evaluators))
-            } else {
-                // 0 or 1
-                this.evaluators.addAll(evaluators)
-            }
-            updateEvaluators()
-        }
-
-        internal constructor(vararg evaluators: Evaluator) : this(evaluators.toList())
-
-        override fun matches(root: Element, element: Element): Boolean {
-            for (i in 0..<num) {
-                val eval = sortedEvaluators[i]
-                if (eval.matches(root, element)) return true
-            }
-            return false
-        }
-
-        override fun matches(root: Element, leafNode: LeafNode): Boolean {
-            for (i in 0..<num) {
-                val eval = sortedEvaluators[i]
-                if (eval.matches(root, leafNode)) return true
-            }
-            return false
-        }
+    class Or(left: Evaluator, right: Evaluator) : CombiningEvaluator(left, right) {
+        override fun matches(root: Element, element: Element): Boolean = evaluators.any { it.matches(root, element) }
+        override fun matches(root: Element, leafNode: LeafNode): Boolean = evaluators.any { it.matches(root, leafNode) }
     }
 }

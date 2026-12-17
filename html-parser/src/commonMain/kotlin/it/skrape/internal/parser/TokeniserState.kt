@@ -96,7 +96,7 @@ internal enum class TokeniserState {
                 }
 
                 else ->
-                    if (r.matchesAsciiAlpha()) {
+                    if (t.matchesTagStart()) {
                         r.diagnostics?.startTag()
                         t.createTagPending(true)
                         TagName.read(t, r)
@@ -114,7 +114,7 @@ internal enum class TokeniserState {
                 r.report("eof-before-tag-name")
                 t.emit("</")
                 t.transition(Data)
-            } else if (r.matchesAsciiAlpha()) {
+            } else if (t.matchesTagStart()) {
                 t.createTagPending(false)
                 TagName.read(t, r)
             } else if (r.matches('>')) {

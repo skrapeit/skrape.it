@@ -13,7 +13,7 @@ internal fun Element.populateSelectedContent(doc: Document, budget: Int): Int {
     stack.addLast(this)
     while (stack.isNotEmpty()) {
         val node = stack.removeLast()
-        if (node !== this && node.tag().namespace() == NAMESPACE_HTML) {
+        if (node !== this && node.tag.namespace == NAMESPACE_HTML) {
             when (node.normalName()) {
                 "select", "datalist" -> continue
                 "selectedcontent" -> {
@@ -44,7 +44,7 @@ internal fun Element.populateSelectedContent(doc: Document, budget: Int): Int {
             for (option in options) {
                 remaining -= 1 + (option.attributes?.size() ?: 0)
                 require(remaining >= 0) { "Selected content exceeds the document copy budget" }
-                val clone = Element(option.tag(), null, option.attributes?.clone())
+                val clone = Element(option.tag, null, option.attributes?.clone())
                 target.appendChild(clone)
                 remaining = copyOption(option, clone, doc, remaining)
             }
@@ -67,15 +67,15 @@ private fun copyOption(source: Element, target: Element, doc: Document, budget: 
             val child = from.childNode(i)
             if (child is Element) {
                 if (child.elementIs("script", NAMESPACE_SVG) ||
-                    child.tag().namespace() == NAMESPACE_HTML && child.normalName() in excludedElements
+                    child.tag.namespace == NAMESPACE_HTML && child.normalName() in excludedElements
                 ) continue
                 remaining -= child.attributes?.size() ?: 0
             }
             require(--remaining >= 0) { "Selected content exceeds the document copy budget" }
             val clone = when (child) {
-                is TemplateElement -> TemplateElement(child.tag(), child.attributes?.clone(), doc.baseUri())
+                is TemplateElement -> TemplateElement(child.tag, child.attributes?.clone(), doc.baseUri())
                     .also(doc::registerTemplate)
-                is Element -> Element(child.tag(), null, child.attributes?.clone())
+                is Element -> Element(child.tag, null, child.attributes?.clone())
                 is CDataNode -> CDataNode(child.getWholeText())
                 is TextNode -> TextNode(child.getWholeText())
                 is DataNode -> DataNode(child.getWholeData())

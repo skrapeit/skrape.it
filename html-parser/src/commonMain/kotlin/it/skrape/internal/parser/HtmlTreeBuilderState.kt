@@ -1,6 +1,5 @@
 package it.skrape.internal.parser
 
-import it.skrape.internal.parser.helper.Validate
 import it.skrape.internal.parser.util.StringUtil
 import it.skrape.internal.parser.nodes.Document
 import it.skrape.internal.parser.nodes.Element
@@ -21,14 +20,14 @@ internal enum class HtmlTreeBuilderState {
                 tb.insertCommentNode(t.asComment())
             } else if (t.isDoctype()) {
                 val d = t.asDoctype()
-                tb.document.appendChild(d.toDocumentType())
-                tb.document.quirksMode(d.documentMode())
+                tb.doc.appendChild(d.toDocumentType())
+                tb.doc.quirksMode = d.documentMode()
                 tb.transition(BeforeHtml)
             } else {
                 // todo: check not iframe srcdoc
 
                 // todo: check not iframe srcdoc
-                tb.document.quirksMode(Document.QuirksMode.QUIRKS) // missing doctype
+                tb.doc.quirksMode = Document.QuirksMode.QUIRKS // missing doctype
                 tb.transition(BeforeHtml)
                 return tb.process(t) // re-process token
             }
@@ -92,7 +91,7 @@ internal enum class HtmlTreeBuilderState {
                 return InBody.process(t, tb) // does not transition
             } else if (t.isStartTag() && t.asStartTag().retrieveNormalName() == "head") {
                 val head: Element = tb.insertElementFor(t.asStartTag())
-                tb.setHeadElement(head)
+                tb.headElement = head
                 tb.transition(InHead)
             } else if (t.isEndTag() &&
                 StringUtil.inSorted(
@@ -145,7 +144,7 @@ internal enum class HtmlTreeBuilderState {
                         }
                     } else if (name == "script") {
                         // skips some script rules as won't execute them
-                        tb.tokeniser!!.transition(TokeniserState.ScriptData)
+                        tb.tokeniser.transition(TokeniserState.ScriptData)
                         tb.markInsertionMode()
                         tb.transition(Text)
                         tb.insertElementFor(start)
@@ -154,7 +153,7 @@ internal enum class HtmlTreeBuilderState {
                     } else if (name == "template") {
                         tb.insertElementFor(start)
                         tb.insertMarkerToFormattingElements()
-                        tb.framesetOk(false)
+                        tb.framesetOk = false
                         tb.transition(InTemplate)
                         tb.pushTemplateMode(InTemplate)
                     } else {
@@ -255,7 +254,7 @@ internal enum class HtmlTreeBuilderState {
                     "html" -> return tb.process(t, InBody)
                     "body" -> {
                         tb.insertElementFor(startTag)
-                        tb.framesetOk(false)
+                        tb.framesetOk = false
                         tb.transition(InBody)
                     }
                     "frameset" -> {
@@ -263,7 +262,7 @@ internal enum class HtmlTreeBuilderState {
                         tb.transition(InFrameset)
                     }
                     in Constants.InBodyStartToHead -> {
-                        val head = tb.getHeadElement()!!
+                        val head = checkNotNull(tb.headElement)
                         tb.push(head)
                         tb.process(t, InHead)
                         tb.removeFromStack(head)
@@ -291,7 +290,7 @@ internal enum class HtmlTreeBuilderState {
             tb: HtmlTreeBuilder,
         ): Boolean {
             tb.processStartTag("body")
-            tb.framesetOk(true)
+            tb.framesetOk = true
             return tb.process(t)
         }
     },
@@ -302,7 +301,7 @@ internal enum class HtmlTreeBuilderState {
                     val c: Token.Character = t.asCharacter()
                     c.normalizeNulls(false)
                     if (c.getData().isEmpty()) return true
-                    if (tb.framesetOk() && !isWhitespace(c)) tb.framesetOk(false)
+                    if (tb.framesetOk && !isWhitespace(c)) tb.framesetOk = false
                     tb.reconstructFormattingElements()
                     tb.insertCharacterToElement(c, tb.currentElement())
                 }
@@ -322,7 +321,7 @@ internal enum class HtmlTreeBuilderState {
                 }
 
                 else -> {
-                    Validate.wtf("Unexpected state: ${t.type}") // XmlDecl only in XmlTreeBuilder
+                    error("Unexpected state: ${t.type}") // XmlDecl only in XmlTreeBuilder
                 }
             }
             return true
@@ -357,7 +356,7 @@ internal enum class HtmlTreeBuilderState {
                 }
 
                 "li" -> {
-                    tb.framesetOk(false)
+                    tb.framesetOk = false
                     var i: Int = stack.size - 1
                     while (i > 0) {
                         el = stack[i]
@@ -392,7 +391,7 @@ internal enum class HtmlTreeBuilderState {
                         // only in fragment case
                         return false // ignore
                     } else {
-                        tb.framesetOk(false)
+                        tb.framesetOk = false
                         // will be on stack if this is a nested body. won't be if closed (which is a variance from spec, which leaves it on)
                         val body = tb.getFromStack("body")
                         if (body != null) mergeAttributes(startTag, body)
@@ -403,7 +402,7 @@ internal enum class HtmlTreeBuilderState {
                     if (stack.size < 2 || !stack[1].nameIs("body")) {
                         // only in fragment case
                         return false // ignore
-                    } else if (!tb.framesetOk()) {
+                    } else if (!tb.framesetOk) {
                         return false // ignore frameset
                     } else {
                         val second = stack[1]
@@ -416,7 +415,7 @@ internal enum class HtmlTreeBuilderState {
                 }
 
                 "form" -> {
-                    if (tb.getFormElement() != null && tb.templateModeSize() == 0) {
+                    if (tb.formElement != null && tb.templateModeSize() == 0) {
                         return false
                     }
                     if (tb.inButtonScope("p")) {
@@ -430,7 +429,7 @@ internal enum class HtmlTreeBuilderState {
                         tb.processEndTag("p")
                     }
                     tb.insertElementFor(startTag)
-                    tb.tokeniser!!.transition(TokeniserState.PLAINTEXT) // once in, never gets out
+                    tb.tokeniser.transition(TokeniserState.PLAINTEXT) // once in, never gets out
                 }
 
                 "button" ->
@@ -442,7 +441,7 @@ internal enum class HtmlTreeBuilderState {
                     } else {
                         tb.reconstructFormattingElements()
                         tb.insertElementFor(startTag)
-                        tb.framesetOk(false)
+                        tb.framesetOk = false
                     }
 
                 "nobr" -> {
@@ -457,13 +456,13 @@ internal enum class HtmlTreeBuilderState {
 
                 "table" -> {
                     if (
-                        tb.document.quirksMode() != Document.QuirksMode.QUIRKS &&
+                        tb.doc.quirksMode != Document.QuirksMode.QUIRKS &&
                         tb.inButtonScope("p")
                     ) {
                         tb.processEndTag("p")
                     }
                     tb.insertElementFor(startTag)
-                    tb.framesetOk(false)
+                    tb.framesetOk = false
                     tb.transition(InTable)
                 }
 
@@ -472,14 +471,14 @@ internal enum class HtmlTreeBuilderState {
                     if (tb.inScope("select")) tb.popStackToClose("select")
                     tb.reconstructFormattingElements()
                     el = tb.insertEmptyElementFor(startTag)
-                    if (!el.attr("type").equals("hidden", ignoreCase = true)) tb.framesetOk(false)
+                    if (!el.attr("type").equals("hidden", ignoreCase = true)) tb.framesetOk = false
                 }
 
                 "hr" -> {
                     if (tb.inButtonScope("p")) tb.processEndTag("p")
                     if (tb.inScope("select")) tb.generateImpliedEndTags()
                     tb.insertEmptyElementFor(startTag)
-                    tb.framesetOk(false)
+                    tb.framesetOk = false
                 }
 
                 "image" -> {
@@ -492,7 +491,7 @@ internal enum class HtmlTreeBuilderState {
 
                 "textarea" -> {
                     tb.ignoreNextLineFeed()
-                    tb.framesetOk(false)
+                    tb.framesetOk = false
                     handleTextState(startTag, tb, tb.tagFor(startTag).textState())
                 }
 
@@ -501,12 +500,12 @@ internal enum class HtmlTreeBuilderState {
                         tb.processEndTag("p")
                     }
                     tb.reconstructFormattingElements()
-                    tb.framesetOk(false)
+                    tb.framesetOk = false
                     handleTextState(startTag, tb, tb.tagFor(startTag).textState())
                 }
 
                 "iframe" -> {
-                    tb.framesetOk(false)
+                    tb.framesetOk = false
                     handleTextState(startTag, tb, tb.tagFor(startTag).textState())
                 }
 
@@ -532,7 +531,7 @@ internal enum class HtmlTreeBuilderState {
                     }
                     tb.reconstructFormattingElements()
                     tb.insertElementFor(startTag)
-                    tb.framesetOk(false)
+                    tb.framesetOk = false
                 }
 
                 "math" -> {
@@ -561,11 +560,11 @@ internal enum class HtmlTreeBuilderState {
                     }
                     tb.insertElementFor(startTag)
                     tb.ignoreNextLineFeed()
-                    tb.framesetOk(false)
+                    tb.framesetOk = false
                 }
 
                 "dd", "dt" -> {
-                    tb.framesetOk(false)
+                    tb.framesetOk = false
                     for (i in stack.indices.reversed()) {
                         el = stack[i]
                         if (el.normalName() in Constants.DdDt) {
@@ -607,7 +606,7 @@ internal enum class HtmlTreeBuilderState {
                 "area", "br", "embed", "img", "keygen", "wbr" -> {
                     tb.reconstructFormattingElements()
                     tb.insertEmptyElementFor(startTag)
-                    tb.framesetOk(false)
+                    tb.framesetOk = false
                 }
 
                 "b", "big", "code", "em", "font", "i", "s", "small", "strike", "strong", "tt", "u" -> {
@@ -632,7 +631,7 @@ internal enum class HtmlTreeBuilderState {
                         tb.reconstructFormattingElements()
                         tb.insertElementFor(startTag)
                         tb.insertMarkerToFormattingElements()
-                        tb.framesetOk(false)
+                        tb.framesetOk = false
                     } else if (name in Constants.InBodyStartMedia) {
                         tb.insertEmptyElementFor(startTag)
                     } else if (name in Constants.InBodyStartDrop) {
@@ -682,8 +681,8 @@ internal enum class HtmlTreeBuilderState {
 
                 "form" ->
                     if (tb.templateModeSize() == 0) {
-                        val currentForm: Element? = tb.getFormElement()
-                        tb.setFormElement(null)
+                        val currentForm: Element? = tb.formElement
+                        tb.formElement = null
                         if (currentForm == null || !tb.inScope(name)) {
                             return false
                         }
@@ -860,13 +859,13 @@ internal enum class HtmlTreeBuilderState {
             } else if (t.isEOF()) {
                 // if current node is script: already started
                 tb.pop()
-                tb.transition(tb.originalState())
-                if (tb.state() === Text)  // stack is such that we couldn't transition out; just close
+                tb.restoreInsertionMode()
+                if (tb.state === Text)  // stack is such that we couldn't transition out; just close
                     tb.transition(InBody)
                 return tb.process(t)
             } else if (t.isEndTag()) {
                 val closed = tb.pop()
-                tb.transition(tb.originalState())
+                tb.restoreInsertionMode()
                 if (closed.elementIs("script", Parser.NAMESPACE_HTML)) tb.runScript(closed)
             }
             return true
@@ -923,20 +922,12 @@ internal enum class HtmlTreeBuilderState {
                 } else if (StringUtil.inSorted(name, Constants.InTableToHead)) {
                     return tb.process(t, InHead)
                 } else if (name == "input") {
-                    if (!(
-                                startTag.hasAttributes() &&
-                                        startTag.attributes!!["type"].equals(
-                                            "hidden",
-                                            ignoreCase = true,
-                                        )
-                                )
-                    ) {
+                    if (!startTag.attributes?.get("type").equals("hidden", ignoreCase = true)) {
                         return anythingElse(t, tb)
-                    } else {
-                        tb.insertEmptyElementFor(startTag)
                     }
+                    tb.insertEmptyElementFor(startTag)
                 } else if (name == "form") {
-                    if (tb.getFormElement() != null && tb.templateModeSize() == 0) return false
+                    if (tb.formElement != null && tb.templateModeSize() == 0) return false
                     tb.insertFormElement(startTag, onStack = false)
                 } else {
                     return anythingElse(t, tb)
@@ -977,9 +968,9 @@ internal enum class HtmlTreeBuilderState {
                 tb.addPendingTableCharacters(t.asCharacter()) // gets to insertCharacterNode, which strips nulls
             } else {
                 // insert gathered table text into the correct element:
-                if (tb.getPendingTableCharacters().isNotEmpty()) {
+                if (tb.tableCharacters.isNotEmpty()) {
                     val og = tb.currentToken // update current token, so we can track cursor pos correctly
-                    for (c in tb.getPendingTableCharacters()) {
+                    for (c in tb.tableCharacters) {
                         tb.currentToken = c
                         if (!isWhitespace(c)) {
                             // InTable anything else section:
@@ -996,7 +987,7 @@ internal enum class HtmlTreeBuilderState {
                     tb.currentToken = og
                     tb.resetPendingTableCharacters()
                 }
-                tb.transition(tb.originalState())
+                tb.restoreInsertionMode()
                 return tb.process(t)
             }
             return true
@@ -1348,7 +1339,7 @@ internal enum class HtmlTreeBuilderState {
                 Token.TokenType.EOF -> return true // only the fragment context can remain
 
                 else -> {
-                    Validate.wtf("Unexpected state: ${t.type}")
+                    error("Unexpected state: ${t.type}")
                 }
             }
             return true
@@ -1499,7 +1490,7 @@ internal enum class HtmlTreeBuilderState {
                 Token.TokenType.Character -> {
                     val c: Token.Character = t.asCharacter()
                     if (c.getData().any { it != TokeniserState.NULL_CHAR && !StringUtil.isWhitespace(it.code) }) {
-                        tb.framesetOk(false)
+                        tb.framesetOk = false
                     }
                     tb.insertCharacterNode(c, true)
                 }
@@ -1508,7 +1499,7 @@ internal enum class HtmlTreeBuilderState {
                 Token.TokenType.Doctype -> Unit
                 Token.TokenType.StartTag -> {
                     val start: Token.StartTag = t.asStartTag()
-                    if (StringUtil.isIn(start.normalName!!, *Constants.InForeignToHtml)) {
+                    if (start.retrieveNormalName() in Constants.InForeignToHtml) {
                         return exitForeignContent(t, tb)
                     }
                     if (start.normalName.equals("font") && (
@@ -1521,17 +1512,18 @@ internal enum class HtmlTreeBuilderState {
                     }
 
                     // Any other start:
-                    val namespace: String = tb.adjustedCurrentElement().tag().namespace()
+                    val namespace: String = tb.adjustedCurrentElement().tag.namespace
                     tb.insertForeignElementFor(start, namespace)
 
                     // (self-closing handled in insert)
                     // if self-closing svg script -- level and execution elided
 
                     // seemingly not in spec, but as browser behavior, get into ScriptData state for svg script; and allow custom data tags
-                    val textState = tb.tagFor(start.name(), start.normalName!!, namespace, tb.settings).textState()
+                    val textState = tb.tagFor(start.name(), start.retrieveNormalName(), namespace, tb.settings)
+                        .textState()
                     if (textState != null) {
-                        if (start.normalName == "script") tb.tokeniser!!.transition(TokeniserState.ScriptData)
-                        else tb.tokeniser!!.transition(textState)
+                        if (start.normalName == "script") tb.tokeniser.transition(TokeniserState.ScriptData)
+                        else tb.tokeniser.transition(textState)
                     }
                 }
 
@@ -1558,7 +1550,7 @@ internal enum class HtmlTreeBuilderState {
                             tb.popStackToCloseAnyNamespace(element.normalName())
                             return true
                         }
-                        if (stack[i - 1].tag().namespace() == Parser.NAMESPACE_HTML) return processAsHtml(t, tb)
+                        if (stack[i - 1].tag.namespace == Parser.NAMESPACE_HTML) return processAsHtml(t, tb)
                     }
                 }
 
@@ -1567,7 +1559,7 @@ internal enum class HtmlTreeBuilderState {
                 }
 
                 else -> {
-                    Validate.wtf("Unexpected state: ${t.type}") // XmlDecl only in XmlTreeBuilder
+                    error("Unexpected state: ${t.type}") // XmlDecl only in XmlTreeBuilder
                 }
             }
             return true
@@ -1576,7 +1568,7 @@ internal enum class HtmlTreeBuilderState {
         private fun exitForeignContent(t: Token, tb: HtmlTreeBuilder): Boolean {
             while (tb.openElements.isNotEmpty()) {
                 val node = tb.currentElement()
-                if (node.tag().namespace() == Parser.NAMESPACE_HTML ||
+                if (node.tag.namespace == Parser.NAMESPACE_HTML ||
                     HtmlTreeBuilder.isHtmlIntegration(node) || HtmlTreeBuilder.isMathmlTextIntegration(node)
                 ) break
                 tb.pop()
@@ -1585,7 +1577,7 @@ internal enum class HtmlTreeBuilderState {
         }
 
         fun processAsHtml(t: Token, tb: HtmlTreeBuilder): Boolean {
-            return tb.state()!!.process(t, tb)
+            return tb.state.process(t, tb)
         }
     },
     ;
@@ -1800,17 +1792,11 @@ internal enum class HtmlTreeBuilderState {
             return false
         }
 
-        private fun isWhitespace(t: Token): Boolean {
-            if (t.isCharacter()) {
-                val data: String = t.asCharacter().getData()
-                return StringUtil.isBlank(data)
-            }
-            return false
-        }
+        private fun isWhitespace(t: Token): Boolean = t is Token.Character && StringUtil.isBlank(t.getData())
 
         private fun handleTextState(startTag: Token.StartTag, tb: HtmlTreeBuilder, state: TokeniserState?) {
             if (state != null) {
-                tb.tokeniser?.transition(state)
+                tb.tokeniser.transition(state)
             }
             tb.markInsertionMode()
             tb.transition(Text)
@@ -1818,13 +1804,10 @@ internal enum class HtmlTreeBuilderState {
         }
 
         fun mergeAttributes(source: Token.StartTag, dest: Element?) {
-            if (!source.hasAttributes()) return
-
-            for (attr in source.attributes!!) { // only iterates public attributes
-                val destAttrs = dest!!.attributes()
-                if (!destAttrs.hasKey(attr.key)) {
-                    destAttrs.put(attr)
-                }
+            val incoming = source.attributes ?: return
+            val attributes = checkNotNull(dest).attributes()
+            for (attribute in incoming) {
+                if (!attributes.hasKey(attribute.key)) attributes.put(attribute)
             }
         }
     }

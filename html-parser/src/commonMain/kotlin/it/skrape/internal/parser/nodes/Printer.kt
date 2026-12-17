@@ -1,14 +1,12 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.util.QuietAppendable
 import it.skrape.internal.parser.util.StringUtil
 import it.skrape.internal.parser.Tag
-import it.skrape.internal.parser.text.codePointAt
 import it.skrape.internal.parser.select.NodeVisitor
 
 internal open class Printer(
     val root: Node,
-    val accum: QuietAppendable,
+    val accum: Appendable,
     val settings: Document.OutputSettings
 ) : NodeVisitor {
     open fun addHead(el: Element, depth: Int) {
@@ -30,7 +28,7 @@ internal open class Printer(
 
     fun indent(depth: Int) {
         accum.append('\n')
-            .append(StringUtil.padding(depth * settings.indentAmount(), settings.maxPaddingWidth()))
+            .append(StringUtil.padding(depth))
     }
 
     override fun head(node: Node, depth: Int) {
@@ -46,8 +44,8 @@ internal open class Printer(
     }
 
     /** Pretty Printer */
-    open class Pretty(
-        root: Node, accum: QuietAppendable, settings: Document.OutputSettings
+    private class Pretty(
+        root: Node, accum: Appendable, settings: Document.OutputSettings
     ) : Printer(root, accum, settings) {
         var preserveWhitespace: Boolean = preservesWhitespace(root)
 
@@ -70,10 +68,10 @@ internal open class Printer(
             super.addTail(el, depth)
 
             // clear the preserveWhitespace if this element is not, and there are none on the stack above
-            if (preserveWhitespace && el.tag.`is`(Tag.PRESERVE_WHITESPACE)) {
+            if (preserveWhitespace && el.tag.has(Tag.PRESERVE_WHITESPACE)) {
                 var parent = el.parent()
                 while (parent != null) {
-                    if (parent.tag().preserveWhitespace()) return
+                    if (parent.tag.preserveWhitespace()) return
                     parent = parent.parent()
                 }
                 preserveWhitespace = false
@@ -115,7 +113,7 @@ internal open class Printer(
                 opts = opts or Entities.TRIM_TRAILING
             } else { // trim trailing whitespace if the next non-empty TextNode has leading whitespace
                 next = nextNonBlank(next)
-                if (next is TextNode && StringUtil.isWhitespace(next.nodeValue().codePointAt(0).value)) {
+                if (next is TextNode && StringUtil.isWhitespace(next.nodeValue().first().code)) {
                     opts = opts or Entities.TRIM_TRAILING
                 }
             }
@@ -123,21 +121,20 @@ internal open class Printer(
             return opts
         }
 
-        open fun shouldIndent(node: Node?): Boolean {
-            if (node == null || node == root || preserveWhitespace || isBlankText(node)) return false
-            if (isBlockEl(node)) return true
-            val prevSib = previousNonblank(node)
-            if (isBlockEl(prevSib)) return true
-            val parent = node.parentRef
-            if (!isBlockEl(parent) || parent!!.tag().`is`(Tag.INLINE_CONTAINER) || !hasNonTextNodes(parent))
-                return false
-            return prevSib == null || (
-                    prevSib !is TextNode &&
-                            (isBlockEl(prevSib) || prevSib !is Element)
-                    )
+        private fun shouldIndent(node: Node?): Boolean {
+            if (node == null || node === root || preserveWhitespace) return false
+            val previous = previousNonblank(node)
+            return when {
+                isBlankText(node) -> false
+                isBlockEl(node) || isBlockEl(previous) -> true
+                previous is TextNode || previous is Element -> false
+                else -> node.parentRef?.let { parent ->
+                    isBlockEl(parent) && !parent.tag.has(Tag.INLINE_CONTAINER) && hasNonTextNodes(parent)
+                } == true
+            }
         }
 
-        open fun isBlockEl(node: Node?): Boolean {
+        private fun isBlockEl(node: Node?): Boolean {
             if (node !is Element) return false
             return node.nameIs("br") || node.isBlock() ||
                 (!node.tag.isKnownTag() && (node.parentNode() is Document || hasChildBlocks(node)))
@@ -184,36 +181,14 @@ internal open class Printer(
                 node is TextNode && node.isBlank()
 
             fun tagIs(option: Int, node: Node?): Boolean =
-                node is Element && node.tag.`is`(option)
-        }
-    }
-
-    /** Outline Printer */
-    open class Outline(
-        root: Node, accum: QuietAppendable, settings: Document.OutputSettings
-    ) : Pretty(root, accum, settings) {
-        override fun isBlockEl(node: Node?): Boolean {
-            return node != null
-        }
-
-        override fun shouldIndent(node: Node?): Boolean {
-            if (node == null || node == root || preserveWhitespace || isBlankText(node))
-                return false
-            if (node is TextNode) {
-                return node.previousSibling() != null || node.nextSibling() != null
-            }
-            return true
+                node is Element && node.tag.has(option)
         }
     }
 
     companion object {
-        fun printerFor(root: Node, accum: QuietAppendable): Printer {
-            val settings = NodeUtils.outputSettings(root)
-            return when {
-                settings.outline() -> Outline(root, accum, settings)
-                settings.prettyPrint() -> Pretty(root, accum, settings)
-                else -> Printer(root, accum, settings)
-            }
+        fun printerFor(root: Node, accum: Appendable): Printer {
+            val settings = root.outputSettings
+            return if (settings.prettyPrint) Pretty(root, accum, settings) else Printer(root, accum, settings)
         }
     }
 }

@@ -1,11 +1,9 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.util.QuietAppendable
-
 /**
  * A Character Data node, to support CDATA sections.
  */
-internal class CDataNode(text: String?) : TextNode(text!!) {
+internal class CDataNode(text: String) : TextNode(text) {
     override fun nodeName(): String {
         return "#cdata"
     }
@@ -18,7 +16,7 @@ internal class CDataNode(text: String?) : TextNode(text!!) {
         return getWholeText()
     }
 
-    override fun outerHtmlHead(accum: QuietAppendable, out: Document.OutputSettings) {
+    override fun outerHtmlHead(accum: Appendable, out: Document.OutputSettings) {
         accum
             .append("<![CDATA[")
             .append(getWholeText())

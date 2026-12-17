@@ -1,5 +1,7 @@
 package it.skrape.core
 
+import it.skrape.internal.parser.Parser
+import it.skrape.internal.parser.nodes.Element
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -39,6 +41,21 @@ class ParserStorageTest {
         assertNull(input.attribute("missing"))
         assertEquals("last", input.attribute("name"))
         for (index in 0..32) assertEquals(index.toString(), input.attribute("data-$index"))
+    }
+
+    @Test
+    fun restoresXmlNamespacesBetweenSiblingsAndAfterFragments() {
+        val parser = Parser.xmlParser()
+        val document = parser.parseInput(
+            """<r xmlns:p="outer"><a xmlns:p="inner"><p:item/></a><p:item/></r>""",
+            "",
+        )
+        val items = document.select("p|item")
+        assertEquals(listOf("inner", "outer"), items.map { it.tag.namespace })
+        val context = items.first()
+        val nodes = parser.parseFragmentInput("""<p:x xmlns:p="local"/><p:y/>""", context, "")
+        assertEquals(listOf("local", "inner"), nodes.map { (it as Element).tag.namespace })
+        assertEquals(Parser.NAMESPACE_XML, parser.parseInput("<p:z/>", "").children().single().tag.namespace)
     }
 
     @Test

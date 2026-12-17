@@ -1,331 +1,92 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.helper.Validate
-import it.skrape.internal.parser.util.QuietAppendable
+import it.skrape.internal.parser.nodes.Document.OutputSettings
+import it.skrape.internal.parser.text.appendCodePoint
+import it.skrape.internal.parser.text.binarySearch
+import it.skrape.internal.parser.text.codePointValueAt
 import it.skrape.internal.parser.util.StringUtil
 
-import it.skrape.internal.parser.nodes.Document.OutputSettings
-
-import it.skrape.internal.parser.nodes.Entities.EscapeMode.BASE
-import it.skrape.internal.parser.nodes.Entities.EscapeMode.EXTENDED
-import it.skrape.internal.parser.CharacterReader
-
-import it.skrape.internal.parser.text.*
-
-/**
- * HTML entities, and escape routines. Source: [W3C
- * HTML named character references](http://www.w3.org/TR/html5/named-character-references.html#named-character-references).
- */
 internal object Entities {
-    // constants for escape options:
-    const val FOR_TEXT: Int = 0x1
-    const val FOR_ATTRIBUTE: Int = 0x2
-    const val NORMALISE: Int = 0x4
-    const val TRIM_LEADING: Int = 0x8
-    const val TRIM_TRAILING: Int = 0x10
+    const val FOR_TEXT = 0x1
+    const val FOR_ATTRIBUTE = 0x2
+    const val NORMALISE = 0x4
+    const val TRIM_LEADING = 0x8
+    const val TRIM_TRAILING = 0x10
 
-    private const val EMPTY = -1
-    private const val EMPTY_NAME = ""
-    private const val CODEPOINT_RADIX = 36
-    private val codeDelims = charArrayOf(',', ';')
-    private val multipoints: HashMap<String, String> =
-        HashMap() // name -> multiple character references
+    private const val HEX_RADIX = 16
+    private const val RADIX = 36
+    private const val ENTITY_COUNT = 2125
+    private val names = arrayOfNulls<String>(ENTITY_COUNT)
+    private val first = IntArray(ENTITY_COUNT)
+    private val second = IntArray(ENTITY_COUNT)
+    private val legacy = EntitiesData.LEGACY_NAMES.split(' ').toSet()
+    private val longestFirst = legacy.sortedByDescending { it.length }
 
-    private const val BASE_COUNT = 106
-    private val baseSorted = ArrayList<String>(BASE_COUNT) // names sorted longest first, for prefix matching
-
-    /**
-     * Check if the input is a known named entity
-     *
-     * @param name the possible entity name (e.g. "lt" or "amp")
-     * @return true if a known named entity
-     */
-    fun isNamedEntity(name: String): Boolean {
-        return EXTENDED.codepointForName(name) != EMPTY
+    init {
+        var count = 0
+        for (entry in EntitiesData.FULL_POINTS.splitToSequence('&')) {
+            val value = entry.substringAfter('=')
+            names[count] = entry.substringBefore('=')
+            first[count] = value.substringBefore(',').toInt(RADIX)
+            if (',' in value) second[count] = value.substringAfter(',').toInt(RADIX)
+            count++
+        }
+        check(count == ENTITY_COUNT) { "Unexpected count of entities loaded" }
     }
 
-    /**
-     * Check if the input is a known named entity in the base entity set.
-     *
-     * @param name the possible entity name (e.g. "lt" or "amp")
-     * @return true if a known named entity in the base set
-     * @see .isNamedEntity
-     */
-    fun isBaseNamedEntity(name: String): Boolean {
-        return BASE.codepointForName(name) != EMPTY
-    }
+    fun isBaseNamedEntity(name: String): Boolean = name in legacy
 
+    /** Fill the tokenizer's reusable buffer with zero, one or two decoded code points. */
     fun codepointsForName(name: String, codepoints: IntArray): Int {
-        val value: String? = multipoints[name]
-        if (value != null) {
-            codepoints[0] = value.codePointValueAt(0)
-            codepoints[1] = value.codePointValueAt(1)
-            return 2
-        }
-        val codepoint = EXTENDED.codepointForName(name)
-        if (codepoint != EMPTY) {
-            codepoints[0] = codepoint
-            return 1
-        }
-        return 0
+        val index = names.binarySearch(name)
+        if (index < 0) return 0
+        codepoints[0] = first[index]
+        codepoints[1] = second[index]
+        return if (codepoints[1] == 0) 1 else 2
     }
 
-    /**
-     * Finds the longest base named entity that is a prefix of the input. That is, input "notit" would return "not".
-     *
-     * @return longest entity name that is a prefix of the input, or "" if no entity matches
-     */
-    fun findPrefix(input: String): String {
-        for (name in baseSorted) {
-            if (input.startsWith(name)) return name
-        }
-        return EMPTY_NAME
-        // if performance critical, could consider using a Trie instead of a scan
-    }
+    fun findPrefix(input: String): String = longestFirst.firstOrNull { input.startsWith(it) }.orEmpty()
 
-    fun escape(accum: QuietAppendable, data: String, out: OutputSettings, options: Int) {
-        doEscape(data, accum, out.escapeMode(), options)
-    }
-
-    // this method does a lot, but other breakups cause rescanning and stringbuilder generations
-    private fun doEscape(data: String, accum: QuietAppendable, mode: EscapeMode, options: Int) {
-        val length = data.length
-        var codePoint: CodePoint
-        var lastWasWhite = false
-        var reachedNonWhite = false
-        var skipped = false
+    fun escape(accum: Appendable, data: String, out: OutputSettings, options: Int) {
+        val normalize = options and NORMALISE != 0
+        var skipSpace = options and TRIM_LEADING != 0
+        var pendingSpace = false
         var offset = 0
-        while (offset < length) {
-            codePoint = data.codePointAt(offset)
-
-            if (options and NORMALISE != 0) {
-                if (StringUtil.isWhitespace(codePoint.value)) {
-                    if ((options and TRIM_LEADING) != 0 && !reachedNonWhite) {
-                        offset += codePoint.charCount
-                        continue
-                    }
-                    if (lastWasWhite) {
-                        offset += codePoint.charCount
-                        continue
-                    }
-                    if (options and TRIM_TRAILING != 0) {
-                        skipped = true
-                        offset += codePoint.charCount
-                        continue
-                    }
-                    accum.append(' ')
-                    lastWasWhite = true
-                    offset += codePoint.charCount
-                    continue
-                } else {
-                    lastWasWhite = false
-                    reachedNonWhite = true
-                    if (skipped) {
-                        accum.append(' ') // wasn't the end, so need to place a normalized space
-                        skipped = false
-                    }
-                }
+        while (offset < data.length) {
+            val point = data.codePointValueAt(offset)
+            offset += if (point > Char.MAX_VALUE.code) 2 else 1
+            if (normalize && StringUtil.isWhitespace(point)) {
+                if (!skipSpace) pendingSpace = true
+                continue
             }
-
-            appendEscaped(codePoint, accum, options, mode)
-            // surrogate pairs, split implementation for efficiency on single char common case (saves creating strings, char[]):
-            offset += codePoint.charCount
+            if (pendingSpace) accum.append(' ')
+            pendingSpace = false
+            skipSpace = false
+            appendEscaped(accum, point, out, options)
         }
+        if (pendingSpace && options and TRIM_TRAILING == 0) accum.append(' ')
     }
 
-    private fun appendEscaped(
-        codePoint: CodePoint,
-        accum: QuietAppendable,
-        options: Int,
-        escapeMode: EscapeMode,
-    ) {
-        // specific character range for xml 1.0; drop (not encode) if so
-        if (EscapeMode.XHTML == escapeMode && !isValidXmlChar(codePoint.value)) {
+    private fun appendEscaped(accum: Appendable, point: Int, out: OutputSettings, options: Int) {
+        if (point > Char.MAX_VALUE.code) {
+            accum.appendCodePoint(point)
             return
         }
-
-        // surrogate pairs, split implementation for efficiency on single char common case (saves creating strings, char[]):
-        val c = codePoint.value.toChar()
-        if (codePoint.value < Character.MIN_SUPPLEMENTARY_CODE_POINT) {
-            when {
-                c == '&' -> {
-                    accum.append("&amp;")
-                }
-
-                c.code == 0xA0 -> {
-                    appendNbsp(accum, escapeMode)
-                }
-
-                c == '<' -> {
-                    accum.append("&lt;")
-                }
-
-                c == '>' -> {
-                    accum.append("&gt;")
-                }
-
-                c == '"' -> {
-                    if ((options and FOR_ATTRIBUTE) != 0) accum.append("&quot;")
-                    else accum.append(c)
-                }
-
-                c == '\'' -> {
-                    // special case for the Entities.escape(string) method when we are maximally escaping. Otherwise, because we output attributes in "", there's no need to escape.
-                    appendApos(accum, options, escapeMode)
-                }
-
-                // we escape ascii control <x20 (other than tab, line-feed, carriage return) for XML compliance (required) and HTML ease of reading (not required) - https://www.w3.org/TR/xml/#charsets
-                c.code == 0x9 || c.code == 0xA || c.code == 0xD -> {
-                    accum.append(c)
-                }
-
-                else -> {
-                    if (c.code < 0x20 || !canEncode(c)) {
-                        appendEncoded(accum, escapeMode, codePoint.value)
-                    } else {
-                        accum.append(c)
-                    }
-                }
-            }
-        } else {
-            if (canEncode(c)) {
-                val chars = CharArray(2)
-                val len = codePoint.toChars(chars, 0)
-                accum.append(chars, 0, len)
-            } else {
-                appendEncoded(accum, escapeMode, codePoint.value)
+        val c = point.toChar()
+        when (c) {
+            '&' -> accum.append("&amp;")
+            '<' -> accum.append("&lt;")
+            '>' -> accum.append("&gt;")
+            '"' -> if (options and FOR_ATTRIBUTE != 0) accum.append("&quot;") else accum.append(c)
+            '\u00A0' -> accum.append(if (out == OutputSettings.XML) "&#xa0;" else "&nbsp;")
+            '\t', '\n', '\r' -> accum.append(c)
+            else -> when {
+                out == OutputSettings.XML && !isXmlCharacter(c) -> Unit
+                c < ' ' || c.isSurrogate() -> accum.append("&#x").append(point.toString(HEX_RADIX)).append(';')
+                else -> accum.append(c)
             }
         }
     }
 
-    private fun appendNbsp(accum: QuietAppendable, escapeMode: EscapeMode) {
-        if (escapeMode != EscapeMode.XHTML) accum.append("&nbsp;")
-        else accum.append("&#xa0;")
-    }
-
-    private fun appendApos(accum: QuietAppendable, options: Int, escapeMode: EscapeMode) {
-        if ((options and FOR_ATTRIBUTE) != 0 && (options and FOR_TEXT) != 0) {
-            if (escapeMode == EscapeMode.XHTML) accum.append("&#x27;")
-            else accum.append("&apos;")
-        } else {
-            accum.append('\'')
-        }
-    }
-
-    private fun appendEncoded(accum: QuietAppendable, escapeMode: EscapeMode, codePoint: Int) {
-        val name = escapeMode.nameForCodepoint(codePoint)
-        if (EMPTY_NAME != name) {
-            // ok for identity check
-            accum.append('&').append(name).append(';')
-        } else {
-            accum.append("&#x")
-                .append(codePoint.toHexString(HexFormat { number { removeLeadingZeros = true } }))
-                .append(';')
-        }
-    }
-
-    private fun canEncode(c: Char): Boolean = !c.isSurrogate()
-
-    /**
-     * https://www.w3.org/TR/2006/REC-xml-20060816/Overview.html#charsets
-     * Char ::= #x9 | #xA | #xD
-     *        | [#x20-#xD7FF]
-     *        | [#xE000-#xFFFD]
-     *        | [#x10000-#x10FFFF]
-     */
-    private fun isValidXmlChar(codePoint: Int): Boolean =
-        codePoint == 0x9 || codePoint == 0xA || codePoint == 0xD ||
-                codePoint in 0x20..0xD7FF ||
-                codePoint in 0xE000..0xFFFD ||
-                codePoint in 0x10000..0x10FFFF
-
-    private fun load(e: EscapeMode, pointsData: String, size: Int) {
-        e.nameKeys = arrayOfNulls(size)
-        e.codeVals = IntArray(size)
-        e.codeKeys = IntArray(size)
-        e.nameVals = arrayOfNulls(size)
-        var i = 0
-        CharacterReader(pointsData).use { reader ->
-            while (!reader.isEmpty()) {
-                // NotNestedLessLess=10913,824;1887&
-                val name: String = reader.consumeTo('=')
-                reader.advance()
-                val cp1: Int = reader.consumeToAny(*codeDelims).toInt(CODEPOINT_RADIX)
-                val codeDelim: Char = reader.current()
-                reader.advance()
-                val cp2: Int
-                if (codeDelim == ',') {
-                    cp2 = reader.consumeTo(';').toInt(CODEPOINT_RADIX)
-                    reader.advance()
-                } else {
-                    cp2 = EMPTY
-                }
-                val indexS: String = reader.consumeTo('&')
-                val index = indexS.toInt(CODEPOINT_RADIX)
-                reader.advance()
-                e.nameKeys[i] = name
-                e.codeVals[i] = cp1
-                e.codeKeys[index] = cp1
-                e.nameVals[index] = name
-                if (cp2 != EMPTY) {
-                    multipoints[name] = charArrayOf(cp1.toChar(), cp2.toChar()).concatToString()
-                }
-                i++
-            }
-            Validate.isTrue(i == size, "Unexpected count of entities loaded")
-        }
-    }
-
-    enum class EscapeMode(file: String, size: Int) {
-        /**
-         * Restricted entities suitable for XHTML output: lt, gt, amp, and quot only.
-         */
-        XHTML(EntitiesData.XML_POINTS, 4),
-
-        /**
-         * Default HTML output entities.
-         */
-        BASE(EntitiesData.BASE_POINTS, 106),
-
-        /**
-         * Complete HTML entities.
-         */
-        EXTENDED(EntitiesData.FULL_POINTS, 2125),
-        ;
-
-        // table of named references to their codepoints. sorted so we can binary search. built by BuildEntities.
-        internal lateinit var nameKeys: Array<String?>
-        internal lateinit var codeVals: IntArray
-
-        // table of codepoints to named entities.
-        internal lateinit var codeKeys: IntArray
-        internal lateinit var nameVals: Array<String?>
-
-        init {
-            load(this, file, size)
-        }
-
-        fun codepointForName(name: String): Int {
-            val index: Int = nameKeys.binarySearch(name)
-            return if (index >= 0) codeVals[index] else EMPTY
-        }
-
-        fun nameForCodepoint(codepoint: Int): String {
-            val index: Int = codeKeys.binarySearch(codepoint)
-            return if (index >= 0) {
-                // the results are ordered so lower case versions of same codepoint come after uppercase, and we prefer to emit lower
-                // (and binary search for same item with multi results is undefined
-                if (index < nameVals.size - 1 && codeKeys[index + 1] == codepoint) nameVals[index + 1]!! else nameVals[index]!!
-            } else {
-                EMPTY_NAME
-            }
-        }
-
-        companion object {
-            init {
-                baseSorted.addAll(BASE.nameKeys.mapNotNull { it })
-                baseSorted.sortWith { a, b -> b.length - a.length }
-            }
-        }
-    }
+    private fun isXmlCharacter(c: Char): Boolean = c in ' '..'\uD7FF' || c in '\uE000'..'\uFFFD'
 }

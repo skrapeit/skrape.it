@@ -3,7 +3,7 @@ package it.skrape.internal.parser
 import it.skrape.internal.parser.nodes.Attributes
 
 /** Mutable tokens belong to one parse and reset before reuse. */
-internal abstract class Token private constructor(val type: TokenType) {
+internal sealed class Token(val type: TokenType) {
     open fun reset(): Token = this
 
     class Doctype : Token(TokenType.Doctype) {
@@ -34,7 +34,7 @@ internal abstract class Token private constructor(val type: TokenType) {
         override fun toString(): String = "<!doctype ${getName()}>"
     }
 
-    abstract class Tag(type: TokenType, private val treeBuilder: TreeBuilder) : Token(type) {
+    sealed class Tag(type: TokenType, private val treeBuilder: TreeBuilder) : Token(type) {
         private var tagName = ""
         internal var normalName: String? = null
             private set
@@ -67,22 +67,20 @@ internal abstract class Token private constructor(val type: TokenType) {
         fun newAttribute() {
             if (!attrName.hasData()) return
             val attrs = attributes ?: Attributes().also { attributes = it }
-            if (treeBuilder is HtmlTreeBuilder || attrs.size() < MAX_XML_ATTRIBUTES) {
-                if (treeBuilder is HtmlTreeBuilder && indexedNames == null && attrs.size() >= INDEX_THRESHOLD) {
-                    // Switch once to linear-time duplicate filtering for unusually wide HTML tags.
-                    attrs.deduplicate(ParseSettings.preserveCase)
-                    indexedNames = attrs.mapTo(mutableSetOf()) { it.key }
+            // Small tags use a compact linear scan. Index wide tags once, after normalizing names.
+            if (indexedNames == null && attrs.size() >= INDEX_THRESHOLD) {
+                attrs.deduplicate()
+                indexedNames = attrs.mapTo(mutableSetOf()) { it.key }
+            }
+            val raw = attrName.value()
+            val name = if (treeBuilder is HtmlTreeBuilder) raw.asciiLowercase() else raw.trim { it <= ' ' }
+            if (name.isNotEmpty() && indexedNames?.add(name) != false) {
+                val value = when {
+                    attrValue.hasData() -> attrValue.value()
+                    hasEmptyAttrValue -> ""
+                    else -> null
                 }
-                val raw = attrName.value()
-                val name = if (treeBuilder is HtmlTreeBuilder) raw.asciiLowercase() else raw.trim { it <= ' ' }
-                if (name.isNotEmpty() && indexedNames?.add(name) != false) {
-                    val value = when {
-                        attrValue.hasData() -> attrValue.value()
-                        hasEmptyAttrValue -> ""
-                        else -> null
-                    }
-                    attrs.add(name, value)
-                }
+                attrs.add(name, value)
             }
             resetPendingAttr()
         }
@@ -102,11 +100,9 @@ internal abstract class Token private constructor(val type: TokenType) {
 
         fun finaliseTag() {
             if (attrName.hasData()) newAttribute()
-            if (treeBuilder is HtmlTreeBuilder) {
-                // Fold before emission. After ASCII folding, duplicates require exact comparison.
-                tagName = checkNotNull(normalName)
-                if (indexedNames == null) attributes?.deduplicate(ParseSettings.preserveCase)
-            }
+            if (treeBuilder is HtmlTreeBuilder) tagName = retrieveNormalName()
+            // HTML names are already ASCII-folded. XML names keep their original spelling.
+            if (indexedNames == null) attributes?.deduplicate()
         }
 
         fun name(): String = tagName
@@ -163,7 +159,6 @@ internal abstract class Token private constructor(val type: TokenType) {
 
         companion object {
             private const val INDEX_THRESHOLD = 64
-            private const val MAX_XML_ATTRIBUTES = 512
         }
     }
 

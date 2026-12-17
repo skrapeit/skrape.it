@@ -71,16 +71,16 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
 
     internal fun applySelector(rawCssSelector: String): List<DocElement> {
         if (rawCssSelector.isEmpty()) return allElements
-        return selectChildren(rawCssSelector) { select(rawCssSelector) }.map(::DocElement)
+        return selectChildren(rawCssSelector).map(::DocElement).toList()
     }
 
     internal fun selectFirst(rawCssSelector: String): DocElement? {
         if (rawCssSelector.isEmpty()) return allElements.firstOrNull()
-        return selectChildren(rawCssSelector) { selectFirst(rawCssSelector) }?.let(::DocElement)
+        return selectChildren(rawCssSelector).firstOrNull()?.let(::DocElement)
     }
 
-    private inline fun <T> selectChildren(selector: String, lookup: Elements.() -> T): T = try {
-        element.children().lookup()
+    private fun selectChildren(selector: String): Sequence<Element> = try {
+        Selector.descendants(selector, element)
     } catch (error: Selector.SelectorParseException) {
         throw InvalidSelectorException(selector, error)
     }

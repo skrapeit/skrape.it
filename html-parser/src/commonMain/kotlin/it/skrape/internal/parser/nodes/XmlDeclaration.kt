@@ -1,7 +1,5 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.util.QuietAppendable
-
 /**
  * An XML Declaration. Includes support for treating the declaration contents as pseudo‑attributes.
  *
@@ -21,7 +19,7 @@ internal class XmlDeclaration(name: String, private val isDeclaration: Boolean) 
         return coreValue()
     }
 
-    private fun getWholeDeclaration(accum: QuietAppendable, out: Document.OutputSettings) {
+    private fun getWholeDeclaration(accum: Appendable, out: Document.OutputSettings) {
         for (attribute in attributes()) {
             val key: String = attribute.key
             val value: String = attribute.value
@@ -38,7 +36,7 @@ internal class XmlDeclaration(name: String, private val isDeclaration: Boolean) 
         }
     }
 
-    override fun outerHtmlHead(accum: QuietAppendable, out: Document.OutputSettings) {
+    override fun outerHtmlHead(accum: Appendable, out: Document.OutputSettings) {
         accum
             .append("<")
             .append(if (isDeclaration) "!" else "?")
@@ -49,8 +47,7 @@ internal class XmlDeclaration(name: String, private val isDeclaration: Boolean) 
             .append(">")
     }
 
-    override fun outerHtmlTail(accum: QuietAppendable, out: Document.OutputSettings) {
-    }
+    override fun outerHtmlTail(accum: Appendable, out: Document.OutputSettings) = Unit
 
     override fun toString(): String {
         return outerHtml()

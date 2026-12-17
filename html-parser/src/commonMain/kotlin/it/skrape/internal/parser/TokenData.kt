@@ -1,6 +1,5 @@
 package it.skrape.internal.parser
 
-import it.skrape.internal.parser.text.Character
 import it.skrape.internal.parser.text.appendCodePoint
 
 /** Keep a single text run as-is. Reuse a bounded buffer locally for split runs. */
@@ -25,10 +24,10 @@ internal class TokenData {
     fun appendCodePoint(codepoint: Int) {
         if (hasData()) {
             buffer().appendCodePoint(codepoint)
-        } else if (Character.isBmpCodePoint(codepoint)) {
+        } else if (codepoint <= Char.MAX_VALUE.code) {
             value = codepoint.toChar().toString()
         } else {
-            value = Character.toChars(codepoint).concatToString()
+            value = buildString(2) { appendCodePoint(codepoint) }
         }
     }
 

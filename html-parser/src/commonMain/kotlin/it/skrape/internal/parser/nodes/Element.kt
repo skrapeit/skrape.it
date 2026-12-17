@@ -1,12 +1,7 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.helper.Validate.isTrue
-import it.skrape.internal.parser.util.Normalizer
 
-import it.skrape.internal.parser.util.QuietAppendable
 import it.skrape.internal.parser.util.StringUtil
-import it.skrape.internal.parser.nodes.NodeUtils.outputSettings
-import it.skrape.internal.parser.nodes.NodeUtils.parser
 import it.skrape.internal.parser.nodes.TextNode.Companion.lastCharIsWhitespace
 import it.skrape.internal.parser.ParseSettings
 import it.skrape.internal.parser.Parser
@@ -25,9 +20,7 @@ import it.skrape.internal.parser.select.Collector.findFirst
  */
 
 internal open class Element : Node {
-    var tag: Tag
-        protected set
-    private var _baseUri: String? = null // just for clone
+    val tag: Tag
 
     private var validChildren = true
     // Keep a single text or element child inline until a second child or a mutable list is needed.
@@ -75,8 +68,7 @@ internal open class Element : Node {
     constructor(tag: Tag, baseUri: String?, attributes: Attributes?) {
         this.attributes = attributes
         this.tag = tag
-        _baseUri = baseUri
-        if (!StringUtil.isBlank(baseUri)) this.setBaseUri(baseUri!!)
+        if (baseUri != null && !StringUtil.isBlank(baseUri)) setBaseUri(baseUri)
     }
 
     /**
@@ -109,22 +101,11 @@ internal open class Element : Node {
         return list
     }
 
-    override fun hasAttributes(): Boolean {
-        return attributes != null
-    }
+    override fun hasAttributes(): Boolean = attributes != null
 
-    override fun attributes(): Attributes {
-        if (attributes == null) {
-            // not using hasAttributes, as doesn't clear warning
-            attributes = Attributes()
-        }
-        return attributes!!
-    }
+    override fun attributes(): Attributes = attributes ?: Attributes().also { attributes = it }
 
-    override fun baseUri(): String {
-        val baseUri = searchUpForAttribute(this, BaseUriKey)
-        return baseUri ?: ""
-    }
+    override fun baseUri(): String = searchUpForAttribute(this, BaseUriKey).orEmpty()
 
     override fun doSetBaseUri(baseUri: String?) {
         attributes().put(BaseUriKey, baseUri)
@@ -137,45 +118,11 @@ internal open class Element : Node {
         return childNodes[index]
     }
 
-    override fun nodeName(): String {
-        return tag.tagName
-    }
-
-    /**
-     * Get the name of the tag for this element. E.g. `div`. If you are using [ case preserving parsing][ParseSettings.preserveCase], this will return the source's original case.
-     *
-     * @return the tag name
-     */
-    fun tagName(): String {
-        return tag.tagName
-    }
-
-    /**
-     * Get the normalized name of this Element's tag. This will always be the lower-cased version of the tag, regardless
-     * of the tag case preserving setting of the parser. For e.g., `<DIV>` and `<div>` both have a
-     * normal name of `div`.
-     * @return normal name
-     */
-    override fun normalName(): String {
-        return tag.normalName()
-    }
-
-    /**
-     * Test if this Element has the specified normalized name, and is in the specified namespace.
-     * @param normalName a normalized element name (e.g. `div`).
-     * @param namespace the namespace
-     * @return true if the element's normal name matches exactly, and is in the specified namespace
-     */
-    fun elementIs(
-        normalName: String?,
-        namespace: String,
-    ): Boolean {
-        return tag.normalName() == normalName && tag.namespace() == namespace
-    }
-
-    fun tag(): Tag {
-        return tag
-    }
+    override fun nodeName(): String = tag.tagName
+    fun tagName(): String = tag.tagName
+    override fun normalName(): String = tag.normalName
+    fun elementIs(normalName: String?, namespace: String): Boolean =
+        tag.normalName == normalName && tag.namespace == namespace
 
     fun isBlock(): Boolean = tag.isBlock()
 
@@ -242,11 +189,7 @@ internal open class Element : Node {
      * @return child elements. If this element has no children, returns an empty list.
      * @see .childNodes
      */
-    fun children(): Elements {
-        return Elements(childElementsList())
-    }
-
-    fun childElementsList(): List<Element> = childNodes.filterIsInstance<Element>()
+    fun children(): Elements = childNodes.filterIsInstanceTo(Elements())
 
     /**
      * Returns a Stream of this Element and all of its descendant Elements. The stream has document order.
@@ -254,7 +197,7 @@ internal open class Element : Node {
 
      */
     fun stream(): Sequence<Element> {
-        return NodeUtils.stream(this, Element::class)
+        return nodeStream().filterIsInstance<Element>()
     }
 
     /**
@@ -301,12 +244,10 @@ internal open class Element : Node {
      *
      * @param child node to add.
      * @return this Element, for chaining
-     * @see .prependChild
-     * @see .insertChildren
      */
     fun appendChild(child: Node): Element {
-        // was - Node#addChildren(child). short-circuits an array create and a loop.
-        reparentChild(child)
+        child.remove()
+        child.parentRef = this
         if (onlyChild == null && children == null) {
             onlyChild = child
             child.indexInParent = 0
@@ -319,84 +260,17 @@ internal open class Element : Node {
     }
 
     /**
-     * Add a node to the start of this element's children.
-     *
-     * @param child node to add.
-     * @return this element, so that you can add more child nodes or elements.
-     */
-    fun prependChild(child: Node): Element {
-        addChildren(0, child)
-        return this
-    }
-
-    /**
-     * Inserts the given child nodes into this element at the specified index. Current nodes will be shifted to the
-     * right. The inserted nodes will be moved from their current parent. To prevent moving, copy the nodes first.
-     *
-     * @param index 0-based index to insert children at. Specify `0` to insert at the start, `-1` at the
-     * end
-     * @param children child nodes to insert
-     * @return this element, for chaining.
-     */
-    fun insertChildren(index: Int, children: Collection<Node>): Element {
-        var calculatedIndex = index
-        val currentSize = childNodeSize()
-        if (calculatedIndex < 0) calculatedIndex += currentSize + 1 // roll around
-        isTrue(calculatedIndex in 0..currentSize, "Insert position out of bounds.")
-        addChildren(calculatedIndex, *children.toTypedArray())
-        return this
-    }
-
-    /**
      * Create a new element by tag name and namespace, add it as this Element's last child.
      *
      * @param tagName the name of the tag (e.g. `div`).
      * @param namespace the namespace of the tag (e.g. [Parser.NAMESPACE_HTML])
      * @return the new element, in the specified namespace
      */
-    fun appendElement(tagName: String, namespace: String = tag.namespace()): Element {
-        val parser: Parser = parser(this)
+    fun appendElement(tagName: String, namespace: String = tag.namespace): Element {
+        val parser = ownerDocument()?.parser() ?: Parser.htmlParser()
         val child = Element(parser.tagSet().valueOf(tagName, namespace, parser.settings()), baseUri())
         appendChild(child)
         return child
-    }
-
-    /**
-     * Create a new element by tag name and namespace, and add it as this Element's first child.
-     *
-     * @param tagName the name of the tag (e.g. {@code div}).
-     * @param namespace the namespace of the tag (e.g. {@link Parser#NAMESPACE_HTML})
-     * @return the new element, in the specified namespace
-     */
-    fun prependElement(tagName: String, namespace: String = tag.namespace()): Element {
-        val parser = parser(this)
-        val child = Element(parser.tagSet().valueOf(tagName, namespace, parser.settings()), baseUri())
-        prependChild(child)
-        return child
-    }
-
-    /**
-     * Create and prepend a new TextNode to this element.
-     *
-     * @param text the decoded text to add
-     * @return this element
-     */
-    fun prependText(text: String): Element {
-        val node = TextNode(text)
-        prependChild(node)
-        return this
-    }
-
-    /**
-     * Add inner HTML to this element. The supplied HTML will be parsed, and each node appended to the end of the children.
-     * @param html HTML to add inside this element, after the existing HTML
-     * @return this element
-     * @see .html
-     */
-    fun append(html: String): Element {
-        val nodes: List<Node> = parser(this).parseFragmentInput(html, this, baseUri())
-        addChildren(*nodes.toTypedArray())
-        return this
     }
 
     /**
@@ -405,12 +279,11 @@ internal open class Element : Node {
      * @return this element
      */
     override fun empty(): Element {
-        // Detach each of the children -> parent links:
-
-        // Detach each of the children -> parent links:
-        val size = childNodes.size
-        for (i in 0..<size) childNodes[i].parentRef = null
-        children?.clear()
+        onlyChild?.parentRef = null
+        onlyChild = null
+        children?.forEach { it.parentRef = null }
+        children = null
+        validChildren = true
         return this
     }
 
@@ -447,7 +320,7 @@ internal open class Element : Node {
         if (idSel.isNotEmpty()) return idSel
 
         // No unique ID, work up the parent stack and find either a unique ID to hang from, or just a GP > Parent > Child chain
-        val selector: StringBuilder = StringUtil.borrowBuilder()
+        val selector = StringBuilder()
         var el: Element? = this
         while (el != null && el !is Document) {
             idSel = el.uniqueIdSelector(ownerDoc)
@@ -458,26 +331,26 @@ internal open class Element : Node {
             selector.insert(0, el.cssSelectorComponent())
             el = el.parent()
         }
-        return StringUtil.releaseBuilder(selector)
+        return selector.toString()
     }
 
     private fun cssSelectorComponent(): String {
         // Escape tagname, and translate HTML namespace ns:tag to CSS namespace syntax ns|tag
         val tagName: String = escapeCssIdentifier(tagName()).replace("\\:", "|")
-        val selector: StringBuilder = StringUtil.borrowBuilder().append(tagName)
+        val selector = StringBuilder().append(tagName)
 
         val classes = classNames().joinToString(".") { escapeCssIdentifier(it) }
         if (classes.isNotEmpty()) selector.append('.').append(classes)
         val parent: Element? = parent()
         if (parent == null || parent is Document) {
             // don't add Document to selector, as will always have a html node
-            return StringUtil.releaseBuilder(selector)
+            return selector.toString()
         }
         selector.insert(0, " > ")
         if (parent.select(selector.toString()).size > 1) {
             selector.append(":nth-child(${elementSiblingIndex() + 1})")
         }
-        return StringUtil.releaseBuilder(selector)
+        return selector.toString()
     }
 
     /**
@@ -486,41 +359,18 @@ internal open class Element : Node {
      * @return sibling elements
      */
     fun siblingElements(): Elements {
-        if (parentRef == null) return Elements()
-        val elements = (parentRef as Element).childElementsList()
         val siblings = Elements()
-        for (el in elements) if (el != this) siblings.add(el)
+        val parent = parentRef ?: return siblings
+        for (child in parent.childNodes) if (child is Element && child !== this) siblings.add(child)
         return siblings
     }
 
-    /**
-     * Gets the first Element sibling of this element. That may be this element.
-     * @return the first sibling that is an element (aka the parent's first element child)
-     */
-    fun firstElementSibling(): Element? {
-        val parent: Element? = parent()
-        return if (parent != null) {
-            parent.firstElementChild()
-        } else {
-            this // orphan is its own first sibling
-        }
-    }
+    fun firstElementSibling(): Element? = parentRef?.firstElementChild() ?: this
 
-    /**
-     * Get the list index of this element in its element sibling list. I.e. if this is the first element
-     * sibling, returns 0.
-     * @return position in element sibling list
-     */
+    /** Text and comment nodes count towards siblingIndex but not towards CSS positions. */
     fun elementSiblingIndex(): Int {
-        val parent: Element? = parent()
-        return if (parent == null) {
-            0
-        } else {
-            indexInList(
-                this,
-                parent.childElementsList(),
-            )
-        }
+        val parent = parentRef ?: return 0
+        return (0 until siblingIndex()).count { parent.childNode(it) is Element }
     }
 
     /**
@@ -553,7 +403,7 @@ internal open class Element : Node {
     }
     // DOM type methods
 
-    fun getAllElements(): Elements = Collector.collect(Evaluator.AllElements(), this)
+    fun getAllElements(): Elements = Collector.collect(Evaluator.AllElements, this)
 
     /**
      * Gets the **normalized, combined text** of this element and all its children. Whitespace is normalized and
@@ -583,9 +433,7 @@ internal open class Element : Node {
                 return text.trim()
             }
         }
-        val accum: StringBuilder = StringUtil.borrowBuilder()
-        TextAccumulator(accum).traverse(this)
-        return StringUtil.releaseBuilder(accum).trim()
+        return buildString { TextAccumulator(this).traverse(this@Element) }.trim()
     }
 
     private class TextAccumulator(private val accum: StringBuilder) : NodeVisitor {
@@ -659,11 +507,7 @@ internal open class Element : Node {
      * @see .text
      * @see .textNodes
      */
-    fun ownText(): String {
-        val sb: StringBuilder = StringUtil.borrowBuilder()
-        ownText(sb)
-        return StringUtil.releaseBuilder(sb).trim()
-    }
+    fun ownText(): String = buildString { ownText(this) }.trim()
 
     private fun ownText(accum: StringBuilder) {
         for (i in 0 until childNodeSize()) {
@@ -685,26 +529,14 @@ internal open class Element : Node {
      *
      * @see .dataNodes
      */
-    fun data(): String {
-        val sb: StringBuilder = StringUtil.borrowBuilder()
-        traverse { childNode, depth ->
-            when (childNode) {
-                is DataNode -> {
-                    sb.append(childNode.getWholeData())
-                }
-
-                is Comment -> {
-                    sb.append(childNode.getData())
-                }
-
-                is CDataNode -> {
-                    // this shouldn't really happen because the html parser won't see the cdata as anything special when parsing script.
-                    // but in case another type gets through.
-                    sb.append(childNode.getWholeText())
-                }
+    fun data(): String = buildString {
+        traverse { node, _ ->
+            when (node) {
+                is DataNode -> append(node.getWholeData())
+                is Comment -> append(node.getData())
+                is CDataNode -> append(node.getWholeText())
             }
         }
-        return StringUtil.releaseBuilder(sb)
     }
 
     /**
@@ -716,33 +548,7 @@ internal open class Element : Node {
         return attr("class").trim()
     }
 
-    /**
-     * Get each of the element's class names. E.g. on element `<div class="header gray">`,
-     * returns a set of two elements `"header", "gray"`. Note that modifications to this set are not pushed to
-     * the backing `class` attribute; use the [.classNames] method to persist them.
-     * @return set of classnames, empty if no class attribute
-     */
-    fun classNames(): MutableSet<String> {
-        val names: List<String> = ClassSplit.split(className())
-        val classNames: MutableSet<String> =
-            LinkedHashSet(names)
-        classNames.remove("") // if classNames() was empty, would include an empty class
-        return classNames
-    }
-
-    /**
-     * Set the element's `class` attribute to the supplied class names.
-     * @param classNames set of classes
-     * @return this element, for chaining
-     */
-    fun classNames(classNames: Set<String>): Element {
-        if (classNames.isEmpty()) {
-            attributes().remove("class")
-        } else {
-            attributes().put("class", classNames.joinToString(" "))
-        }
-        return this
-    }
+    private fun classNames(): Set<String> = ClassSplit.split(className()).filterTo(linkedSetOf()) { it.isNotEmpty() }
 
     /**
      * Tests if this element has a class. Case-insensitive.
@@ -751,8 +557,7 @@ internal open class Element : Node {
      */
     // performance sensitive
     fun hasClass(className: String): Boolean {
-        if (attributes == null) return false
-        val classAttr: String = attributes!!.getIgnoreCase("class")
+        val classAttr = attributes?.getIgnoreCase("class") ?: return false
         val len = classAttr.length
         val wantLen = className.length
         if (len == 0 || len < wantLen) {
@@ -801,26 +606,14 @@ internal open class Element : Node {
         }
     }
 
-    /**
-     * Add a class name to this element's `class` attribute.
-     * @param className class name to add
-     * @return this element
-     */
-    fun addClass(className: String): Element {
-        val classes = classNames()
-        classes.add(className)
-        classNames(classes)
-        return this
-    }
-
-    override fun outerHtmlHead(accum: QuietAppendable, out: Document.OutputSettings) {
-        val tagName = safeTagName(out.syntax())
+    override fun outerHtmlHead(accum: Appendable, out: Document.OutputSettings) {
+        val tagName = safeTagName(out.syntax)
         accum.append('<').append(tagName)
         attributes?.html(accum, out)
 
         if (serializationTarget().childNodes.isEmpty()) {
-            val xmlMode = out.syntax() == Document.OutputSettings.Syntax.XML || tag.namespace() != Parser.NAMESPACE_HTML
-            if (xmlMode && (tag.`is`(Tag.SEEN_SELF_CLOSE) || (tag.isKnownTag() && (tag.isEmpty() || tag.isSelfClosing())))) {
+            val xmlMode = out.syntax == Document.OutputSettings.Syntax.XML || tag.namespace != Parser.NAMESPACE_HTML
+            if (xmlMode && tag.shouldSelfClose()) {
                 accum.append(" />")
             } else if (!xmlMode && tag.isEmpty()) {
                 accum.append('>')
@@ -832,15 +625,15 @@ internal open class Element : Node {
         }
     }
 
-    override fun outerHtmlTail(accum: QuietAppendable, out: Document.OutputSettings) {
+    override fun outerHtmlTail(accum: Appendable, out: Document.OutputSettings) {
         if (serializationTarget().childNodes.isNotEmpty())
-            accum.append("</").append(safeTagName(out.syntax())).append('>')
+            accum.append("</").append(safeTagName(out.syntax)).append('>')
         // if empty, we have already closed in htmlHead
     }
 
     /* If XML syntax, normalizes < to _ in tag name. */
     private fun safeTagName(syntax: Document.OutputSettings.Syntax): String? {
-        return if (syntax == Document.OutputSettings.Syntax.XML) Normalizer.xmlSafeTagName(tagName()) else tagName()
+        return if (syntax == Document.OutputSettings.Syntax.XML) Attribute.getValidKey(tagName(), syntax) else tagName()
     }
 
     /**
@@ -851,16 +644,14 @@ internal open class Element : Node {
      * @see .outerHtml
      */
     fun html(): String {
-        val sb = StringUtil.borrowBuilder()
-        html(sb)
-        val html = StringUtil.releaseBuilder(sb)
-        return if (outputSettings(this).prettyPrint()) html.trim { it <= ' ' } else html
+        val html = buildString { html(this) }
+        return if (outputSettings.prettyPrint) html.trim { it <= ' ' } else html
     }
 
     override fun <T : Appendable> html(appendable: T): T {
         var child = serializationTarget().firstChild()
         if (child != null) {
-            val printer = Printer.printerFor(child, QuietAppendable.wrap(appendable))
+            val printer = Printer.printerFor(child, appendable)
             while (child != null) {
                 printer.traverse(child)
                 child = child.nextSibling()
@@ -896,18 +687,11 @@ internal open class Element : Node {
         fun searchUpForAttribute(start: Element, key: String): String? {
             var el: Element? = start
             while (el != null) {
-                if (el.attributes?.hasKey(key) == true) return el.attributes!![key]
+                val attributes = el.attributes
+                if (attributes != null && attributes.hasKey(key)) return attributes[key]
                 el = el.parent()
             }
             return null
-        }
-
-        private fun <E : Element?> indexInList(search: Element, elements: List<E>): Int {
-            val size = elements.size
-            for (i in 0 until size) {
-                if (elements[i] === search) return i
-            }
-            return 0
         }
 
         private fun wholeTextOf(nodeStream: Sequence<Node>): String {
@@ -937,15 +721,11 @@ internal open class Element : Node {
         }
 
         fun preserveWhitespace(node: Node?): Boolean {
-            // looks only at this element and five levels up, to prevent recursion & needless stack searches
-            if (node is Element) {
-                var el = node as Element?
-                var i = 0
-                do {
-                    if (el!!.tag.preserveWhitespace()) return true
-                    el = el.parent()
-                    i++
-                } while (i < 6 && el != null)
+            var element = node as? Element
+            var depth = 0
+            while (element != null && depth++ < 6) {
+                if (element.tag.preserveWhitespace()) return true
+                element = element.parent()
             }
             return false
         }

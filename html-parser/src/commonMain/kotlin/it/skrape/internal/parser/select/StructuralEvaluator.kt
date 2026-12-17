@@ -5,16 +5,12 @@ import it.skrape.internal.parser.nodes.*
 /**
  * Base structural evaluator.
  */
-internal abstract class StructuralEvaluator(val evaluator: Evaluator) : Evaluator() {
-    var wantsNodes: Boolean = evaluator.wantsNodes() // if the evaluator requested nodes, not just elements
-
-    override fun wantsNodes(): Boolean {
-        return wantsNodes
-    }
+internal sealed class StructuralEvaluator(protected val evaluator: Evaluator) : Evaluator {
+    override fun wantsNodes(): Boolean = evaluator.wantsNodes()
 
     private val rootMemo = HashMap<Node, HashMap<Node, Boolean>>()
 
-    fun memoMatches(root: Element, element: Node): Boolean {
+    protected fun memoMatches(root: Element, element: Node): Boolean {
         val memo = rootMemo.getOrPut(root) { HashMap() }
         return memo.getOrPut(element) { evaluator.matches(root, element) }
     }
@@ -22,27 +18,18 @@ internal abstract class StructuralEvaluator(val evaluator: Evaluator) : Evaluato
     override fun reset() {
         rootMemo.clear()
         evaluator.reset()
-        super.reset()
     }
 
-    override fun matches(root: Element, element: Element): Boolean {
-        return evaluateMatch(root, element)
-    }
+    override fun matches(root: Element, element: Element): Boolean = evaluateMatch(root, element)
 
-    override fun matches(root: Element, leafNode: LeafNode): Boolean {
-        return evaluateMatch(root, leafNode)
-    }
+    override fun matches(root: Element, leafNode: LeafNode): Boolean = evaluateMatch(root, leafNode)
 
     abstract fun evaluateMatch(root: Element, node: Node): Boolean
 
-    internal class Root : Evaluator() {
-        override fun matches(root: Element, element: Element): Boolean {
-            return root === element
-        }
+    internal object Root : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = root === element
 
-        override fun cost(): Int {
-            return 1
-        }
+        override fun cost(): Int = 1
     }
 
     internal class Has(evaluator: Evaluator) : StructuralEvaluator(evaluator) {
@@ -58,53 +45,31 @@ internal abstract class StructuralEvaluator(val evaluator: Evaluator) : Evaluato
                     sib = sib.nextElementSibling()
                 }
             }
-            val it = NodeIterator(element, Node::class)
-            while (it.hasNext()) {
-                val node = it.next()
-                if (node === element) continue  // don't match self, only descendants
-                if (evaluator.matches(element, node)) return true
-            }
-            return false
+            return element.nodeStream().any { node -> node !== element && evaluator.matches(element, node) }
         }
 
         override fun evaluateMatch(root: Element, node: Node): Boolean {
             return false // unused; :has(::comment)) goes via implicit root combinator
         }
 
-        /* Test if the :has sub-clause wants sibling elements (vs nested elements) - will be a Combining eval */
-        private fun evalWantsSiblings(eval: Evaluator): Boolean {
-            if (eval is CombiningEvaluator) {
-                for (innerEval in eval.evaluators) {
-                    if (innerEval is PreviousSibling || innerEval is ImmediatePreviousSibling) return true
-                }
-            }
-            return false
-        }
+        private fun evalWantsSiblings(eval: Evaluator): Boolean =
+            eval is CombiningEvaluator &&
+                eval.evaluators.any { it is PreviousSibling || it is ImmediatePreviousSibling }
 
-        override fun cost(): Int {
-            return 10 * evaluator.cost()
-        }
+        override fun cost(): Int = 10 * evaluator.cost()
     }
 
     /** Implements the :is(sub-query) pseudo-selector  */
     internal class Is(evaluator: Evaluator) : StructuralEvaluator(evaluator) {
-        override fun evaluateMatch(root: Element, node: Node): Boolean {
-            return evaluator.matches(root, node)
-        }
+        override fun evaluateMatch(root: Element, node: Node): Boolean = evaluator.matches(root, node)
 
-        override fun cost(): Int {
-            return 2 + evaluator.cost()
-        }
+        override fun cost(): Int = 2 + evaluator.cost()
     }
 
     class Not(evaluator: Evaluator) : StructuralEvaluator(evaluator) {
-        override fun evaluateMatch(root: Element, node: Node): Boolean {
-            return !memoMatches(root, node)
-        }
+        override fun evaluateMatch(root: Element, node: Node): Boolean = !memoMatches(root, node)
 
-        override fun cost(): Int {
-            return 2 + evaluator.cost()
-        }
+        override fun cost(): Int = 2 + evaluator.cost()
     }
 
     /**
@@ -122,52 +87,31 @@ internal abstract class StructuralEvaluator(val evaluator: Evaluator) : Evaluato
             return false
         }
 
-        override fun cost(): Int {
-            return 8 * evaluator.cost() // probably lower than has(), but still significant, depending on doc and el depth.
-        }
+        override fun cost(): Int = 8 * evaluator.cost()
     }
 
-    /**
-     * Holds a list of evaluators for one > two > three immediate parent matches, and the final direct evaluator under
-     * test. To match, these are effectively ANDed together, starting from the last, matching up to the first.
-     */
-    class ImmediateParentRun(evaluator: Evaluator) : StructuralEvaluator(evaluator) {
-        val evaluators: ArrayList<Evaluator> = ArrayList()
-        private var _cost = 2
+    /** Test a chain of child combinators from right to left, without walking above the query root. */
+    class ImmediateParentRun(first: Evaluator) : StructuralEvaluator(first) {
+        private val chain = mutableListOf(first)
 
-        init {
-            evaluators.add(evaluator)
-            _cost += evaluator.cost()
-        }
-
-        fun add(evaluator: Evaluator) {
-            evaluators.add(evaluator)
-            _cost += evaluator.cost()
-            wantsNodes = wantsNodes or evaluator.wantsNodes()
+        fun add(next: Evaluator) {
+            chain.add(next)
         }
 
         override fun evaluateMatch(root: Element, node: Node): Boolean {
-            var el: Node? = node
-            if (el === root) return false // cannot match as the second eval (first parent test) would be above the root
-            for (i in evaluators.indices.reversed()) {
-                if (el == null) return false
-                val eval: Evaluator = evaluators[i]
-                if (!eval.matches(root, el)) return false
-                el = el.parent()
+            var candidate = node
+            for (index in chain.indices.reversed()) {
+                if (!chain[index].matches(root, candidate)) return false
+                if (index == 0) break
+                if (candidate === root) return false
+                candidate = candidate.parent() ?: return false
             }
             return true
         }
 
-        override fun cost(): Int {
-            return _cost
-        }
-
-        override fun reset() {
-            for (evaluator in evaluators) {
-                evaluator.reset()
-            }
-            super.reset()
-        }
+        override fun wantsNodes(): Boolean = chain.any { it.wantsNodes() }
+        override fun cost(): Int = 2 + chain.sumOf { it.cost() }
+        override fun reset() = chain.forEach { it.reset() }
     }
 
     class PreviousSibling(evaluator: Evaluator) : StructuralEvaluator(evaluator) {
@@ -183,20 +127,16 @@ internal abstract class StructuralEvaluator(val evaluator: Evaluator) : Evaluato
             return false
         }
 
-        override fun cost(): Int {
-            return 3 * evaluator.cost()
-        }
+        override fun cost(): Int = 3 * evaluator.cost()
     }
 
     internal class ImmediatePreviousSibling(evaluator: Evaluator) : StructuralEvaluator(evaluator) {
         override fun evaluateMatch(root: Element, node: Node): Boolean {
             if (root === node) return false
-            val prev = if (wantsNodes) node.previousSibling() else node.previousElementSibling()
+            val prev = if (wantsNodes()) node.previousSibling() else node.previousElementSibling()
             return prev != null && memoMatches(root, prev)
         }
 
-        override fun cost(): Int {
-            return 2 + evaluator.cost()
-        }
+        override fun cost(): Int = 2 + evaluator.cost()
     }
 }

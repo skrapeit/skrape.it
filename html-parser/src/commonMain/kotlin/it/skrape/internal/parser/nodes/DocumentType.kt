@@ -1,6 +1,5 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.util.QuietAppendable
 import it.skrape.internal.parser.util.StringUtil
 import it.skrape.internal.parser.nodes.Document.OutputSettings.Syntax
 
@@ -60,8 +59,8 @@ internal class DocumentType(name: String, publicId: String?, systemId: String?) 
         return "#doctype"
     }
 
-    override fun outerHtmlHead(accum: QuietAppendable, out: Document.OutputSettings) {
-        if (out.syntax() == Syntax.HTML && !hasAttr(PUBLIC_ID) && !hasAttr(SYSTEM_ID)) {
+    override fun outerHtmlHead(accum: Appendable, out: Document.OutputSettings) {
+        if (out.syntax == Syntax.HTML && !hasAttr(PUBLIC_ID) && !hasAttr(SYSTEM_ID)) {
             // looks like a html5 doctype, go lowercase for aesthetics
             accum.append("<!doctype")
         } else {

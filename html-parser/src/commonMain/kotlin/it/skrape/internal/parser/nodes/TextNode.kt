@@ -1,6 +1,5 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.util.QuietAppendable
 import it.skrape.internal.parser.util.StringUtil
 
 internal open class TextNode(text: String) : LeafNode(text) {
@@ -21,7 +20,7 @@ internal open class TextNode(text: String) : LeafNode(text) {
 
     fun isBlank(): Boolean = StringUtil.isBlank(coreValue())
 
-    override fun outerHtmlHead(accum: QuietAppendable, out: Document.OutputSettings) {
+    override fun outerHtmlHead(accum: Appendable, out: Document.OutputSettings) {
         Entities.escape(accum, coreValue(), out, Entities.FOR_TEXT)
     }
 

@@ -1,14 +1,9 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.helper.Validate
-import it.skrape.internal.parser.util.QuietAppendable
 import it.skrape.internal.parser.util.StringUtil
-import it.skrape.internal.parser.util.StringUtil.borrowBuilder
-import it.skrape.internal.parser.util.StringUtil.releaseBuilder
 import it.skrape.internal.parser.ParseSettings
 import it.skrape.internal.parser.select.NodeVisitor
 
-import kotlin.reflect.KClass
 
 /**
 The base, abstract Node model. {@link Element}, {@link Document}, {@link Comment}, {@link TextNode}, et al.,
@@ -58,22 +53,13 @@ internal abstract class Node protected constructor() {
      * @return true if the parent element's normal name matches exactly
      */
     fun parentNameIs(normalName: String): Boolean {
-        return parentRef != null && parentRef!!.normalName() == normalName
+        return parentRef?.nameIs(normalName) == true
     }
 
     /**
      * Check if this Node has an actual Attributes object.
      */
     abstract fun hasAttributes(): Boolean
-
-    /**
-     * Checks if this node has a parent. Nodes won't have parents if (e.g.) they are newly created and not added as a child
-     * to an existing node, or if they are a [.shallowClone]. In such cases, [.parent] will return `null`.
-     * @return if this node has a parent.
-     */
-    fun hasParent(): Boolean {
-        return parentRef != null
-    }
 
     /**
      * Get an attribute's value by its key. **Case insensitive**
@@ -111,15 +97,6 @@ internal abstract class Node protected constructor() {
     abstract fun attributes(): Attributes
 
     /**
-     * Get the number of attributes that this Node has.
-     * @return the number of attributes
-     */
-    fun attributesSize(): Int {
-        // added so that we can test how many attributes exist without implicitly creating the Attributes object
-        return if (hasAttributes()) attributes().size() else 0
-    }
-
-    /**
      * Set an attribute (key=value). If the attribute already exists, it is replaced. The attribute key comparison is
      * **case insensitive**. The key will be set with case sensitivity as set in the parser settings.
      * @param attributeKey The attribute key.
@@ -129,8 +106,8 @@ internal abstract class Node protected constructor() {
     open fun attr(attributeKey: String, attributeValue: String?): Node {
         val doc = ownerDocument()
         val settings = doc?.parser()?.settings() ?: ParseSettings.htmlDefault
-        val attributeKey = settings.normalizeAttribute(attributeKey)
-        attributes().putIgnoreCase(attributeKey, attributeValue)
+        val key = settings.normalizeAttribute(attributeKey)
+        attributes().putIgnoreCase(key, attributeValue)
         return this
     }
 
@@ -198,7 +175,7 @@ internal abstract class Node protected constructor() {
      *
      */
     open fun absUrl(attributeKey: String): String {
-        Validate.notEmpty(attributeKey)
+        require(attributeKey.isNotEmpty()) { "Empty attribute key" }
         return if (!(hasAttributes() && attributes().hasKeyIgnoreCase(attributeKey))) {
             ""
         } else {
@@ -221,19 +198,8 @@ internal abstract class Node protected constructor() {
         return ensureChildNodes()[index]
     }
 
-    /**
-     * Get this node's children. Presented as an unmodifiable list: new children can not be added, but the child nodes
-     * themselves can be manipulated.
-     * @return list of children. If no children, returns an empty list.
-     */
-    fun childNodes(): List<Node> {
-        if (childNodeSize() == 0) return EmptyNodes
-        val children: List<Node> = ensureChildNodes()
-        // wrapped so that looping and moving will not throw a CME as the source changes
-        val rewrap: MutableList<Node> = ArrayList(children.size)
-        rewrap.addAll(children)
-        return rewrap // TODO: unmodified list
-    }
+    /** Snapshot so tree construction can reparent children during iteration. */
+    fun childNodes(): List<Node> = List(childNodeSize(), ::childNode)
 
     /**
      * Get the number of child nodes that this node holds.
@@ -250,8 +216,6 @@ internal abstract class Node protected constructor() {
     /**
      * Gets this node's parent node. This is always an Element.
      * @return parent node; or null if no parent.
-     * @see #hasParent()
-     * @see #parentElement();
      */
     open fun parent(): Node? = parentRef
 
@@ -267,8 +231,7 @@ internal abstract class Node protected constructor() {
      */
     open fun root(): Node {
         var node: Node = this
-        while (node.parentRef != null) node = node.parentRef!!
-        return node
+        while (true) node = node.parentRef ?: return node
     }
 
     /**
@@ -289,7 +252,7 @@ internal abstract class Node protected constructor() {
      * an orphan, nothing happens.
      */
     fun remove() {
-        if (parentRef != null) parentRef!!.removeChild(this)
+        parentRef?.removeChild(this)
     }
 
     /**
@@ -298,113 +261,36 @@ internal abstract class Node protected constructor() {
      * @return this node, for chaining
      * @see .after
      */
-    open fun before(node: Node): Node {
-        // if the incoming node is a sibling of this, remove it first so siblingIndex is correct on add
-        if (node.parentNode() === parentNode()) node.remove()
-
-        parentNode()?.addChildren(siblingIndex(), node)
-        return this
+    fun before(node: Node) {
+        val parent = parentRef ?: return
+        if (node === this) return
+        node.remove()
+        parent.ensureChildNodes().add(siblingIndex(), node)
+        node.parentRef = parent
+        parent.invalidateChildren()
     }
 
-    /**
-     * Replace this node in the DOM with the supplied node.
-     * @param inNode the node that will replace the existing node.
-     */
     fun replaceWith(inNode: Node) {
-        if (parentRef == null) parentRef = inNode.parentRef // allows old to have been temp removed before replacing
-        parentRef!!.replaceChild(this, inNode)
-    }
-
-    protected fun setParentNode(parentNode: Node) {
-        if (this.parentRef != null) this.parentRef!!.removeChild(this)
-        this.parentRef = parentNode as Element
+        checkNotNull(parentRef).replaceChild(this, inNode)
     }
 
     fun replaceChild(out: Node, inNode: Node) {
-        Validate.isTrue(out.parentRef === this)
+        require(out.parentRef === this)
         if (out === inNode) return // no-op self replacement
-        if (inNode.parentRef != null) inNode.parentRef!!.removeChild(inNode)
+        inNode.remove()
         val index = out.siblingIndex()
         ensureChildNodes()[index] = inNode
-        inNode.parentRef = this as Element
+        inNode.parentRef = this
         inNode.indexInParent = index
         out.parentRef = null
     }
 
     protected open fun removeChild(out: Node) {
-        Validate.isTrue(out.parentRef === this)
-        val el: Element = this as Element
-        if (el.hasValidChildren())  // can remove by index
-            ensureChildNodes().removeAt(out.indexInParent)
-        else ensureChildNodes().remove(out) // iterates, but potentially not every one
-
-        el.invalidateChildren()
+        require(out.parentRef === this)
+        if (hasValidChildren()) ensureChildNodes().removeAt(out.indexInParent)
+        else ensureChildNodes().remove(out)
+        invalidateChildren()
         out.parentRef = null
-    }
-
-    fun addChildren(vararg children: Node) {
-        // most used. short circuit addChildren(int), which hits reindex children and array copy
-        val nodes = ensureChildNodes()
-        for (child in children) {
-            reparentChild(child)
-            nodes.add(child)
-            child.indexInParent = nodes.size - 1
-        }
-    }
-
-    fun addChildren(index: Int, vararg children: Node) {
-        // todo clean up all these and use the list, not the var array. just need to be careful when iterating the incoming (as we are removing as we go)
-        if (children.isEmpty()) {
-            return
-        }
-        val nodes = ensureChildNodes()
-
-        // fast path - if used as a wrap (index=0, children = child[0].parent.children - do inplace
-        val firstParent = children[0].parent()
-        if (firstParent != null && firstParent.childNodeSize() == children.size) {
-            var sameList = true
-            val firstParentNodes: List<Node> = firstParent.ensureChildNodes()
-            // identity check contents to see if same
-            var i = children.size
-            while (i-- > 0) {
-                if (children[i] != firstParentNodes[i]) {
-                    sameList = false
-                    break
-                }
-            }
-            if (sameList) { // moving, so OK to empty firstParent and short-circuit
-                firstParent.empty()
-                nodes.addAll(index, listOf(*children))
-                i = children.size
-                while (i-- > 0) {
-                    children[i].parentRef = this as Element
-                }
-                (this as Element).invalidateChildren()
-                return
-            }
-        }
-        for (child in children) {
-            reparentChild(child)
-        }
-        nodes.addAll(index, listOf(*children))
-        (this as Element).invalidateChildren()
-    }
-
-    protected fun reparentChild(child: Node) {
-        child.setParentNode(this)
-    }
-
-    /**
-     * Retrieves this node's sibling nodes. Similar to [node.parent.childNodes()][.childNodes], but does not
-     * include this node (a node is not a sibling of itself).
-     * @return node siblings. If the node has no parent, returns an empty list.
-     */
-    fun siblingNodes(): List<Node> {
-        if (parentRef == null) return emptyList()
-        val nodes: List<Node> = parentRef!!.ensureChildNodes()
-        val siblings: MutableList<Node> = ArrayList(nodes.size - 1)
-        for (node in nodes) if (node != this) siblings.add(node)
-        return siblings
     }
 
     /**
@@ -434,7 +320,8 @@ internal abstract class Node protected constructor() {
      * @see it.skrape.internal.parser.nodes.Element.elementSiblingIndex
      */
     fun siblingIndex(): Int {
-        if (parentRef != null && !parentRef!!.hasValidChildren()) parentRef!!.reindexChildren()
+        val parent = parentRef
+        if (parent != null && !parent.hasValidChildren()) parent.reindexChildren()
         return indexInParent
     }
 
@@ -455,9 +342,7 @@ internal abstract class Node protected constructor() {
      * @return the first sibling node
      */
     fun firstSibling(): Node? {
-        return if (parentRef != null) {
-            parentRef!!.firstChild()
-        } else this // orphan is its own first sibling
+        return parentRef?.firstChild() ?: this
     }
 
     /**
@@ -469,57 +354,36 @@ internal abstract class Node protected constructor() {
      * @return the next element, or null if there is no next element
      * @see .previousElementSibling
      */
-    open fun nextElementSibling(): Element? {
-        var next: Node? = this
-        while ((next?.nextSibling().also { next = it }) != null) {
-            if (next is Element) return next
+    fun nextElementSibling(): Element? {
+        var next = nextSibling()
+        while (next != null && next !is Element) next = next.nextSibling()
+        return next
+    }
+
+    fun previousElementSibling(): Element? {
+        var previous = previousSibling()
+        while (previous != null && previous !is Element) previous = previous.previousSibling()
+        return previous
+    }
+
+    fun traverse(visitor: NodeVisitor) = visitor.traverse(this)
+
+    /** Lazy pre-order traversal. Stop at this root even when it has siblings. */
+    fun nodeStream(): Sequence<Node> = generateSequence(this) { node ->
+        node.firstChild() ?: node.nextAfterSubtree(this)
+    }
+
+    private fun nextAfterSubtree(root: Node): Node? {
+        var node: Node? = this
+        while (node != null && node !== root) {
+            node.nextSibling()?.let { return it }
+            node = node.parentRef
         }
         return null
     }
 
-    /**
-     * Gets the previous Element sibling of this node.
-     *
-     * @return the previous element, or null if there is no previous element
-     * @see .nextElementSibling
-     */
-    open fun previousElementSibling(): Element? {
-        var prev: Node? = this
-        while ((prev?.previousSibling().also { prev = it }) != null) {
-            if (prev is Element) return prev
-        }
-        return null
-    }
-
-    /**
-     * Perform a depth-first traversal through this node and its descendants.
-     * @param nodeVisitor the visitor callbacks to perform on each node
-     * @return this node, for chaining
-     */
-    open fun traverse(nodeVisitor: NodeVisitor): Node {
-        nodeVisitor.traverse(this)
-        return this
-    }
-
-    /**
-     * Returns a Stream of this Node and all of its descendant Nodes. The stream has document order.
-     * @return a stream of all nodes.
-     * @see Element.stream
-     */
-    fun nodeStream(): Sequence<Node> {
-        return NodeUtils.stream(this, Node::class)
-    }
-
-    /**
-     * Returns a Stream of this and descendant nodes, containing only nodes of the specified type. The stream has document
-     * order.
-     * @return a stream of nodes filtered by type.
-     * @see Element.stream
-     */
-
-    fun <T : Node> nodeStream(type: KClass<T>): Sequence<T> {
-        return NodeUtils.stream(this, type)
-    }
+    open val outputSettings: Document.OutputSettings
+        get() = ownerDocument()?.outputSettings ?: Document.OutputSettings.HTML
 
     /**
      * Get the outer HTML of this node. For example, on a `p` element, may return `<p>Para</p>`.
@@ -527,28 +391,19 @@ internal abstract class Node protected constructor() {
      * @see Element.html
      * @see Element.text
      */
-    open fun outerHtml(): String {
-        val sb = borrowBuilder()
-        outerHtml(QuietAppendable.wrap(sb))
-        return releaseBuilder(sb)
-    }
+    open fun outerHtml(): String = buildString { outerHtml(this) }
 
     fun outerHtml(accum: Appendable) {
-        outerHtml(QuietAppendable.wrap(accum))
-    }
-
-    fun outerHtml(accum: QuietAppendable) {
-        val printer = Printer.printerFor(this, accum)
-        printer.traverse(this)
+        Printer.printerFor(this, accum).traverse(this)
     }
 
     /**
      * Get the outer HTML of this node.
      * @param accum accumulator to place HTML into
      */
-    internal abstract fun outerHtmlHead(accum: QuietAppendable, out: Document.OutputSettings)
+    internal abstract fun outerHtmlHead(accum: Appendable, out: Document.OutputSettings)
 
-    internal abstract fun outerHtmlTail(accum: QuietAppendable, out: Document.OutputSettings)
+    internal abstract fun outerHtmlTail(accum: Appendable, out: Document.OutputSettings)
 
     /**
      * Write this node and its children to the given [Appendable].
@@ -572,7 +427,6 @@ internal abstract class Node protected constructor() {
     }
 
     companion object {
-        val EmptyNodes: MutableList<Node> = mutableListOf()
         const val EMPTY_STRING: String = ""
     }
 }

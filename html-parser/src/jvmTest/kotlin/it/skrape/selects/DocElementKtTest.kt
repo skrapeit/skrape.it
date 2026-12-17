@@ -5,6 +5,7 @@ package it.skrape.selects
 import aValidDocument
 import aValidMarkupWithLinks
 import aValidMarkupWithPictures
+import it.skrape.internal.parser.Parser
 import it.skrape.internal.parser.nodes.Element
 import it.skrape.core.htmlDocument
 import it.skrape.selects.html5.*
@@ -25,15 +26,11 @@ class DocElementKtTest {
         </p>
     """.trimMargin()
 
-    private val anElement = Element("div").apply {
-        prependText("divs text")
-        addClass("clazz")
-        addClass("klass")
-        attr("foo", "bar")
-        attr("fizz", "buzz")
-        attr("data-foo", "foobar")
-        append(aValidMarkup)
-    }
+    private val anElement = Parser.parseFragment(
+        """<div class="clazz klass" foo="bar" fizz="buzz" data-foo="foobar">divs text$aValidMarkup</div>""",
+        context = Element("body"),
+        baseUri = "",
+    ).single().also { it.remove() } as Element
 
     val aValidElement = DocElement(anElement)
 

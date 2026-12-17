@@ -5,6 +5,7 @@ package it.skrape.selects
 import it.skrape.internal.parser.nodes.Element
 import it.skrape.internal.parser.nodes.LeafNode
 import it.skrape.internal.parser.nodes.Node
+import it.skrape.internal.parser.nodes.serializationTarget
 import it.skrape.internal.parser.Parser
 
 /** Compares this element and its contents, ignoring attribute order and the order of CSS classes. */
@@ -22,7 +23,8 @@ private fun Node.sameMarkupAs(other: Node): Boolean = when {
     nodeName() != other.nodeName() -> false
     this is LeafNode && other is LeafNode -> coreValue() == other.coreValue()
     this is Element && other is Element ->
-        comparableAttributes() == other.comparableAttributes() && sameNodes(childNodes(), other.childNodes())
+        comparableAttributes() == other.comparableAttributes() &&
+            sameNodes(serializationTarget().childNodes(), other.serializationTarget().childNodes())
     else -> false
 }
 

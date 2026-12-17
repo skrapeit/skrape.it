@@ -1,6 +1,5 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.helper.Validate
 import it.skrape.internal.parser.ParseSettings
 import it.skrape.internal.parser.Parser
 import it.skrape.internal.parser.Tag
@@ -14,114 +13,50 @@ internal class TagSet(private val source: TagSet? = null) {
     private val html = HashMap<String, Tag>()
     private val other = mutableMapOf<String, MutableMap<String, Tag>>()
 
-    /**
-     * Insert a tag into this TagSet. If the tag already exists, it is replaced.
-     *
-     * Tags explicitly added like this are considered to be known tags (vs those that are dynamically created via
-     * .valueOf() if not already in the set.
-     *
-     * @param tag the tag to add
-     * @return this TagSet
-     */
-    fun add(tag: Tag): TagSet {
-        tag.set(Tag.KNOWN)
-        doAdd(tag)
-        return this
-    }
-
-    private fun doAdd(tag: Tag) {
+    private fun store(tag: Tag) {
         val tags = if (tag.namespace == Parser.NAMESPACE_HTML) html
         else other.getOrPut(tag.namespace) { mutableMapOf() }
         tags[tag.tagName] = tag
     }
 
-    /**
-     * Get an existing Tag from this TagSet by tagName and namespace. The tag name is not normalized, to support mixed
-     * instances.
-     *
-     * @param tagName the case-sensitive tag name
-     * @param namespace the namespace
-     * @return the tag, or null if not found
-     */
-    fun get(tagName: String, namespace: String): Tag? {
+    private fun get(tagName: String, namespace: String): Tag? {
         val tags = if (namespace == Parser.NAMESPACE_HTML) html else other[namespace]
         // A document can modify its own copy without touching the shared tag definitions.
-        return tags?.get(tagName) ?: source?.get(tagName, namespace)?.clone()?.also(::doAdd)
+        return tags?.get(tagName) ?: source?.get(tagName, namespace)?.copy()?.also(::store)
     }
 
-    /**
-     * Tag.valueOf with the normalName via the token.normalName, to save redundant lower-casing passes.
-     * Provide a null normalName unless we already have one; will be normalized if required from tagName.
-     */
     fun valueOf(tagName: String, normalNameParam: String?, namespace: String, preserveTagCase: Boolean): Tag {
-        // The HTML tokenizer has already split ASCII whitespace. NBSP is part of the name.
-        var tName = if (normalNameParam == null) tagName.trim() else tagName
-        Validate.notEmpty(tName)
-        var tag = get(tName, namespace)
-        if (tag != null) return tag
+        // Tokenized names have already been split on ASCII whitespace. NBSP is significant.
+        val name = if (normalNameParam == null) tagName.trim() else tagName
+        require(name.isNotEmpty()) { "Empty tag name" }
+        get(name, namespace)?.let { return it }
 
-        // not found by tagName, try by normal
-        var normalName = normalNameParam
-        if (normalName == null) normalName = ParseSettings.normalName(tagName)
-        tName = if (preserveTagCase) tName else normalName
-        tag = get(normalName, namespace)
-        if (tag != null) {
-            if (preserveTagCase && tName != normalName) {
-                tag = tag.clone() // copy so that the name update doesn't reset all instances
-                tag.tagName = tName
-                doAdd(tag)
-            }
-            return tag
+        val normalized = normalNameParam ?: ParseSettings.normalName(name)
+        val spelling = if (preserveTagCase) name else normalized
+        val known = get(normalized, namespace)
+        return when {
+            known == null -> Tag(spelling, normalized, namespace).also(::store)
+            spelling == normalized -> known
+            else -> known.copy(tagName = spelling).also(::store)
         }
-
-        // not defined: return a new one
-        tag = Tag(tName, normalName, namespace)
-        doAdd(tag)
-        return tag
     }
 
-    /**
-     * Get a Tag by name from this TagSet. If not previously defined (unknown), returns a new tag.
-     *
-     * New tags will be added to this TagSet.
-     *
-     * @param tagName Name of tag, e.g. "p". **Case-sensitive**.
-     * @param namespace the namespace for the tag.
-     * @return The tag, either defined or new generic.
-     * @see .valueOf
-     */
-    fun valueOf(tagName: String, namespace: String, settings: ParseSettings = ParseSettings.preserveCase): Tag {
-        return valueOf(tagName, null, namespace, settings.preserveTagCase())
-    }
+    fun valueOf(tagName: String, namespace: String, settings: ParseSettings = ParseSettings.preserveCase): Tag =
+        valueOf(tagName, null, namespace, settings.preserveTagCase)
 
-    private fun setupTags(namespace: String, tagNames: Array<String>, tagModifier: (Tag) -> Unit): TagSet {
-        for (tagName in tagNames) {
-            var tag = get(tagName, namespace)
-            if (tag == null) {
-                tag = Tag(tagName, tagName, namespace) // normal name is already normal here
-                tag.options = 0 // clear defaults
-                add(tag)
-            }
-            tagModifier(tag)
+    private fun setupTags(namespace: String, tagNames: Array<String>, option: Int): TagSet = apply {
+        for (name in tagNames) {
+            val tag = get(name, namespace) ?: Tag(name, name, namespace).also(::store)
+            tag.set(option)
         }
-        return this
     }
 
     companion object {
-        val HtmlTagSet: TagSet by lazy { initHtmlDefault() }
+        private val defaults by lazy { initHtmlDefault() }
 
-        /**
-         * Returns a mutable copy of the default HTML tag set.
-         */
-        fun html(): TagSet {
-            return TagSet(HtmlTagSet)
-        }
+        fun html(): TagSet = TagSet(defaults)
 
-        // Default HTML initialization
-        /**
-         * Initialize the default HTML tag set.
-         */
-        fun initHtmlDefault(): TagSet {
+        private fun initHtmlDefault(): TagSet {
             val blockTags = arrayOf(
                 "html", "head", "body", "frameset", "script", "noscript", "style", "meta", "link", "title", "frame",
                 "noframes", "section", "nav", "aside", "hgroup", "header", "footer", "p", "h1", "h2", "h3", "h4", "h5",
@@ -129,7 +64,7 @@ internal class TagSet(private val source: TagSet? = null) {
                 "ul", "ol", "pre", "div", "blockquote", "hr", "address", "figure", "figcaption", "form", "fieldset", "ins",
                 "del", "dl", "dt", "dd", "li", "table", "caption", "thead", "tfoot", "tbody", "colgroup", "col", "tr", "th",
                 "td", "video", "audio", "canvas", "details", "menu", "plaintext", "template", "article", "main", "dialog", "search",
-                "center", "template",
+                "center",
                 "dir", "applet", "marquee", "listing",  // deprecated but still known / special handling
                 "#root" // the outer Document
             )
@@ -139,7 +74,7 @@ internal class TagSet(private val source: TagSet? = null) {
                 "q",
                 "sub", "sup", "bdo", "iframe", "embed", "span", "input", "select", "textarea", "label", "optgroup",
                 "option", "legend", "datalist", "keygen", "output", "progress", "meter", "area", "param", "source", "track",
-                "summary", "command", "device", "area", "basefont", "bgsound", "menuitem", "param", "source", "track",
+                "summary", "command", "device", "basefont", "bgsound", "menuitem",
                 "data", "bdi", "s", "strike", "nobr",
                 "rb",  // deprecated but still known / special handling
             )
@@ -164,19 +99,19 @@ internal class TagSet(private val source: TagSet? = null) {
             val dataSvgTags = arrayOf("script")
 
             return TagSet()
-                .setupTags(Parser.NAMESPACE_HTML, blockTags) { it.set(Tag.BLOCK) }
-                .setupTags(Parser.NAMESPACE_HTML, inlineTags) { it.set(0) }
-                .setupTags(Parser.NAMESPACE_HTML, inlineContainers) { it.set(Tag.INLINE_CONTAINER) }
-                .setupTags(Parser.NAMESPACE_HTML, voidTags) { it.set(Tag.VOID) }
-                .setupTags(Parser.NAMESPACE_HTML, preserveWhitespaceTags) { it.set(Tag.PRESERVE_WHITESPACE) }
-                .setupTags(Parser.NAMESPACE_HTML, rcdataTags) { it.set(Tag.RC_DATA) }
-                .setupTags(Parser.NAMESPACE_HTML, dataTags) { it.set(Tag.DATA) }
+                .setupTags(Parser.NAMESPACE_HTML, blockTags, Tag.BLOCK)
+                .setupTags(Parser.NAMESPACE_HTML, inlineTags, 0)
+                .setupTags(Parser.NAMESPACE_HTML, inlineContainers, Tag.INLINE_CONTAINER)
+                .setupTags(Parser.NAMESPACE_HTML, voidTags, Tag.VOID)
+                .setupTags(Parser.NAMESPACE_HTML, preserveWhitespaceTags, Tag.PRESERVE_WHITESPACE)
+                .setupTags(Parser.NAMESPACE_HTML, rcdataTags, Tag.RC_DATA)
+                .setupTags(Parser.NAMESPACE_HTML, dataTags, Tag.DATA)
 
-                .setupTags(Parser.NAMESPACE_MATHML, blockMathTags) { it.set(Tag.BLOCK) }
-                .setupTags(Parser.NAMESPACE_MATHML, inlineMathTags) { it.set(0) }
-                .setupTags(Parser.NAMESPACE_SVG, blockSvgTags) { it.set(Tag.BLOCK) }
-                .setupTags(Parser.NAMESPACE_SVG, inlineSvgTags) { it.set(0) }
-                .setupTags(Parser.NAMESPACE_SVG, dataSvgTags) { it.set(Tag.DATA) }
+                .setupTags(Parser.NAMESPACE_MATHML, blockMathTags, Tag.BLOCK)
+                .setupTags(Parser.NAMESPACE_MATHML, inlineMathTags, 0)
+                .setupTags(Parser.NAMESPACE_SVG, blockSvgTags, Tag.BLOCK)
+                .setupTags(Parser.NAMESPACE_SVG, inlineSvgTags, 0)
+                .setupTags(Parser.NAMESPACE_SVG, dataSvgTags, Tag.DATA)
         }
     }
 }

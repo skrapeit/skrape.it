@@ -1,8 +1,7 @@
 package it.skrape.internal.parser
 
-import it.skrape.internal.parser.helper.Validate
 import it.skrape.internal.parser.util.StringUtil
-import it.skrape.internal.parser.text.Character
+import it.skrape.internal.parser.text.MAX_CODE_POINT
 import it.skrape.internal.parser.text.appendCodePoint
 import kotlin.jvm.JvmStatic
 
@@ -30,8 +29,6 @@ internal class TokenQueue(data: String) : AutoCloseable {
         return reader.matches(c)
     }
 
-    fun matchesAny(vararg seq: Char): Boolean = reader.matchesAny(*seq)
-
     fun matchChomp(seq: String): Boolean = reader.matchConsumeIgnoreCase(seq)
 
     /** If the queue matches the supplied (case-sensitive) character, consume it off the queue.  */
@@ -47,25 +44,12 @@ internal class TokenQueue(data: String) : AutoCloseable {
 
     fun matchesWord(): Boolean = reader.current().isLetterOrDigit()
 
-    fun consume(seq: String) {
-        if (!reader.matchConsumeIgnoreCase(seq)) {
-            throw IllegalStateException("Queue did not match expected sequence")
-        }
-    }
-
-    fun consumeTo(seq: String): String = reader.consumeTo(seq)
-
-    fun consumeToAny(vararg seq: String): String {
-        val sb = StringUtil.borrowBuilder()
-        loop@ while (!isEmpty()) {
-            for (s in seq) if (reader.matchesIgnoreCase(s)) break@loop
-            sb.append(consume())
-        }
-        return StringUtil.releaseBuilder(sb)
+    fun consumeToAny(seq: Array<String>): String = buildString {
+        while (!this@TokenQueue.isEmpty() && seq.none(reader::matchesIgnoreCase)) append(consume())
     }
 
     fun chompBalanced(open: Char, close: Char): String {
-        val accum = StringUtil.borrowBuilder()
+        val accum = StringBuilder()
         var depth = 0
         var prev: Char = 0.toChar()
         var inSingle = false
@@ -99,10 +83,10 @@ internal class TokenQueue(data: String) : AutoCloseable {
             prev = c
         } while (depth > 0)
 
-        val out = StringUtil.releaseBuilder(accum)
+        val out = accum.toString()
         if (depth > 0) {
             reader.rewindToMark()
-            Validate.fail("Did not find balanced marker at '$out'")
+            throw IllegalArgumentException("Did not find balanced marker at '$out'")
         }
         return out
     }
@@ -116,16 +100,16 @@ internal class TokenQueue(data: String) : AutoCloseable {
         return seen
     }
 
-    fun consumeElementSelector(): String = consumeEscapedCssIdentifier(*ELEMENT_SELECTOR_CHARS)
+    fun consumeElementSelector(): String = consumeEscapedCssIdentifier()
 
     fun consumeCssIdentifier(): String {
-        if (isEmpty()) throw IllegalArgumentException("CSS identifier expected, but end of input found")
+        require(!isEmpty()) { "CSS identifier expected, but end of input found" }
         val identifier = reader.consumeMatching(::isIdent)
         var c = current()
         if (c != ESC && c != UNICODE_NULL) {
             return identifier
         }
-        val out = StringUtil.borrowBuilder().apply { if (identifier.isNotEmpty()) append(identifier) }
+        val out = StringBuilder(identifier)
         while (!isEmpty()) {
             c = current()
             when {
@@ -148,7 +132,7 @@ internal class TokenQueue(data: String) : AutoCloseable {
                 else -> break
             }
         }
-        return StringUtil.releaseBuilder(out)
+        return out.toString()
     }
 
     private fun consumeCssEscapeSequenceInto(out: StringBuilder) {
@@ -176,22 +160,20 @@ internal class TokenQueue(data: String) : AutoCloseable {
         }
     }
 
-    private fun consumeEscapedCssIdentifier(vararg matches: Char): String {
-        val sb = StringUtil.borrowBuilder()
+    private fun consumeEscapedCssIdentifier(): String {
+        val sb = StringBuilder()
         while (!isEmpty()) {
             val c = current()
             if (c == ESC) {
                 advance()
                 if (!isEmpty()) sb.append(consume()) else break
-            } else if (matchesCssIdentifier(*matches)) {
+            } else if (matchesWord() || c in ELEMENT_SELECTOR_CHARS) {
                 sb.append(c)
                 advance()
             } else break
         }
-        return StringUtil.releaseBuilder(sb)
+        return sb.toString()
     }
-
-    private fun matchesCssIdentifier(vararg matches: Char): Boolean = matchesWord() || reader.matchesAny(*matches)
 
     fun remainder(): String = reader.consumeToEnd()
 
@@ -211,7 +193,7 @@ internal class TokenQueue(data: String) : AutoCloseable {
         @JvmStatic
         fun unescape(input: String): String {
             if (!input.contains(ESC)) return input
-            val out = StringUtil.borrowBuilder()
+            val out = StringBuilder()
             var last: Char = 0.toChar()
             for (c in input) {
                 if (c == ESC) {
@@ -225,13 +207,13 @@ internal class TokenQueue(data: String) : AutoCloseable {
                 }
                 last = c
             }
-            return StringUtil.releaseBuilder(out)
+            return out.toString()
         }
 
         @JvmStatic
         fun escapeCssIdentifier(input: String): String {
             if (input.isEmpty()) return input
-            val out = StringUtil.borrowBuilder()
+            val out = StringBuilder()
             val q = TokenQueue(input)
             val firstChar = q.current()
             when {
@@ -255,7 +237,7 @@ internal class TokenQueue(data: String) : AutoCloseable {
                 }
             }
             q.close()
-            return StringUtil.releaseBuilder(out)
+            return out.toString()
         }
 
         private fun appendEscaped(out: StringBuilder, c: Char) {
@@ -271,6 +253,6 @@ internal class TokenQueue(data: String) : AutoCloseable {
         private fun isIdent(c: Char): Boolean = c == HYPHEN_MINUS || StringUtil.isDigit(c) || isIdentStart(c)
         private fun isNewline(c: Char): Boolean = c == '\n' || c == '\r' || c == '\u000C'
         private fun isValidCodePoint(codePoint: Int): Boolean =
-            codePoint != 0 && Character.isValidCodePoint(codePoint) && !codePoint.toChar().isSurrogate()
+            codePoint in 1..MAX_CODE_POINT && codePoint !in Char.MIN_SURROGATE.code..Char.MAX_SURROGATE.code
     }
 }

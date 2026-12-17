@@ -1,7 +1,5 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.util.QuietAppendable
-
 /**
  * A comment node.
  *
@@ -13,7 +11,7 @@ internal class Comment(data: String) : LeafNode(data) {
 
     fun getData(): String = coreValue()
 
-    override fun outerHtmlHead(accum: QuietAppendable, out: Document.OutputSettings) {
+    override fun outerHtmlHead(accum: Appendable, out: Document.OutputSettings) {
         accum
             .append("<!--")
             .append(getData())

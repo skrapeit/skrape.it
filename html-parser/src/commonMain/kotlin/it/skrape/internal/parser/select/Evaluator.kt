@@ -1,648 +1,288 @@
 package it.skrape.internal.parser.select
 
-import it.skrape.internal.parser.helper.Validate
-import it.skrape.internal.parser.util.Normalizer.lowerCase
-import it.skrape.internal.parser.util.Normalizer.normalize
 import it.skrape.internal.parser.util.StringUtil.normaliseWhitespace
 import it.skrape.internal.parser.nodes.*
 import it.skrape.internal.parser.ParseSettings
 
-/**
- * An Evaluator tests if an element (or a node) meets the selector's requirements. Obtain an evaluator for a given CSS selector
- * with {@link Selector#evaluatorOf(String css)}. If you are executing the same selector on many elements (or documents), it
- * can be more efficient to compile and reuse an Evaluator than to reparse the selector on each invocation of select().
- * <p>Evaluators are thread-safe and may be used concurrently across multiple documents.</p>
- */
-internal abstract class Evaluator protected constructor() {
-    /**
-     * Provides a Predicate for this Evaluator, matching the test Element.
-     * @param root the root Element, for match evaluation
-     * @return a predicate that accepts an Element to test for matches with this Evaluator
-     */
-    fun asPredicate(root: Element): (Element) -> Boolean = { element -> matches(root, element) }
+/** A predicate for one selector. Structural evaluators may cache matches during a traversal. */
+internal sealed interface Evaluator {
+    fun matches(root: Element, element: Element): Boolean
 
-    fun asNodePredicate(root: Element): (Node) -> Boolean {
-        return { node: Node -> matches(root, node) }
+    fun matches(root: Element, node: Node): Boolean = when (node) {
+        is Element -> matches(root, node)
+        is LeafNode -> wantsNodes() && matches(root, node)
+        else -> false
     }
 
-    /**
-     * Test if the element meets the evaluator's requirements.
-     *
-     * @param root    Root of the matching subtree
-     * @param element tested element
-     * @return Returns <tt>true</tt> if the requirements are met or
-     * <tt>false</tt> otherwise
-     */
-    abstract fun matches(root: Element, element: Element): Boolean
+    fun matches(root: Element, leafNode: LeafNode): Boolean = false
+    fun wantsNodes(): Boolean = false
 
-    open fun matches(root: Element, node: Node): Boolean {
-        if (node is Element) {
-            return matches(root, node)
-        } else if (node is LeafNode && wantsNodes()) {
-            return matches(root, node)
-        }
-        return false
+    /** Discard cached matches before evaluating a new subtree. */
+    fun reset() = Unit
+
+    /** Cheaper predicates run first. */
+    fun cost(): Int = 5
+
+    class Tag(private val tagName: String) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = element.nameIs(tagName)
+
+        override fun cost(): Int = 1
     }
 
-    open fun matches(root: Element, leafNode: LeafNode): Boolean {
-        return false
+    class TagStartsWith(private val tagName: String) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = element.normalName().startsWith(tagName)
     }
 
-    open fun wantsNodes(): Boolean {
-        return false
+    class TagEndsWith(private val tagName: String) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = element.normalName().endsWith(tagName)
     }
 
-    /**
-     * Reset any internal state in this Evaluator before executing a new Collector evaluation.
-     */
-    open fun reset() {}
+    class Id(private val id: String) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = id == element.id()
 
-    /**
-     * A relative evaluator cost function. During evaluation, Evaluators are sorted by ascending cost as an optimization.
-     * @return the relative cost of this Evaluator
-     */
-    open fun cost(): Int {
-        return 5 // a nominal default cost
+        override fun cost(): Int = 2
     }
 
-    /**
-     * Evaluator for tag name
-     */
-    class Tag(private val tagName: String) : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return element.nameIs(tagName)
-        }
+    class Class(private val className: String) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = element.hasClass(className)
 
-        override fun cost(): Int {
-            return 1
-        }
+        override fun cost(): Int = 8
     }
 
-    /**
-     * Evaluator for tag name that starts with prefix; used for ns|*
-     */
-    class TagStartsWith(private val tagName: String) : Evaluator() {
-        override fun matches(root: Element, element: Element): Boolean {
-            return element.normalName().startsWith(tagName)
-        }
+    class Attribute(private val key: String) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = element.hasAttr(key)
+
+        override fun cost(): Int = 2
     }
 
-    /**
-     * Evaluator for tag name that ends with suffix; used for *|el
-     */
-    class TagEndsWith(private val tagName: String) : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return element.normalName().endsWith(tagName)
-        }
+    class AttributeStarting(private val keyPrefix: String) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean =
+            element.hasAttributes() && element.attributes().any { it.key.lowercase().startsWith(keyPrefix) }
+
+        override fun cost(): Int = 6
     }
 
-    /**
-     * Evaluator for element id
-     */
-    class Id(private val id: String) : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return id == element.id()
-        }
-
-        override fun cost(): Int {
-            return 2
-        }
-    }
-
-    /**
-     * Evaluator for element class
-     */
-    class Class(private val className: String) : Evaluator() {
-        override fun matches(root: Element, element: Element): Boolean {
-            return element.hasClass(className)
-        }
-
-        override fun cost(): Int {
-            return 8 // does whitespace scanning; more than .contains()
-        }
-    }
-
-    /**
-     * Evaluator for attribute name matching
-     */
-    class Attribute(private val key: String) : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return element.hasAttr(key)
-        }
-
-        override fun cost(): Int {
-            return 2
-        }
-    }
-
-    /**
-     * Evaluator for attribute name prefix matching
-     */
-    class AttributeStarting(keyPrefix: String) : Evaluator() {
-        private val keyPrefix: String = lowerCase(keyPrefix)
-
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            val values: List<it.skrape.internal.parser.nodes.Attribute> = element.attributes().toList()
-            for (attribute in values) {
-                if (lowerCase(attribute.key).startsWith(keyPrefix)) return true
-            }
-            return false
-        }
-
-        override fun cost(): Int {
-            return 6
-        }
-    }
-
-    /**
-     * Evaluator for attribute name/value matching
-     */
     class AttributeWithValue(key: String, value: String) : AttributeKeyPair(key, value) {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return element.hasAttr(key) && value.equals(element.attr(key), ignoreCase = true)
-        }
+        override fun matches(root: Element, element: Element): Boolean =
+            element.hasAttr(key) && value.equals(element.attr(key), ignoreCase = true)
 
-        override fun cost(): Int {
-            return 3
-        }
+        override fun cost(): Int = 3
     }
 
-    /**
-     * Evaluator for attribute name != value matching
-     */
     class AttributeWithValueNot(key: String, value: String) : AttributeKeyPair(key, value) {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return !value.equals(element.attr(key), ignoreCase = true)
-        }
+        override fun matches(root: Element, element: Element): Boolean =
+            !value.equals(element.attr(key), ignoreCase = true)
 
-        override fun cost(): Int {
-            return 3
-        }
+        override fun cost(): Int = 3
     }
 
-    /**
-     * Evaluator for attribute name/value matching (value prefix)
-     */
     class AttributeWithValueStarting(key: String, value: String) : AttributeKeyPair(key, value) {
-        override fun matches(root: Element, element: Element): Boolean {
-            return element.hasAttr(key) && lowerCase(element.attr(key)).startsWith(value) // value is lower case already
-        }
+        override fun matches(root: Element, element: Element): Boolean =
+            element.hasAttr(key) && element.attr(key).lowercase().startsWith(value)
 
-        override fun cost(): Int {
-            return 4
-        }
+        override fun cost(): Int = 4
     }
 
-    /**
-     * Evaluator for attribute name/value matching (value ending)
-     */
     class AttributeWithValueEnding(key: String, value: String) : AttributeKeyPair(key, value) {
-        override fun matches(root: Element, element: Element): Boolean {
-            return element.hasAttr(key) && lowerCase(element.attr(key)).endsWith(value) // value is lower case
-        }
+        override fun matches(root: Element, element: Element): Boolean =
+            element.hasAttr(key) && element.attr(key).lowercase().endsWith(value)
 
-        override fun cost(): Int {
-            return 4
-        }
+        override fun cost(): Int = 4
     }
 
-    /**
-     * Evaluator for attribute name/value matching (value containing)
-     */
     class AttributeWithValueContaining(key: String, value: String) : AttributeKeyPair(key, value) {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return element.hasAttr(key) && lowerCase(element.attr(key)).contains(value) // value is lower case
-        }
+        override fun matches(root: Element, element: Element): Boolean =
+            element.hasAttr(key) && element.attr(key).lowercase().contains(value)
 
-        override fun cost(): Int {
-            return 6
-        }
+        override fun cost(): Int = 6
     }
 
-    /**
-     * Evaluator for attribute name/value matching (value regex matching)
-     */
-    class AttributeWithValueMatching(key: String?, var regex: Regex) : Evaluator() {
-        var key: String = normalize(key)
+    class AttributeWithValueMatching(private val key: String, private val regex: Regex) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean =
+            element.hasAttr(key) && regex.containsMatchIn(element.attr(key))
 
-        override fun matches(root: Element, element: Element): Boolean {
-            // TODO: test regex.find vs pattern.matcher
-            return element.hasAttr(key) && regex.find(element.attr(key)) != null
-        }
-
-        override fun cost(): Int {
-            return 8
-        }
+        override fun cost(): Int = 8
     }
 
-    /**
-     * Abstract evaluator for attribute name/value matching
-     */
-    abstract class AttributeKeyPair(key: String, value: String) : Evaluator() {
-        var key: String
-        var value: String
+    sealed class AttributeKeyPair(protected val key: String, value: String) : Evaluator {
+        protected val value: String
 
         init {
-            Validate.notEmpty(key)
-            this.key = normalize(key)
             val quoted = value.startsWith("'") && value.endsWith("'") ||
                 value.startsWith("\"") && value.endsWith("\"")
             val unquoted = if (quoted) {
-                Validate.isTrue(value.length > 1, "Quoted value must have content")
+                require(value.length > 1) { "Quoted value must have content" }
                 value.substring(1, value.lastIndex)
             } else value
-            this.value = lowerCase(unquoted)
+            this.value = unquoted.lowercase()
         }
     }
 
-    /**
-     * Evaluator for any / all element matching
-     */
-    class AllElements : Evaluator() {
+    object AllElements : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = true
+
+        override fun cost(): Int = 10
+    }
+
+    class IndexLessThan(private val index: Int) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean =
+            root != element && element.elementSiblingIndex() < index
+    }
+
+    class IndexGreaterThan(private val index: Int) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = element.elementSiblingIndex() > index
+    }
+
+    class IndexEquals(private val index: Int) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = element.elementSiblingIndex() == index
+    }
+
+    object IsLastChild : Evaluator {
         override fun matches(root: Element, element: Element): Boolean {
-            return true
-        }
-
-        override fun cost(): Int {
-            return 10
-        }
-    }
-
-    /**
-     * Evaluator for matching by sibling index number (e &lt; idx)
-     */
-    class IndexLessThan(index: Int) : IndexEvaluator(index) {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return root != element && element.elementSiblingIndex() < index
-        }
-    }
-
-    /**
-     * Evaluator for matching by sibling index number (e &gt; idx)
-     */
-    class IndexGreaterThan(index: Int) : IndexEvaluator(index) {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return element.elementSiblingIndex() > index
-        }
-    }
-
-    /**
-     * Evaluator for matching by sibling index number (e = idx)
-     */
-    class IndexEquals(index: Int) : IndexEvaluator(index) {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return element.elementSiblingIndex() == index
-        }
-    }
-
-    /**
-     * Evaluator for matching the last sibling (css :last-child)
-     */
-    class IsLastChild : Evaluator() {
-        override fun matches(root: Element, element: Element): Boolean {
-            val p: Element? = element.parent()
+            val p = element.parent()
             return p != null && p !is Document && element === p.lastElementChild()
         }
     }
 
-    class IsFirstOfType : IsNthOfType(0, 1)
-
-    class IsLastOfType : IsNthLastOfType(0, 1)
-
-    /**
-     * Base class for CSS :nth-* evaluators (e.g. :nth-child, :nth-of-type).
-     */
-    abstract class CssNthEvaluator(val a: Int, val b: Int) : Evaluator() {
-        /** Convenience constructor for just an offset (a = 0). */
-        constructor(offset: Int) : this(0, offset)
-
+    /** An+B where n is non-negative. Avoid multiplying by the step, which can overflow. */
+    sealed class CssNthEvaluator(private val step: Int, private val offset: Int) : Evaluator {
         override fun matches(root: Element, element: Element): Boolean {
             val parent = element.parent() ?: return false
             if (parent is Document) return false
-
-            val pos = calculatePosition(root, element)
-            return if (a == 0) {
-                pos == b
-            } else {
-                (pos - b) * a >= 0 && (pos - b) % a == 0
+            val difference = position(parent, element).toLong() - offset
+            return when {
+                difference == 0L -> true
+                step == 0 || (difference > 0) != (step > 0) -> false
+                else -> difference % step == 0L
             }
         }
 
-        /** Returns the CSS pseudo-class (e.g. "nth-child"). */
-        protected abstract fun getPseudoClass(): String
-
-        /** Computes the position of [element] under [root]. */
-        abstract fun calculatePosition(root: Element, element: Element): Int
+        protected abstract fun position(parent: Element, element: Element): Int
     }
 
-    /**
-     * css-compatible Evaluator for :eq (css :nth-child)
-     *
-     * @see IndexEquals
-     */
-    class IsNthChild(a: Int, b: Int) : CssNthEvaluator(a, b) {
-        override fun calculatePosition(root: Element, element: Element): Int =
-            element.elementSiblingIndex() + 1
-
-        override fun getPseudoClass(): String = "nth-child"
+    class IsNthChild(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
+        override fun position(parent: Element, element: Element): Int = element.elementSiblingIndex() + 1
     }
 
-    /**
-     * css pseudo‑class :nth‑last‑child
-     *
-     * @see IndexEquals
-     */
-    class IsNthLastChild(a: Int, b: Int) : CssNthEvaluator(a, b) {
-        override fun calculatePosition(root: Element, element: Element): Int {
-            if (element.parent() == null) return 0
-            return element.parent()!!.childrenSize() - element.elementSiblingIndex()
-        }
-
-        override fun getPseudoClass(): String = "nth-last-child"
+    class IsNthLastChild(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
+        override fun position(parent: Element, element: Element): Int =
+            parent.childrenSize() - element.elementSiblingIndex()
     }
 
-    /**
-     * css pseudo‑class nth‑of‑type
-     */
-    open class IsNthOfType(a: Int, b: Int) : CssNthEvaluator(a, b) {
-        override fun calculatePosition(root: Element, element: Element): Int {
-            val parent = element.parent() ?: return 0
+    class IsNthOfType(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
+        override fun position(parent: Element, element: Element): Int =
+            (0..element.siblingIndex()).count { parent.childNode(it).nameIs(element.normalName()) }
+    }
 
-            var pos = 0
-            val size = parent.childNodeSize()
-            for (i in 0 until size) {
-                val node = parent.childNode(i)
-                if (node.normalName() == element.normalName()) pos++
-                if (node == element) break
+    class IsNthLastOfType(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
+        override fun position(parent: Element, element: Element): Int =
+            (element.siblingIndex() until parent.childNodeSize()).count {
+                parent.childNode(it).nameIs(element.normalName())
             }
-            return pos
-        }
-
-        override fun getPseudoClass(): String = "nth-of-type"
     }
 
-    /**
-     * css pseudo‑class nth‑last‑of‑type
-     */
-    open class IsNthLastOfType(a: Int, b: Int) : CssNthEvaluator(a, b) {
-        override fun calculatePosition(root: Element, element: Element): Int {
-            if (element.parent() == null) return 0
-
-            var pos = 0
-            var next: Element? = element
-            while (next != null) {
-                if (next.normalName() == element.normalName()) pos++
-                next = next.nextElementSibling()
-            }
-            return pos
-        }
-
-        override fun getPseudoClass(): String = "nth-last-of-type"
-    }
-
-    /**
-     * Evaluator for matching the first sibling (css :first-child)
-     */
-    class IsFirstChild : Evaluator() {
+    object IsFirstChild : Evaluator {
         override fun matches(root: Element, element: Element): Boolean {
-            val p: Element? = element.parent()
+            val p = element.parent()
             return p != null && p !is Document && element === p.firstElementChild()
         }
     }
 
-    /**
-     * css3 pseudo-class :root
-     * @see [:root selector](http://www.w3.org/TR/selectors/.root-pseudo)
-     */
-    class IsRoot : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            val r: Element? = if (root is Document) root.firstElementChild() else root
-            return element === r
-        }
+    object IsRoot : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean =
+            element === (if (root is Document) root.firstElementChild() else root)
 
-        override fun cost(): Int {
-            return 1
-        }
+        override fun cost(): Int = 1
     }
 
-    class IsOnlyChild : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            val p: Element? = element.parent()
-            return p != null && p !is Document && element.siblingElements().isEmpty()
-        }
-    }
-
-    class IsOnlyOfType : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            val p: Element? = element.parent()
-            if (p == null || p is Document) return false
-            var pos = 0
-            var next: Element? = p.firstElementChild()
-            while (next != null) {
-                if (next.normalName() == element.normalName()) pos++
-                if (pos > 1) break
-                next = next.nextElementSibling()
-            }
-            return pos == 1
-        }
-    }
-
-    class IsEmpty : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            var n = element.firstChild()
-            while (n != null) {
-                if (n is TextNode) {
-                    if (!n.isBlank()) return false // non-blank text: not empty
-                } else if (!(n is Comment || n is XmlDeclaration || n is DocumentType)) {
-                    return false // non "blank" element: not empty
-                }
-
-                n = n.nextSibling()
-            }
-
-            return true
-        }
-    }
-
-    /**
-     * Abstract evaluator for sibling index matching
-     *
-     */
-    abstract class IndexEvaluator(var index: Int) : Evaluator()
-
-    /**
-     * Evaluator for matching Element (and its descendants) text
-     */
-    class ContainsText(searchText: String) : Evaluator() {
-        private val searchText: String = lowerCase(normaliseWhitespace(searchText))
-
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return lowerCase(element.text()).contains(searchText)
-        }
-
-        override fun cost(): Int {
-            return 10
-        }
-    }
-
-    /**
-     * Evaluator for matching Element (and its descendants) wholeText. Neither the input nor the element text is
-     * normalized. `:containsWholeText()`
-     */
-    class ContainsWholeText(private val searchText: String) : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return element.wholeText().contains(searchText)
-        }
-
-        override fun cost(): Int {
-            return 10
-        }
-    }
-
-    /**
-     * Evaluator for matching Element (but **not** its descendants) wholeText. Neither the input nor the element text is
-     * normalized. `:containsWholeOwnText()`
-     */
-    class ContainsWholeOwnText(private val searchText: String) : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return element.wholeOwnText().contains(searchText)
-        }
-    }
-
-    /**
-     * Evaluator for matching Element (and its descendants) data
-     */
-    class ContainsData(searchText: String?) : Evaluator() {
-        private val searchText: String = lowerCase(searchText)
-
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return lowerCase(element.data()).contains(searchText) // not whitespace normalized
-        }
-    }
-
-    /**
-     * Evaluator for matching Element's own text
-     */
-    class ContainsOwnText(searchText: String) : Evaluator() {
-        private val searchText: String = lowerCase(normaliseWhitespace(searchText))
-
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return lowerCase(element.ownText()).contains(searchText)
-        }
-    }
-
-    /**
-     * Evaluator for matching Element (and its descendants) text with regex
-     */
-    class Matches(private val pattern: Regex) : Evaluator() {
+    object IsOnlyChild : Evaluator {
         override fun matches(root: Element, element: Element): Boolean {
-            return pattern.containsMatchIn(element.text())
+            val p = element.parent()
+            return p != null && p !is Document && p.childrenSize() == 1
         }
+    }
+
+    object IsOnlyOfType : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean {
+            val parent = element.parent()
+            return parent != null && parent !is Document && (0 until parent.childNodeSize()).none { index ->
+                val sibling = parent.childNode(index)
+                sibling !== element && sibling is Element && sibling.nameIs(element.normalName())
+            }
+        }
+    }
+
+    object IsEmpty : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean =
+            (0 until element.childNodeSize()).all { index ->
+                when (val child = element.childNode(index)) {
+                    is TextNode -> child.isBlank()
+                    is Comment, is XmlDeclaration, is DocumentType -> true
+                    else -> false
+                }
+            }
+    }
+
+    class ContainsText(searchText: String) : Evaluator {
+        private val searchText: String = normaliseWhitespace(searchText).lowercase()
+
+        override fun matches(root: Element, element: Element): Boolean =
+            element.text().lowercase().contains(searchText)
+
+        override fun cost(): Int = 10
+    }
+
+    class ContainsWholeText(private val searchText: String) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = element.wholeText().contains(searchText)
+
+        override fun cost(): Int = 10
+    }
+
+    class ContainsWholeOwnText(private val searchText: String) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = element.wholeOwnText().contains(searchText)
+    }
+
+    class ContainsData(searchText: String) : Evaluator {
+        private val searchText: String = searchText.lowercase()
+
+        override fun matches(root: Element, element: Element): Boolean =
+            element.data().lowercase().contains(searchText)
+    }
+
+    class ContainsOwnText(searchText: String) : Evaluator {
+        private val searchText: String = normaliseWhitespace(searchText).lowercase()
+
+        override fun matches(root: Element, element: Element): Boolean =
+            element.ownText().lowercase().contains(searchText)
+    }
+
+    class Matches(private val pattern: Regex) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = pattern.containsMatchIn(element.text())
 
         override fun cost(): Int = 8
     }
 
-    /**
-     * Evaluator for matching Element's own text with regex
-     */
-    class MatchesOwn(private val pattern: Regex) : Evaluator() {
-        override fun matches(root: Element, element: Element): Boolean {
-            return pattern.containsMatchIn(element.ownText())
-        }
+    class MatchesOwn(private val pattern: Regex) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = pattern.containsMatchIn(element.ownText())
 
         override fun cost(): Int = 7
     }
 
-    /**
-     * Evaluator for matching Element (and its descendants) whole text with regex.
-     */
-    class MatchesWholeText(private val pattern: Regex) : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return pattern.containsMatchIn(element.wholeText())
-        }
+    class MatchesWholeText(private val pattern: Regex) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean = pattern.containsMatchIn(element.wholeText())
 
         override fun cost(): Int = 8
     }
 
-    /**
-     * Evaluator for matching Element's own whole text with regex.
-     */
-    class MatchesWholeOwnText(private val pattern: Regex) : Evaluator() {
-        override fun matches(
-            root: Element,
-            element: Element,
-        ): Boolean {
-            return pattern.containsMatchIn(element.wholeOwnText())
-        }
+    class MatchesWholeOwnText(private val pattern: Regex) : Evaluator {
+        override fun matches(root: Element, element: Element): Boolean =
+            pattern.containsMatchIn(element.wholeOwnText())
 
         override fun cost(): Int = 7
     }
 
     /** Legacy selector retained for existing queries. Wraps text nodes in the selected tree. */
-    class MatchText : Evaluator() {
+    object MatchText : Evaluator {
         override fun matches(root: Element, element: Element): Boolean {
             if (element is PseudoTextElement) return true
             val textNodes: List<TextNode> = element.textNodes()
@@ -651,7 +291,7 @@ internal abstract class Evaluator protected constructor() {
                     PseudoTextElement(
                         it.skrape.internal.parser.Tag.valueOf(
                             element.tagName(),
-                            element.tag().namespace(),
+                            element.tag.namespace,
                             ParseSettings.preserveCase,
                         ),
                         element.baseUri(),

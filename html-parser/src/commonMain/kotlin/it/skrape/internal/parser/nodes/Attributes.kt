@@ -1,9 +1,5 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.util.QuietAppendable
-
-import it.skrape.internal.parser.ParseSettings
-
 /**
  * The attributes of an Element.
  * <p>
@@ -101,18 +97,18 @@ internal class Attributes private constructor(
         }
     }
 
-    fun html(accum: QuietAppendable, out: Document.OutputSettings) {
+    fun html(accum: Appendable, out: Document.OutputSettings) {
         for (index in 0 until used step 2) {
             val key = keyAt(index)
             if (isInternalKey(key)) continue
-            val validKey = Attribute.getValidKey(key, out.syntax()) ?: continue
+            val validKey = Attribute.getValidKey(key, out.syntax) ?: continue
             Attribute.htmlNoValidate(validKey, entries[index + 1], accum.append(' '), out)
         }
     }
 
     // A start tag in a noscript fallback can become literal text.
     override fun toString(): String = buildString {
-        html(QuietAppendable.wrap(this), Document.OutputSettings())
+        html(this, Document.OutputSettings.HTML)
     }
 
     override fun equals(other: Any?): Boolean {
@@ -155,22 +151,14 @@ internal class Attributes private constructor(
         for (index in 0 until used step 2) entries[index] = adjust(keyAt(index))
     }
 
-    fun normalize() {
-        for (index in 0 until used step 2) {
-            val key = keyAt(index)
-            if (!isInternalKey(key)) entries[index] = key.lowercase()
-        }
-    }
-
-    fun deduplicate(settings: ParseSettings) {
+    fun deduplicate() {
         if (used < 4) return
-        val ignoreCase = !settings.preserveAttributeCase()
         // The compacted prefix contains the first occurrence of each key in source order.
         var write = 2
         var read = 2
         while (read < used) {
             val key = keyAt(read)
-            if (find(key, ignoreCase, limit = write) < 0) {
+            if (find(key, limit = write) < 0) {
                 if (write != read) {
                     entries[write] = key
                     entries[write + 1] = entries[read + 1]

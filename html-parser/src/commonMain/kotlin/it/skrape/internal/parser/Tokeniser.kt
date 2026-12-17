@@ -1,6 +1,7 @@
 package it.skrape.internal.parser
 
 import it.skrape.internal.parser.util.StringUtil
+import it.skrape.internal.parser.text.MAX_CODE_POINT
 import it.skrape.internal.parser.nodes.Document.OutputSettings.Syntax
 import it.skrape.internal.parser.nodes.Entities
 
@@ -83,7 +84,7 @@ internal class Tokeniser(private val treeBuilder: TreeBuilder) {
         codepointHolder[0] = when {
             value !in 0..MAX_CODE_POINT -> REPLACEMENT_CHAR.code
             syntax == Syntax.HTML && (value == 0 || value in SURROGATES) -> REPLACEMENT_CHAR.code
-            value - WIN_1252_EXTENSIONS_START in win1252Extensions.indices ->
+            syntax == Syntax.HTML && value - WIN_1252_EXTENSIONS_START in win1252Extensions.indices ->
                 win1252Extensions[value - WIN_1252_EXTENSIONS_START]
             else -> value
         }
@@ -141,6 +142,9 @@ internal class Tokeniser(private val treeBuilder: TreeBuilder) {
         return codepointHolder
     }
 
+    fun matchesTagStart(): Boolean =
+        if (syntax == Syntax.XML) reader.matchesXmlNameStart() else reader.matchesAsciiAlpha()
+
     fun createTagPending(start: Boolean): Token.Tag {
         tagPending = if (start) startPending.reset() else endPending.reset()
         return tagPending
@@ -164,7 +168,8 @@ internal class Tokeniser(private val treeBuilder: TreeBuilder) {
 
     internal fun allowsCdata(): Boolean =
         syntax == Syntax.XML ||
-            (treeBuilder is HtmlTreeBuilder && treeBuilder.adjustedCurrentElement().tag().namespace() != Parser.NAMESPACE_HTML)
+            (treeBuilder is HtmlTreeBuilder &&
+                treeBuilder.adjustedCurrentElement().tag.namespace != Parser.NAMESPACE_HTML)
 
     // https://html.spec.whatwg.org/multipage/parsing.html#processing-instruction-open-state
     internal fun readProcessingInstruction() {
@@ -232,7 +237,6 @@ internal class Tokeniser(private val treeBuilder: TreeBuilder) {
 
     companion object {
         private val SURROGATES = 0xD800..0xDFFF
-        private const val MAX_CODE_POINT = 0x10FFFF
         const val REPLACEMENT_CHAR: Char = '\uFFFD' // replaces null character
         private val notCharRefCharsSorted: CharArray =
             charArrayOf('\t', '\n', '\r', '\u000c', ' ', '<', '&').sortedArray()

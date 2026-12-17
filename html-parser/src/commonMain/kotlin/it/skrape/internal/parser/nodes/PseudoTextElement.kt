@@ -1,6 +1,5 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.util.QuietAppendable
 import it.skrape.internal.parser.Tag
 
 /**
@@ -10,9 +9,7 @@ import it.skrape.internal.parser.Tag
 
 internal class PseudoTextElement(tag: Tag, baseUri: String?, attributes: Attributes?) :
     Element(tag, baseUri, attributes) {
-    override fun outerHtmlHead(accum: QuietAppendable, out: Document.OutputSettings) {
-    }
+    override fun outerHtmlHead(accum: Appendable, out: Document.OutputSettings) = Unit
 
-    override fun outerHtmlTail(accum: QuietAppendable, out: Document.OutputSettings) {
-    }
+    override fun outerHtmlTail(accum: Appendable, out: Document.OutputSettings) = Unit
 }

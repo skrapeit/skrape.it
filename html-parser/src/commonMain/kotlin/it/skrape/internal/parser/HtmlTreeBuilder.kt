@@ -9,14 +9,13 @@ import it.skrape.internal.parser.Parser.Companion.NAMESPACE_HTML
 /**
  * HTML Tree Builder; creates a DOM from Tokens.
  */
-internal open class HtmlTreeBuilder : TreeBuilder() {
-    private var state: HtmlTreeBuilderState? = null // the current state
-    private var originalState: HtmlTreeBuilderState? = null // original / marked state
+internal class HtmlTreeBuilder : TreeBuilder() {
+    var state = HtmlTreeBuilderState.Initial
+        private set
+    private var originalState: HtmlTreeBuilderState? = null
     private var baseUriSetFromDoc = false
-
-    private var headElement: Element? = null // the current head element
-
-    private var formElement: FormElement? = null // the current form element
+    var headElement: Element? = null
+    var formElement: FormElement? = null
 
     // The context guides parsing but is never part of the stack or changed by the parser.
     private var contextElement: Element? = null
@@ -31,7 +30,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
     private val templateModes = ArrayList<HtmlTreeBuilderState>()
     private val pendingTableCharacters = ArrayList<Token.Character>()
     private val emptyEnd = Token.EndTag(this)
-    private var framesetOk = false // if ok to go into frameset
+    var framesetOk = true
     var isFosterInserts: Boolean = false // if next inserts should be fostered
     var isFragmentParsing: Boolean = false // if parsing a fragment of html
         private set
@@ -77,8 +76,8 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
 
         if (context != null) {
             contextElement = context
-            context.ownerDocument()?.let { doc.quirksMode(it.quirksMode()) }
-            if (context.tag().namespace() == NAMESPACE_HTML) {
+            context.ownerDocument()?.let { doc.quirksMode = it.quirksMode }
+            if (context.tag.namespace == NAMESPACE_HTML) {
                 val name = context.normalName()
                 val initial = when (name) {
                     "title", "textarea" -> TokeniserState.Rcdata
@@ -88,7 +87,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
                     "plaintext" -> TokeniserState.PLAINTEXT
                     else -> TokeniserState.Data
                 }
-                tokeniser!!.transition(initial)
+                tokeniser.transition(initial)
                 if (name == "template") pushTemplateMode(HtmlTreeBuilderState.InTemplate)
             }
 
@@ -175,84 +174,38 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
             return true
         }
         val dispatch = if (useCurrentOrForeignInsert(token)) this.state else ForeignContent
-        return dispatch!!.process(token, this)
+        return dispatch.process(token, this)
     }
 
+    // HTML tree construction switches back from foreign content at integration points.
     private fun useCurrentOrForeignInsert(token: Token): Boolean {
-        // https://html.spec.whatwg.org/multipage/parsing.html#tree-construction
-        // If the stack of open elements is empty
-        if (openElements.isEmpty()) return true
-        val el: Element = adjustedCurrentElement()
-        val ns: String = el.tag().namespace()
-
-        // If the adjusted current node is an element in the HTML namespace
-        if (NAMESPACE_HTML == ns) return true
-
-        // If the adjusted current node is a MathML text integration point and the token is a start tag whose tag name is neither "mglyph" nor "malignmark"
-        // If the adjusted current node is a MathML text integration point and the token is a character token
-        if (isMathmlTextIntegration(el)) {
-            if (token.isStartTag() &&
-                "mglyph" != token.asStartTag().normalName &&
-                "malignmark" != token.asStartTag().normalName
-            ) {
-                return true
-            }
-            if (token.isCharacter()) return true
+        if (openElements.isEmpty() || token is Token.EOF) return true
+        val current = adjustedCurrentElement()
+        val namespace = current.tag.namespace
+        return when {
+            namespace == NAMESPACE_HTML -> true
+            token is Token.Character -> isMathmlTextIntegration(current) || isHtmlIntegration(current)
+            token !is Token.StartTag -> false
+            isMathmlTextIntegration(current) -> token.normalName != "mglyph" && token.normalName != "malignmark"
+            namespace == Parser.NAMESPACE_MATHML &&
+                current.nameIs("annotation-xml") && token.normalName == "svg" -> true
+            else -> isHtmlIntegration(current)
         }
-        // If the adjusted current node is a MathML annotation-xml element and the token is a start tag whose tag name is "svg"
-        if (Parser.NAMESPACE_MATHML == ns &&
-            el.nameIs("annotation-xml") &&
-            token.isStartTag() && "svg" == token.asStartTag().normalName
-        ) {
-            return true
-        }
-
-        // If the adjusted current node is an HTML integration point and the token is a start tag
-        // If the adjusted current node is an HTML integration point and the token is a character token
-        return if (isHtmlIntegration(el) &&
-            (token.isStartTag() || token.isCharacter())
-        ) {
-            true
-        } else {
-            token.isEOF()
-        }
-
-        // If the token is an end-of-file token
     }
 
-    fun process(
-        token: Token,
-        state: HtmlTreeBuilderState,
-    ): Boolean {
-        return state.process(token, this)
-    }
+    fun process(token: Token, state: HtmlTreeBuilderState): Boolean = state.process(token, this)
 
-    fun transition(state: HtmlTreeBuilderState?) {
+    fun transition(state: HtmlTreeBuilderState) {
         this.state = state
-    }
-
-    fun state(): HtmlTreeBuilderState? {
-        return state
     }
 
     fun markInsertionMode() {
         originalState = state
     }
 
-    fun originalState(): HtmlTreeBuilderState? {
-        return originalState
+    fun restoreInsertionMode() {
+        state = checkNotNull(originalState)
     }
-
-    fun framesetOk(framesetOk: Boolean) {
-        this.framesetOk = framesetOk
-    }
-
-    fun framesetOk(): Boolean {
-        return framesetOk
-    }
-
-    val document: Document
-        get() = doc
 
     fun maybeSetBaseUri(base: Element) {
         if (baseUriSetFromDoc || templateModeSize() > 0) {
@@ -289,11 +242,11 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         )
 
         // SEEN_SELF_CLOSE is occurrence-specific. A cached SVG/MathML tag may also appear with explicit end tags.
-        val tag = if (startTag.selfClosing && namespace != NAMESPACE_HTML) cachedTag.clone() else cachedTag
+        val tag = if (startTag.selfClosing && namespace != NAMESPACE_HTML) cachedTag.copy() else cachedTag
         return when {
             namespace == NAMESPACE_HTML && name == "template" ->
                 TemplateElement(tag, attributes, baseUri).also(doc::registerTemplate)
-            tag.normalName() == "form" -> FormElement(tag, null, attributes)
+            tag.normalName == "form" -> FormElement(tag, null, attributes)
             else -> Element(tag, null, attributes)
         }
     }
@@ -303,27 +256,14 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         val el: Element = createElementFor(startTag, NAMESPACE_HTML, false)
         doInsertElement(el)
 
-        // handle self-closing tags. when the spec expects an empty (void) tag, will directly hit insertEmpty, so won't generate this fake end tag.
-        if (startTag.selfClosing) {
-            val tag: Tag = el.tag()
-            if (tag.isEmpty()) reader.diagnostics?.acknowledgeSolidus()
-            if (tag.isEmpty()) {
-                // treated as empty below; nothing further
-            } else if (tag.isKnownTag() && tag.isSelfClosing()) {
-                // ok, allow it. effectively a pop, but fiddles with the state. handles empty style, title etc which would otherwise leave us in data state
-                tokeniser!!.transition(TokeniserState.Data) // handles <script />, otherwise needs breakout steps from script data
-                tokeniser!!.emit(
-                    emptyEnd.reset().name(el.tagName())
-                ) // ensure we get out of whatever state we are in. emitted for yielded processing
-            } else {
-                // error it, and leave the inserted element on
-            }
+        if (el.tag.isEmpty()) {
+            if (startTag.selfClosing) reader.diagnostics?.acknowledgeSolidus()
+            pop()
+        } else if (startTag.selfClosing && el.tag.isKnownTag() && el.tag.isSelfClosing()) {
+            // Close the text mode before emitting the synthetic end tag.
+            tokeniser.transition(TokeniserState.Data)
+            tokeniser.emit(emptyEnd.reset().name(el.tagName()))
         }
-
-        if (el.tag().isEmpty()) {
-            pop() // custom void tags behave like built-in voids (no children, not left on the stack); known empty go via insertEmpty
-        }
-
         return el
     }
 
@@ -336,7 +276,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
 
         if (startTag.selfClosing) { // foreign els are OK to self-close
             reader.diagnostics?.acknowledgeSolidus()
-            el.tag().setSeenSelfClose() // remember this is self-closing for output
+            el.tag.setSeenSelfClose() // remember this is self-closing for output
             pop()
         }
 
@@ -354,7 +294,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
     fun insertFormElement(startTag: Token.StartTag, onStack: Boolean): FormElement {
         val el = createElementFor(startTag, NAMESPACE_HTML, false) as FormElement
 
-        if (templateModeSize() == 0) setFormElement(el)
+        if (templateModeSize() == 0) formElement = el
 
         doInsertElement(el)
         if (!onStack) pop()
@@ -390,7 +330,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         val data = token.getData()
         val node = when {
             token is Token.CData -> CDataNode(data)
-            element.tag().`is`(Tag.DATA) -> DataNode(data)
+            element.tag.has(Tag.DATA) -> DataNode(data)
             else -> TextNode(data)
         }
         insertNode(node, element)
@@ -430,7 +370,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
     fun popStackToCloseAnyNamespace(name: String): Element? = popThrough { it.nameIs(name) }
 
     fun popStackToClose(vararg names: String) {
-        popThrough { it.tag().namespace() == NAMESPACE_HTML && it.normalName() in names }
+        popThrough { it.tag.namespace == NAMESPACE_HTML && it.normalName() in names }
     }
 
     fun clearStackToTableContext() {
@@ -449,7 +389,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
     private fun clearStackToContext(vararg nodeNames: String) {
         while (openElements.isNotEmpty()) {
             val next = openElements.last()
-            if (next.tag().namespace() == NAMESPACE_HTML &&
+            if (next.tag.namespace == NAMESPACE_HTML &&
                 (next.nameIs("html") || next.normalName() in nodeNames)
             ) return
             pop()
@@ -467,94 +407,38 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
      * @return true if the insertion mode was actually changed.
      */
     fun resetInsertionMode(): Boolean {
-        // https://html.spec.whatwg.org/multipage/parsing.html#the-insertion-mode
-        var last = false
-        val bottom: Int = openElements.size - 1
-        val origState: HtmlTreeBuilderState? = state
-        if (openElements.isEmpty()) { // nothing left of stack, just get to body
-            transition(HtmlTreeBuilderState.InBody)
+        val previous = state
+        state = insertionMode()
+        return state != previous
+    }
+
+    private fun insertionMode(): HtmlTreeBuilderState {
+        for (index in openElements.indices.reversed()) {
+            val last = index == 0
+            val node = if (last) contextElement ?: openElements[index] else openElements[index]
+            if (node.tag.namespace != NAMESPACE_HTML) continue
+            insertionModeFor(node.normalName(), last)?.let { return it }
         }
-        LOOP@ for (pos in bottom downTo 0) {
-            var node: Element? = openElements[pos]
-            if (pos == 0) {
-                last = true
-                if (contextElement != null) node = contextElement
-            }
-            val name = node?.normalName() ?: ""
-            if (NAMESPACE_HTML != node!!.tag().namespace()
-            ) {
-                if (last) {
-                    transition(HtmlTreeBuilderState.InBody)
-                    break
-                }
-                continue
-            }
-            when (name) {
-                "td", "th" ->
-                    if (!last) {
-                        transition(HtmlTreeBuilderState.InCell)
-                        break@LOOP
-                    }
+        return HtmlTreeBuilderState.InBody
+    }
 
-                "tr" -> {
-                    transition(HtmlTreeBuilderState.InRow)
-                    break@LOOP
-                }
+    private fun insertionModeFor(name: String, last: Boolean): HtmlTreeBuilderState? = when (name) {
+        "td", "th" -> if (last) null else HtmlTreeBuilderState.InCell
+        "head" -> if (last) null else HtmlTreeBuilderState.InHead
+        "template" -> checkNotNull(currentTemplateMode()) { "Missing template insertion mode" }
+        "html" -> if (headElement == null) HtmlTreeBuilderState.BeforeHead else HtmlTreeBuilderState.AfterHead
+        "body" -> HtmlTreeBuilderState.InBody
+        "frameset" -> HtmlTreeBuilderState.InFrameset
+        else -> tableInsertionMode(name)
+    }
 
-                "tbody", "thead", "tfoot" -> {
-                    transition(HtmlTreeBuilderState.InTableBody)
-                    break@LOOP
-                }
-
-                "caption" -> {
-                    transition(HtmlTreeBuilderState.InCaption)
-                    break@LOOP
-                }
-
-                "colgroup" -> {
-                    transition(HtmlTreeBuilderState.InColumnGroup)
-                    break@LOOP
-                }
-
-                "table" -> {
-                    transition(HtmlTreeBuilderState.InTable)
-                    break@LOOP
-                }
-
-                "template" -> {
-                    val tmplState: HtmlTreeBuilderState? = currentTemplateMode()
-                    requireNotNull(tmplState) { "Bug: no template insertion mode on stack!" }
-                    transition(tmplState)
-                    break@LOOP
-                }
-
-                "head" ->
-                    if (!last) {
-                        transition(HtmlTreeBuilderState.InHead)
-                        break@LOOP
-                    }
-
-                "body" -> {
-                    transition(HtmlTreeBuilderState.InBody)
-                    break@LOOP
-                }
-
-                "frameset" -> {
-                    transition(HtmlTreeBuilderState.InFrameset)
-                    break@LOOP
-                }
-
-                "html" -> {
-                    transition(if (headElement == null) HtmlTreeBuilderState.BeforeHead else HtmlTreeBuilderState.AfterHead)
-                    break@LOOP
-                }
-            }
-            if (last) {
-                transition(HtmlTreeBuilderState.InBody)
-                break
-            }
-        }
-        return state != origState
+    private fun tableInsertionMode(name: String): HtmlTreeBuilderState? = when (name) {
+        "tr" -> HtmlTreeBuilderState.InRow
+        "tbody", "thead", "tfoot" -> HtmlTreeBuilderState.InTableBody
+        "caption" -> HtmlTreeBuilderState.InCaption
+        "colgroup" -> HtmlTreeBuilderState.InColumnGroup
+        "table" -> HtmlTreeBuilderState.InTable
+        else -> null
     }
 
     /** Places the body back onto the stack and moves to InBody, for cases in AfterBody / AfterAfterBody when more content comes  */
@@ -571,7 +455,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         for (index in stack.indices.reversed()) {
             val element = stack[index]
             val name = element.normalName()
-            when (element.tag().namespace()) {
+            when (element.tag.namespace) {
                 NAMESPACE_HTML -> {
                     if (isTarget(name)) return true
                     if (name in boundaries) return false
@@ -596,29 +480,11 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
 
     fun inTableScope(targetName: String): Boolean = inSpecificScope(TagSearchTableScope) { it == targetName }
 
-    fun setHeadElement(headElement: Element?) {
-        this.headElement = headElement
-    }
-
-    fun getHeadElement(): Element? {
-        return headElement
-    }
-
-    fun getFormElement(): FormElement? {
-        return formElement
-    }
-
-    fun setFormElement(formElement: FormElement?) {
-        this.formElement = formElement
-    }
-
     fun resetPendingTableCharacters() {
         pendingTableCharacters.clear()
     }
 
-    fun getPendingTableCharacters(): List<Token.Character> {
-        return pendingTableCharacters
-    }
+    val tableCharacters: List<Token.Character> get() = pendingTableCharacters
 
     fun addPendingTableCharacters(c: Token.Character) {
         // make a copy of the token to maintain its state (as Tokens are otherwise reset)
@@ -636,7 +502,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
 
     fun generateImpliedEndTags(thorough: Boolean = false) {
         val implied = if (thorough) TagThoroughSearchEndTags else TagSearchEndTags
-        while (currentElement().tag().namespace() == NAMESPACE_HTML && currentElement().normalName() in implied) pop()
+        while (currentElement().tag.namespace == NAMESPACE_HTML && currentElement().normalName() in implied) pop()
     }
 
     fun closeElement(name: String) {
@@ -645,10 +511,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         popStackToClose(name)
     }
 
-    fun removeLastFormattingElement(): Element? {
-        val size: Int = formattingElements.size
-        return if (size > 0) formattingElements.removeAt(size - 1) else null
-    }
+    fun removeLastFormattingElement(): Element? = formattingElements.removeLastOrNull()
 
     // active formatting elements
     fun pushActiveFormattingElements(`in`: Element) {
@@ -676,7 +539,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         host?.attributes?.get(element) ?: element.attributes
 
     private fun isSameFormattingElement(a: Element, b: Element): Boolean =
-        a.normalName() == b.normalName() && a.tag().namespace() == b.tag().namespace() &&
+        a.normalName() == b.normalName() && a.tag.namespace == b.tag.namespace &&
             if (host == null) a.attributes() == b.attributes() else originalAttributes(a) == originalAttributes(b)
 
     // Adoption and reconstruction both recreate the original start tag, including all its attributes.
@@ -684,7 +547,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         val attributes = originalAttributes(entry)
         copyBudget -= 1 + (attributes?.size() ?: 0)
         require(copyBudget >= 0) { "Formatting exceeded the document copy budget" }
-        return Element(entry.tag(), null, attributes?.clone()).also { host?.remember(it) }
+        return Element(entry.tag, null, attributes?.clone()).also { host?.remember(it) }
     }
 
     fun reconstructFormattingElements() {
@@ -752,7 +615,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
     }
 
     internal fun insertNode(node: Node, target: Element) {
-        if (isFosterInserts && target.tag().namespace() == NAMESPACE_HTML &&
+        if (isFosterInserts && target.tag.namespace == NAMESPACE_HTML &&
             StringUtil.inSorted(target.normalName(), InTableFoster)
         ) {
             insertInFosterParent(node)
@@ -861,7 +724,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
             A MathML mtext element
              */
             return (
-                    Parser.NAMESPACE_MATHML == el.tag().namespace() &&
+                    Parser.NAMESPACE_MATHML == el.tag.namespace &&
                             StringUtil.inSorted(el.normalName(), TagMathMlTextIntegration)
                     )
         }
@@ -875,20 +738,17 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
             An SVG desc element
             An SVG title element
              */
-            if (Parser.NAMESPACE_MATHML == el.tag().namespace() && el.nameIs("annotation-xml")) {
+            if (Parser.NAMESPACE_MATHML == el.tag.namespace && el.nameIs("annotation-xml")) {
                 val encoding: String = el.attr("encoding").asciiLowercase()
                 if (encoding == "text/html" || encoding == "application/xhtml+xml") return true
             }
 
             // note using .tagName for case-sensitive hit here of foreignObject
-            return Parser.NAMESPACE_SVG == el.tag().namespace() && StringUtil.isIn(
-                el.tagName(),
-                *TagSvgHtmlIntegration
-            )
+            return Parser.NAMESPACE_SVG == el.tag.namespace && el.tagName() in TagSvgHtmlIntegration
         }
 
         fun isSpecial(el: Element): Boolean {
-            val namespace = el.tag().namespace()
+            val namespace = el.tag.namespace
             val name = el.normalName()
             return when (namespace) {
                 NAMESPACE_HTML -> name in TagSearchSpecial

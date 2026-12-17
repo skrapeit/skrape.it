@@ -99,7 +99,7 @@ public class Probe {
     static void walk(List<Object> out,Node node,int depth) {
         if(depth>1024 || out.size()>30000)throw new IllegalStateException("tree limit");
         if(node instanceof Element el) {
-            out.add(row("element",depth,el.tagName(),el.tag().namespace(),attrs(el.attributes())));
+            out.add(row("element",depth,el.tagName(),el.getTag().getNamespace(),attrs(el.attributes())));
             for(var n:el.childNodes()) walk(out,n,depth+1);
             // Older parsers have ordinary Elements. Never infer a fragment from the tag name.
             if(el.getClass().getSimpleName().equals("TemplateElement")) {

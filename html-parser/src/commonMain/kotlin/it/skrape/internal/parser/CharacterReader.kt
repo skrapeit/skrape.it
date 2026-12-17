@@ -226,6 +226,8 @@ internal class CharacterReader(private var charBuf: CharSequence) : AutoCloseabl
      * Checks if the current pos matches an ascii alpha (A-Z a-z) per https://infra.spec.whatwg.org/#ascii-alpha
      * @return if it matches or not
      */
+    fun matchesXmlNameStart(): Boolean = !isEmpty() && charBuf.startsXmlName(bufPos)
+
     fun matchesAsciiAlpha(): Boolean {
         if (isEmpty()) return false
         return isAsciiLetter(charBuf[bufPos])

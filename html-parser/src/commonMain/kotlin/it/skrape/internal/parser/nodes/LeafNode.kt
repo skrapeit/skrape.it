@@ -1,7 +1,5 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.util.QuietAppendable
-
 /**
 A node that does not hold any children. E.g.: {@link TextNode}, {@link DataNode}, {@link Comment}.
  */
@@ -83,7 +81,7 @@ internal abstract class LeafNode : Node {
     }
 
     override fun baseUri(): String {
-        return if (parentRef != null) parentRef!!.baseUri() else ""
+        return parentRef?.baseUri().orEmpty()
     }
 
     override fun doSetBaseUri(baseUri: String?) {
@@ -99,8 +97,8 @@ internal abstract class LeafNode : Node {
     }
 
     override fun ensureChildNodes(): MutableList<Node> {
-        return EmptyNodes
+        error("Leaf nodes cannot have children")
     }
 
-    override fun outerHtmlTail(accum: QuietAppendable, out: Document.OutputSettings) {}
+    override fun outerHtmlTail(accum: Appendable, out: Document.OutputSettings) = Unit
 }

@@ -194,7 +194,7 @@ internal fun Element.attributeOrNull(key: String): String? {
     return when {
         attributes.hasKey(key) -> attributes[key]
         !attributes.hasKeyIgnoreCase(key) -> null
-        ownerDocument()?.parser()?.settings()?.preserveAttributeCase() == true -> null
+        ownerDocument()?.parser()?.settings()?.preserveAttributeCase == true -> null
         else -> attributes.getIgnoreCase(key)
     }
 }

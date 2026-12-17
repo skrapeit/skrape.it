@@ -18,6 +18,15 @@ their signatures. [XML character conversion](extractors.md#adapt-html-characters
 is opt-in. Very large expansions during formatting recovery or copying selected
 content can throw `IllegalArgumentException` to avoid returning an incomplete tree.
 
+When comparing results, check URLs with ports, query strings containing other URLs
+and paths with consecutive slashes. The resolver keeps those parts distinct.
+CSS selectors accept spaces around the offset sign in `:nth-child(2n + 1)` and
+reject the missing sign in `:nth-child(2n1)`. Nested lookups such as
+`list.findAll("li + li")` can match siblings directly under the selected element.
+A non-empty selector searches its descendants. Markup comparisons include nested
+template contents. XML retains attributes on wide tags, preserves non-ASCII
+element names and decodes `&#128;` as U+0080. HTML maps that reference to the euro sign.
+
 ## Kotlin 2.5 and changes in the current 2.0 source build
 
 These changes require no new compiler flags or opt-ins in consumer projects. Kotlin 2.5's default

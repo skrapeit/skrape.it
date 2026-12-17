@@ -88,13 +88,13 @@ class DoctypeTest {
         assertEquals("]>", htmlDocument("<!DOCTYPE root [ <!-- example -->\n]>").findFirst("body").wholeText)
     }
 
-    private fun mode(ids: String): QuirksMode = Parser.htmlParser().parseInput("<!DOCTYPE html $ids>", "").quirksMode()
+    private fun mode(ids: String): QuirksMode = Parser.htmlParser().parseInput("<!DOCTYPE html $ids>", "").quirksMode
 
     private fun readDoctype(input: String): Token.Doctype {
         val builder = HtmlTreeBuilder()
         builder.initialiseParse(input, "", Parser(builder))
         return try {
-            checkNotNull(builder.tokeniser).read().asDoctype()
+            builder.tokeniser.read().asDoctype()
         } finally {
             builder.completeParse()
         }

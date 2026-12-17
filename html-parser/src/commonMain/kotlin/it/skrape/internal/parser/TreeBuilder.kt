@@ -8,8 +8,8 @@ internal abstract class TreeBuilder {
         internal set
     lateinit var reader: CharacterReader
         private set
-    var tokeniser: Tokeniser? = null
-        private set
+    private var activeTokeniser: Tokeniser? = null
+    val tokeniser: Tokeniser get() = checkNotNull(activeTokeniser) { "No parse in progress" }
 
     lateinit var doc: Document // current doc we are building into
         private set
@@ -39,7 +39,7 @@ internal abstract class TreeBuilder {
         settings = parser.settings()
         reader = CharacterReader(input)
 
-        tokeniser = Tokeniser(this)
+        activeTokeniser = Tokeniser(this)
         openElements.clear()
         tagSet = parser.newTagSet()
         start = Token.StartTag(this)
@@ -51,7 +51,7 @@ internal abstract class TreeBuilder {
         // tidy up - as the Parser and Treebuilder are retained in document for settings / fragments
         if (!::reader.isInitialized) return
         reader.close()
-        tokeniser = null
+        activeTokeniser = null
         openElements.clear()
         openElements.trimToSize()
     }
@@ -77,7 +77,7 @@ internal abstract class TreeBuilder {
 
     fun runParser() {
         try {
-            val tokens = checkNotNull(tokeniser)
+            val tokens = tokeniser
             do {
                 val token = tokens.read()
                 currentToken = token
@@ -119,11 +119,11 @@ internal abstract class TreeBuilder {
         openElements.lastOrNull()?.elementIs(name, namespace) == true
 
     fun tagFor(tagName: String, normalName: String, namespace: String, settings: ParseSettings): Tag {
-        return tagSet.valueOf(tagName, normalName, namespace, settings.preserveTagCase())
+        return tagSet.valueOf(tagName, normalName, namespace, settings.preserveTagCase)
     }
 
     fun tagFor(token: Token.Tag): Tag {
-        return tagSet.valueOf(token.name(), token.retrieveNormalName(), defaultNamespace(), settings.preserveTagCase())
+        return tagSet.valueOf(token.name(), token.retrieveNormalName(), defaultNamespace(), settings.preserveTagCase)
     }
 
     /**

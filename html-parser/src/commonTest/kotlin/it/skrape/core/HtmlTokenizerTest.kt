@@ -83,7 +83,7 @@ class HtmlTokenizerTest {
         val builder = HtmlTreeBuilder()
         builder.initialiseParse(input, "", Parser(builder))
         return try {
-            checkNotNull(builder.tokeniser).read()
+            builder.tokeniser.read()
         } finally {
             builder.completeParse()
         }
