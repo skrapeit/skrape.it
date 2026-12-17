@@ -1,14 +1,12 @@
 package it.skrape.internal.parser.nodes
 
 import it.skrape.internal.parser.Parser
-import it.skrape.internal.parser.select.Elements
 
 internal fun Element.tagName(): String = tag.tagName
 internal fun Element.elementIs(normalName: String?, namespace: String): Boolean =
     tag.normalName == normalName && tag.namespace == namespace
 
 internal fun Element.childrenSize(): Int = if (childNodeSize() == 0) 0 else childNodes.count { it is Element }
-internal fun Element.children(): Elements = childNodes.filterIsInstanceTo(Elements())
 internal fun Element.appendElement(tagName: String, namespace: String = tag.namespace): Element {
     val parser = ownerDocument()?.parser() ?: Parser.htmlParser()
     val child = Element(parser.tagSet().valueOf(tagName, namespace, parser.settings()), baseUri)
@@ -16,8 +14,8 @@ internal fun Element.appendElement(tagName: String, namespace: String = tag.name
     return child
 }
 
-internal fun Element.parents(): Elements {
-    val parents = Elements()
+internal fun Element.parents(): List<Element> {
+    val parents = mutableListOf<Element>()
     var parent = parent()
     while (parent != null && !parent.nameIs("#root")) {
         parents.add(parent)
@@ -26,8 +24,8 @@ internal fun Element.parents(): Elements {
     return parents
 }
 
-internal fun Element.siblingElements(): Elements {
-    val siblings = Elements()
+internal fun Element.siblingElements(): List<Element> {
+    val siblings = mutableListOf<Element>()
     val parent = parentRef ?: return siblings
     for (child in parent.childNodes) if (child is Element && child !== this) siblings.add(child)
     return siblings

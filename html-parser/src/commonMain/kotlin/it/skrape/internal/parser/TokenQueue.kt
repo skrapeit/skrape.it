@@ -1,5 +1,6 @@
 package it.skrape.internal.parser
 
+import it.skrape.internal.dom.isCssIdentifierChar
 import it.skrape.internal.parser.text.MAX_CODE_POINT
 import it.skrape.internal.parser.text.appendUnicodeScalar
 import it.skrape.internal.parser.util.StringUtil
@@ -52,7 +53,7 @@ internal class TokenQueue(data: String) : AutoCloseable {
 
     fun consumeCssIdentifier(): String {
         require(!isEmpty()) { "CSS identifier expected, but end of input found" }
-        val identifier = reader.consumeMatching(::isIdent)
+        val identifier = reader.consumeMatching(Char::isCssIdentifierChar)
         val c = current()
         if (c != ESC && c != UNICODE_NULL) {
             return identifier
@@ -64,12 +65,12 @@ internal class TokenQueue(data: String) : AutoCloseable {
         return out.toString()
     }
 
-    private fun isIdentifierPart(c: Char) = isIdent(c) || c == ESC || c == UNICODE_NULL
+    private fun isIdentifierPart(c: Char) = c.isCssIdentifierChar() || c == ESC || c == UNICODE_NULL
 
     private fun appendIdentifierChar(out: StringBuilder): Boolean {
         val c = current()
         when {
-            isIdent(c) -> out.append(consume())
+            c.isCssIdentifierChar() -> out.append(consume())
             c == UNICODE_NULL -> {
                 advance()
                 out.append(REPLACEMENT)
@@ -134,9 +135,7 @@ internal class TokenQueue(data: String) : AutoCloseable {
     }
 
     companion object {
-        private const val HEX_RADIX = 16
         private const val ESC: Char = '\\'
-        private const val HYPHEN_MINUS: Char = '-'
         private const val UNICODE_NULL: Char = '\u0000'
         private const val REPLACEMENT: Char = '\uFFFD'
         private val ELEMENT_SELECTOR_CHARS = charArrayOf('*', '|', '_', '-')
@@ -161,47 +160,6 @@ internal class TokenQueue(data: String) : AutoCloseable {
             return out.toString()
         }
 
-        @JvmStatic
-        fun escapeCssIdentifier(input: String): String {
-            if (input.isEmpty()) return input
-            val out = StringBuilder()
-            val q = TokenQueue(input)
-            val firstChar = q.current()
-            when {
-                firstChar == HYPHEN_MINUS -> {
-                    q.advance()
-                    if (q.isEmpty()) appendEscaped(out, HYPHEN_MINUS) else {
-                        out.append(HYPHEN_MINUS)
-                        if (StringUtil.isDigit(q.current())) appendEscapedCodepoint(out, q.consume())
-                    }
-                }
-
-                StringUtil.isDigit(firstChar) -> appendEscapedCodepoint(out, q.consume())
-            }
-            while (!q.isEmpty()) {
-                val c = q.consume()
-                when {
-                    c == UNICODE_NULL -> out.append(REPLACEMENT)
-                    c <= '\u001F' || c == '\u007F' -> appendEscapedCodepoint(out, c)
-                    isIdent(c) -> out.append(c)
-                    else -> appendEscaped(out, c)
-                }
-            }
-            q.close()
-            return out.toString()
-        }
-
-        private fun appendEscaped(out: StringBuilder, c: Char) {
-            out.append(ESC).append(c)
-        }
-
-        private fun appendEscapedCodepoint(out: StringBuilder, c: Char) {
-            out.append(ESC).append(c.code.toString(HEX_RADIX)).append(' ')
-        }
-
-        private fun isNonAscii(c: Char): Boolean = c >= '\u0080'
-        private fun isIdentStart(c: Char): Boolean = c == '_' || StringUtil.isAsciiLetter(c) || isNonAscii(c)
-        private fun isIdent(c: Char): Boolean = c == HYPHEN_MINUS || StringUtil.isDigit(c) || isIdentStart(c)
         private fun isNewline(c: Char): Boolean = c == '\n' || c == '\r' || c == '\u000C'
         private fun isValidCodePoint(codePoint: Int): Boolean =
             codePoint in 1..MAX_CODE_POINT && codePoint !in Char.MIN_SURROGATE.code..Char.MAX_SURROGATE.code

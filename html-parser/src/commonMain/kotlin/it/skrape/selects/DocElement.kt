@@ -1,19 +1,20 @@
 package it.skrape.selects
 
-import it.skrape.internal.parser.nodes.*
 import it.skrape.SkrapeItDsl
+import it.skrape.internal.dom.DomElement
+import it.skrape.internal.dom.classTokens
 
 @Suppress("TooManyFunctions")
 @SkrapeItDsl
 public class DocElement internal constructor(
-    override val element: Element,
+    override val element: DomElement,
 ) : DomTreeElement() {
     /**
      * Get the name of the tag for this element. E.g. `div`.
      *
      * @return String of the tag's name
      */
-    public val tagName: String get() = element.tagName()
+    public val tagName: String get() = element.tagName
 
     /**
      * Gets the text owned by this element only; does not get the combined text of all children.
@@ -54,13 +55,13 @@ public class DocElement internal constructor(
     public val attributeValues: List<String> get() = details.attributeValues
 
     /** Returns null for a missing attribute and an empty string for a present, empty attribute. */
-    public infix fun attribute(attributeKey: String): String? = element.attributeOrNull(attributeKey)
+    public infix fun attribute(attributeKey: String): String? = element.attribute(attributeKey)
 
     /**
      * Resolves a URL-valued attribute against the document's base URI.
      * Returns an empty string if the attribute is absent or cannot be resolved.
      */
-    public fun absoluteUrl(attributeKey: String): String = element.absUrl(attributeKey)
+    public fun absoluteUrl(attributeKey: String): String = element.absoluteUrl(attributeKey)
 
     public fun hasAttribute(attributeKey: String): Boolean = attribute(attributeKey) != null
 
@@ -144,7 +145,7 @@ public class DocElement internal constructor(
      * @return String representing the CSS Path that can be used to retrieve the element in a selector.
      */
     override val toCssSelector: String
-        get() = element.cssSelector()
+        get() = element.cssSelector
 
     public val parentsCssSelector: String get() = details.parentsCssSelector
 
@@ -154,15 +155,15 @@ public class DocElement internal constructor(
     private val details by lazy { Details() }
 
     private inner class Details {
-        val ownText: String by lazy { element.ownText() }
-        val wholeText: String by lazy { element.wholeText() }
-        val attributes: Map<String, String> by lazy { element.attributes().associate { it.key to it.value } }
+        val ownText: String by lazy { element.ownText }
+        val wholeText: String by lazy { element.wholeText }
+        val attributes: Map<String, String> by lazy { element.attributeMap }
         val attributeKeys: List<String> by lazy { attributes.map { it.key } }
         val attributeValues: List<String> by lazy { attributes.map { it.value } }
         val dataAttributes: Map<String, String> by lazy { attributes.filter { it.key.startsWith("data-") } }
         val classNames: Set<String> by lazy { classTokens(attribute("class").orEmpty()) }
-        val parents: List<DocElement> by lazy { element.parents().map(::DocElement) }
-        val siblings: List<DocElement> by lazy { element.siblingElements().map(::DocElement) }
+        val parents: List<DocElement> by lazy { element.parents.map(::DocElement) }
+        val siblings: List<DocElement> by lazy { element.siblings.map(::DocElement) }
         val parentsCssSelector: String by lazy {
             parents.asReversed().joinToString(" > ") { it.tagName }
         }
@@ -177,14 +178,6 @@ public class DocElement internal constructor(
                 }.toList(),
             )
         }
-    }
-
-    internal companion object {
-        // HTML class tokens are separated by exactly these five ASCII whitespace characters.
-        private val asciiWhitespaceRegex = "[ \t\n\u000C\r]+".toRegex()
-
-        fun classTokens(value: String): Set<String> =
-            value.split(asciiWhitespaceRegex).filter { it.isNotEmpty() }.toSet()
     }
 }
 

@@ -1,12 +1,11 @@
 package it.skrape.selects
 
-import it.skrape.internal.parser.nodes.*
-import it.skrape.internal.parser.select.Elements
-import it.skrape.internal.parser.select.Selector
 import it.skrape.SkrapeException
+import it.skrape.internal.dom.DomElement
+import it.skrape.internal.dom.SelectorParseException
 
 public abstract class DomTreeElement internal constructor() : CssSelectable() {
-    internal abstract val element: Element
+    internal abstract val element: DomElement
 
     /**
      * Gets the combined text of this element and all its children. Whitespace is normalized and trimmed.
@@ -18,7 +17,7 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
      * @see #ownText()
      * @see #textNodes()
      */
-    public val text: String by lazy { element.text() }
+    public val text: String by lazy { element.text }
 
     /**
      * Retrieves the element's inner HTML. E.g. on a `<div>` with one empty `<p>`, would return
@@ -62,10 +61,10 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
     public val eachSrc: List<String> get() = details.eachSrc
 
     /** Every element with an href, including this element, in document order. */
-    public val links: List<Link> get() = Elements(element).collectLinks()
+    public val links: List<Link> get() = element.subtree.collectLinks()
 
     /** Every img with a src, including this element, in document order. */
-    public val images: List<Image> get() = Elements(element).collectImages()
+    public val images: List<Image> get() = element.subtree.collectImages()
 
     override val searchRoot: DomTreeElement get() = this
 
@@ -79,9 +78,9 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
         return selectChildren(rawCssSelector).firstOrNull()?.let(::DocElement)
     }
 
-    private fun selectChildren(selector: String): Sequence<Element> = try {
-        Selector.descendants(selector, element)
-    } catch (error: Selector.SelectorParseException) {
+    private fun selectChildren(selector: String): Sequence<DomElement> = try {
+        element.descendants(selector)
+    } catch (error: SelectorParseException) {
         throw InvalidSelectorException(selector, error)
     }
 
@@ -89,19 +88,19 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
     private val details by lazy { Details() }
 
     private inner class Details {
-        val html: String by lazy { element.html() }
-        val outerHtml: String by lazy { element.outerHtml() }
+        val html: String by lazy { element.html }
+        val outerHtml: String by lazy { element.outerHtml }
         val allElements: List<DocElement> by lazy {
-            element.getAllElements().map(::DocElement)
+            element.subtree.map(::DocElement).toList()
         }
         val children: List<DocElement> by lazy {
-            element.children().map(::DocElement)
+            element.children.map(::DocElement)
         }
         val eachHref: List<String> by lazy { eachAttribute("href") }
         val eachSrc: List<String> by lazy { eachAttribute("src") }
     }
 
-    override fun toString(): String = element.toString()
+    override fun toString(): String = outerHtml
 }
 
 public class InvalidSelectorException(public val selector: String, cause: Throwable) :

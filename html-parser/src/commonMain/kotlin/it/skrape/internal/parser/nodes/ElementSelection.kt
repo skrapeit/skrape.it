@@ -1,11 +1,13 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.TokenQueue.Companion.escapeCssIdentifier
+import it.skrape.internal.dom.escapeCssIdentifier
 import it.skrape.internal.parser.select.*
 
-internal fun Element.select(cssQuery: String): Elements = Selector.select(cssQuery, this)
+internal fun Element.select(cssQuery: String): List<Element> = Collector.collect(QueryParser.parse(cssQuery), this)
+internal fun Element.selectDescendants(css: String): Sequence<Element> =
+    Collector.stream(QueryParser.parse(css), this, descendantsOnly = true)
+
 internal fun Element.selectFirst(evaluator: Evaluator): Element? = Collector.findFirst(evaluator, this)
-internal fun Element.getAllElements(): Elements = Collector.collect(Evaluator.AllElements, this)
 
 private val classSplit = Regex("\\s+")
 

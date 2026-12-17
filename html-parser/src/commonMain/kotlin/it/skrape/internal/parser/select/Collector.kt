@@ -3,8 +3,8 @@ package it.skrape.internal.parser.select
 import it.skrape.internal.parser.nodes.*
 
 internal object Collector {
-    fun collect(evaluator: Evaluator, root: Element): Elements =
-        stream(evaluator, root).toCollection(Elements()).also { evaluator.reset() }
+    fun collect(evaluator: Evaluator, root: Element): List<Element> =
+        stream(evaluator, root).toList().also { evaluator.reset() }
 
     fun stream(evaluator: Evaluator, root: Element, descendantsOnly: Boolean = false): Sequence<Element> {
         evaluator.reset()

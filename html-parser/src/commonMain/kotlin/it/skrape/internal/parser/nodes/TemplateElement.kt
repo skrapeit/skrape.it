@@ -11,6 +11,8 @@ internal class TemplateElement internal constructor(tag: Tag, attributes: Attrib
 /** A detached document fragment. As with Document, Element supplies the child storage. */
 internal class TemplateContent internal constructor(val host: TemplateElement, baseUri: String) :
     Element(Tag("#document-fragment"), baseUri) {
+    fun exposeContents() = moveChildrenTo(host)
+
     override fun outerHtmlHead(accum: Appendable, out: Document.OutputSettings) = Unit
     override fun outerHtmlTail(accum: Appendable, out: Document.OutputSettings) = Unit
 }

@@ -1,5 +1,6 @@
 package it.skrape.internal.parser.nodes
 
+import it.skrape.internal.dom.DomElement
 import it.skrape.internal.parser.Parser
 import it.skrape.internal.parser.Tag
 import it.skrape.internal.parser.util.StringUtil
@@ -8,20 +9,32 @@ internal open class Element(
     val tag: Tag,
     baseUri: String?,
     internal var attributes: Attributes? = null,
-) : Node() {
+) : ContainerNode(), DomElement {
     constructor(tag: String, namespace: String = Parser.NAMESPACE_HTML) : this(Tag.valueOf(tag, namespace), null)
 
     init {
         if (baseUri != null && !StringUtil.isBlank(baseUri)) setBaseUri(baseUri)
     }
 
-    // Most elements have zero or one child. Allocate a list on the second append or on demand.
-    private var onlyChild: Node? = null
-    internal var childList: ChildList? = null
-        private set
+    // Expose the read-only view directly, without allocating a second wrapper per match.
+    override val tagName: String get() = tag.tagName
+    override val text: String get() = text()
+    override val ownText: String get() = ownText()
+    override val wholeText: String get() = wholeText()
+    override val html: String get() = html()
+    override val outerHtml: String get() = outerHtml()
+    override val cssSelector: String get() = cssSelector()
+    override val attributeMap: Map<String, String> get() = attributes?.associate { it.key to it.value }.orEmpty()
+    override val children: List<Element> get() = childNodes.filterIsInstance<Element>()
+    override val parents: List<Element> get() = parents()
+    override val siblings: List<Element> get() = siblingElements()
+    override val subtree: Sequence<Element> get() = stream()
 
-    val childNodes: List<Node>
-        get() = childList ?: if (onlyChild == null) emptyList() else ensureChildNodes()
+    override fun descendants(css: String): Sequence<Element> = selectDescendants(css)
+    override fun attribute(key: String): String? = attributeOrNull(key)
+    override fun absoluteUrl(key: String): String = absUrl(key)
+    override fun matchesHtml(expected: String): Boolean = matchesOuterFragment(expected)
+    override fun matchesInnerHtml(expected: String): Boolean = matchesInnerFragment(expected)
 
     override fun nodeName(): String = tag.tagName
     override fun normalName(): String = tag.normalName
@@ -31,48 +44,9 @@ internal open class Element(
     override fun outerHtmlHead(accum: Appendable, out: Document.OutputSettings) = writeOpeningTag(accum, out)
     override fun outerHtmlTail(accum: Appendable, out: Document.OutputSettings) = writeClosingTag(accum, out)
 
-    internal fun takeTemplateContent(fragment: TemplateContent) {
-        if (fragment.childNodeSize() == 0) return
-        check(fragment.host === this && childNodeSize() == 0)
-        val source: Element = fragment
-        childList = source.childList
-        onlyChild = source.onlyChild
-        source.childList = null
-        source.onlyChild = null
-        onlyChild?.parentRef = this
-        childList?.forEach { it.parentRef = this }
-    }
-
-    fun ensureChildNodes(): ChildList = childList ?: ChildList().also { list ->
-        onlyChild?.let(list::append)
-        onlyChild = null
-        childList = list
-    }
-
-    override fun childNodeSize(): Int = childList?.size ?: if (onlyChild == null) 0 else 1
-
-    override fun childNode(index: Int): Node {
-        if (index == 0) onlyChild?.let { return it }
-        return childNodes[index]
-    }
-
-    fun appendChild(child: Node): Element {
+    fun appendChild(child: Node): Element = apply {
         child.remove()
+        appendDetached(child)
         child.parentRef = this
-        if (onlyChild == null && childList == null) {
-            onlyChild = child
-            child.indexInParent = 0
-        } else {
-            ensureChildNodes().append(child)
-        }
-        return this
-    }
-
-    fun empty(): Element {
-        onlyChild?.parentRef = null
-        onlyChild = null
-        childList?.forEach { it.parentRef = null }
-        childList = null
-        return this
     }
 }

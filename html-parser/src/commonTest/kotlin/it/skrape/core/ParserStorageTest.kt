@@ -74,7 +74,7 @@ class ParserStorageTest {
         val context = items.first()
         val nodes = parser.parseFragmentInput("""<p:x xmlns:p="local"/><p:y/>""", context, "")
         assertEquals(listOf("local", "inner"), nodes.map { (it as Element).tag.namespace })
-        assertEquals(Parser.NAMESPACE_XML, parser.parseInput("<p:z/>", "").children().single().tag.namespace)
+        assertEquals(Parser.NAMESPACE_XML, parser.parseInput("<p:z/>", "").children.single().tag.namespace)
     }
 
     @Test

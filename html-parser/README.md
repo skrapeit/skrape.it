@@ -100,6 +100,12 @@ Formatting recovery and selected-content copying have work limits. Excessive exp
 
 The implementation lives in `it.skrape.internal.parser`. It includes adapted code from [Ksoup 0.2.6](https://github.com/fleeksoft/ksoup/commit/1285e3aa006fc0d01427bf689e579e15b0880c1c) and its upstream project jsoup. The filtered source history retains original authors and commit references. The [MIT notices](src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt) ship with the artifacts. No external parser is needed at runtime.
 
+### Adapting a parser
+
+The scraping DSL reads [DocumentParser, DomDocument and DomElement](src/commonMain/kotlin/it/skrape/internal/dom/DocumentParser.kt). The [default binding](src/commonMain/kotlin/it/skrape/internal/BuiltInParser.kt) selects the built-in engine. These contracts are internal to `:html-parser`. The built-in nodes implement the read-only views directly.
+
+To try another engine, implement the views in an adapter and pass its `DocumentParser` to the same `html`, `htmlWithXmlCharacters` and `xml` extensions. Keep node identity stable across navigation, validate CSS before returning a lazy sequence and compare fragments in the owning engine. [DocumentParserTest](src/commonTest/kotlin/it/skrape/core/DocumentParserTest.kt) exercises the DSL with an in-memory adapter and per-test overrides. There is no global parser switch.
+
 ### Keeping the parser current
 
 Before each release, review the [Ksoup changes since 0.2.6](https://github.com/fleeksoft/ksoup/commits) and [jsoup release notes](https://jsoup.org/news/) for relevant parser, selector and resource-limit fixes. Record the last reviewed upstream revisions and any intentionally different behavior in the release PR. For later reviews, start from those revisions.

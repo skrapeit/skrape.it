@@ -1,5 +1,6 @@
 package it.skrape.internal.parser.select
 
+import it.skrape.internal.dom.SelectorParseException
 import it.skrape.internal.parser.*
 import it.skrape.internal.parser.nodes.*
 import it.skrape.internal.parser.select.NodeEvaluator.InstanceType
@@ -74,7 +75,7 @@ internal class QueryParser private constructor(query: String) : AutoCloseable {
     }
 
     private fun unexpectedToken(): Nothing =
-        throw Selector.SelectorParseException(
+        throw SelectorParseException(
             "Could not parse query '$query': unexpected token at '${tq.remainder()}'",
         )
 
@@ -113,7 +114,7 @@ internal class QueryParser private constructor(query: String) : AutoCloseable {
             "comment" -> InstanceType(Comment::class)
             "data" -> InstanceType(DataNode::class)
             "cdata" -> InstanceType(CDataNode::class)
-            else -> throw Selector.SelectorParseException(
+            else -> throw SelectorParseException(
                 "Could not parse query '$query': unknown node type '::${pseudo}'",
             )
         }
@@ -142,7 +143,7 @@ internal class QueryParser private constructor(query: String) : AutoCloseable {
             try {
                 QueryParser(query).use { it.parse() }
             } catch (e: IllegalArgumentException) {
-                throw Selector.SelectorParseException(e.message, e)
+                throw SelectorParseException(e.message, e)
             }
 
         private fun combinator(left: Evaluator, combinator: Char, right: Evaluator): Evaluator =
@@ -151,7 +152,7 @@ internal class QueryParser private constructor(query: String) : AutoCloseable {
                 ' ' -> and(StructuralEvaluator.Ancestor(left), right)
                 '+' -> and(StructuralEvaluator.ImmediatePreviousSibling(left), right)
                 '~' -> and(StructuralEvaluator.PreviousSibling(left), right)
-                else -> throw Selector.SelectorParseException("Unknown combinator '$combinator'")
+                else -> throw SelectorParseException("Unknown combinator '$combinator'")
             }
 
         private fun or(left: Evaluator, right: Evaluator): Evaluator =

@@ -1,7 +1,7 @@
 package it.skrape.selects
 
-import it.skrape.internal.parser.select.Selector
 import it.skrape.SkrapeItDsl
+import it.skrape.internal.dom.escapeCssIdentifier
 
 @Suppress("TooManyFunctions")
 @SkrapeItDsl
@@ -103,8 +103,8 @@ internal fun formatCssSelector(
     attributeKeys: Collection<String>,
     attributes: List<Pair<String, String>>,
 ): String = buildString {
-    id?.let { append("#").append(Selector.escapeCssIdentifier(it.filterNot(Char::isWhitespace))) }
-    classes.forEach { append(".").append(Selector.escapeCssIdentifier(it)) }
+    id?.let { append("#").append(escapeCssIdentifier(it.filterNot(Char::isWhitespace))) }
+    classes.forEach { append(".").append(escapeCssIdentifier(it)) }
     attributeKeys.forEach { append("[$it]") }
     attributes.forEach { [name, value] -> append("[$name").append(value.condition()).append("]") }
 }.let { filters ->

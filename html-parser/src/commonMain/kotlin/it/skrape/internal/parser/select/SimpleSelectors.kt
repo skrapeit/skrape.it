@@ -1,5 +1,6 @@
 package it.skrape.internal.parser.select
 
+import it.skrape.internal.dom.SelectorParseException
 import it.skrape.internal.parser.*
 
 internal fun TokenQueue.byId(): Evaluator {
@@ -41,7 +42,7 @@ internal fun TokenQueue.byAttribute(): Evaluator = TokenQueue(chompBalanced('[',
         attribute.matchChomp("*=") -> Evaluator.AttributeWithValueContaining(key, attribute.remainder())
         attribute.matchChomp("~=") ->
             Evaluator.AttributeWithValueMatching(key, selectorRegex(attribute.remainder()))
-        else -> throw Selector.SelectorParseException("Invalid attribute query")
+        else -> throw SelectorParseException("Invalid attribute query")
     }
 }
 

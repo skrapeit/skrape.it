@@ -1,5 +1,6 @@
 package it.skrape.internal.parser.nodes
 
+import it.skrape.internal.dom.DomDocument
 import it.skrape.internal.parser.Parser
 import it.skrape.internal.parser.Tag
 import it.skrape.internal.parser.select.Evaluator
@@ -9,7 +10,8 @@ internal class Document(
     namespace: String,
     location: String?,
     private val parser: Parser = Parser.htmlParser(),
-) : Element(Tag("#root", namespace), location) {
+) : Element(Tag("#root", namespace), location), DomDocument {
+    override val titleText: String get() = title()
     override val outputSettings = if (namespace == Parser.NAMESPACE_XML) OutputSettings.XML else OutputSettings.HTML
     var quirksMode = QuirksMode.NO_QUIRKS
     private val templates = mutableListOf<TemplateElement>()
@@ -23,7 +25,7 @@ internal class Document(
      * Move them only after tree construction, when adopting this document for that API.
      */
     fun exposeTemplateContentsForScraping() {
-        for (host in templates) host.takeTemplateContent(host.content)
+        for (host in templates) host.content.exposeContents()
         templates.clear()
     }
 
