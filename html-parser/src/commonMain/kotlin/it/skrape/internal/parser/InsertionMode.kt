@@ -43,7 +43,7 @@ private fun HtmlTreeBuilder.insertionModeFor(name: String, last: Boolean): HtmlT
     else -> tableInsertionMode(name)
 }
 
-private fun HtmlTreeBuilder.tableInsertionMode(name: String): HtmlTreeBuilderState? = when (name) {
+private fun tableInsertionMode(name: String): HtmlTreeBuilderState? = when (name) {
     "tr" -> HtmlTreeBuilderState.InRow
     "tbody", "thead", "tfoot" -> HtmlTreeBuilderState.InTableBody
     "caption" -> HtmlTreeBuilderState.InCaption

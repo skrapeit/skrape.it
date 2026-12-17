@@ -36,7 +36,7 @@ internal class PositionSelectors(private val tq: TokenQueue) {
                 require(NthOffset.matches(arg)) { "Invalid nth-index '$arg'" }
                 NthExpression(0, arg.toInt())
             } else {
-                val (coefficient, sign, digits) = match.destructured
+                val [coefficient, sign, digits] = match.destructured
                 val step = when (coefficient) {
                     "", "+" -> 1
                     "-" -> -1

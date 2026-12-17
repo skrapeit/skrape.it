@@ -72,14 +72,14 @@ internal object Entities {
             accum.appendUnicodeScalar(point)
             return
         }
-        val c = point.toChar()
-        when (c) {
+        when (val c = point.toChar()) {
             '&' -> accum.append("&amp;")
             '<' -> accum.append("&lt;")
             '>' -> accum.append("&gt;")
             '"' -> if (options and FOR_ATTRIBUTE != 0) accum.append("&quot;") else accum.append(c)
             '\u00A0' -> accum.append(if (out == OutputSettings.XML) "&#xa0;" else "&nbsp;")
-            '\t', '\n', '\r' -> accum.append(c)            else -> appendCharacter(accum, c, out)
+            '\t', '\n', '\r' -> accum.append(c)
+            else -> appendCharacter(accum, c, out)
         }
     }
 

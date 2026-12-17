@@ -92,9 +92,8 @@ internal class XmlTreeBuilder : TreeBuilder() {
     override fun pop(): Element {
         val element = super.pop()
         while (bindings.lastOrNull()?.depth == openElements.size) {
-            val binding = bindings.removeLast()
-            if (binding.previous == null) namespaces.remove(binding.prefix)
-            else namespaces[binding.prefix] = binding.previous
+            val [_, prefix, previous] = bindings.removeLast()
+            if (previous == null) namespaces.remove(prefix) else namespaces[prefix] = previous
         }
         return element
     }

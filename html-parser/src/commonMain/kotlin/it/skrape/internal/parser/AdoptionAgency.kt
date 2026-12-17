@@ -1,7 +1,6 @@
 package it.skrape.internal.parser
 
 import it.skrape.internal.parser.HtmlTreeBuilder.Companion.isSpecial
-import it.skrape.internal.parser.HtmlTreeBuilderState.*
 import it.skrape.internal.parser.nodes.*
 
 // https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm

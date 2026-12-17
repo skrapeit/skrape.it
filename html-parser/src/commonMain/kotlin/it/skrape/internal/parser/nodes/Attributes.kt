@@ -2,7 +2,7 @@ package it.skrape.internal.parser.nodes
 
 /** Even slots hold keys, odd slots their values. Null denotes a valueless attribute. */
 internal class Attributes(source: Attributes? = null) : Iterable<Attribute> {
-    private var entries: Array<String?> = source?.entries?.copyOf() ?: arrayOfNulls<String>(2)
+    private var entries: Array<String?> = source?.entries?.copyOf() ?: arrayOfNulls(2)
     private var used: Int = source?.used ?: 0
     private val indices get() = 0 until used step 2
     var foreign: Boolean = source?.foreign ?: false

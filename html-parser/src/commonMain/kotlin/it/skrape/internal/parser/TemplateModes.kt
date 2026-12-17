@@ -1,7 +1,5 @@
 package it.skrape.internal.parser
 
-import it.skrape.internal.parser.nodes.*
-
 internal fun HtmlTreeBuilder.pushTemplateMode(state: HtmlTreeBuilderState) {
     templateModes.add(state)
 }

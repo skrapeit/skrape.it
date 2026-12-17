@@ -3,16 +3,12 @@ package it.skrape.internal.parser.nodes
 import it.skrape.internal.parser.nodes.Document.OutputSettings.Syntax
 import it.skrape.internal.parser.util.StringUtil
 
-/**
- * A `<!DOCTYPE>` node.
- * Create a new doctype element.
- * @param name the doctype's name
- * @param publicId the doctype's public ID
- * @param systemId the doctype's system ID
- */
-internal class DocumentType(name: String, publicId: String?, systemId: String?) : LeafNode(name) {
-    private val publicId = publicId
-    private val systemId = systemId
+/** A doctype preserves the difference between absent and empty identifiers. */
+internal class DocumentType(
+    name: String,
+    private val publicId: String?,
+    private val systemId: String?,
+) : LeafNode(name) {
     private var keyword = when {
         publicId != null -> PUBLIC_KEY
         systemId != null -> SYSTEM_KEY

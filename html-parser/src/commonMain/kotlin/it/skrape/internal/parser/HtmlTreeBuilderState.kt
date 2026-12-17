@@ -338,11 +338,11 @@ internal enum class HtmlTreeBuilderState {
         }
     },
     InCaption {
-        override fun process(t: Token, tb: HtmlTreeBuilder): Boolean = when {
-            t is Token.EndTag && t.normalName == "caption" -> closeCaption(tb)
-            t is Token.StartTag && t.normalName in Constants.InCellCol -> closeCaption(tb) && tb.process(t, InTable)
-            t is Token.EndTag && t.normalName == "table" -> closeCaption(tb) && tb.process(t, InTable)
-            t is Token.EndTag && t.normalName in Constants.InCaptionIgnore -> false
+        override fun process(t: Token, tb: HtmlTreeBuilder): Boolean = when (t) {
+            is Token.EndTag if t.normalName == "caption" -> closeCaption(tb)
+            is Token.StartTag if t.normalName in Constants.InCellCol -> closeCaption(tb) && tb.process(t, InTable)
+            is Token.EndTag if t.normalName == "table" -> closeCaption(tb) && tb.process(t, InTable)
+            is Token.EndTag if t.normalName in Constants.InCaptionIgnore -> false
             else -> tb.process(t, InBody)
         }
 
@@ -452,14 +452,14 @@ internal enum class HtmlTreeBuilderState {
         }
     },
     InCell {
-        override fun process(t: Token, tb: HtmlTreeBuilder): Boolean = when {
-            t is Token.EndTag -> when (val name = t.normalName) {
+        override fun process(t: Token, tb: HtmlTreeBuilder): Boolean = when (t) {
+            is Token.EndTag -> when (val name = t.normalName) {
                 in Constants.InCellNames -> closeCell(name, tb)
                 in Constants.InCellBody -> false
                 in Constants.InCellTable -> tb.inTableScope(name) && closeAndReprocess(t, tb)
                 else -> tb.process(t, InBody)
             }
-            t is Token.StartTag && t.normalName in Constants.InCellCol -> closeAndReprocess(t, tb)
+            is Token.StartTag if t.normalName in Constants.InCellCol -> closeAndReprocess(t, tb)
             else -> tb.process(t, InBody)
         }
 
@@ -551,16 +551,17 @@ internal enum class HtmlTreeBuilderState {
         }
     },
     AfterFrameset {
-        override fun process(t: Token, tb: HtmlTreeBuilder): Boolean = when {
-            t is Token.Character -> insertFrameSpace(t, tb)
-            t is Token.Comment -> tb.insertCommentNode(t)
-            t is Token.StartTag && t.normalName == "html" -> tb.process(t, InBody)
-            t is Token.EndTag && t.normalName == "html" -> {
+        override fun process(t: Token, tb: HtmlTreeBuilder): Boolean = when (t) {
+            is Token.Character -> insertFrameSpace(t, tb)
+            is Token.Comment -> tb.insertCommentNode(t)
+            is Token.StartTag if t.normalName == "html" -> tb.process(t, InBody)
+            is Token.EndTag if t.normalName == "html" -> {
                 tb.transition(AfterAfterFrameset)
                 true
             }
-            t is Token.StartTag && t.normalName == "noframes" -> tb.process(t, InHead)
-            else -> t is Token.EOF
+            is Token.StartTag if t.normalName == "noframes" -> tb.process(t, InHead)
+            is Token.EOF -> true
+            else -> false
         }
     },
     AfterAfterBody {
@@ -609,9 +610,9 @@ internal enum class HtmlTreeBuilderState {
             return true
         }
 
-        private fun endTag(tag: Token.EndTag, tb: HtmlTreeBuilder): Boolean = when {
-            tag.normalName == "br" || tag.normalName == "p" -> exitForeignContent(tag, tb)
-            tag.normalName == "script" && tb.currentElementIs("script", Parser.NAMESPACE_SVG) -> {
+        private fun endTag(tag: Token.EndTag, tb: HtmlTreeBuilder): Boolean = when (tag.normalName) {
+            "br", "p" -> exitForeignContent(tag, tb)
+            "script" if tb.currentElementIs("script", Parser.NAMESPACE_SVG) -> {
                 tb.pop()
                 true
             }
