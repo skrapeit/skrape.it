@@ -93,6 +93,8 @@ include(":integrationtests")
 include(":extension:ktor")
 include(":extension:mock-mvc")
 include(":test-utils")
+include(":verification")
+project(":verification").projectDir = file("tools/verification")
 
 if (providers.gradleProperty("browserPoc").orNull == "true") {
     include(":examples:browser-poc")

@@ -19,7 +19,7 @@ with Xcode to produce and test the Apple artifacts. From the repository root, st
 In a separate terminal, start the HTTP fixture from the repository root:
 
 ```shell
-python3 examples/published-kmp/serve-fixture.py
+./gradlew :verification:run
 ```
 
 Run the consumer tasks for the platforms available on your machine:

@@ -162,8 +162,14 @@ Local builds default to `2.0.0-SNAPSHOT`. Set `-PVERSION_NAME` to stage a partic
 The root artifact is `it.skrape:skrapeit`. Published subprojects use the full Gradle path with
 hyphens, so `:fetcher:async` becomes `skrapeit-fetcher-async` and `:extension:ktor` becomes
 `skrapeit-extension-ktor`. Keep optional dependencies in their own modules, such as
-`:assertions:kotlinx-html`. Update the [publication checks](examples/published-kmp/verify-publication.py)
+`:assertions:kotlinx-html`. Update the [publication checks](tools/verification/src/main/kotlin/it/skrape/verification/Publication.kt)
 when adding a published module.
+
+For parser changes, run `./gradlew :html-parser:parserConformance` with Node.js available.
+The [conformance guide](tools/parser-conformance/README.md) describes the pinned inputs.
+After locally staging all targets, run `./gradlew :verification:verifyPublication :verification:verifyReturnValues`.
+The checks default to `build/maven-smoke-test` and `VERSION_NAME`. Set `-PskrapeitRepository`
+and `-PskrapeitVersion` to verify a different repository or version.
 
 Publishing keeps using the existing GitHub repository secrets. The workflows map them to the
 property names expected by the Maven Central publishing plugin:

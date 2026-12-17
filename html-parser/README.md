@@ -47,7 +47,7 @@ The caller handles transport and character decoding. Neither entry point fetches
 
 The parser and DSL publish all 17 variants. The combined library, HTTP and browser modules have [their own platform matrix](../docs/decisions/0001-kmp-first-release.md). These are the non-deprecated targets selected for Kotlin 2.5.0. [Kotlin/Native target support](https://kotlinlang.org/docs/native-target-support.html) varies by host.
 
-The [publication check](../examples/published-kmp/verify-publication.py) inspects Gradle metadata, POMs, compiled archives and sources. The standalone consumer compiles the same Kotlin code against each published variant. Runtime tests depend on the host. The local matrix for this change ran JVM 17 and 25, Android host tests, iOS ARM64 simulator, macOS ARM64, Kotlin/JS in Node and Chrome, and both Wasm targets. Compilation alone does not establish device behavior.
+The [publication check](../tools/verification/src/main/kotlin/it/skrape/verification/Publication.kt) inspects Gradle metadata, POMs, compiled archives and sources. The standalone consumer compiles the same Kotlin code against each published variant. Runtime tests depend on the host. The local matrix for this change ran JVM 17 and 25, Android host tests, iOS ARM64 simulator, macOS ARM64, Kotlin/JS in Node and Chrome, and both Wasm targets. Compilation alone does not establish device behavior.
 
 ## HTML conformance
 
@@ -99,3 +99,9 @@ The parser reads text and attributes in runs. Its small per-document cache verif
 Formatting recovery and selected-content copying have work limits. Excessive expansion can throw `IllegalArgumentException`. Apply input limits appropriate for your own workload.
 
 The implementation lives in `it.skrape.internal.parser`. It includes adapted code from [Ksoup 0.2.6](https://github.com/fleeksoft/ksoup/commit/1285e3aa006fc0d01427bf689e579e15b0880c1c) and its upstream project jsoup. The filtered source history retains original authors and commit references. The [MIT notices](src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt) ship with the artifacts. No external parser is needed at runtime.
+
+### Keeping the parser current
+
+Before each release, review the [Ksoup changes since 0.2.6](https://github.com/fleeksoft/ksoup/commits) and [jsoup release notes](https://jsoup.org/news/) for relevant parser, selector and resource-limit fixes. Record the last reviewed upstream revisions and any intentionally different behavior in the release PR. For later reviews, start from those revisions.
+
+Reproduce each applicable issue in `commonTest`, then port the smallest portable fix. Preserve upstream attribution, link the original commit and update the bundled notices when necessary. Run `./gradlew check checkKotlinAbi :html-parser:parserConformance` and the [published consumer checks](../examples/published-kmp/README.md). Update pinned test inputs in a separate reviewed change so the implementation and expected output can be compared independently.

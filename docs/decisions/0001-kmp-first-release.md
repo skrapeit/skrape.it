@@ -60,7 +60,7 @@ Earlier snapshot users must switch the skrape.it import from `AsyncFetcher` to `
 | `browser` | `ktor-http` | Navigation cookie origins |
 | `browser/remote` | `fetcher/async` | Transport through the fetcher and mapping of shared timeout failures |
 
-[Publication verification](../../examples/published-kmp/verify-publication.py) checks direct
+[Publication verification](../../tools/verification/src/main/kotlin/it/skrape/verification/Publication.kt) checks direct
 Ktor dependencies in Gradle metadata and Maven POMs. JVM, Android and JS separate API from
 runtime dependencies. KMP root metadata and Native link variants include implementation
 dependencies. A Native compile dependency alone does not make a type part of a public

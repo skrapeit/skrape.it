@@ -145,7 +145,8 @@ jobs:
         run: |
           ./gradlew publishToMavenLocal "-PVERSION_NAME=$RELEASE_VERSION" \
             -Dmaven.repo.local="$RUNNER_TEMP/skrapeit-release-repository" --stacktrace
-          python3 examples/published-kmp/verify-publication.py "$RUNNER_TEMP/skrapeit-release-repository" "$RELEASE_VERSION"
+          ./gradlew :verification:verifyPublication "-PskrapeitVersion=$RELEASE_VERSION" \
+            "-PskrapeitRepository=$RUNNER_TEMP/skrapeit-release-repository"
 
       - name: Confirm master still points at the rehearsed commit
         if: steps.release_version.outputs.version == '2.0.0-rc.2'
