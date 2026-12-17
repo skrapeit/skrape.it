@@ -40,7 +40,7 @@ internal abstract class LeafNode : Node {
     }
 
     override fun parent(): Element? {
-        return _parentNode
+        return parentRef
     }
 
     override fun nodeValue(): String {
@@ -53,7 +53,7 @@ internal abstract class LeafNode : Node {
 
     override fun attr(attributeKey: String): String {
         return if (!hasAttributes()) {
-            if (nodeName() == attributeKey) value as String else EmptyString
+            if (nodeName() == attributeKey) value as String else EMPTY_STRING
         } else {
             super.attr(attributeKey)
         }
@@ -83,10 +83,10 @@ internal abstract class LeafNode : Node {
     }
 
     override fun baseUri(): String {
-        return if (_parentNode != null) _parentNode!!.baseUri() else ""
+        return if (parentRef != null) parentRef!!.baseUri() else ""
     }
 
-    protected override fun doSetBaseUri(baseUri: String?) {
+    override fun doSetBaseUri(baseUri: String?) {
         // noop
     }
 

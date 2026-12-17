@@ -20,7 +20,7 @@ internal class Document(
     private val parser: Parser = Parser.htmlParser() // default, but overridable
 ) : Element(Tag("#root", namespace), location) {
     private var outputSettings = OutputSettings()
-    private var quirksMode = QuirksMode.noQuirks
+    private var quirksMode = QuirksMode.NO_QUIRKS
     private var templates: MutableList<TemplateElement>? = null
 
     internal fun registerTemplate(host: TemplateElement) {
@@ -45,7 +45,7 @@ internal class Document(
      * @see .Document
      */
 
-    constructor(baseUri: String?) : this(Parser.NamespaceHtml, baseUri)
+    constructor(baseUri: String?) : this(Parser.NAMESPACE_HTML, baseUri)
 
     /**
      * Find the root HTML element, or create it if it doesn't exist.
@@ -119,17 +119,17 @@ internal class Document(
      * A Document's output settings control the form of the text() and html() methods.
      */
     data class OutputSettings(
-        private var escapeMode: Entities.EscapeMode = Entities.EscapeMode.base,
+        private var escapeMode: Entities.EscapeMode = Entities.EscapeMode.BASE,
         private var prettyPrint: Boolean = true,
         private var outline: Boolean = false,
         private var indentAmount: Int = 1,
         private var maxPaddingWidth: Int = 30,
-        private var syntax: Syntax = Syntax.html,
+        private var syntax: Syntax = Syntax.HTML,
     ) {
         /**
          * The output serialization syntax.
          */
-        enum class Syntax { html, xml }
+        enum class Syntax { HTML, XML }
 
         /**
         Get the document's current entity escape mode:
@@ -170,14 +170,14 @@ internal class Document(
          * Set the document's output syntax. Either `html`, with empty tags and boolean attributes (etc), or
          * `xml`, with self-closing tags.
          *
-         * When set to [xml][Document.OutputSettings.Syntax.xml], the [escapeMode][.escapeMode] is
-         * automatically set to [Entities.EscapeMode.xhtml], but may be subsequently changed if desired.
+         * When set to [xml][Document.OutputSettings.Syntax.XML], the [escapeMode][.escapeMode] is
+         * automatically set to [Entities.EscapeMode.XHTML], but may be subsequently changed if desired.
          * @param syntax serialization syntax
          * @return the document's output settings, for chaining
          */
         fun syntax(syntax: Syntax): OutputSettings {
             this.syntax = syntax
-            if (syntax == Syntax.xml) this.escapeMode(Entities.EscapeMode.xhtml)
+            if (syntax == Syntax.XML) this.escapeMode(Entities.EscapeMode.XHTML)
             return this
         }
 
@@ -236,9 +236,9 @@ internal class Document(
     }
 
     enum class QuirksMode {
-        noQuirks,
-        quirks,
-        limitedQuirks,
+        NO_QUIRKS,
+        QUIRKS,
+        LIMITED_QUIRKS,
     }
 
     fun quirksMode(): QuirksMode {

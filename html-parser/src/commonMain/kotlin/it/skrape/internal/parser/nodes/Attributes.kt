@@ -183,7 +183,7 @@ internal class Attributes private constructor(
     }
 
     companion object {
-        fun internalKey(key: String): String = "/" + key
+        fun internalKey(key: String): String = "/$key"
         private fun isInternalKey(key: String): Boolean = key.length > 1 && key[0] == '/'
     }
 }

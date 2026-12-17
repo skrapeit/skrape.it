@@ -72,14 +72,14 @@ class DoctypeTest {
     @Test
     fun setsTheDocumentModeForLegacyIds() {
         val transitional = "-//W3C//DTD HTML 4.01 Transitional//EN"
-        assertEquals(QuirksMode.quirks, mode("PUBLIC '$transitional'"))
-        assertEquals(QuirksMode.quirks, mode("PUBLIC '$transitional' ''"))
-        assertEquals(QuirksMode.limitedQuirks, mode("PUBLIC '$transitional' 'legacy.dtd'"))
-        assertEquals(QuirksMode.limitedQuirks, mode("PUBLIC '-//W3C//DTD XHTML 1.0 Frameset//EN'"))
-        assertEquals(QuirksMode.quirks, mode("PUBLIC '-//w3c//dtd html 3.2//EN'"))
-        assertEquals(QuirksMode.quirks, mode("SYSTEM 'http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd'"))
-        assertEquals(QuirksMode.noQuirks, mode("SYSTEM 'about:legacy-compat'"))
-        assertEquals(QuirksMode.noQuirks, mode("PUBLIC '-//W3C//DTD HTML 4.01//EN'"))
+        assertEquals(QuirksMode.QUIRKS, mode("PUBLIC '$transitional'"))
+        assertEquals(QuirksMode.QUIRKS, mode("PUBLIC '$transitional' ''"))
+        assertEquals(QuirksMode.LIMITED_QUIRKS, mode("PUBLIC '$transitional' 'legacy.dtd'"))
+        assertEquals(QuirksMode.LIMITED_QUIRKS, mode("PUBLIC '-//W3C//DTD XHTML 1.0 Frameset//EN'"))
+        assertEquals(QuirksMode.QUIRKS, mode("PUBLIC '-//w3c//dtd html 3.2//EN'"))
+        assertEquals(QuirksMode.QUIRKS, mode("SYSTEM 'http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd'"))
+        assertEquals(QuirksMode.NO_QUIRKS, mode("SYSTEM 'about:legacy-compat'"))
+        assertEquals(QuirksMode.NO_QUIRKS, mode("PUBLIC '-//W3C//DTD HTML 4.01//EN'"))
     }
 
     @Test

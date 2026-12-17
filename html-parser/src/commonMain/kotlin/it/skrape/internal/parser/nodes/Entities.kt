@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalStdlibApi::class)
-
 package it.skrape.internal.parser.nodes
 
 import it.skrape.internal.parser.helper.Validate
@@ -8,8 +6,8 @@ import it.skrape.internal.parser.util.StringUtil
 
 import it.skrape.internal.parser.nodes.Document.OutputSettings
 
-import it.skrape.internal.parser.nodes.Entities.EscapeMode.base
-import it.skrape.internal.parser.nodes.Entities.EscapeMode.extended
+import it.skrape.internal.parser.nodes.Entities.EscapeMode.BASE
+import it.skrape.internal.parser.nodes.Entities.EscapeMode.EXTENDED
 import it.skrape.internal.parser.CharacterReader
 
 import it.skrape.internal.parser.text.*
@@ -20,21 +18,21 @@ import it.skrape.internal.parser.text.*
  */
 internal object Entities {
     // constants for escape options:
-    const val ForText: Int = 0x1
-    const val ForAttribute: Int = 0x2
-    const val Normalise: Int = 0x4
-    const val TrimLeading: Int = 0x8
-    const val TrimTrailing: Int = 0x10
+    const val FOR_TEXT: Int = 0x1
+    const val FOR_ATTRIBUTE: Int = 0x2
+    const val NORMALISE: Int = 0x4
+    const val TRIM_LEADING: Int = 0x8
+    const val TRIM_TRAILING: Int = 0x10
 
-    private const val empty = -1
-    private const val emptyName = ""
-    private const val codepointRadix = 36
+    private const val EMPTY = -1
+    private const val EMPTY_NAME = ""
+    private const val CODEPOINT_RADIX = 36
     private val codeDelims = charArrayOf(',', ';')
     private val multipoints: HashMap<String, String> =
-        HashMap<String, String>() // name -> multiple character references
+        HashMap() // name -> multiple character references
 
-    private val BaseCount = 106
-    private val baseSorted = ArrayList<String>(BaseCount) // names sorted longest first, for prefix matching
+    private const val BASE_COUNT = 106
+    private val baseSorted = ArrayList<String>(BASE_COUNT) // names sorted longest first, for prefix matching
 
     /**
      * Check if the input is a known named entity
@@ -43,7 +41,7 @@ internal object Entities {
      * @return true if a known named entity
      */
     fun isNamedEntity(name: String): Boolean {
-        return extended.codepointForName(name) != empty
+        return EXTENDED.codepointForName(name) != EMPTY
     }
 
     /**
@@ -54,7 +52,7 @@ internal object Entities {
      * @see .isNamedEntity
      */
     fun isBaseNamedEntity(name: String): Boolean {
-        return base.codepointForName(name) != empty
+        return BASE.codepointForName(name) != EMPTY
     }
 
     fun codepointsForName(name: String, codepoints: IntArray): Int {
@@ -64,8 +62,8 @@ internal object Entities {
             codepoints[1] = value.codePointValueAt(1)
             return 2
         }
-        val codepoint = extended.codepointForName(name)
-        if (codepoint != empty) {
+        val codepoint = EXTENDED.codepointForName(name)
+        if (codepoint != EMPTY) {
             codepoints[0] = codepoint
             return 1
         }
@@ -81,7 +79,7 @@ internal object Entities {
         for (name in baseSorted) {
             if (input.startsWith(name)) return name
         }
-        return emptyName
+        return EMPTY_NAME
         // if performance critical, could consider using a Trie instead of a scan
     }
 
@@ -100,9 +98,9 @@ internal object Entities {
         while (offset < length) {
             codePoint = data.codePointAt(offset)
 
-            if (options and Normalise != 0) {
+            if (options and NORMALISE != 0) {
                 if (StringUtil.isWhitespace(codePoint.value)) {
-                    if ((options and TrimLeading) != 0 && !reachedNonWhite) {
+                    if ((options and TRIM_LEADING) != 0 && !reachedNonWhite) {
                         offset += codePoint.charCount
                         continue
                     }
@@ -110,7 +108,7 @@ internal object Entities {
                         offset += codePoint.charCount
                         continue
                     }
-                    if (options and TrimTrailing != 0) {
+                    if (options and TRIM_TRAILING != 0) {
                         skipped = true
                         offset += codePoint.charCount
                         continue
@@ -142,8 +140,8 @@ internal object Entities {
         escapeMode: EscapeMode,
     ) {
         // specific character range for xml 1.0; drop (not encode) if so
-        if (EscapeMode.xhtml == escapeMode && !isValidXmlChar(codePoint.value)) {
-            return;
+        if (EscapeMode.XHTML == escapeMode && !isValidXmlChar(codePoint.value)) {
+            return
         }
 
         // surrogate pairs, split implementation for efficiency on single char common case (saves creating strings, char[]):
@@ -167,7 +165,7 @@ internal object Entities {
                 }
 
                 c == '"' -> {
-                    if ((options and ForAttribute) != 0) accum.append("&quot;")
+                    if ((options and FOR_ATTRIBUTE) != 0) accum.append("&quot;")
                     else accum.append(c)
                 }
 
@@ -201,13 +199,13 @@ internal object Entities {
     }
 
     private fun appendNbsp(accum: QuietAppendable, escapeMode: EscapeMode) {
-        if (escapeMode != EscapeMode.xhtml) accum.append("&nbsp;")
+        if (escapeMode != EscapeMode.XHTML) accum.append("&nbsp;")
         else accum.append("&#xa0;")
     }
 
     private fun appendApos(accum: QuietAppendable, options: Int, escapeMode: EscapeMode) {
-        if ((options and ForAttribute) != 0 && (options and ForText) != 0) {
-            if (escapeMode == EscapeMode.xhtml) accum.append("&#x27;")
+        if ((options and FOR_ATTRIBUTE) != 0 && (options and FOR_TEXT) != 0) {
+            if (escapeMode == EscapeMode.XHTML) accum.append("&#x27;")
             else accum.append("&apos;")
         } else {
             accum.append('\'')
@@ -216,7 +214,7 @@ internal object Entities {
 
     private fun appendEncoded(accum: QuietAppendable, escapeMode: EscapeMode, codePoint: Int) {
         val name = escapeMode.nameForCodepoint(codePoint)
-        if (emptyName != name) {
+        if (EMPTY_NAME != name) {
             // ok for identity check
             accum.append('&').append(name).append(';')
         } else {
@@ -252,24 +250,24 @@ internal object Entities {
                 // NotNestedLessLess=10913,824;1887&
                 val name: String = reader.consumeTo('=')
                 reader.advance()
-                val cp1: Int = reader.consumeToAny(*codeDelims).toInt(codepointRadix)
+                val cp1: Int = reader.consumeToAny(*codeDelims).toInt(CODEPOINT_RADIX)
                 val codeDelim: Char = reader.current()
                 reader.advance()
                 val cp2: Int
                 if (codeDelim == ',') {
-                    cp2 = reader.consumeTo(';').toInt(codepointRadix)
+                    cp2 = reader.consumeTo(';').toInt(CODEPOINT_RADIX)
                     reader.advance()
                 } else {
-                    cp2 = empty
+                    cp2 = EMPTY
                 }
                 val indexS: String = reader.consumeTo('&')
-                val index = indexS.toInt(codepointRadix)
+                val index = indexS.toInt(CODEPOINT_RADIX)
                 reader.advance()
                 e.nameKeys[i] = name
                 e.codeVals[i] = cp1
                 e.codeKeys[index] = cp1
                 e.nameVals[index] = name
-                if (cp2 != empty) {
+                if (cp2 != EMPTY) {
                     multipoints[name] = charArrayOf(cp1.toChar(), cp2.toChar()).concatToString()
                 }
                 i++
@@ -282,17 +280,17 @@ internal object Entities {
         /**
          * Restricted entities suitable for XHTML output: lt, gt, amp, and quot only.
          */
-        xhtml(EntitiesData.xmlPoints, 4),
+        XHTML(EntitiesData.XML_POINTS, 4),
 
         /**
          * Default HTML output entities.
          */
-        base(EntitiesData.basePoints, 106),
+        BASE(EntitiesData.BASE_POINTS, 106),
 
         /**
          * Complete HTML entities.
          */
-        extended(EntitiesData.fullPoints, 2125),
+        EXTENDED(EntitiesData.FULL_POINTS, 2125),
         ;
 
         // table of named references to their codepoints. sorted so we can binary search. built by BuildEntities.
@@ -309,7 +307,7 @@ internal object Entities {
 
         fun codepointForName(name: String): Int {
             val index: Int = nameKeys.binarySearch(name)
-            return if (index >= 0) codeVals[index] else empty
+            return if (index >= 0) codeVals[index] else EMPTY
         }
 
         fun nameForCodepoint(codepoint: Int): String {
@@ -319,13 +317,13 @@ internal object Entities {
                 // (and binary search for same item with multi results is undefined
                 if (index < nameVals.size - 1 && codeKeys[index + 1] == codepoint) nameVals[index + 1]!! else nameVals[index]!!
             } else {
-                emptyName
+                EMPTY_NAME
             }
         }
 
         companion object {
             init {
-                baseSorted.addAll(base.nameKeys.mapNotNull { it })
+                baseSorted.addAll(BASE.nameKeys.mapNotNull { it })
                 baseSorted.sortWith { a, b -> b.length - a.length }
             }
         }

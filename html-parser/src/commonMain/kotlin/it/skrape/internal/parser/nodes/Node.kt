@@ -16,8 +16,8 @@ are instances of Node.
  */
 
 internal abstract class Node protected constructor() {
-    var _parentNode: Element? = null // Nodes don't always have parents
-    var _siblingIndex: Int = 0
+    var parentRef: Element? = null // Nodes don't always have parents
+    var indexInParent: Int = 0
 
     /**
      * Get the node name of this node. Use for debugging purposes and not logic switching (for that, use instanceof).
@@ -58,7 +58,7 @@ internal abstract class Node protected constructor() {
      * @return true if the parent element's normal name matches exactly
      */
     fun parentNameIs(normalName: String): Boolean {
-        return _parentNode != null && _parentNode!!.normalName() == normalName
+        return parentRef != null && parentRef!!.normalName() == normalName
     }
 
     /**
@@ -72,7 +72,7 @@ internal abstract class Node protected constructor() {
      * @return if this node has a parent.
      */
     fun hasParent(): Boolean {
-        return _parentNode != null
+        return parentRef != null
     }
 
     /**
@@ -92,7 +92,7 @@ internal abstract class Node protected constructor() {
      * @see .absUrl
      */
     open fun attr(attributeKey: String): String {
-        if (!hasAttributes()) return Node.EmptyString
+        if (!hasAttributes()) return EMPTY_STRING
 
         val value = attributes().getIgnoreCase(attributeKey)
         return if (value.isNotEmpty()) {
@@ -230,7 +230,7 @@ internal abstract class Node protected constructor() {
         if (childNodeSize() == 0) return EmptyNodes
         val children: List<Node> = ensureChildNodes()
         // wrapped so that looping and moving will not throw a CME as the source changes
-        val rewrap: MutableList<Node> = ArrayList<Node>(children.size)
+        val rewrap: MutableList<Node> = ArrayList(children.size)
         rewrap.addAll(children)
         return rewrap // TODO: unmodified list
     }
@@ -253,13 +253,13 @@ internal abstract class Node protected constructor() {
      * @see #hasParent()
      * @see #parentElement();
      */
-    open fun parent(): Node? = _parentNode
+    open fun parent(): Node? = parentRef
 
     /**
      * Gets this node's parent node. Not overridable by extending classes, so useful if you really just need the Node type.
      * @return parent node; or null if no parent.
      */
-    fun parentNode(): Node? = _parentNode
+    fun parentNode(): Node? = parentRef
 
     /**
      * Get this node's root node; that is, its topmost ancestor. If this node is the top ancestor, returns `this`.
@@ -267,7 +267,7 @@ internal abstract class Node protected constructor() {
      */
     open fun root(): Node {
         var node: Node = this
-        while (node._parentNode != null) node = node._parentNode!!
+        while (node.parentRef != null) node = node.parentRef!!
         return node
     }
 
@@ -279,7 +279,7 @@ internal abstract class Node protected constructor() {
         var node: Node? = this
         while (node != null) {
             if (node is Document) return node
-            node = node._parentNode
+            node = node.parentRef
         }
         return null
     }
@@ -289,7 +289,7 @@ internal abstract class Node protected constructor() {
      * an orphan, nothing happens.
      */
     fun remove() {
-        if (_parentNode != null) _parentNode!!.removeChild(this)
+        if (parentRef != null) parentRef!!.removeChild(this)
     }
 
     /**
@@ -311,35 +311,35 @@ internal abstract class Node protected constructor() {
      * @param inNode the node that will replace the existing node.
      */
     fun replaceWith(inNode: Node) {
-        if (_parentNode == null) _parentNode = inNode._parentNode; // allows old to have been temp removed before replacing
-        _parentNode!!.replaceChild(this, inNode)
+        if (parentRef == null) parentRef = inNode.parentRef // allows old to have been temp removed before replacing
+        parentRef!!.replaceChild(this, inNode)
     }
 
     protected fun setParentNode(parentNode: Node) {
-        if (this._parentNode != null) this._parentNode!!.removeChild(this)
-        this._parentNode = parentNode as Element
+        if (this.parentRef != null) this.parentRef!!.removeChild(this)
+        this.parentRef = parentNode as Element
     }
 
     fun replaceChild(out: Node, inNode: Node) {
-        Validate.isTrue(out._parentNode === this)
+        Validate.isTrue(out.parentRef === this)
         if (out === inNode) return // no-op self replacement
-        if (inNode._parentNode != null) inNode._parentNode!!.removeChild(inNode)
+        if (inNode.parentRef != null) inNode.parentRef!!.removeChild(inNode)
         val index = out.siblingIndex()
         ensureChildNodes()[index] = inNode
-        inNode._parentNode = this as Element
-        inNode._siblingIndex = index
-        out._parentNode = null
+        inNode.parentRef = this as Element
+        inNode.indexInParent = index
+        out.parentRef = null
     }
 
     protected open fun removeChild(out: Node) {
-        Validate.isTrue(out._parentNode === this)
+        Validate.isTrue(out.parentRef === this)
         val el: Element = this as Element
         if (el.hasValidChildren())  // can remove by index
-            ensureChildNodes().removeAt(out._siblingIndex)
+            ensureChildNodes().removeAt(out.indexInParent)
         else ensureChildNodes().remove(out) // iterates, but potentially not every one
 
         el.invalidateChildren()
-        out._parentNode = null
+        out.parentRef = null
     }
 
     fun addChildren(vararg children: Node) {
@@ -348,7 +348,7 @@ internal abstract class Node protected constructor() {
         for (child in children) {
             reparentChild(child)
             nodes.add(child)
-            child._siblingIndex = nodes.size - 1
+            child.indexInParent = nodes.size - 1
         }
     }
 
@@ -377,7 +377,7 @@ internal abstract class Node protected constructor() {
                 nodes.addAll(index, listOf(*children))
                 i = children.size
                 while (i-- > 0) {
-                    children[i]._parentNode = this as Element
+                    children[i].parentRef = this as Element
                 }
                 (this as Element).invalidateChildren()
                 return
@@ -400,9 +400,9 @@ internal abstract class Node protected constructor() {
      * @return node siblings. If the node has no parent, returns an empty list.
      */
     fun siblingNodes(): List<Node> {
-        if (_parentNode == null) return emptyList()
-        val nodes: List<Node> = _parentNode!!.ensureChildNodes()
-        val siblings: MutableList<Node> = ArrayList<Node>(nodes.size - 1)
+        if (parentRef == null) return emptyList()
+        val nodes: List<Node> = parentRef!!.ensureChildNodes()
+        val siblings: MutableList<Node> = ArrayList(nodes.size - 1)
         for (node in nodes) if (node != this) siblings.add(node)
         return siblings
     }
@@ -412,7 +412,7 @@ internal abstract class Node protected constructor() {
      * @return next sibling, or {@code null} if this is the last sibling
      */
     fun nextSibling(): Node? {
-        val parent = _parentNode ?: return null
+        val parent = parentRef ?: return null
         val index = siblingIndex() + 1
         return if (index < parent.childNodeSize()) parent.childNode(index) else null
     }
@@ -422,7 +422,7 @@ internal abstract class Node protected constructor() {
      * @return the previous sibling, or @{code null} if this is the first sibling
      */
     fun previousSibling(): Node? {
-        val parent = _parentNode ?: return null
+        val parent = parentRef ?: return null
         val index = siblingIndex() - 1
         return if (index >= 0) parent.childNode(index) else null
     }
@@ -434,8 +434,8 @@ internal abstract class Node protected constructor() {
      * @see it.skrape.internal.parser.nodes.Element.elementSiblingIndex
      */
     fun siblingIndex(): Int {
-        if (_parentNode != null && !_parentNode!!.hasValidChildren()) _parentNode!!.reindexChildren()
-        return _siblingIndex
+        if (parentRef != null && !parentRef!!.hasValidChildren()) parentRef!!.reindexChildren()
+        return indexInParent
     }
 
     /**
@@ -455,8 +455,8 @@ internal abstract class Node protected constructor() {
      * @return the first sibling node
      */
     fun firstSibling(): Node? {
-        return if (_parentNode != null) {
-            _parentNode!!.firstChild()
+        return if (parentRef != null) {
+            parentRef!!.firstChild()
         } else this // orphan is its own first sibling
     }
 
@@ -573,6 +573,6 @@ internal abstract class Node protected constructor() {
 
     companion object {
         val EmptyNodes: MutableList<Node> = mutableListOf()
-        const val EmptyString: String = ""
+        const val EMPTY_STRING: String = ""
     }
 }

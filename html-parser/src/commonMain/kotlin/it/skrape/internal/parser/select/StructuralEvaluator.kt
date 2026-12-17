@@ -5,7 +5,7 @@ import it.skrape.internal.parser.nodes.*
 /**
  * Base structural evaluator.
  */
-internal abstract class StructuralEvaluator(public val evaluator: Evaluator) : Evaluator() {
+internal abstract class StructuralEvaluator(val evaluator: Evaluator) : Evaluator() {
     var wantsNodes: Boolean = evaluator.wantsNodes() // if the evaluator requested nodes, not just elements
 
     override fun wantsNodes(): Boolean {
@@ -132,7 +132,7 @@ internal abstract class StructuralEvaluator(public val evaluator: Evaluator) : E
      * test. To match, these are effectively ANDed together, starting from the last, matching up to the first.
      */
     class ImmediateParentRun(evaluator: Evaluator) : StructuralEvaluator(evaluator) {
-        val evaluators: ArrayList<Evaluator> = ArrayList<Evaluator>()
+        val evaluators: ArrayList<Evaluator> = ArrayList()
         private var _cost = 2
 
         init {

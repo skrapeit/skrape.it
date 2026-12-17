@@ -60,7 +60,7 @@ internal open class Element : Node {
      * @see .Element
      */
 
-    constructor(tag: String) : this(tag, Parser.NamespaceHtml)
+    constructor(tag: String) : this(tag, Parser.NAMESPACE_HTML)
 
     /**
      * Create a new, standalone Element. (Standalone in that it has no parent.)
@@ -97,7 +97,7 @@ internal open class Element : Node {
         validChildren = fragment.hasValidChildren()
         val source: Element = fragment
         source.children = null
-        for (child in childNodes) child._parentNode = this
+        for (child in childNodes) child.parentRef = this
     }
 
     public override fun ensureChildNodes(): MutableList<Node> {
@@ -173,21 +173,6 @@ internal open class Element : Node {
         return tag.normalName() == normalName && tag.namespace() == namespace
     }
 
-    /**
-     * Change (rename) the tag of this element. For example, convert a `<span>` to a `<div>` with
-     * `el.tagName("div");`.
-     *
-     * @param tagName new tag name for this element
-     * @param namespace the new namespace for this element
-     * @return this element, for chaining
-     * @see Elements.tagName
-     */
-
-    /**
-     * Get the Tag for this element.
-     *
-     * @return the tag object
-     */
     fun tag(): Tag {
         return tag
     }
@@ -215,7 +200,7 @@ internal open class Element : Node {
     }
 
     override fun parent(): Element? {
-        return _parentNode
+        return parentRef
     }
 
     /**
@@ -293,27 +278,7 @@ internal open class Element : Node {
         return childNodes.filterIsInstance<TextNode>()
     }
 
-    /**
-     * Find elements that match the {@link Selector} CSS query, with this element as the starting context. Matched elements
-     * may include this element, or any of its descendents.
-     * <p>If the query starts with a combinator (e.g. {@code *} or {@code >}), that will combine to this element.</p>
-     * <p>This method is generally more powerful to use than the DOM-type {@code getElementBy*} methods, because
-     * multiple filters can be combined, e.g.:</p>
-     * <ul>
-     * <li>{@code el.select("a[href]")} - finds links ({@code a} tags with {@code href} attributes)</li>
-     * <li>{@code el.select("a[href*=example.com]")} - finds links pointing to example.com (loosely)</li>
-     * <li>{@code el.select("* div")} - finds all divs that descend from this element (and excludes this element)</li>
-     * <li>{@code el.select("> div")} - finds all divs that are direct children of this element (and excludes this element)</li>
-     * </ul>
-     * <p>See the query syntax documentation in {@link Selector}.</p>
-     * <p>Also known as {@code querySelectorAll()} in the Web DOM.</p>
-     *
-     * @param cssQuery a {@link Selector} CSS-like query
-     * @return an {@link Elements} list containing elements that match the query (empty if none match)
-     * @see Selector selector query syntax
-     * @see #select(Evaluator)
-     * @throws Selector.SelectorParseException (unchecked) on an invalid CSS query.
-     */
+    /** Select matches in this subtree. A leading combinator is relative to this element. */
     fun select(cssQuery: String): Elements {
         return Selector.select(cssQuery, this)
     }
@@ -344,10 +309,10 @@ internal open class Element : Node {
         reparentChild(child)
         if (onlyChild == null && children == null) {
             onlyChild = child
-            child._siblingIndex = 0
+            child.indexInParent = 0
         } else {
             val list = ensureChildNodes()
-            child._siblingIndex = list.size
+            child.indexInParent = list.size
             list.add(child)
         }
         return this
@@ -377,7 +342,7 @@ internal open class Element : Node {
         var calculatedIndex = index
         val currentSize = childNodeSize()
         if (calculatedIndex < 0) calculatedIndex += currentSize + 1 // roll around
-        isTrue(calculatedIndex >= 0 && calculatedIndex <= currentSize, "Insert position out of bounds.")
+        isTrue(calculatedIndex in 0..currentSize, "Insert position out of bounds.")
         addChildren(calculatedIndex, *children.toTypedArray())
         return this
     }
@@ -386,7 +351,7 @@ internal open class Element : Node {
      * Create a new element by tag name and namespace, add it as this Element's last child.
      *
      * @param tagName the name of the tag (e.g. `div`).
-     * @param namespace the namespace of the tag (e.g. [Parser.NamespaceHtml])
+     * @param namespace the namespace of the tag (e.g. [Parser.NAMESPACE_HTML])
      * @return the new element, in the specified namespace
      */
     fun appendElement(tagName: String, namespace: String = tag.namespace()): Element {
@@ -400,7 +365,7 @@ internal open class Element : Node {
      * Create a new element by tag name and namespace, and add it as this Element's first child.
      *
      * @param tagName the name of the tag (e.g. {@code div}).
-     * @param namespace the namespace of the tag (e.g. {@link Parser#NamespaceHtml})
+     * @param namespace the namespace of the tag (e.g. {@link Parser#NAMESPACE_HTML})
      * @return the new element, in the specified namespace
      */
     fun prependElement(tagName: String, namespace: String = tag.namespace()): Element {
@@ -444,7 +409,7 @@ internal open class Element : Node {
 
         // Detach each of the children -> parent links:
         val size = childNodes.size
-        for (i in 0..<size) childNodes[i]._parentNode = null
+        for (i in 0..<size) childNodes[i].parentRef = null
         children?.clear()
         return this
     }
@@ -456,7 +421,7 @@ internal open class Element : Node {
      */
     private fun uniqueIdSelector(ownerDoc: Document?): String {
         val id = id()
-        if (!id.isEmpty()) { // check if the ID is unique and matches this
+        if (id.isNotEmpty()) { // check if the ID is unique and matches this
             val idSel = "#" + escapeCssIdentifier(id)
             if (ownerDoc != null) {
                 val els = ownerDoc.select(idSel)
@@ -465,7 +430,7 @@ internal open class Element : Node {
                 return idSel
             }
         }
-        return EmptyString
+        return EMPTY_STRING
     }
 
     /**
@@ -479,14 +444,14 @@ internal open class Element : Node {
     fun cssSelector(): String {
         val ownerDoc = ownerDocument()
         var idSel = uniqueIdSelector(ownerDoc)
-        if (!idSel.isEmpty()) return idSel
+        if (idSel.isNotEmpty()) return idSel
 
         // No unique ID, work up the parent stack and find either a unique ID to hang from, or just a GP > Parent > Child chain
         val selector: StringBuilder = StringUtil.borrowBuilder()
         var el: Element? = this
         while (el != null && el !is Document) {
             idSel = el.uniqueIdSelector(ownerDoc)
-            if (!idSel.isEmpty()) {
+            if (idSel.isNotEmpty()) {
                 selector.insert(0, idSel)
                 break // found a unique ID to use as ancestor; stop
             }
@@ -521,8 +486,8 @@ internal open class Element : Node {
      * @return sibling elements
      */
     fun siblingElements(): Elements {
-        if (_parentNode == null) return Elements()
-        val elements = (_parentNode as Element).childElementsList()
+        if (parentRef == null) return Elements()
+        val elements = (parentRef as Element).childElementsList()
         val siblings = Elements()
         for (el in elements) if (el != this) siblings.add(el)
         return siblings
@@ -679,7 +644,7 @@ internal open class Element : Node {
      * @see .ownText
      */
     fun wholeOwnText(): String {
-        return wholeTextOf(childNodes().asSequence());
+        return wholeTextOf(childNodes().asSequence())
     }
 
     /**
@@ -854,8 +819,8 @@ internal open class Element : Node {
         attributes?.html(accum, out)
 
         if (serializationTarget().childNodes.isEmpty()) {
-            val xmlMode = out.syntax() == Document.OutputSettings.Syntax.xml || tag.namespace() != Parser.NamespaceHtml
-            if (xmlMode && (tag.`is`(Tag.SeenSelfClose) || (tag.isKnownTag() && (tag.isEmpty() || tag.isSelfClosing())))) {
+            val xmlMode = out.syntax() == Document.OutputSettings.Syntax.XML || tag.namespace() != Parser.NAMESPACE_HTML
+            if (xmlMode && (tag.`is`(Tag.SEEN_SELF_CLOSE) || (tag.isKnownTag() && (tag.isEmpty() || tag.isSelfClosing())))) {
                 accum.append(" />")
             } else if (!xmlMode && tag.isEmpty()) {
                 accum.append('>')
@@ -875,7 +840,7 @@ internal open class Element : Node {
 
     /* If XML syntax, normalizes < to _ in tag name. */
     private fun safeTagName(syntax: Document.OutputSettings.Syntax): String? {
-        return if (syntax == Document.OutputSettings.Syntax.xml) Normalizer.xmlSafeTagName(tagName()) else tagName()
+        return if (syntax == Document.OutputSettings.Syntax.XML) Normalizer.xmlSafeTagName(tagName()) else tagName()
     }
 
     /**
@@ -911,7 +876,7 @@ internal open class Element : Node {
     fun reindexChildren() {
         val size: Int = childNodes.size
         for (i in 0..<size) {
-            childNodes[i]._siblingIndex = i
+            childNodes[i].indexInParent = i
         }
         validChildren = true
     }
@@ -946,13 +911,13 @@ internal open class Element : Node {
         }
 
         private fun wholeTextOf(nodeStream: Sequence<Node>): String {
-            return nodeStream.map { node ->
+            return nodeStream.joinToString("") { node ->
                 when {
                     node is TextNode -> node.getWholeText()
                     node.nameIs("br") -> "\n"
                     else -> ""
                 }
-            }.joinToString("")
+            }
         }
 
         private fun appendNormalisedText(
@@ -960,7 +925,7 @@ internal open class Element : Node {
             textNode: TextNode,
         ) {
             val text: String = textNode.getWholeText()
-            if (preserveWhitespace(textNode._parentNode) || textNode is CDataNode) {
+            if (preserveWhitespace(textNode.parentRef) || textNode is CDataNode) {
                 accum.append(text)
             } else {
                 StringUtil.appendNormalisedWhitespace(

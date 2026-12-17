@@ -24,13 +24,14 @@ internal class TagSet(private val source: TagSet? = null) {
      * @return this TagSet
      */
     fun add(tag: Tag): TagSet {
-        tag.set(Tag.Known)
+        tag.set(Tag.KNOWN)
         doAdd(tag)
         return this
     }
 
     private fun doAdd(tag: Tag) {
-        val tags = if (tag.namespace == Parser.NamespaceHtml) html else other.getOrPut(tag.namespace) { mutableMapOf() }
+        val tags = if (tag.namespace == Parser.NAMESPACE_HTML) html
+        else other.getOrPut(tag.namespace) { mutableMapOf() }
         tags[tag.tagName] = tag
     }
 
@@ -43,7 +44,7 @@ internal class TagSet(private val source: TagSet? = null) {
      * @return the tag, or null if not found
      */
     fun get(tagName: String, namespace: String): Tag? {
-        val tags = if (namespace == Parser.NamespaceHtml) html else other[namespace]
+        val tags = if (namespace == Parser.NAMESPACE_HTML) html else other[namespace]
         // A document can modify its own copy without touching the shared tag definitions.
         return tags?.get(tagName) ?: source?.get(tagName, namespace)?.clone()?.also(::doAdd)
     }
@@ -112,7 +113,7 @@ internal class TagSet(private val source: TagSet? = null) {
         /**
          * Returns a mutable copy of the default HTML tag set.
          */
-        fun Html(): TagSet {
+        fun html(): TagSet {
             return TagSet(HtmlTagSet)
         }
 
@@ -163,19 +164,19 @@ internal class TagSet(private val source: TagSet? = null) {
             val dataSvgTags = arrayOf("script")
 
             return TagSet()
-                .setupTags(Parser.NamespaceHtml, blockTags) { it.set(Tag.Block) }
-                .setupTags(Parser.NamespaceHtml, inlineTags) { it.set(0) }
-                .setupTags(Parser.NamespaceHtml, inlineContainers) { it.set(Tag.InlineContainer) }
-                .setupTags(Parser.NamespaceHtml, voidTags) { it.set(Tag.Void) }
-                .setupTags(Parser.NamespaceHtml, preserveWhitespaceTags) { it.set(Tag.PreserveWhitespace) }
-                .setupTags(Parser.NamespaceHtml, rcdataTags) { it.set(Tag.RcData) }
-                .setupTags(Parser.NamespaceHtml, dataTags) { it.set(Tag.Data) }
+                .setupTags(Parser.NAMESPACE_HTML, blockTags) { it.set(Tag.BLOCK) }
+                .setupTags(Parser.NAMESPACE_HTML, inlineTags) { it.set(0) }
+                .setupTags(Parser.NAMESPACE_HTML, inlineContainers) { it.set(Tag.INLINE_CONTAINER) }
+                .setupTags(Parser.NAMESPACE_HTML, voidTags) { it.set(Tag.VOID) }
+                .setupTags(Parser.NAMESPACE_HTML, preserveWhitespaceTags) { it.set(Tag.PRESERVE_WHITESPACE) }
+                .setupTags(Parser.NAMESPACE_HTML, rcdataTags) { it.set(Tag.RC_DATA) }
+                .setupTags(Parser.NAMESPACE_HTML, dataTags) { it.set(Tag.DATA) }
 
-                .setupTags(Parser.NamespaceMathml, blockMathTags) { it.set(Tag.Block) }
-                .setupTags(Parser.NamespaceMathml, inlineMathTags) { it.set(0) }
-                .setupTags(Parser.NamespaceSvg, blockSvgTags) { it.set(Tag.Block) }
-                .setupTags(Parser.NamespaceSvg, inlineSvgTags) { it.set(0) }
-                .setupTags(Parser.NamespaceSvg, dataSvgTags, { it.set(Tag.Data) })
+                .setupTags(Parser.NAMESPACE_MATHML, blockMathTags) { it.set(Tag.BLOCK) }
+                .setupTags(Parser.NAMESPACE_MATHML, inlineMathTags) { it.set(0) }
+                .setupTags(Parser.NAMESPACE_SVG, blockSvgTags) { it.set(Tag.BLOCK) }
+                .setupTags(Parser.NAMESPACE_SVG, inlineSvgTags) { it.set(0) }
+                .setupTags(Parser.NAMESPACE_SVG, dataSvgTags) { it.set(Tag.DATA) }
         }
     }
 }

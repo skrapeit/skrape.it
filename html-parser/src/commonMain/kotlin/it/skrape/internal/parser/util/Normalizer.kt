@@ -24,6 +24,6 @@ internal object Normalizer {
 
     /** Minimal helper to get an otherwise OK HTML name like "foo<bar" to "foo_bar". */
     fun xmlSafeTagName(tagname: String): String? {
-        return Attribute.getValidKey(tagname, Document.OutputSettings.Syntax.xml) // Reuses the Attribute key normal, which is same for xml tag names
+        return Attribute.getValidKey(tagname, Document.OutputSettings.Syntax.XML) // Reuses the Attribute key normal, which is same for xml tag names
     }
 }

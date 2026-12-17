@@ -4,7 +4,7 @@ import it.skrape.internal.parser.util.StringUtil
 import it.skrape.internal.parser.nodes.*
 import it.skrape.internal.parser.HtmlTreeBuilderState.Constants.InTableFoster
 import it.skrape.internal.parser.HtmlTreeBuilderState.ForeignContent
-import it.skrape.internal.parser.Parser.Companion.NamespaceHtml
+import it.skrape.internal.parser.Parser.Companion.NAMESPACE_HTML
 
 /**
  * HTML Tree Builder; creates a DOM from Tokens.
@@ -22,7 +22,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
     private var contextElement: Element? = null
     private var fragmentRoot: Element? = null
 
-    internal fun selectContext(): Boolean = contextElement?.elementIs("select", NamespaceHtml) == true
+    internal fun selectContext(): Boolean = contextElement?.elementIs("select", NAMESPACE_HTML) == true
 
     internal fun adjustedCurrentElement(): Element =
         if (openElements.size == 1) contextElement ?: currentElement() else currentElement()
@@ -78,7 +78,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         if (context != null) {
             contextElement = context
             context.ownerDocument()?.let { doc.quirksMode(it.quirksMode()) }
-            if (context.tag().namespace() == NamespaceHtml) {
+            if (context.tag().namespace() == NAMESPACE_HTML) {
                 val name = context.normalName()
                 val initial = when (name) {
                     "title", "textarea" -> TokeniserState.Rcdata
@@ -93,7 +93,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
             }
 
             // Only a synthetic html element is in scope. Closing tags cannot pop the context.
-            val root = Element(tagFor("html", "html", NamespaceHtml, settings), baseUri)
+            val root = Element(tagFor("html", "html", NAMESPACE_HTML, settings), baseUri)
             fragmentRoot = root
             doc.appendChild(root)
             push(root)
@@ -139,7 +139,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
 
     override fun pop(): Element {
         val element = super.pop()
-        if (hasSelectedContent && element.elementIs("select", NamespaceHtml)) {
+        if (hasSelectedContent && element.elementIs("select", NAMESPACE_HTML)) {
             copyBudget = element.populateSelectedContent(doc, copyBudget)
         }
         return element
@@ -186,7 +186,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         val ns: String = el.tag().namespace()
 
         // If the adjusted current node is an element in the HTML namespace
-        if (NamespaceHtml == ns) return true
+        if (NAMESPACE_HTML == ns) return true
 
         // If the adjusted current node is a MathML text integration point and the token is a start tag whose tag name is neither "mglyph" nor "malignmark"
         // If the adjusted current node is a MathML text integration point and the token is a character token
@@ -200,7 +200,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
             if (token.isCharacter()) return true
         }
         // If the adjusted current node is a MathML annotation-xml element and the token is a start tag whose tag name is "svg"
-        if (Parser.NamespaceMathml == ns &&
+        if (Parser.NAMESPACE_MATHML == ns &&
             el.nameIs("annotation-xml") &&
             token.isStartTag() && "svg" == token.asStartTag().normalName
         ) {
@@ -270,14 +270,14 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
     fun createElementFor(startTag: Token.StartTag, namespace: String, forcePreserveCase: Boolean): Element {
         val attributes = startTag.attributes
         val name = startTag.name()
-        if (namespace != NamespaceHtml) attributes?.foreign = true
-        if (namespace == NamespaceHtml && name == "selectedcontent") hasSelectedContent = true
+        if (namespace != NAMESPACE_HTML) attributes?.foreign = true
+        if (namespace == NAMESPACE_HTML && name == "selectedcontent") hasSelectedContent = true
         val tagName = when (namespace) {
-            Parser.NamespaceSvg -> {
+            Parser.NAMESPACE_SVG -> {
                 attributes?.adjustNames(::svgAttributeName)
                 svgTagName(name)
             }
-            Parser.NamespaceMathml -> {
+            Parser.NAMESPACE_MATHML -> {
                 attributes?.adjustNames { if (it == "definitionurl") "definitionURL" else it }
                 name
             }
@@ -288,10 +288,10 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
             if (forcePreserveCase) ParseSettings.preserveCase else settings
         )
 
-        // SeenSelfClose is occurrence-specific. A cached SVG/MathML tag may also appear with explicit end tags.
-        val tag = if (startTag.selfClosing && namespace != NamespaceHtml) cachedTag.clone() else cachedTag
+        // SEEN_SELF_CLOSE is occurrence-specific. A cached SVG/MathML tag may also appear with explicit end tags.
+        val tag = if (startTag.selfClosing && namespace != NAMESPACE_HTML) cachedTag.clone() else cachedTag
         return when {
-            namespace == NamespaceHtml && name == "template" ->
+            namespace == NAMESPACE_HTML && name == "template" ->
                 TemplateElement(tag, attributes, baseUri).also(doc::registerTemplate)
             tag.normalName() == "form" -> FormElement(tag, null, attributes)
             else -> Element(tag, null, attributes)
@@ -300,7 +300,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
 
     /** Inserts an HTML element for the given tag)  */
     fun insertElementFor(startTag: Token.StartTag): Element {
-        val el: Element = createElementFor(startTag, NamespaceHtml, false)
+        val el: Element = createElementFor(startTag, NAMESPACE_HTML, false)
         doInsertElement(el)
 
         // handle self-closing tags. when the spec expects an empty (void) tag, will directly hit insertEmpty, so won't generate this fake end tag.
@@ -345,14 +345,14 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
 
     fun insertEmptyElementFor(startTag: Token.StartTag): Element {
         if (startTag.selfClosing) reader.diagnostics?.acknowledgeSolidus()
-        val el = createElementFor(startTag, NamespaceHtml, false)
+        val el = createElementFor(startTag, NAMESPACE_HTML, false)
         doInsertElement(el)
         pop()
         return el
     }
 
     fun insertFormElement(startTag: Token.StartTag, onStack: Boolean): FormElement {
-        val el = createElementFor(startTag, NamespaceHtml, false) as FormElement
+        val el = createElementFor(startTag, NAMESPACE_HTML, false) as FormElement
 
         if (templateModeSize() == 0) setFormElement(el)
 
@@ -390,7 +390,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         val data = token.getData()
         val node = when {
             token is Token.CData -> CDataNode(data)
-            element.tag().`is`(Tag.Data) -> DataNode(data)
+            element.tag().`is`(Tag.DATA) -> DataNode(data)
             else -> TextNode(data)
         }
         insertNode(node, element)
@@ -408,7 +408,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
     /** Gets the nearest (lowest) HTML element with the given name from the stack.  */
 
     fun getFromStack(name: String?): Element? =
-        openElements.lastOrNull { it.elementIs(name, NamespaceHtml) }
+        openElements.lastOrNull { it.elementIs(name, NAMESPACE_HTML) }
 
     fun removeFromStack(el: Element): Boolean {
         val index = openElements.indexOfLast { it === el }
@@ -425,12 +425,12 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         return null
     }
 
-    fun popStackToClose(name: String): Element? = popThrough { it.elementIs(name, NamespaceHtml) }
+    fun popStackToClose(name: String): Element? = popThrough { it.elementIs(name, NAMESPACE_HTML) }
 
     fun popStackToCloseAnyNamespace(name: String): Element? = popThrough { it.nameIs(name) }
 
     fun popStackToClose(vararg names: String) {
-        popThrough { it.tag().namespace() == NamespaceHtml && it.normalName() in names }
+        popThrough { it.tag().namespace() == NAMESPACE_HTML && it.normalName() in names }
     }
 
     fun clearStackToTableContext() {
@@ -449,7 +449,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
     private fun clearStackToContext(vararg nodeNames: String) {
         while (openElements.isNotEmpty()) {
             val next = openElements.last()
-            if (next.tag().namespace() == NamespaceHtml &&
+            if (next.tag().namespace() == NAMESPACE_HTML &&
                 (next.nameIs("html") || next.normalName() in nodeNames)
             ) return
             pop()
@@ -471,7 +471,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         var last = false
         val bottom: Int = openElements.size - 1
         val origState: HtmlTreeBuilderState? = state
-        if (openElements.size == 0) { // nothing left of stack, just get to body
+        if (openElements.isEmpty()) { // nothing left of stack, just get to body
             transition(HtmlTreeBuilderState.InBody)
         }
         LOOP@ for (pos in bottom downTo 0) {
@@ -481,7 +481,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
                 if (contextElement != null) node = contextElement
             }
             val name = node?.normalName() ?: ""
-            if (NamespaceHtml != node!!.tag().namespace()
+            if (NAMESPACE_HTML != node!!.tag().namespace()
             ) {
                 if (last) {
                     transition(HtmlTreeBuilderState.InBody)
@@ -572,13 +572,13 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
             val element = stack[index]
             val name = element.normalName()
             when (element.tag().namespace()) {
-                NamespaceHtml -> {
+                NAMESPACE_HTML -> {
                     if (isTarget(name)) return true
                     if (name in boundaries) return false
                 }
-                Parser.NamespaceMathml ->
+                Parser.NAMESPACE_MATHML ->
                     if (boundaries !== TagSearchTableScope && name in TagSearchInScopeMath) return false
-                Parser.NamespaceSvg ->
+                Parser.NAMESPACE_SVG ->
                     if (boundaries !== TagSearchTableScope && name in TagSearchInScopeSvg) return false
             }
         }
@@ -629,14 +629,14 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
     fun generateImpliedEndTags(excludeTag: String?) {
         while (true) {
             val current = currentElement()
-            if (current.normalName() !in TagSearchEndTags || current.elementIs(excludeTag, NamespaceHtml)) return
+            if (current.normalName() !in TagSearchEndTags || current.elementIs(excludeTag, NAMESPACE_HTML)) return
             pop()
         }
     }
 
     fun generateImpliedEndTags(thorough: Boolean = false) {
         val implied = if (thorough) TagThoroughSearchEndTags else TagSearchEndTags
-        while (currentElement().tag().namespace() == NamespaceHtml && currentElement().normalName() in implied) pop()
+        while (currentElement().tag().namespace() == NAMESPACE_HTML && currentElement().normalName() in implied) pop()
     }
 
     fun closeElement(name: String) {
@@ -752,7 +752,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
     }
 
     internal fun insertNode(node: Node, target: Element) {
-        if (isFosterInserts && target.tag().namespace() == NamespaceHtml &&
+        if (isFosterInserts && target.tag().namespace() == NAMESPACE_HTML &&
             StringUtil.inSorted(target.normalName(), InTableFoster)
         ) {
             insertInFosterParent(node)
@@ -766,11 +766,11 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         val stack = openElements
         for (i in stack.indices.reversed()) {
             val ancestor = stack[i]
-            if (ancestor.elementIs("template", NamespaceHtml)) {
+            if (ancestor.elementIs("template", NAMESPACE_HTML)) {
                 ancestor.insertionTarget().appendChild(inNode)
                 return
             }
-            if (ancestor.elementIs("table", NamespaceHtml)) {
+            if (ancestor.elementIs("table", NAMESPACE_HTML)) {
                 // A host can move the table directly under Document. It cannot have a sibling element or text.
                 if (ancestor.parent() is Document) return
                 if (ancestor.parent() != null) {
@@ -814,10 +814,10 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
         )
 
         // math and svg namespaces for particular element in scope
-        val TagSearchInScopeMath: Array<String> = arrayOf<String>(
+        val TagSearchInScopeMath: Array<String> = arrayOf(
             "annotation-xml", "mi", "mn", "mo", "ms", "mtext"
         )
-        val TagSearchInScopeSvg: Array<String> = arrayOf<String>(
+        val TagSearchInScopeSvg: Array<String> = arrayOf(
             "desc", "foreignobject", "title" // note normalized to lowercase to match other scope searches; will preserve input case as appropriate
         )
         private val TagSearchList = TagsSearchInScope + setOf("ol", "ul")
@@ -838,8 +838,9 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
             "pre", "script", "search", "section", "select", "source", "style", "summary", "table", "tbody", "td",
             "template", "textarea", "tfoot", "th", "thead", "title", "tr", "track", "ul", "wbr", "xmp"
         )
-        var TagSearchSpecialMath: Array<String> =
-            arrayOf<String>("annotation-xml", "mi", "mn", "mo", "ms", "mtext") // differs to MathML text integration point; adds annotation-xml
+        // The special list also includes annotation-xml.
+        val TagSearchSpecialMath: Array<String> =
+            arrayOf("annotation-xml", "mi", "mn", "mo", "ms", "mtext")
         val TagMathMlTextIntegration: Array<String> = arrayOf("mi", "mn", "mo", "ms", "mtext")
         val TagSvgHtmlIntegration: Array<String> = arrayOf("desc", "foreignObject", "title")
 
@@ -860,7 +861,7 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
             A MathML mtext element
              */
             return (
-                    Parser.NamespaceMathml == el.tag().namespace() &&
+                    Parser.NAMESPACE_MATHML == el.tag().namespace() &&
                             StringUtil.inSorted(el.normalName(), TagMathMlTextIntegration)
                     )
         }
@@ -874,13 +875,13 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
             An SVG desc element
             An SVG title element
              */
-            if (Parser.NamespaceMathml == el.tag().namespace() && el.nameIs("annotation-xml")) {
+            if (Parser.NAMESPACE_MATHML == el.tag().namespace() && el.nameIs("annotation-xml")) {
                 val encoding: String = el.attr("encoding").asciiLowercase()
                 if (encoding == "text/html" || encoding == "application/xhtml+xml") return true
             }
 
             // note using .tagName for case-sensitive hit here of foreignObject
-            return Parser.NamespaceSvg == el.tag().namespace() && StringUtil.isIn(
+            return Parser.NAMESPACE_SVG == el.tag().namespace() && StringUtil.isIn(
                 el.tagName(),
                 *TagSvgHtmlIntegration
             )
@@ -890,9 +891,9 @@ internal open class HtmlTreeBuilder : TreeBuilder() {
             val namespace = el.tag().namespace()
             val name = el.normalName()
             return when (namespace) {
-                NamespaceHtml -> name in TagSearchSpecial
-                Parser.NamespaceMathml -> StringUtil.inSorted(name, TagSearchSpecialMath)
-                Parser.NamespaceSvg -> StringUtil.inSorted(name, TagSvgHtmlIntegration)
+                NAMESPACE_HTML -> name in TagSearchSpecial
+                Parser.NAMESPACE_MATHML -> StringUtil.inSorted(name, TagSearchSpecialMath)
+                Parser.NAMESPACE_SVG -> StringUtil.inSorted(name, TagSvgHtmlIntegration)
                 else -> false
             }
         }

@@ -24,7 +24,7 @@ internal fun normalizeLineBreaks(input: String): CharSequence {
 
 private class HtmlInput(private val chars: CharArray, override val length: Int) : CharSequence {
     override fun get(index: Int): Char {
-        if (index !in 0 until length) throw IndexOutOfBoundsException()
+        if (index !in indices) throw IndexOutOfBoundsException()
         return chars[index]
     }
 

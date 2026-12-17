@@ -54,12 +54,12 @@ class HtmlFragmentTest {
     @Test
     fun respectsForeignContextWithoutMutatingIt() {
         val parser = Parser.htmlParser()
-        val path = Element(Tag("path", Parser.NamespaceSvg), "")
+        val path = Element(Tag("path", Parser.NAMESPACE_SVG), "")
         val child = parser.parseFragmentInput("<g/>", path, "").single() as Element
-        assertEquals(Parser.NamespaceSvg, child.tag().namespace())
+        assertEquals(Parser.NAMESPACE_SVG, child.tag().namespace())
         assertEquals(0, path.childNodeSize())
         val html = parser.parseFragmentInput("<g/>", Element("div"), "").single() as Element
-        assertEquals(Parser.NamespaceHtml, html.tag().namespace())
+        assertEquals(Parser.NAMESPACE_HTML, html.tag().namespace())
     }
 
     @Test

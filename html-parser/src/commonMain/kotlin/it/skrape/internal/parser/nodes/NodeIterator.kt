@@ -117,7 +117,7 @@ internal class NodeIterator<T : Node>(
          * @param start initial node
          */
         fun from(start: Node): NodeIterator<Node> {
-            return NodeIterator<Node>(start, Node::class)
+            return NodeIterator(start, Node::class)
         }
     }
 }

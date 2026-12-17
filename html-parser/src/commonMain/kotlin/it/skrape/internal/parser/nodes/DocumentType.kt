@@ -13,22 +13,22 @@ import it.skrape.internal.parser.nodes.Document.OutputSettings.Syntax
  */
 internal class DocumentType(name: String, publicId: String?, systemId: String?) : LeafNode(name) {
     init {
-        attributes().add(NameKey, name)
+        attributes().add(NAME_KEY, name)
         // Missing identifiers have no attribute. An explicitly empty one still needs its quotes.
-        if (publicId != null) attributes().add(PublicId, publicId)
-        if (systemId != null) attributes().add(SystemId, systemId)
+        if (publicId != null) attributes().add(PUBLIC_ID, publicId)
+        if (systemId != null) attributes().add(SYSTEM_ID, systemId)
         updatePubSyskey()
     }
 
     fun setPubSysKey(value: String?) {
-        if (value != null) attr(PubSysKey, value)
+        if (value != null) attr(PUB_SYS_KEY, value)
     }
 
     private fun updatePubSyskey() {
-        if (hasAttr(PublicId)) {
-            attributes().add(PubSysKey, PUBLIC_KEY)
-        } else if (hasAttr(SystemId)) {
-            attributes().add(PubSysKey, SYSTEM_KEY)
+        if (hasAttr(PUBLIC_ID)) {
+            attributes().add(PUB_SYS_KEY, PUBLIC_KEY)
+        } else if (hasAttr(SYSTEM_ID)) {
+            attributes().add(PUB_SYS_KEY, SYSTEM_KEY)
         }
     }
 
@@ -37,7 +37,7 @@ internal class DocumentType(name: String, publicId: String?, systemId: String?) 
      * @return doctype name
      */
     fun name(): String {
-        return attr(NameKey)
+        return attr(NAME_KEY)
     }
 
     /**
@@ -45,7 +45,7 @@ internal class DocumentType(name: String, publicId: String?, systemId: String?) 
      * @return doctype Public ID
      */
     fun publicId(): String {
-        return attr(PublicId)
+        return attr(PUBLIC_ID)
     }
 
     /**
@@ -53,7 +53,7 @@ internal class DocumentType(name: String, publicId: String?, systemId: String?) 
      * @return doctype System ID
      */
     fun systemId(): String {
-        return attr(SystemId)
+        return attr(SYSTEM_ID)
     }
 
     override fun nodeName(): String {
@@ -61,20 +61,20 @@ internal class DocumentType(name: String, publicId: String?, systemId: String?) 
     }
 
     override fun outerHtmlHead(accum: QuietAppendable, out: Document.OutputSettings) {
-        if (out.syntax() == Syntax.html && !hasAttr(PublicId) && !hasAttr(SystemId)) {
+        if (out.syntax() == Syntax.HTML && !hasAttr(PUBLIC_ID) && !hasAttr(SYSTEM_ID)) {
             // looks like a html5 doctype, go lowercase for aesthetics
             accum.append("<!doctype")
         } else {
             accum.append("<!DOCTYPE")
         }
-        if (has(NameKey))
-            accum.append(" ").append(attr(NameKey))
-        if (has(PubSysKey))
-            accum.append(" ").append(attr(PubSysKey))
-        if (hasAttr(PublicId))
-            accum.append(" \"").append(attr(PublicId)).append('"')
-        if (hasAttr(SystemId))
-            accum.append(" \"").append(attr(SystemId)).append('"')
+        if (has(NAME_KEY))
+            accum.append(" ").append(attr(NAME_KEY))
+        if (has(PUB_SYS_KEY))
+            accum.append(" ").append(attr(PUB_SYS_KEY))
+        if (hasAttr(PUBLIC_ID))
+            accum.append(" \"").append(attr(PUBLIC_ID)).append('"')
+        if (hasAttr(SYSTEM_ID))
+            accum.append(" \"").append(attr(SYSTEM_ID)).append('"')
         accum.append('>')
     }
 
@@ -86,9 +86,9 @@ internal class DocumentType(name: String, publicId: String?, systemId: String?) 
         // todo needs a bit of a chunky cleanup. this level of detail isn't needed
         const val PUBLIC_KEY: String = "PUBLIC"
         const val SYSTEM_KEY: String = "SYSTEM"
-        private const val NameKey: String = "name"
-        private const val PubSysKey: String = "pubSysKey" // PUBLIC or SYSTEM
-        private const val PublicId: String = "publicId"
-        private const val SystemId: String = "systemId"
+        private const val NAME_KEY: String = "name"
+        private const val PUB_SYS_KEY: String = "pubSysKey" // PUBLIC or SYSTEM
+        private const val PUBLIC_ID: String = "publicId"
+        private const val SYSTEM_ID: String = "systemId"
     }
 }

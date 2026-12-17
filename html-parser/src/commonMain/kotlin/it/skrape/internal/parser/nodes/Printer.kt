@@ -20,7 +20,7 @@ internal open class Printer(
     }
 
     open fun addText(node: TextNode, textOptions: Int, depth: Int) {
-        val options = Entities.ForText or textOptions
+        val options = Entities.FOR_TEXT or textOptions
         Entities.escape(accum, node.coreValue(), settings, options)
     }
 
@@ -49,24 +49,19 @@ internal open class Printer(
     open class Pretty(
         root: Node, accum: QuietAppendable, settings: Document.OutputSettings
     ) : Printer(root, accum, settings) {
-        var preserveWhitespace: Boolean = false
+        var preserveWhitespace: Boolean = preservesWhitespace(root)
 
-        init {
-            var node: Node? = root
-            while (node != null) {
-                if (tagIs(Tag.PreserveWhitespace, node)) {
-                    preserveWhitespace = true
-                    break
-                }
-                node = node.parentNode()
-            }
+        private tailrec fun preservesWhitespace(node: Node?): Boolean = when {
+            node == null -> false
+            tagIs(Tag.PRESERVE_WHITESPACE, node) -> true
+            else -> preservesWhitespace(node.parentNode())
         }
 
         override fun addHead(el: Element, depth: Int) {
             if (shouldIndent(el))
                 indent(depth)
             super.addHead(el, depth)
-            if (tagIs(Tag.PreserveWhitespace, el)) preserveWhitespace = true
+            if (tagIs(Tag.PRESERVE_WHITESPACE, el)) preserveWhitespace = true
         }
 
         override fun addTail(el: Element, depth: Int) {
@@ -75,7 +70,7 @@ internal open class Printer(
             super.addTail(el, depth)
 
             // clear the preserveWhitespace if this element is not, and there are none on the stack above
-            if (preserveWhitespace && el.tag.`is`(Tag.PreserveWhitespace)) {
+            if (preserveWhitespace && el.tag.`is`(Tag.PRESERVE_WHITESPACE)) {
                 var parent = el.parent()
                 while (parent != null) {
                     if (parent.tag().preserveWhitespace()) return
@@ -94,7 +89,7 @@ internal open class Printer(
         override fun addText(node: TextNode, textOptions: Int, depth: Int) {
             var options = textOptions
             if (!preserveWhitespace) {
-                options = options or Entities.Normalise
+                options = options or Entities.NORMALISE
                 options = textTrim(node, options)
 
                 if (!node.isBlank() && isBlockEl(node.parentNode()) && shouldIndent(node))
@@ -112,16 +107,16 @@ internal open class Printer(
             if (prev !is Element || isBlockEl(prev)) {
                 // if there is no previous sib; or not a text node and should be indented
                 if (prev == null || (prev !is TextNode && shouldIndent(prev))) {
-                    opts = opts or Entities.TrimLeading
+                    opts = opts or Entities.TRIM_LEADING
                 }
             }
 
             if (next == null || next !is TextNode && shouldIndent(next)) {
-                opts = opts or Entities.TrimTrailing
+                opts = opts or Entities.TRIM_TRAILING
             } else { // trim trailing whitespace if the next non-empty TextNode has leading whitespace
-                next = Printer.Pretty.nextNonBlank(next)
+                next = nextNonBlank(next)
                 if (next is TextNode && StringUtil.isWhitespace(next.nodeValue().codePointAt(0).value)) {
-                    opts = opts or Entities.TrimTrailing
+                    opts = opts or Entities.TRIM_TRAILING
                 }
             }
 
@@ -133,8 +128,8 @@ internal open class Printer(
             if (isBlockEl(node)) return true
             val prevSib = previousNonblank(node)
             if (isBlockEl(prevSib)) return true
-            val parent = node._parentNode
-            if (!isBlockEl(parent) || parent!!.tag().`is`(Tag.InlineContainer) || !hasNonTextNodes(parent))
+            val parent = node.parentRef
+            if (!isBlockEl(parent) || parent!!.tag().`is`(Tag.INLINE_CONTAINER) || !hasNonTextNodes(parent))
                 return false
             return prevSib == null || (
                     prevSib !is TextNode &&
@@ -143,24 +138,18 @@ internal open class Printer(
         }
 
         open fun isBlockEl(node: Node?): Boolean {
-            if (node == null) return false
-            if (node is Element) {
-                val el = node
-                if (el.nameIs("br")) return true // give <br> a newline; actually an inline tag
-                return el.isBlock() ||
-                        (!el.tag.isKnownTag() &&
-                                (el.parentNode() is Document || hasChildBlocks(el)))
-            }
-            return false
+            if (node !is Element) return false
+            return node.nameIs("br") || node.isBlock() ||
+                (!node.tag.isKnownTag() && (node.parentNode() is Document || hasChildBlocks(node)))
         }
 
         companion object {
-            const val maxScan = 5
+            const val MAX_SCAN = 5
 
             fun hasChildBlocks(el: Element): Boolean {
                 var child = el.firstElementChild()
                 var i = 0
-                while (i < maxScan && child != null) {
+                while (i < MAX_SCAN && child != null) {
                     if (child.isBlock() || !child.tag.isKnownTag()) return true
                     child = child.nextElementSibling()
                     i++
@@ -171,7 +160,7 @@ internal open class Printer(
             fun hasNonTextNodes(el: Element): Boolean {
                 var child = el.firstChild()
                 var i = 0
-                while (i < maxScan && child != null) {
+                while (i < MAX_SCAN && child != null) {
                     if (child !is TextNode) return true
                     child = child.nextSibling()
                     i++

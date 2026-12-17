@@ -62,11 +62,6 @@ internal class Attribute internal constructor(key: String, rawValue: String?, fo
                 "typemustmatch",
             )
 
-        protected fun html(key: String, value: String?, accum: QuietAppendable, out: Document.OutputSettings) {
-            val resultKey: String = getValidKey(key, out.syntax()) ?: return // can't write it :(
-            htmlNoValidate(resultKey, value, accum, out)
-        }
-
         fun htmlNoValidate(key: String, value: String?, accum: QuietAppendable, out: Document.OutputSettings) {
             // structured like this so that Attributes can check we can write first, so it can add whitespace correctly
             accum.append(key)
@@ -76,7 +71,7 @@ internal class Attribute internal constructor(key: String, rawValue: String?, fo
                     accum = accum,
                     data = value.orEmpty(),
                     out = out,
-                    options = Entities.ForAttribute
+                    options = Entities.FOR_ATTRIBUTE
                 )
                 accum.append('"')
             }
@@ -94,7 +89,7 @@ internal class Attribute internal constructor(key: String, rawValue: String?, fo
 
         fun getValidKey(key: String, syntax: Syntax): String? {
             return when (syntax) {
-                Syntax.xml -> {
+                Syntax.XML -> {
                     if (!isValidXmlKey(key)) {
                         val newKey = xmlKeyReplace.replace(key, "_")
                         if (isValidXmlKey(newKey)) newKey else null
@@ -103,7 +98,7 @@ internal class Attribute internal constructor(key: String, rawValue: String?, fo
                     }
                 }
 
-                Syntax.html -> {
+                Syntax.HTML -> {
                     if (!isValidHtmlKey(key)) {
                         val newKey = htmlKeyReplace.replace(key, "_")
                         if (isValidHtmlKey(newKey)) newKey else null
@@ -141,8 +136,8 @@ internal class Attribute internal constructor(key: String, rawValue: String?, fo
         }
 
         // collapse unknown foo=null, known checked=null, checked="", checked=checked; write out others
-        protected fun shouldCollapseAttribute(key: String, value: String?, out: Document.OutputSettings): Boolean {
-            return out.syntax() === Syntax.html &&
+        private fun shouldCollapseAttribute(key: String, value: String?, out: Document.OutputSettings): Boolean {
+            return out.syntax() === Syntax.HTML &&
                     (value == null || (value.isEmpty() || value.equals(key, ignoreCase = true)) && isBooleanAttribute(
                         key
                     ))

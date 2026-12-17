@@ -54,10 +54,10 @@ internal class Parser(private val treeBuilder: TreeBuilder) {
     fun defaultNamespace(): String = treeBuilder.defaultNamespace()
 
     companion object {
-        const val NamespaceHtml: String = "http://www.w3.org/1999/xhtml"
-        const val NamespaceXml: String = "http://www.w3.org/XML/1998/namespace"
-        const val NamespaceMathml: String = "http://www.w3.org/1998/Math/MathML"
-        const val NamespaceSvg: String = "http://www.w3.org/2000/svg"
+        const val NAMESPACE_HTML: String = "http://www.w3.org/1999/xhtml"
+        const val NAMESPACE_XML: String = "http://www.w3.org/XML/1998/namespace"
+        const val NAMESPACE_MATHML: String = "http://www.w3.org/1998/Math/MathML"
+        const val NAMESPACE_SVG: String = "http://www.w3.org/2000/svg"
         // static parse functions below
 
         /**

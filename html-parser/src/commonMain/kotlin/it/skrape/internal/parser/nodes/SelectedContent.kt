@@ -1,7 +1,7 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.Parser.Companion.NamespaceHtml
-import it.skrape.internal.parser.Parser.Companion.NamespaceSvg
+import it.skrape.internal.parser.Parser.Companion.NAMESPACE_HTML
+import it.skrape.internal.parser.Parser.Companion.NAMESPACE_SVG
 
 // Static selectedcontent update when a select leaves the stack. Do not copy executable subtrees.
 internal fun Element.populateSelectedContent(doc: Document, budget: Int): Int {
@@ -13,7 +13,7 @@ internal fun Element.populateSelectedContent(doc: Document, budget: Int): Int {
     stack.addLast(this)
     while (stack.isNotEmpty()) {
         val node = stack.removeLast()
-        if (node !== this && node.tag().namespace() == NamespaceHtml) {
+        if (node !== this && node.tag().namespace() == NAMESPACE_HTML) {
             when (node.normalName()) {
                 "select", "datalist" -> continue
                 "selectedcontent" -> {
@@ -55,17 +55,19 @@ internal fun Element.populateSelectedContent(doc: Document, budget: Int): Int {
     return remaining
 }
 
+private data class CopyFrame(val from: Element, val to: Element)
+
 private fun copyOption(source: Element, target: Element, doc: Document, budget: Int): Int {
     var remaining = budget
-    val stack = ArrayDeque<Pair<Element, Element>>()
-    stack.addLast(source to target)
+    val stack = ArrayDeque<CopyFrame>()
+    stack.addLast(CopyFrame(source, target))
     while (stack.isNotEmpty()) {
         val (from, to) = stack.removeLast()
         for (i in 0 until from.childNodeSize()) {
             val child = from.childNode(i)
             if (child is Element) {
-                if (child.elementIs("script", NamespaceSvg) ||
-                    child.tag().namespace() == NamespaceHtml && child.normalName() in excludedElements
+                if (child.elementIs("script", NAMESPACE_SVG) ||
+                    child.tag().namespace() == NAMESPACE_HTML && child.normalName() in excludedElements
                 ) continue
                 remaining -= child.attributes?.size() ?: 0
             }
@@ -83,7 +85,7 @@ private fun copyOption(source: Element, target: Element, doc: Document, budget: 
             }
             to.appendChild(clone)
             if (child is Element && clone is Element) {
-                stack.addLast(child.serializationTarget() to clone.insertionTarget())
+                stack.addLast(CopyFrame(child.serializationTarget(), clone.insertionTarget()))
             }
         }
     }

@@ -67,8 +67,8 @@ internal abstract class Token private constructor(val type: TokenType) {
         fun newAttribute() {
             if (!attrName.hasData()) return
             val attrs = attributes ?: Attributes().also { attributes = it }
-            if (treeBuilder is HtmlTreeBuilder || attrs.size() < MaxXmlAttributes) {
-                if (treeBuilder is HtmlTreeBuilder && indexedNames == null && attrs.size() >= IndexThreshold) {
+            if (treeBuilder is HtmlTreeBuilder || attrs.size() < MAX_XML_ATTRIBUTES) {
+                if (treeBuilder is HtmlTreeBuilder && indexedNames == null && attrs.size() >= INDEX_THRESHOLD) {
                     // Switch once to linear-time duplicate filtering for unusually wide HTML tags.
                     attrs.deduplicate(ParseSettings.preserveCase)
                     indexedNames = attrs.mapTo(mutableSetOf()) { it.key }
@@ -122,7 +122,7 @@ internal abstract class Token private constructor(val type: TokenType) {
 
         // Ordinary tags arrive in a single run. An RCDATA or script end tag may have a prefix.
         fun appendTagName(part: String) {
-            val text = part.replace(TokeniserState.nullChar, Tokeniser.ReplacementChar)
+            val text = part.replace(TokeniserState.NULL_CHAR, Tokeniser.REPLACEMENT_CHAR)
             tagName = if (tagName.isEmpty()) text else tagName + text
             normalName = if (treeBuilder is HtmlTreeBuilder) {
                 tagName.asciiLowercase()
@@ -134,7 +134,7 @@ internal abstract class Token private constructor(val type: TokenType) {
         fun appendTagName(char: Char) = appendTagName(char.toString())
 
         fun appendAttributeName(append: String) {
-            attrName.append(append.replace(TokeniserState.nullChar, Tokeniser.ReplacementChar))
+            attrName.append(append.replace(TokeniserState.NULL_CHAR, Tokeniser.REPLACEMENT_CHAR))
         }
 
         fun appendAttributeName(append: Char) {
@@ -162,8 +162,8 @@ internal abstract class Token private constructor(val type: TokenType) {
         abstract override fun toString(): String
 
         companion object {
-            private const val IndexThreshold = 64
-            private const val MaxXmlAttributes = 512
+            private const val INDEX_THRESHOLD = 64
+            private const val MAX_XML_ATTRIBUTES = 512
         }
     }
 
@@ -243,14 +243,18 @@ internal abstract class Token private constructor(val type: TokenType) {
          */
         fun normalizeNulls(replace: Boolean) {
             var data = this.data.value()
-            if (data.indexOf(TokeniserState.nullChar) == -1) return
+            if (data.indexOf(TokeniserState.NULL_CHAR) == -1) return
 
-            data = (if (replace) data.replace(TokeniserState.nullChar, Tokeniser.ReplacementChar) else data.replace(nullString, ""))
+            data = if (replace) {
+                data.replace(TokeniserState.NULL_CHAR, Tokeniser.REPLACEMENT_CHAR)
+            } else {
+                data.replace(NULL_STRING, "")
+            }
             this.data.set(data)
         }
 
         companion object {
-            private const val nullString: String = TokeniserState.nullChar.toString()
+            private const val NULL_STRING: String = TokeniserState.NULL_CHAR.toString()
         }
     }
 

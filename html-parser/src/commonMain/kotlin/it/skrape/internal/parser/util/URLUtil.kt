@@ -17,19 +17,19 @@ internal object URLUtil {
         }
 
         // Parse the base URL into components (scheme, authority, path, query, fragment)
-        val baseUrl = parseUrl(base)
+        val (scheme, schemeSeparator, authority, path, query) = parseUrl(base)
 
         // Handle protocol-relative URLs (e.g. "//example.com/one")
         if (relative.startsWith("//")) {
-            return baseUrl.scheme + ":" + relative
+            return "$scheme:$relative"
         }
 
         // Handle fragment or query-relative URLs
         if (relative.startsWith("?")) {
-            return "${baseUrl.scheme}:${baseUrl.schemeSeparator}${baseUrl.authority}${baseUrl.path}$relative"
+            return "$scheme:$schemeSeparator$authority$path$relative"
         }
         if (relative.startsWith("#")) {
-            return "${baseUrl.scheme}:${baseUrl.schemeSeparator}${baseUrl.authority}${baseUrl.path}${baseUrl.query ?: ""}$relative"
+            return "$scheme:$schemeSeparator$authority$path${query.orEmpty()}$relative"
         }
 
         // If the relative URL starts with "/", it's an absolute path on the current authority
@@ -37,7 +37,7 @@ internal object URLUtil {
             relative
         } else {
             // If the base URL has a query or fragment, we need to strip it before merging paths
-            val cleanedBasePath = stripQueryAndFragment(baseUrl.path)
+            val cleanedBasePath = stripQueryAndFragment(path)
             mergePaths(cleanedBasePath, relative)
         }
 
@@ -58,17 +58,8 @@ internal object URLUtil {
             result
         } else null
 
-        // Normalize the path to resolve ".." and "."
-        // add root slash to path only if authority is not empty
-        val normalizedPath = normalizePath(resolvedPath, addRoot = baseUrl.authority.isNotEmpty()).let { if (queryOrFragment != null) it + queryOrFragment else it }
-
-//        val relativeFragment = relative.substringAfter('#', "")
-
-        // Form the final URL with scheme, authority, path, query, and fragment
-        val finalUrl = StringBuilder()
-        finalUrl.append("${baseUrl.scheme}:${baseUrl.schemeSeparator}${baseUrl.authority}$normalizedPath")
-
-        return finalUrl.toString()
+        val normalizedPath = normalizePath(resolvedPath, addRoot = authority.isNotEmpty())
+        return "$scheme:$schemeSeparator$authority$normalizedPath" + queryOrFragment.orEmpty()
     }
 
     private fun isAbsoluteUrl(url: String): Boolean {

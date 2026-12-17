@@ -31,7 +31,7 @@ internal class XmlDeclaration(name: String, private val isDeclaration: Boolean) 
                 accum.append(key)
                 if (value.isNotEmpty()) {
                     accum.append("=\"")
-                    Entities.escape(accum, value, out, Entities.ForAttribute)
+                    Entities.escape(accum, value, out, Entities.FOR_ATTRIBUTE)
                     accum.append('"')
                 }
             }

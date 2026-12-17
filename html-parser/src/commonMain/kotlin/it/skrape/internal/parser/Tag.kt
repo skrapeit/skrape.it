@@ -10,7 +10,7 @@ import it.skrape.internal.parser.nodes.TagSet
 internal data class Tag(var tagName: String, var normalName: String, var namespace: String) {
     var options: Int = 0
 
-    constructor(tagName: String) : this(tagName, ParseSettings.normalName(tagName), Parser.NamespaceHtml)
+    constructor(tagName: String) : this(tagName, ParseSettings.normalName(tagName), Parser.NAMESPACE_HTML)
 
     constructor(tagName: String, namespace: String) : this(tagName, ParseSettings.normalName(tagName), namespace)
 
@@ -42,25 +42,25 @@ internal data class Tag(var tagName: String, var normalName: String, var namespa
      *
      * @return if block tag
      */
-    fun isBlock(): Boolean = (options and Block) != 0
+    fun isBlock(): Boolean = (options and BLOCK) != 0
 
     /**
      * Get if this is a void (aka empty) tag.
      *
      * @return true if this is a void tag
      */
-    fun isEmpty(): Boolean = (options and Void) != 0
+    fun isEmpty(): Boolean = (options and VOID) != 0
 
     fun setSeenSelfClose() {
-        options = options or SeenSelfClose // does not change known status
+        options = options or SEEN_SELF_CLOSE // does not change known status
     }
 
     /**
      * If this Tag uses a specific text TokeniserState for its content, returns that; otherwise null.
      */
     fun textState(): TokeniserState? {
-        return if (`is`(RcData)) TokeniserState.Rcdata
-        else if (`is`(Data)) TokeniserState.Rawtext
+        return if (`is`(RC_DATA)) TokeniserState.Rcdata
+        else if (`is`(DATA)) TokeniserState.Rawtext
         else null
     }
 
@@ -99,7 +99,7 @@ internal data class Tag(var tagName: String, var normalName: String, var namespa
      */
     fun set(option: Int): Tag {
         options = options or option
-        options = options or Known // considered known if touched
+        options = options or KNOWN // considered known if touched
         return this
     }
 
@@ -121,7 +121,7 @@ internal data class Tag(var tagName: String, var normalName: String, var namespa
     fun clear(option: Int): Tag {
         options = options and option.inv()
         // considered known if touched, unless explicitly clearing known
-        if (option != Known) options = options or Known
+        if (option != KNOWN) options = options or KNOWN
         return this
     }
 
@@ -129,7 +129,7 @@ internal data class Tag(var tagName: String, var normalName: String, var namespa
     * Gets if this tag is an inline tag. Just the opposite of isBlock.
     * @return if this tag is an inline tag.
     */
-    fun isInline(): Boolean = (options and Block) == 0
+    fun isInline(): Boolean = (options and BLOCK) == 0
 
     /**
      * Get if this tag is self-closing.
@@ -137,7 +137,7 @@ internal data class Tag(var tagName: String, var normalName: String, var namespa
      * @return if this tag should be output as self-closing.
      */
     fun isSelfClosing(): Boolean {
-        return (options and SelfClose) != 0 || (options and Void) != 0
+        return (options and SELF_CLOSE) != 0 || (options and VOID) != 0
     }
 
     /**
@@ -145,7 +145,7 @@ internal data class Tag(var tagName: String, var normalName: String, var namespa
      *
      * @return true if the tag is a known tag, false otherwise
      */
-    fun isKnownTag(): Boolean = (options and Known) != 0
+    fun isKnownTag(): Boolean = (options and KNOWN) != 0
 
     /**
      * Get if this tag should preserve whitespace within child text nodes.
@@ -153,7 +153,7 @@ internal data class Tag(var tagName: String, var normalName: String, var namespa
      * @return if preserve whitespace
      */
     fun preserveWhitespace(): Boolean {
-        return (options and PreserveWhitespace) != 0
+        return (options and PRESERVE_WHITESPACE) != 0
     }
 
     override fun toString(): String {
@@ -168,58 +168,35 @@ internal data class Tag(var tagName: String, var normalName: String, var namespa
 
     companion object {
         /** Tag option: the tag is known (specifically defined). */
-        const val Known = 1
+        const val KNOWN = 1
 
         /** Tag option: the tag is a void tag (e.g. <img>). */
-        const val Void = 1 shl 1
+        const val VOID = 1 shl 1
 
         /** Tag option: the tag is a block tag (e.g. <div>, <p>). */
-        const val Block = 1 shl 2
+        const val BLOCK = 1 shl 2
 
-        /** Tag option: block tag only holding inline tags (e.g. <p>); must also set Block. */
-        const val InlineContainer = 1 shl 3
+        /** Tag option: block tag only holding inline tags (e.g. <p>); must also set BLOCK. */
+        const val INLINE_CONTAINER = 1 shl 3
 
         /** Tag option: the tag can self-close (e.g. <foo />). */
-        const val SelfClose = 1 shl 4
+        const val SELF_CLOSE = 1 shl 4
 
         /** Tag option: the tag has been seen self-closing in this parse. */
-        const val SeenSelfClose = 1 shl 5
+        const val SEEN_SELF_CLOSE = 1 shl 5
 
         /** Tag option: the tag preserves whitespace (e.g. <pre>). */
-        const val PreserveWhitespace = 1 shl 6
+        const val PRESERVE_WHITESPACE = 1 shl 6
 
         /** Tag option: the tag is an RCDATA element (e.g. <title>, <textarea>). */
-        const val RcData = 1 shl 7
+        const val RC_DATA = 1 shl 7
 
-        /** Tag option: the tag is a Data element (e.g. <style>, <script>). */
-        const val Data = 1 shl 8
+        /** Tag option: the tag is a DATA element (e.g. <style>, <script>). */
+        const val DATA = 1 shl 8
 
-        /**
-         * Get a Tag by name. If not previously defined (unknown), returns a new generic tag, that can do anything.
-         *
-         *
-         * Pre-defined tags (p, div etc) will be ==, but unknown tags are not registered and will only .equals().
-         *
-         *
-         * @param tagName Name of tag, e.g. "p". Case-insensitive.
-         * @param namespace the namespace for the tag.
-         * @param settings used to control tag name sensitivity
-         * @return The tag, either defined or new generic.
-         */
-
-        /**
-         * Get a Tag by name. If not previously defined (unknown), returns a new generic tag, that can do anything.
-         *
-         *
-         * Pre-defined tags (P, DIV etc) will be ==, but unknown tags are not registered and will only .equals().
-         *
-         *
-         * @param tagName Name of tag, e.g. "p". **Case sensitive**.
-         * @return The tag, either defined or new generic.
-         * @see .valueOf
-         */
-        fun valueOf(tagName: String, namespace: String = Parser.NamespaceHtml, settings: ParseSettings = ParseSettings.preserveCase): Tag {
-            return TagSet.Html().valueOf(tagName, null, namespace, settings.preserveTagCase())
+        /** Resolve the name in [namespace], retaining the original spelling when requested by [settings]. */
+        fun valueOf(tagName: String, namespace: String = Parser.NAMESPACE_HTML, settings: ParseSettings = ParseSettings.preserveCase): Tag {
+            return TagSet.html().valueOf(tagName, null, namespace, settings.preserveTagCase())
         }
     }
 

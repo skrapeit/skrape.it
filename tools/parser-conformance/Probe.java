@@ -129,9 +129,9 @@ public class Probe {
         if(context==null)nodes=p.parseInput(src,"").childNodes();
         else {
             var name=context.split(" ",2);
-            String ns=name.length==1?Parser.NamespaceHtml:switch(name[0]){
-                case "math"->Parser.NamespaceMathml;
-                case "svg"->Parser.NamespaceSvg;
+            String ns=name.length==1?Parser.NAMESPACE_HTML:switch(name[0]){
+                case "math"->Parser.NAMESPACE_MATHML;
+                case "svg"->Parser.NAMESPACE_SVG;
                 default->throw new IllegalArgumentException("bad context");
             };
             var ctx=new Element(new Tag(name[name.length-1],ns),"");

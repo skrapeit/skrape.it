@@ -267,17 +267,15 @@ internal abstract class Evaluator protected constructor() {
         var value: String
 
         init {
-            var resultValue = value
             Validate.notEmpty(key)
             this.key = normalize(key)
-            val quoted = resultValue.startsWith("'") && resultValue.endsWith("'")
-                    || resultValue.startsWith("\"") && resultValue.endsWith("\"")
-            if (quoted) {
-                Validate.isTrue(value.length > 1, "Quoted value must have content");
-                resultValue = value.substring(1, resultValue.length - 1)
-            }
-
-            this.value = lowerCase(resultValue) // only lowercase
+            val quoted = value.startsWith("'") && value.endsWith("'") ||
+                value.startsWith("\"") && value.endsWith("\"")
+            val unquoted = if (quoted) {
+                Validate.isTrue(value.length > 1, "Quoted value must have content")
+                value.substring(1, value.lastIndex)
+            } else value
+            this.value = lowerCase(unquoted)
         }
     }
 
@@ -340,11 +338,9 @@ internal abstract class Evaluator protected constructor() {
         }
     }
 
-    class IsFirstOfType : IsNthOfType(0, 1) {
-    }
+    class IsFirstOfType : IsNthOfType(0, 1)
 
-    class IsLastOfType : IsNthLastOfType(0, 1) {
-    }
+    class IsLastOfType : IsNthLastOfType(0, 1)
 
     /**
      * Base class for CSS :nth-* evaluators (e.g. :nth-child, :nth-of-type).
@@ -503,7 +499,7 @@ internal abstract class Evaluator protected constructor() {
                 if (n is TextNode) {
                     if (!n.isBlank()) return false // non-blank text: not empty
                 } else if (!(n is Comment || n is XmlDeclaration || n is DocumentType)) {
-                    return false; // non "blank" element: not empty
+                    return false // non "blank" element: not empty
                 }
 
                 n = n.nextSibling()
@@ -517,7 +513,7 @@ internal abstract class Evaluator protected constructor() {
      * Abstract evaluator for sibling index matching
      *
      */
-    abstract class IndexEvaluator(public var index: Int) : Evaluator()
+    abstract class IndexEvaluator(var index: Int) : Evaluator()
 
     /**
      * Evaluator for matching Element (and its descendants) text

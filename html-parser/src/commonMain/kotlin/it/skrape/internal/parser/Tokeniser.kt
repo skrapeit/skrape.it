@@ -11,7 +11,7 @@ internal class Tokeniser(private val treeBuilder: TreeBuilder) {
     private var pending: Token? = null
     val dataBuffer = TokenData()
 
-    val syntax = if (treeBuilder is XmlTreeBuilder) Syntax.xml else Syntax.html
+    val syntax = if (treeBuilder is XmlTreeBuilder) Syntax.XML else Syntax.HTML
     private val startPending = Token.StartTag(treeBuilder)
     private val endPending = Token.EndTag(treeBuilder)
     var tagPending: Token.Tag = startPending
@@ -81,10 +81,10 @@ internal class Tokeniser(private val treeBuilder: TreeBuilder) {
         val value = digits.toIntOrNull(if (hex) 16 else 10) ?: -1
         reader.diagnostics?.reference(value, reader.offset)
         codepointHolder[0] = when {
-            value !in 0..MAX_CODE_POINT -> ReplacementChar.code
-            syntax == Syntax.html && (value == 0 || value in SURROGATES) -> ReplacementChar.code
-            value - win1252ExtensionsStart in win1252Extensions.indices ->
-                win1252Extensions[value - win1252ExtensionsStart]
+            value !in 0..MAX_CODE_POINT -> REPLACEMENT_CHAR.code
+            syntax == Syntax.HTML && (value == 0 || value in SURROGATES) -> REPLACEMENT_CHAR.code
+            value - WIN_1252_EXTENSIONS_START in win1252Extensions.indices ->
+                win1252Extensions[value - WIN_1252_EXTENSIONS_START]
             else -> value
         }
         return codepointHolder
@@ -112,7 +112,7 @@ internal class Tokeniser(private val treeBuilder: TreeBuilder) {
     }
 
     private fun continuesAttributeName(): Boolean {
-        val xmlName = syntax == Syntax.xml && reader.matchesAny('-', '_')
+        val xmlName = syntax == Syntax.XML && reader.matchesAny('-', '_')
         return reader.matchesAsciiAlpha() || reader.matchesDigit() || reader.matches('=') || xmlName
     }
 
@@ -163,8 +163,8 @@ internal class Tokeniser(private val treeBuilder: TreeBuilder) {
     }
 
     internal fun allowsCdata(): Boolean =
-        syntax == Syntax.xml ||
-            (treeBuilder is HtmlTreeBuilder && treeBuilder.adjustedCurrentElement().tag().namespace() != Parser.NamespaceHtml)
+        syntax == Syntax.XML ||
+            (treeBuilder is HtmlTreeBuilder && treeBuilder.adjustedCurrentElement().tag().namespace() != Parser.NAMESPACE_HTML)
 
     // https://html.spec.whatwg.org/multipage/parsing.html#processing-instruction-open-state
     internal fun readProcessingInstruction() {
@@ -233,13 +233,13 @@ internal class Tokeniser(private val treeBuilder: TreeBuilder) {
     companion object {
         private val SURROGATES = 0xD800..0xDFFF
         private const val MAX_CODE_POINT = 0x10FFFF
-        const val ReplacementChar: Char = '\uFFFD' // replaces null character
+        const val REPLACEMENT_CHAR: Char = '\uFFFD' // replaces null character
         private val notCharRefCharsSorted: CharArray =
             charArrayOf('\t', '\n', '\r', '\u000c', ' ', '<', '&').sortedArray()
 
         // Some illegal character escapes are parsed by browsers as windows-1252 instead. See issue #1034
         // https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state
-        const val win1252ExtensionsStart: Int = 0x80
+        const val WIN_1252_EXTENSIONS_START: Int = 0x80
         val win1252Extensions: IntArray = intArrayOf(
             // we could build this manually, but Windows-1252 is not a standard java charset so that could break on
             // some platforms - this table is verified with a test

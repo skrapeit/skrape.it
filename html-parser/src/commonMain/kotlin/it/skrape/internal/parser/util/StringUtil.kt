@@ -1,6 +1,5 @@
 package it.skrape.internal.parser.util
 
-import it.skrape.internal.parser.util.StringUtil.releaseBuilder
 import it.skrape.internal.parser.text.*
 import kotlin.math.min
 
@@ -105,7 +104,7 @@ internal object StringUtil {
     }
 
     /**
-     * Normalise the whitespace within this string; multiple spaces collapse to a single, and all whitespace characters
+     * NORMALISE the whitespace within this string; multiple spaces collapse to a single, and all whitespace characters
      * (e.g. newline, tab) convert to a simple space.
      * @param string content to normalise
      * @return normalised string
@@ -185,14 +184,14 @@ internal object StringUtil {
     fun releaseBuilder(sb: StringBuilder): String = sb.toString()
 
     fun isAsciiLetter(c: Char): Boolean {
-        return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+        return c in 'a'..'z' || c in 'A'..'Z'
     }
 
     fun isDigit(c: Char): Boolean {
-        return c >= '0' && c <= '9'
+        return c in '0'..'9'
     }
 
     fun isHexDigit(c: Char): Boolean {
-        return isDigit(c) || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
+        return isDigit(c) || c in 'a'..'f' || c in 'A'..'F'
     }
 }

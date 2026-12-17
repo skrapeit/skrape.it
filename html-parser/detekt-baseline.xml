@@ -5,9 +5,9 @@
     <ID>ComplexCondition:Attribute.kt:Attribute.Companion$!((c in 'a'..'z') || (c in 'A'..'Z') || (c == '_') || (c == ':'))</ID>
     <ID>ComplexCondition:Attribute.kt:Attribute.Companion$!((c in 'a'..'z') || (c in 'A'..'Z') || (c in '0'..'9') || c == '-' || c == '_' || c == ':' || c == '.')</ID>
     <ID>ComplexCondition:Attribute.kt:Attribute.Companion$(c.code &lt;= 0x1f) || (c.code in 0x7f..0x9f) || c == ' ' || c == '"' || c == '\'' || c == '/' || c == '='</ID>
-    <ID>ComplexCondition:Element.kt:Element$xmlMode &amp;&amp; (tag.`is`(Tag.SeenSelfClose) || (tag.isKnownTag() &amp;&amp; (tag.isEmpty() || tag.isSelfClosing())))</ID>
+    <ID>ComplexCondition:Element.kt:Element$xmlMode &amp;&amp; (tag.`is`(Tag.SEEN_SELF_CLOSE) || (tag.isKnownTag() &amp;&amp; (tag.isEmpty() || tag.isSelfClosing())))</ID>
     <ID>ComplexCondition:Element.kt:Element.TextAccumulator$accum.isNotEmpty() &amp;&amp; (node.isBlock() || node.nameIs("br")) &amp;&amp; !lastCharIsWhitespace(accum)</ID>
-    <ID>ComplexCondition:HtmlTreeBuilder.kt:HtmlTreeBuilder$Parser.NamespaceMathml == ns &amp;&amp; el.nameIs("annotation-xml") &amp;&amp; token.isStartTag() &amp;&amp; "svg" == token.asStartTag().normalName</ID>
+    <ID>ComplexCondition:HtmlTreeBuilder.kt:HtmlTreeBuilder$Parser.NAMESPACE_MATHML == ns &amp;&amp; el.nameIs("annotation-xml") &amp;&amp; token.isStartTag() &amp;&amp; "svg" == token.asStartTag().normalName</ID>
     <ID>ComplexCondition:HtmlTreeBuilder.kt:HtmlTreeBuilder$token.isEOF() &amp;&amp; templateModeSize() &gt; 0 &amp;&amp; state != HtmlTreeBuilderState.Text &amp;&amp; state != HtmlTreeBuilderState.InTableText</ID>
     <ID>ComplexCondition:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.AfterAfterFrameset$t.isDoctype() || isWhitespace(t) || t.isStartTag() &amp;&amp; t.asStartTag() .retrieveNormalName() == "html"</ID>
     <ID>ComplexCondition:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.ForeignContent$start.normalName.equals("font") &amp;&amp; ( start.hasAttributeIgnoreCase("color") || start.hasAttributeIgnoreCase("face") || start.hasAttributeIgnoreCase("size") )</ID>
@@ -55,7 +55,6 @@
     <ID>EmptyClassBlock:Evaluator.kt:Evaluator.IsFirstOfType${ }</ID>
     <ID>EmptyClassBlock:Evaluator.kt:Evaluator.IsLastOfType${ }</ID>
     <ID>EmptyClassBlock:FormElement.kt:FormElement${ }</ID>
-    <ID>EmptyElseBlock:Node.kt:Node$if (_parentNode == null) _parentNode = inNode._parentNode</ID>
     <ID>EmptyFunctionBlock:LeafNode.kt:LeafNode${}</ID>
     <ID>EmptyFunctionBlock:PseudoTextElement.kt:PseudoTextElement${ }</ID>
     <ID>EmptyFunctionBlock:XmlDeclaration.kt:XmlDeclaration${ }</ID>
@@ -116,9 +115,9 @@
     <ID>MagicNumber:Entities.kt:Entities$0xD7FF</ID>
     <ID>MagicNumber:Entities.kt:Entities$0xE000</ID>
     <ID>MagicNumber:Entities.kt:Entities$0xFFFD</ID>
-    <ID>MagicNumber:Entities.kt:Entities.EscapeMode.base$106</ID>
-    <ID>MagicNumber:Entities.kt:Entities.EscapeMode.extended$2125</ID>
-    <ID>MagicNumber:Entities.kt:Entities.EscapeMode.xhtml$4</ID>
+    <ID>MagicNumber:Entities.kt:Entities.EscapeMode.BASE$106</ID>
+    <ID>MagicNumber:Entities.kt:Entities.EscapeMode.EXTENDED$2125</ID>
+    <ID>MagicNumber:Entities.kt:Entities.EscapeMode.XHTML$4</ID>
     <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$0x7F</ID>
     <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$0x9F</ID>
     <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$0xD800</ID>
@@ -184,10 +183,9 @@
     <ID>MaxLineLength:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InCell$if (tb.inTableScope("td")) tb.processEndTag("td") else tb.processEndTag("th")</ID>
     <ID>MaxLineLength:Node.kt:Node$*</ID>
     <ID>MaxLineLength:Node.kt:Node$// todo clean up all these and use the list, not the var array. just need to be careful when iterating the incoming (as we are removing as we go)</ID>
-    <ID>MaxLineLength:Node.kt:Node$if (_parentNode == null) _parentNode = inNode._parentNode</ID>
     <ID>MaxLineLength:NodeTraversor.kt:NodeTraversor$// was last in parent. need to walk up the tree, tail()ing on the way, until we find a suitable next. Otherwise, would revisit ancestor nodes.</ID>
     <ID>MaxLineLength:NodeUtils.kt:NodeUtils$*</ID>
-    <ID>MaxLineLength:Normalizer.kt:Normalizer$return Attribute.getValidKey(tagname, Document.OutputSettings.Syntax.xml)</ID>
+    <ID>MaxLineLength:Normalizer.kt:Normalizer$return Attribute.getValidKey(tagname, Document.OutputSettings.Syntax.XML)</ID>
     <ID>MaxLineLength:Parser.kt:Parser.Companion$*</ID>
     <ID>MaxLineLength:QueryParser.kt:QueryParser$else -&gt; throw Selector.SelectorParseException("Could not parse query '$query': unknown node type '::${pseudo}'")</ID>
     <ID>MaxLineLength:QueryParser.kt:QueryParser$if (!tq.isEmpty()) throw Selector.SelectorParseException("Could not parse query '$query': unexpected token at '${tq.remainder()}'")</ID>
@@ -205,8 +203,7 @@
     <ID>MaxLineLength:TagSet.kt:TagSet.Companion$"title"</ID>
     <ID>MaxLineLength:TagSet.kt:TagSet.Companion$"ul"</ID>
     <ID>MaxLineLength:TagSet.kt:TagSet.Companion$val blockSvgTags = arrayOf("svg", "femerge", "femergenode") // note these are LC versions, but actually preserve case</ID>
-    <ID>MaxLineLength:Token.kt:Token.Character$data = (if (replace) data.replace(TokeniserState.nullChar, Tokeniser.ReplacementChar) else data.replace(nullString, ""))</ID>
-    <ID>MaxLineLength:Tokeniser.kt:Tokeniser$(treeBuilder is HtmlTreeBuilder &amp;&amp; treeBuilder.adjustedCurrentElement().tag().namespace() != Parser.NamespaceHtml)</ID>
+    <ID>MaxLineLength:Tokeniser.kt:Tokeniser$(treeBuilder is HtmlTreeBuilder &amp;&amp; treeBuilder.adjustedCurrentElement().tag().namespace() != Parser.NAMESPACE_HTML)</ID>
     <ID>MaxLineLength:Tokeniser.kt:Tokeniser$target.equals("xml", true) || target.equals("xml-stylesheet", true) -&gt; "disallowed-processing-instruction-target"</ID>
     <ID>MaxLineLength:TokeniserState.kt:TokeniserState.MarkupProcessingOpen$t.transition(TagName)</ID>
     <ID>MaxLineLength:URLUtil.kt:URLUtil$remainingUrl.indexOf('/').takeIf { it != -1 } ?: remainingUrl.indexOf('?').takeIf { it != -1 }</ID>
@@ -215,7 +212,6 @@
     <ID>MaxLineLength:URLUtil.kt:URLUtil$val query = if (queryStartIndex != pathAndMore.length) pathAndMore.substring(queryStartIndex, fragmentStartIndex) else null</ID>
     <ID>MaxLineLength:XmlTreeBuilder.kt:XmlTreeBuilder$private val namespacesStack: ArrayDeque&lt;HashMap&lt;String, String&gt;&gt; = ArrayDeque&lt;HashMap&lt;String, String&gt;&gt;() // stack of namespaces, prefix =&gt; urn</ID>
     <ID>MayBeConstant:Character.kt:Character$val MIN_SUPPLEMENTARY_CODE_POINT: Int = 0x010000</ID>
-    <ID>MayBeConstant:Entities.kt:Entities$private val BaseCount = 106</ID>
     <ID>NestedBlockDepth:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InTableText$override fun process: Boolean</ID>
     <ID>NestedBlockDepth:NodeTraversor.kt:NodeTraversor$fun traverse</ID>
     <ID>NestedBlockDepth:SelectedContent.kt:internal fun Element.populateSelectedContent: Int</ID>
@@ -330,7 +326,5 @@
     <ID>UseOrEmpty:URLUtil.kt:URLUtil$baseUrl.query ?: ""</ID>
     <ID>UseRequire:TokenQueue.kt:TokenQueue$throw IllegalArgumentException("CSS identifier expected, but end of input found")</ID>
     <ID>VarCouldBeVal:Document.kt:Document$private var outputSettings = OutputSettings()</ID>
-    <ID>VariableNaming:Node.kt:Node$var _parentNode: Element? = null // Nodes don't always have parents</ID>
-    <ID>VariableNaming:Node.kt:Node$var _siblingIndex: Int = 0</ID>
   </CurrentIssues>
 </SmellBaseline>

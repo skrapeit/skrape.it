@@ -13,8 +13,8 @@ internal fun Token.Doctype.readFrom(reader: CharacterReader, syntax: Syntax) {
     }
     val rawName = reader.consumeMatching { it != '>' && !StringUtil.isWhitespace(it.code) }
     if (rawName.isNotEmpty()) {
-        val normalized = rawName.replace(TokeniserState.nullChar, Tokeniser.ReplacementChar)
-        name.set(if (syntax == Syntax.html) normalized.asciiLowercase() else normalized)
+        val normalized = rawName.replace(TokeniserState.NULL_CHAR, Tokeniser.REPLACEMENT_CHAR)
+        name.set(if (syntax == Syntax.HTML) normalized.asciiLowercase() else normalized)
     }
     reader.skipSpace()
     forceQuirks = when {
@@ -88,7 +88,7 @@ private fun Token.Doctype.readQuoted(reader: CharacterReader, target: TokenData)
     }
     val quote = reader.consume()
     val value = reader.consumeMatching { it != quote && it != '>' }
-        .replace(TokeniserState.nullChar, Tokeniser.ReplacementChar)
+        .replace(TokeniserState.NULL_CHAR, Tokeniser.REPLACEMENT_CHAR)
     target.set(value)
     if (!reader.matches(quote)) {
         reader.report(
@@ -119,22 +119,22 @@ internal fun Token.Doctype.toDocumentType(name: String = getName()): DocumentTyp
 
 // https://html.spec.whatwg.org/multipage/parsing.html#the-initial-insertion-mode
 internal fun Token.Doctype.documentMode(): QuirksMode {
-    if (forceQuirks || getName() != "html") return QuirksMode.quirks
+    if (forceQuirks || getName() != "html") return QuirksMode.QUIRKS
     val systemId = getSystemIdentifier()
     if (systemId.asciiLowercase() == "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd") {
-        return QuirksMode.quirks
+        return QuirksMode.QUIRKS
     }
     val id = getPublicIdentifier().asciiLowercase()
     return when {
-        id.isEmpty() -> QuirksMode.noQuirks
+        id.isEmpty() -> QuirksMode.NO_QUIRKS
         id == "html" || id == "-//w3o//dtd w3 html strict 3.0//en//" || id == "-/w3c/dtd html 4.0 transitional/en" ->
-            QuirksMode.quirks
+            QuirksMode.QUIRKS
         id.startsWith("-//w3c//dtd html 4.01 frameset//") || id.startsWith("-//w3c//dtd html 4.01 transitional//") ->
-            if (systemId.isEmpty()) QuirksMode.quirks else QuirksMode.limitedQuirks
+            if (systemId.isEmpty()) QuirksMode.QUIRKS else QuirksMode.LIMITED_QUIRKS
         id.startsWith("-//w3c//dtd xhtml 1.0 frameset//") || id.startsWith("-//w3c//dtd xhtml 1.0 transitional//") ->
-            QuirksMode.limitedQuirks
-        legacyPublicPrefixes.any { id.startsWith(it) } -> QuirksMode.quirks
-        else -> QuirksMode.noQuirks
+            QuirksMode.LIMITED_QUIRKS
+        legacyPublicPrefixes.any { id.startsWith(it) } -> QuirksMode.QUIRKS
+        else -> QuirksMode.NO_QUIRKS
     }
 }
 

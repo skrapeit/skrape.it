@@ -1,7 +1,7 @@
 package it.skrape.internal.parser
 
 import it.skrape.internal.parser.nodes.*
-import it.skrape.internal.parser.Parser.Companion.NamespaceXml
+import it.skrape.internal.parser.Parser.Companion.NAMESPACE_XML
 
 /**
  * Use the `XmlTreeBuilder` when you want to parse XML without any of the HTML DOM rules being applied to the
@@ -10,7 +10,7 @@ import it.skrape.internal.parser.Parser.Companion.NamespaceXml
  *
  */
 internal open class XmlTreeBuilder : TreeBuilder() {
-    private val namespacesStack: ArrayDeque<HashMap<String, String>> = ArrayDeque<HashMap<String, String>>() // stack of namespaces, prefix => urn
+    private val namespacesStack: ArrayDeque<HashMap<String, String>> = ArrayDeque()
 
     override fun defaultSettings(): ParseSettings {
         return ParseSettings.preserveCase
@@ -19,14 +19,14 @@ internal open class XmlTreeBuilder : TreeBuilder() {
     override fun initialiseParse(input: String, baseUri: String, parser: Parser) {
         super.initialiseParse(input, baseUri, parser)
         doc.outputSettings()
-            .syntax(Document.OutputSettings.Syntax.xml)
-            .escapeMode(Entities.EscapeMode.xhtml)
+            .syntax(Document.OutputSettings.Syntax.XML)
+            .escapeMode(Entities.EscapeMode.XHTML)
             .prettyPrint(false) // as XML, we don't understand what whitespace is significant or not
 
         namespacesStack.clear()
         val ns = hashMapOf<String, String>()
-        ns["xml"] = NamespaceXml
-        ns[""] = NamespaceXml
+        ns["xml"] = NAMESPACE_XML
+        ns[""] = NAMESPACE_XML
         namespacesStack.add(ns)
     }
 
@@ -56,7 +56,7 @@ internal open class XmlTreeBuilder : TreeBuilder() {
     }
 
     override fun defaultNamespace(): String {
-        return NamespaceXml
+        return NAMESPACE_XML
     }
 
     override fun defaultTagSet(): TagSet {
@@ -128,7 +128,7 @@ internal open class XmlTreeBuilder : TreeBuilder() {
     fun insertCharacterFor(token: Token.Character) {
         val data: String = token.getData()
         val node = if (token.isCData()) CDataNode(data)
-        else if (currentElement().tag().`is`(Tag.Data)) DataNode(data)
+        else if (currentElement().tag().`is`(Tag.DATA)) DataNode(data)
         else TextNode(data)
         insertLeafNode(node)
     }
@@ -161,7 +161,7 @@ internal open class XmlTreeBuilder : TreeBuilder() {
 
         val bottom: Int = openElements.size - 1
         val upper =
-            if (bottom >= maxQueueDepth) bottom - maxQueueDepth else 0
+            if (bottom >= MAX_QUEUE_DEPTH) bottom - MAX_QUEUE_DEPTH else 0
 
         for (pos in openElements.size - 1 downTo upper) {
             val next = openElements[pos]
@@ -181,20 +181,20 @@ internal open class XmlTreeBuilder : TreeBuilder() {
     }
 
     companion object {
-        private const val maxQueueDepth = 256 // an arbitrary tension point between real XML and crafted pain
-        const val XmlnsKey: String = "xmlns"
-        const val XmlnsPrefix: String = "xmlns:"
+        private const val MAX_QUEUE_DEPTH = 256 // an arbitrary tension point between real XML and crafted pain
+        const val XMLNS_KEY: String = "xmlns"
+        const val XMLNS_PREFIX: String = "xmlns:"
 
         fun processNamespaces(attributes: Attributes, namespaces: HashMap<String, String>) {
             // process attributes for namespaces (xmlns, xmlns:)
             for (attr in attributes) {
                 val key: String = attr.key
                 val value: String = attr.value
-                if (key == XmlnsKey) {
-                    namespaces.put("", value) // new default for this level
-                } else if (key.startsWith(XmlnsPrefix)) {
-                    val nsPrefix = key.substring(XmlnsPrefix.length)
-                    namespaces.put(nsPrefix, value)
+                if (key == XMLNS_KEY) {
+                    namespaces[""] = value // new default for this level
+                } else if (key.startsWith(XMLNS_PREFIX)) {
+                    val nsPrefix = key.substring(XMLNS_PREFIX.length)
+                    namespaces[nsPrefix] = value
                 }
             }
         }

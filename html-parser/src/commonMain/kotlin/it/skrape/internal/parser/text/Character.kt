@@ -1,7 +1,7 @@
 package it.skrape.internal.parser.text
 
 internal object Character {
-    val MIN_SUPPLEMENTARY_CODE_POINT: Int = 0x010000
+    const val MIN_SUPPLEMENTARY_CODE_POINT: Int = 0x010000
     const val MIN_HIGH_SURROGATE: Char = '\uD800'
     const val MIN_LOW_SURROGATE: Char = '\uDC00'
     const val MAX_CODE_POINT: Int = 0X10FFFF

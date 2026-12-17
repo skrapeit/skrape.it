@@ -11,5 +11,4 @@ import it.skrape.internal.parser.Tag
  * @param baseUri    the base URI
  * @param attributes initial attributes
  */
-internal class FormElement(tag: Tag, baseUri: String?, attributes: Attributes?) : Element(tag, baseUri, attributes) {
-}
+internal class FormElement(tag: Tag, baseUri: String?, attributes: Attributes?) : Element(tag, baseUri, attributes)

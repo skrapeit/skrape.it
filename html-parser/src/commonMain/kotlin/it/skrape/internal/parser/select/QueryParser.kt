@@ -107,7 +107,7 @@ internal class QueryParser private constructor(query: String) : AutoCloseable {
         return if (tq.matchChomp('#')) byId()
         else if (tq.matchChomp('.')) byClass()
         else if (tq.matches('[')) byAttribute()
-        else if (tq.matchChomp("::")) return parseNodeSelector() // ::comment etc
+        else if (tq.matchChomp("::")) parseNodeSelector() // ::comment etc
         else if (tq.matchChomp(':')) parsePseudoSelector()
         else null
     }
@@ -252,10 +252,6 @@ internal class QueryParser private constructor(query: String) : AutoCloseable {
         return eval
     }
 
-    /**
-     * Create a new QueryParser.
-     * @param query CSS query
-     */
     init {
         Validate.notEmpty(query)
         val trimmedQuery = query.trim { it <= ' ' }
@@ -263,12 +259,14 @@ internal class QueryParser private constructor(query: String) : AutoCloseable {
         tq = TokenQueue(trimmedQuery)
     }
 
+    private data class NthExpression(val step: Int, val offset: Int)
+
     private fun cssNthChild(last: Boolean, ofType: Boolean): Evaluator {
         // normalize & consumeParens() are assumed to be available in this context
         val arg = normalize(consumeParens())
         val (step, offset) = when {
-            arg.equals("odd", ignoreCase = true) -> 2 to 1
-            arg.equals("even", ignoreCase = true) -> 2 to 0
+            arg.equals("odd", ignoreCase = true) -> NthExpression(2, 1)
+            arg.equals("even", ignoreCase = true) -> NthExpression(2, 0)
             else -> {
                 // try the “an+b” syntax
                 NthStepOffset.matchEntire(arg)?.let { m ->
@@ -285,12 +283,12 @@ internal class QueryParser private constructor(query: String) : AutoCloseable {
                     val offset = if (offsetGroup.isNotEmpty()) {
                         offsetGroup.replaceFirst("^\\+".toRegex(), "").toInt()
                     } else 0
-                    step to offset
+                    NthExpression(step, offset)
                 }
                 // or a simple integer
                     ?: NthOffset.matchEntire(arg)?.let { m ->
                         val off = m.value.replaceFirst("^\\+".toRegex(), "").toInt()
-                        0 to off
+                        NthExpression(0, off)
                     }
                     // or fail
                     ?: throw Selector.SelectorParseException(

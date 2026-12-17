@@ -22,7 +22,7 @@ internal open class TextNode(text: String) : LeafNode(text) {
     fun isBlank(): Boolean = StringUtil.isBlank(coreValue())
 
     override fun outerHtmlHead(accum: QuietAppendable, out: Document.OutputSettings) {
-        Entities.escape(accum, coreValue(), out, Entities.ForText)
+        Entities.escape(accum, coreValue(), out, Entities.FOR_TEXT)
     }
 
     override fun toString(): String {

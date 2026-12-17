@@ -4,29 +4,14 @@ import it.skrape.internal.parser.util.Normalizer.lowerCase
 import it.skrape.internal.parser.util.Normalizer.normalize
 import it.skrape.internal.parser.nodes.Attributes
 
-/**
- * Controls parser case settings, to optionally preserve tag and/or attribute name case.
- */
+/** Controls case preservation for tag and attribute names. */
+internal class ParseSettings(
+    private val preserveTagCase: Boolean,
+    private val preserveAttributeCase: Boolean,
+) {
+    fun preserveTagCase(): Boolean = preserveTagCase
 
-internal class ParseSettings
-/**
- * Define parse settings.
- * @param tag preserve tag case?
- * @param attribute preserve attribute name case?
- */(private val preserveTagCase: Boolean, private val preserveAttributeCase: Boolean) {
-    /**
-     * Returns true if preserving tag name case.
-     */
-    fun preserveTagCase(): Boolean {
-        return preserveTagCase
-    }
-
-    /**
-     * Returns true if preserving attribute case.
-     */
-    fun preserveAttributeCase(): Boolean {
-        return preserveAttributeCase
-    }
+    fun preserveAttributeCase(): Boolean = preserveAttributeCase
 
     internal constructor(copy: ParseSettings?) : this(
         copy!!.preserveTagCase,
@@ -61,12 +46,12 @@ internal class ParseSettings
         /**
          * HTML default settings: both tag and attribute names are lower-cased during parsing.
          */
-        val htmlDefault: ParseSettings = ParseSettings(false, false)
+        val htmlDefault: ParseSettings = ParseSettings(preserveTagCase = false, preserveAttributeCase = false)
 
         /**
          * Preserve both tag and attribute case.
          */
-        val preserveCase: ParseSettings = ParseSettings(true, true)
+        val preserveCase: ParseSettings = ParseSettings(preserveTagCase = true, preserveAttributeCase = true)
 
         /** Returns the normal name that a Tag will have (trimmed and lower-cased)  */
         fun normalName(name: String?): String {

@@ -1,7 +1,7 @@
 package it.skrape.internal.parser
 
 import it.skrape.internal.parser.nodes.*
-import it.skrape.internal.parser.Parser.Companion.NamespaceHtml
+import it.skrape.internal.parser.Parser.Companion.NAMESPACE_HTML
 
 internal abstract class TreeBuilder {
     lateinit var parser: Parser
@@ -115,7 +115,7 @@ internal abstract class TreeBuilder {
 
     fun currentElement(): Element = openElements.lastOrNull() ?: doc
 
-    fun currentElementIs(name: String?, namespace: String = NamespaceHtml): Boolean =
+    fun currentElementIs(name: String?, namespace: String = NAMESPACE_HTML): Boolean =
         openElements.lastOrNull()?.elementIs(name, namespace) == true
 
     fun tagFor(tagName: String, normalName: String, namespace: String, settings: ParseSettings): Tag {
@@ -131,10 +131,10 @@ internal abstract class TreeBuilder {
      * @return the default namespace
      */
     open fun defaultNamespace(): String {
-        return NamespaceHtml
+        return NAMESPACE_HTML
     }
 
     open fun defaultTagSet(): TagSet {
-        return TagSet.Html()
+        return TagSet.html()
     }
 }

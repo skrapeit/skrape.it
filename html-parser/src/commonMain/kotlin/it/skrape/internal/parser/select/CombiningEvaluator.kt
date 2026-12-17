@@ -61,7 +61,7 @@ internal abstract class CombiningEvaluator internal constructor() : Evaluator() 
     }
 
     // ^ comparingInt, sortedEvaluators.sort not available in targeted version
-    class And constructor(evaluators: Collection<Evaluator>) :
+    class And(evaluators: Collection<Evaluator>) :
         CombiningEvaluator(evaluators) {
         constructor(vararg evaluators: Evaluator) : this(evaluators.toList())
 
@@ -98,7 +98,6 @@ internal abstract class CombiningEvaluator internal constructor() : Evaluator() 
         }
 
         internal constructor(vararg evaluators: Evaluator) : this(evaluators.toList())
-        internal constructor() : super()
 
         override fun matches(root: Element, element: Element): Boolean {
             for (i in 0..<num) {
