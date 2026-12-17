@@ -2,8 +2,8 @@ import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 
 pluginManagement {
     repositories {
-        gradlePluginPortal()
         mavenCentral()
+        gradlePluginPortal()
     }
 }
 
