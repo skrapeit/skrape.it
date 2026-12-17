@@ -3,6 +3,7 @@ import json
 import sys
 from pathlib import Path
 from xml.etree import ElementTree
+from zipfile import ZipFile
 
 
 repository, version = Path(sys.argv[1]), sys.argv[2]
@@ -16,6 +17,20 @@ targets = {
     "iossimulatorarm64": ".klib",
     "js": ".klib",
 }
+
+parser_modules = {f"{root}-html-parser", f"{root}-dsl"}
+parser_targets = {
+    **targets,
+    **dict.fromkeys((
+        "iosx64", "macosarm64", "linuxarm64", "linuxx64", "mingwx64",
+        "watchosarm64", "watchosdevicearm64", "watchossimulatorarm64",
+        "tvosarm64", "tvossimulatorarm64", "wasm-js", "wasm-wasi",
+    ), ".klib"),
+}
+
+
+def targets_for(artifact):
+    return parser_targets if artifact in parser_modules else targets
 
 
 def published_file(artifact, suffix):
@@ -75,7 +90,7 @@ browser_backends = {
 artifacts = browser_backends.copy()
 artifacts.update({f"{root}-extension-{name}": ".jar" for name in ("ktor", "mock-mvc")})
 for artifact in kmp_modules:
-    variants = {f"{artifact}-{target}": binary for target, binary in targets.items()}
+    variants = {f"{artifact}-{target}": binary for target, binary in targets_for(artifact).items()}
     metadata = json.loads(published_file(artifact, ".module").read_text())
     destinations = [variant["available-at"] for variant in metadata["variants"] if "available-at" in variant]
     if any((target["group"], target["version"]) != ("it.skrape", version) for target in destinations):
@@ -110,10 +125,13 @@ for artifact, binary in artifacts.items():
             for dep in pom.findall(".//{*}dependency")
         )
         for group, name in dependencies:
-            if metadata["component"]["module"] == f"{root}-html-parser" and (
-                (group == "it.skrape" and name.startswith(f"{root}-fetcher-")) or group == "io.ktor"
-            ):
-                raise SystemExit(f"{artifact}: unexpected HTTP dependency on {group}:{name}")
+            if component["module"] in parser_modules:
+                stdlib = group == "org.jetbrains.kotlin" and name.startswith("kotlin-stdlib")
+                dsl = component["module"] == f"{root}-html-parser" and group == "it.skrape" and (
+                    name == f"{root}-dsl" or name in {f"{root}-dsl-{t}" for t in parser_targets}
+                )
+                if not (stdlib or dsl):
+                    raise SystemExit(f"{artifact}: unexpected parser dependency on {group}:{name}")
             if (group == "it.skrape" and name.startswith(html_matchers)) or (
                 group == "org.jetbrains.kotlinx" and name.startswith("kotlinx-html")
             ):
@@ -125,7 +143,7 @@ for artifact, binary in artifacts.items():
 # Verify the actual publication, including sources and Android's embedded classes.jar.
 notice = "META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt"
 source = Path(__file__).resolve().parents[2] / "html-parser/src/commonMain/resources" / notice
-for module in [f"{root}-html-parser", *(f"{root}-html-parser-{t}" for t in targets)]:
+for module in [f"{root}-html-parser", *(f"{root}-html-parser-{t}" for t in parser_targets)]:
     for file in (group_path / module / version).iterdir():
         if file.suffix not in {".jar", ".klib", ".aar"}:
             continue
@@ -146,5 +164,5 @@ for backend in ("cdp", "lightpanda", "moli"):
         raise SystemExit(f"{backend} unexpectedly requires Playwright")
 
 for artifact in kmp_modules:
-    print(f"Verified it.skrape:{artifact}:{version} and all {len(targets)} target publications")
+    print(f"Verified it.skrape:{artifact}:{version} and all {len(targets_for(artifact))} target publications")
 print(f"Verified JVM browser backend publications for {version}: {', '.join(browser_backends)}")

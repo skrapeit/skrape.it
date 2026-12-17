@@ -162,7 +162,7 @@ The main artifact includes `skrapeit-fetcher-base` for request and response type
 separately when you need them.
 
 For HTML and XML strings alone, use `it.skrape:skrapeit-html-parser` in Gradle or
-`it.skrape:skrapeit-html-parser-jvm` in Maven. This module has no HTTP dependency.
+`it.skrape:skrapeit-html-parser-jvm` in Maven. The [standalone parser](html-parser/README.md) needs no third-party runtime beyond Kotlin. It also targets Linux, macOS, Windows, tvOS, watchOS and Wasm. See its [conformance and performance results](html-parser/README.md#measurements).
 Use `it.skrape:skrapeit` for the response extensions `document` and `htmlDocument { … }`.
 They resolve relative links against the final URL after redirects.
 

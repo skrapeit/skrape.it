@@ -187,7 +187,8 @@ jobs:
           curl --retry 5 --retry-connrefused --retry-delay 1 --fail --silent --show-error \
             http://127.0.0.1:18765/page > /dev/null
           if [[ "$TARGET" == ios ]]; then
-            ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" linkDebugFrameworkIosArm64 iosSimulatorArm64Test --stacktrace
+            ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" linkDebugFrameworkIosArm64 iosSimulatorArm64Test \
+              :parser:assemble :parser:macosArm64Test :parser:wasmJsNodeTest :parser:wasmWasiWasmtimeTest --stacktrace
           else
             set -o pipefail
             cp -R docs/2.0/quickstart "$RUNNER_TEMP/quickstart"
@@ -200,7 +201,7 @@ jobs:
             python3 examples/published-kmp/verify-return-values.py build/maven-smoke-test "$STAGED_VERSION"
             CHROME_BIN=$(command -v google-chrome)
             export CHROME_BIN
-            ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" jvmTest testAndroidHostTest jsNodeTest jsBrowserTest --stacktrace
+            ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" jvmTest testAndroidHostTest jsNodeTest jsBrowserTest :parser:linuxX64Test --stacktrace
           fi
 
       - name: Check the test count on each selected runtime

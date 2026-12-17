@@ -30,6 +30,8 @@ The [installation guide](../../README.md#installation) covers Gradle and Maven.
 | Maven on the JVM | `it.skrape:skrapeit-jvm:2.0.0-rc.2` ([POM example](../../README.md#installation)) |
 | HTML and XML without HTTP | `it.skrape:skrapeit-html-parser:2.0.0-rc.2` for Gradle, `it.skrape:skrapeit-html-parser-jvm:2.0.0-rc.2` for Maven |
 
+The [standalone parser on the development branch](../../html-parser/README.md) adds Native and WebAssembly targets for parsing strings independently of HTTP. These additions require a build containing that change.
+
 The tested Kotlin compiler is 2.5.0. Target JDK 17+, Android API 26+, iOS arm64 devices or
 Apple Silicon simulators, or Kotlin/JS on Node.js and in browsers. Browser requests follow
 CORS, header and cookie rules. For iOS, Node.js and browsers the project tests these targets

@@ -13,7 +13,7 @@ def files():
     seen=set()
     for r in rows:
         kind=r["Suite"]
-        p=root/'inputs'/kind/Path(r['Pfad']).name
+        p=root/'inputs'/kind/Path(r['Path']).name
         if p in seen: raise ValueError(f"duplicate {p}")
         seen.add(p)
         raw=p.read_bytes()

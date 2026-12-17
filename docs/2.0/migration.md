@@ -9,7 +9,7 @@ It resolves the published coordinates and serves its HTTP pages locally.
 
 ## HTML recovery and XML character conversion
 
-The experimental HTML parser follows the HTML parsing rules for malformed markup.
+The built-in [HTML parser](../../html-parser/README.md) replaces Ksoup and follows the HTML parsing rules for malformed markup.
 Review code that relies on whitespace at document boundaries, comments after the
 root, misnested formatting, table text, or child elements of `select`. For example,
 `htmlDocument("<table>loose<tr><td>cell").findFirst("table").text` returns `"cell"`.

@@ -1,5 +1,9 @@
 # From HTML to Kotlin objects
 
+For HTML and XML strings alone, use the [standalone parser](../../html-parser/README.md).
+It ships the HTML tree builder, XML reader and CSS selectors without HTTP or browser dependencies.
+Its Native and WebAssembly variants cover more platforms than the combined scraping library.
+
 A bookshop page lists staff picks alongside other books. We want only the picks, in order, with
 each book's own author, tags and absolute link. We'll read the same page twice, once with reusable
 extractors and once inline. Both versions return the same immutable `Bookshop`.

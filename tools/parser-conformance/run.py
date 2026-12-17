@@ -16,9 +16,14 @@ def classpath(out):
     version = next(line.split('"')[1] for line in (root.parents[1] / "gradle/libs.versions.toml")
                    .read_text().splitlines() if line.startswith("kotlin = "))
     jars = [next((stdlib / version).glob(f"*/kotlin-stdlib-{version}.jar"))]
+    properties = (root.parents[1] / "gradle.properties").read_text().splitlines()
+    default_version = next(line.split("=", 1)[1] for line in properties if line.startswith("VERSION_NAME="))
+    parser_version = os.environ.get("VERSION_NAME", default_version)
     for module in ("html-parser", "dsl"):
         folder = root.parents[1] / module / "build/libs"
-        jar, = [p for p in folder.glob("*-jvm-*.jar") if not p.stem.endswith(("-sources", "-javadoc"))]
+        jar = folder / f"{module}-jvm-{parser_version}.jar"
+        if not jar.is_file():
+            raise SystemExit(f"Build :{module}:jvmJar first. Missing {jar}")
         jars.append(jar)
     return os.pathsep.join(map(str, [out, *jars]))
 

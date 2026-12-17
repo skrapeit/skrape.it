@@ -1,5 +1,7 @@
 # Published Kotlin Multiplatform consumer
 
+The `parser` subproject resolves only `skrapeit-html-parser`. It compiles against all 17 publications independently of the HTTP stack. Run `:parser:assemble :parser:macosArm64Test :parser:wasmJsNodeTest :parser:wasmWasiWasmtimeTest` on Apple Silicon using the same staged version as below.
+
 [Follow the 1.x to 2.0 migration guide](../../docs/2.0/migration.md). The JVM tests also use the optional
 `skrapeit-browser-htmlunit` artifact to execute a script against the local fixture.
 

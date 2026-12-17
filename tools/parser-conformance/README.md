@@ -1,6 +1,6 @@
 # HTML parser conformance
 
-Run the following from the repository root with the build JDK, Python 3.10+ and Node.js. The test only needs local artifacts after Gradle has resolved the build. The CI job runs on Ubuntu with JDK 25.
+Run the following from the repository root with the build JDK, Python 3.10+ and Node.js. The test only needs local artifacts after Gradle has resolved the build. The CI job runs on Ubuntu with JDK 25. When overriding `-PVERSION_NAME` in Gradle, export the matching `VERSION_NAME` for this command.
 
 ```sh
 ./gradlew :html-parser:jvmJar :dsl:jvmJar

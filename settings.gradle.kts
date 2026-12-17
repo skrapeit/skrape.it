@@ -28,6 +28,11 @@ dependencyResolutionManagement {
                 content { includeGroup("org.mozilla.geckoview") }
             }
         }
+        ivy("https://github.com/bytecodealliance/wasmtime/releases/download") {
+            patternLayout { artifact("v[revision]/[artifact]-v[revision]-[classifier].[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("bytecodealliance.wasmtime", "wasmtime") }
+        }
         ivy("https://nodejs.org/dist") {
             patternLayout { artifact("v[revision]/[artifact](-v[revision]-[classifier]).[ext]") }
             metadataSources { artifact() }

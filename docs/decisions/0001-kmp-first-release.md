@@ -16,7 +16,7 @@ The first multiplatform release targets JVM, Android, iOS and Kotlin/JS. JVM cov
 
 The Ktor 3.6.2 client, its default engine bundle and its coroutine dependency publish JVM, iOS and JS variants. Android can use the JVM Ktor artifacts with OkHttp. These are checks on published metadata. The library's complete dependency graph and runtime behavior are verified in [#262](https://github.com/skrapeit/skrape.it/issues/262) and [#264](https://github.com/skrapeit/skrape.it/issues/264). [Ktor default engine metadata](https://repo.maven.apache.org/maven2/io/ktor/ktor-client-engine-defaults/3.6.2/ktor-client-engine-defaults-3.6.2.module)
 
-Defer `wasmJs`, desktop Native, `iosX64` and other targets until they have an explicit support and CI plan. For example, the default Ktor engine dependency for Linux Native uses Curl, which changes the installation and test requirements. [Ktor engines](https://ktor.io/docs/client-engines.html) · [Browser CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)
+The [standalone HTML parser](../../html-parser/README.md) and DSL also publish Native and WebAssembly variants. CI checks their artifacts separately. Keep the HTTP stack and aggregate artifact on the original targets. For example, the default Ktor engine dependency for Linux Native uses Curl, which changes the installation and test requirements. [Ktor engines](https://ktor.io/docs/client-engines.html) · [Browser CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)
 
 ## Shared modules and platform boundaries
 

@@ -1,4 +1,4 @@
-Suite	Pfad	Git-Blob	Bytes
+Suite	Path	Git-Blob	Bytes
 wpt	html/syntax/parsing/resources/adoption01.dat	38f98efded0ae8a4f096f4c1cebba64a914241ea	6084
 wpt	html/syntax/parsing/resources/adoption02.dat	880cb505a660efdcacd287d50702d6b68a1c94d7	1343
 wpt	html/syntax/parsing/resources/blocks.dat	a1a9c75218865eaad103a1cbb77263e566868ad2	9688

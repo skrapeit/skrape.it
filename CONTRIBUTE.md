@@ -12,7 +12,10 @@ JDK APIs. CI runs the tests on both JDK 17 and 25 on Ubuntu and Windows. To sele
 locally, run `./gradlew check -PtestJavaVersion=17` (the default is 25).
 
 Install the Android compile SDK for the Android target. To run the full target matrix locally,
-use macOS with Xcode and an Apple Silicon iOS simulator. Kotlin/JS runs tests in Node and
+use macOS with Xcode and an Apple Silicon iOS simulator. For the standalone parser, also
+install the tvOS and watchOS simulator runtimes in Xcode. With either missing, Gradle still links
+that test binary and skips running it. Run `:html-parser:linuxX64Test` on Linux and
+`:html-parser:mingwX64Test` on Windows. WasmJS tests use Node and WASI tests use Wasmtime. Kotlin/JS runs tests in Node and
 Chrome, with JS tooling dependencies pinned in the Yarn lockfile.
 
 WireMock runs on loopback with dynamic ports and starts only when a test uses it.
@@ -50,7 +53,7 @@ Keep portable tests in `commonTest` so they also run on iOS and JavaScript.
 
 All 17 published modules enable [Kotlin ABI validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
 through the two library conventions. The ten multiplatform modules each track separate JVM
-and Android signatures plus a KLIB dump covering JS, iOS device and Apple Silicon simulator.
+and Android signatures plus a KLIB dump covering JS and Native. The standalone parser and DSL also include Wasm.
 The seven JVM adapters and integrations each track JVM signatures. The aggregate artifact
 has a baseline of its own. Examples, test utilities and integration test projects have none.
 
