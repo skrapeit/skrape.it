@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     id("kotlin-multiplatform-library-convention")
     id("standalone-parser-targets")
@@ -10,12 +12,9 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(projects.testUtils)
+            implementation(libs.kotlinx.serialization.json)
         }
     }
-}
-
-detekt {
-    baseline.set(file("detekt-baseline.xml"))
 }
 
 // The JVM, Android and JS plugins already package common resources with their binaries.
@@ -25,4 +24,17 @@ tasks.withType<Zip>().configureEach {
         this is org.gradle.jvm.tasks.Jar && name !in setOf("jvmJar", "jsJar") ->
             from("src/commonMain/resources") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
     }
+}
+
+val parserTests = tasks.named<Test>("jvmTest")
+
+tasks.register<JavaExec>("parserConformance") {
+    group = "verification"
+    description = "Compare HTML tokens, trees and diagnostics with the pinned html5lib and WPT fixtures."
+    dependsOn("jvmTestClasses")
+    classpath = parserTests.get().classpath
+    javaLauncher.set(parserTests.flatMap { it.javaLauncher })
+    mainClass.set("it.skrape.conformance.ConformanceKt")
+    workingDir(rootProject.file("tools/parser-conformance"))
+    timeout.set(Duration.ofMinutes(3))
 }

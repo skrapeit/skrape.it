@@ -1,8 +1,7 @@
 package it.skrape.internal.parser.select
 
-import it.skrape.internal.parser.util.StringUtil.normaliseWhitespace
 import it.skrape.internal.parser.nodes.*
-import it.skrape.internal.parser.ParseSettings
+import it.skrape.internal.parser.util.StringUtil.normaliseWhitespace
 
 /** A predicate for one selector. Structural evaluators may cache matches during a traversal. */
 internal sealed interface Evaluator {
@@ -16,6 +15,7 @@ internal sealed interface Evaluator {
 
     fun matches(root: Element, leafNode: LeafNode): Boolean = false
     fun wantsNodes(): Boolean = false
+    val selectsText: Boolean get() = false
 
     /** Discard cached matches before evaluating a new subtree. */
     fun reset() = Unit
@@ -56,8 +56,11 @@ internal sealed interface Evaluator {
     }
 
     class AttributeStarting(private val keyPrefix: String) : Evaluator {
-        override fun matches(root: Element, element: Element): Boolean =
-            element.hasAttributes() && element.attributes().any { it.key.lowercase().startsWith(keyPrefix) }
+        override fun matches(root: Element, element: Element): Boolean {
+            val attributes = element.attributes ?: return false
+            val ignoreCase = !element.preservesAttributeCase
+            return attributes.any { it.key.startsWith(keyPrefix, ignoreCase) }
+        }
 
         override fun cost(): Int = 6
     }
@@ -147,8 +150,8 @@ internal sealed interface Evaluator {
     /** An+B where n is non-negative. Avoid multiplying by the step, which can overflow. */
     sealed class CssNthEvaluator(private val step: Int, private val offset: Int) : Evaluator {
         override fun matches(root: Element, element: Element): Boolean {
-            val parent = element.parent() ?: return false
-            if (parent is Document) return false
+            val parent = element.parent()
+            if (parent == null || parent is Document) return false
             val difference = position(parent, element).toLong() - offset
             return when {
                 difference == 0L -> true
@@ -281,30 +284,8 @@ internal sealed interface Evaluator {
         override fun cost(): Int = 7
     }
 
-    /** Legacy selector retained for existing queries. Wraps text nodes in the selected tree. */
     object MatchText : Evaluator {
-        override fun matches(root: Element, element: Element): Boolean {
-            if (element is PseudoTextElement) return true
-            val textNodes: List<TextNode> = element.textNodes()
-            for (textNode in textNodes) {
-                val pel =
-                    PseudoTextElement(
-                        it.skrape.internal.parser.Tag.valueOf(
-                            element.tagName(),
-                            element.tag.namespace,
-                            ParseSettings.preserveCase,
-                        ),
-                        element.baseUri(),
-                        element.attributes(),
-                    )
-                textNode.replaceWith(pel)
-                pel.appendChild(textNode)
-            }
-            return false
-        }
-
-        override fun cost(): Int {
-            return -1 // forces first evaluation, which prepares the DOM for later evaluator matches
-        }
+        override val selectsText: Boolean = true
+        override fun matches(root: Element, element: Element): Boolean = element is PseudoTextElement
     }
 }

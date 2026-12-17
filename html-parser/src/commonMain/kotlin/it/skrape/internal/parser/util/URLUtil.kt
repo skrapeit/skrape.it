@@ -5,10 +5,18 @@ internal object URLUtil {
     private val scheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
     private val suffixStart = charArrayOf('?', '#')
 
-    fun resolve(base: String, relative: String): String {
-        if (relative.isEmpty()) return base
-        if (scheme.containsMatchIn(relative)) return relative
-        val prefix = scheme.find(base)?.value ?: return ""
+    fun resolve(baseUrl: String, relUrl: String): String =
+        resolveRelative(baseUrl.withoutControls(), relUrl.withoutControls())
+
+    private fun String.withoutControls(): String = if (none { it < ' ' }) this else filter { it >= ' ' }
+
+    private fun resolveRelative(base: String, relative: String): String = when {
+        relative.isEmpty() -> base
+        scheme.containsMatchIn(relative) -> relative
+        else -> scheme.find(base)?.let { resolveWithScheme(base, it.value, relative) }.orEmpty()
+    }
+
+    private fun resolveWithScheme(base: String, prefix: String, relative: String): String {
         val document = base.substringBefore('#')
         val location = document.substringBefore('?')
         return when {

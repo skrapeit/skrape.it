@@ -2,19 +2,16 @@
 
 package it.skrape.selects
 
-import it.skrape.internal.parser.nodes.Element
-import it.skrape.internal.parser.nodes.LeafNode
-import it.skrape.internal.parser.nodes.Node
-import it.skrape.internal.parser.nodes.serializationTarget
+import it.skrape.internal.parser.nodes.*
 import it.skrape.internal.parser.Parser
 
 /** Compares this element and its contents, ignoring attribute order and the order of CSS classes. */
 public fun DocElement.matchesHtml(expected: String): Boolean =
-    sameNodes(listOf(element), Parser.parseFragment(expected, element.parent(), element.baseUri()))
+    sameNodes(listOf(element), Parser.parseFragment(expected, element.parent(), element.baseUri))
 
 /** Compares the children in this element's HTML context, including text and sibling order. */
 public fun DocElement.matchesInnerHtml(expected: String): Boolean =
-    sameNodes(element.childNodes(), Parser.parseFragment(expected, element, element.baseUri()))
+    sameNodes(element.childNodes(), Parser.parseFragment(expected, element, element.baseUri))
 
 private fun sameNodes(actual: List<Node>, expected: List<Node>): Boolean =
     actual.size == expected.size && actual.indices.all { actual[it].sameMarkupAs(expected[it]) }

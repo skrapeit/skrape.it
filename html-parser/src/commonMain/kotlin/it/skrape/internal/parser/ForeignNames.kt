@@ -2,106 +2,29 @@ package it.skrape.internal.parser
 
 // HTML tokens carry ASCII-lowercase names. Restore the specified spelling only in foreign trees.
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
-internal fun svgTagName(name: String): String = when (name) {
-    "altglyph" -> "altGlyph"
-    "altglyphdef" -> "altGlyphDef"
-    "altglyphitem" -> "altGlyphItem"
-    "animatecolor" -> "animateColor"
-    "animatemotion" -> "animateMotion"
-    "animatetransform" -> "animateTransform"
-    "clippath" -> "clipPath"
-    "feblend" -> "feBlend"
-    "fecolormatrix" -> "feColorMatrix"
-    "fecomponenttransfer" -> "feComponentTransfer"
-    "fecomposite" -> "feComposite"
-    "feconvolvematrix" -> "feConvolveMatrix"
-    "fediffuselighting" -> "feDiffuseLighting"
-    "fedisplacementmap" -> "feDisplacementMap"
-    "fedistantlight" -> "feDistantLight"
-    "fedropshadow" -> "feDropShadow"
-    "feflood" -> "feFlood"
-    "fefunca" -> "feFuncA"
-    "fefuncb" -> "feFuncB"
-    "fefuncg" -> "feFuncG"
-    "fefuncr" -> "feFuncR"
-    "fegaussianblur" -> "feGaussianBlur"
-    "feimage" -> "feImage"
-    "femerge" -> "feMerge"
-    "femergenode" -> "feMergeNode"
-    "femorphology" -> "feMorphology"
-    "feoffset" -> "feOffset"
-    "fepointlight" -> "fePointLight"
-    "fespecularlighting" -> "feSpecularLighting"
-    "fespotlight" -> "feSpotLight"
-    "fetile" -> "feTile"
-    "feturbulence" -> "feTurbulence"
-    "foreignobject" -> "foreignObject"
-    "glyphref" -> "glyphRef"
-    "lineargradient" -> "linearGradient"
-    "radialgradient" -> "radialGradient"
-    "textpath" -> "textPath"
-    else -> name
-}
+private val svgTagNames = listOf(
+    "altGlyph", "altGlyphDef", "altGlyphItem", "animateColor", "animateMotion", "animateTransform",
+    "clipPath", "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix",
+    "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow", "feFlood", "feFuncA",
+    "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode", "feMorphology",
+    "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence",
+    "foreignObject", "glyphRef", "linearGradient", "radialGradient", "textPath",
+).associateBy { it.lowercase() }
+
+internal fun svgTagName(name: String): String = svgTagNames[name] ?: name
 
 // https://html.spec.whatwg.org/multipage/parsing.html#adjust-svg-attributes
-internal fun svgAttributeName(name: String): String = when (name) {
-    "attributename" -> "attributeName"
-    "attributetype" -> "attributeType"
-    "basefrequency" -> "baseFrequency"
-    "baseprofile" -> "baseProfile"
-    "calcmode" -> "calcMode"
-    "clippathunits" -> "clipPathUnits"
-    "diffuseconstant" -> "diffuseConstant"
-    "edgemode" -> "edgeMode"
-    "filterunits" -> "filterUnits"
-    "glyphref" -> "glyphRef"
-    "gradienttransform" -> "gradientTransform"
-    "gradientunits" -> "gradientUnits"
-    "kernelmatrix" -> "kernelMatrix"
-    "kernelunitlength" -> "kernelUnitLength"
-    "keypoints" -> "keyPoints"
-    "keysplines" -> "keySplines"
-    "keytimes" -> "keyTimes"
-    "lengthadjust" -> "lengthAdjust"
-    "limitingconeangle" -> "limitingConeAngle"
-    "markerheight" -> "markerHeight"
-    "markerunits" -> "markerUnits"
-    "markerwidth" -> "markerWidth"
-    "maskcontentunits" -> "maskContentUnits"
-    "maskunits" -> "maskUnits"
-    "numoctaves" -> "numOctaves"
-    "pathlength" -> "pathLength"
-    "patterncontentunits" -> "patternContentUnits"
-    "patterntransform" -> "patternTransform"
-    "patternunits" -> "patternUnits"
-    "pointsatx" -> "pointsAtX"
-    "pointsaty" -> "pointsAtY"
-    "pointsatz" -> "pointsAtZ"
-    "preservealpha" -> "preserveAlpha"
-    "preserveaspectratio" -> "preserveAspectRatio"
-    "primitiveunits" -> "primitiveUnits"
-    "refx" -> "refX"
-    "refy" -> "refY"
-    "repeatcount" -> "repeatCount"
-    "repeatdur" -> "repeatDur"
-    "requiredextensions" -> "requiredExtensions"
-    "requiredfeatures" -> "requiredFeatures"
-    "specularconstant" -> "specularConstant"
-    "specularexponent" -> "specularExponent"
-    "spreadmethod" -> "spreadMethod"
-    "startoffset" -> "startOffset"
-    "stddeviation" -> "stdDeviation"
-    "stitchtiles" -> "stitchTiles"
-    "surfacescale" -> "surfaceScale"
-    "systemlanguage" -> "systemLanguage"
-    "tablevalues" -> "tableValues"
-    "targetx" -> "targetX"
-    "targety" -> "targetY"
-    "textlength" -> "textLength"
-    "viewbox" -> "viewBox"
-    "viewtarget" -> "viewTarget"
-    "xchannelselector" -> "xChannelSelector"
-    "ychannelselector" -> "yChannelSelector"
-    "zoomandpan" -> "zoomAndPan"
-    else -> name
-}
+private val svgAttributeNames = listOf(
+    "attributeName", "attributeType", "baseFrequency", "baseProfile", "calcMode", "clipPathUnits",
+    "diffuseConstant", "edgeMode", "filterUnits", "glyphRef", "gradientTransform", "gradientUnits",
+    "kernelMatrix", "kernelUnitLength", "keyPoints", "keySplines", "keyTimes", "lengthAdjust",
+    "limitingConeAngle", "markerHeight", "markerUnits", "markerWidth", "maskContentUnits", "maskUnits",
+    "numOctaves", "pathLength", "patternContentUnits", "patternTransform", "patternUnits", "pointsAtX",
+    "pointsAtY", "pointsAtZ", "preserveAlpha", "preserveAspectRatio", "primitiveUnits", "refX", "refY",
+    "repeatCount", "repeatDur", "requiredExtensions", "requiredFeatures", "specularConstant",
+    "specularExponent", "spreadMethod", "startOffset", "stdDeviation", "stitchTiles", "surfaceScale",
+    "systemLanguage", "tableValues", "targetX", "targetY", "textLength", "viewBox", "viewTarget",
+    "xChannelSelector", "yChannelSelector", "zoomAndPan",
+).associateBy { it.lowercase() }
+
+internal fun svgAttributeName(name: String): String = svgAttributeNames[name] ?: name

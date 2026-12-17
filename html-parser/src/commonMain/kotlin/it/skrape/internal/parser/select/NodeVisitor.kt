@@ -1,10 +1,6 @@
 package it.skrape.internal.parser.select
 
-import it.skrape.internal.parser.nodes.Element
-import it.skrape.internal.parser.nodes.Node
-import it.skrape.internal.parser.nodes.Printer
-import it.skrape.internal.parser.nodes.TemplateContent
-import it.skrape.internal.parser.nodes.serializationTarget
+import it.skrape.internal.parser.nodes.*
 
 /** Read-only depth-first traversal for text extraction and serialization, without recursion. */
 internal fun interface NodeVisitor {

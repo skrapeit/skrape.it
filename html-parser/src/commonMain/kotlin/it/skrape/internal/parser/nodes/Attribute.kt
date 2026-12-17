@@ -1,7 +1,7 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.nodes.Document.OutputSettings.Syntax
 import it.skrape.internal.parser.isXmlName
+import it.skrape.internal.parser.nodes.Document.OutputSettings.Syntax
 import it.skrape.internal.parser.text.binarySearch
 
 /**
@@ -76,23 +76,14 @@ internal class Attribute internal constructor(key: String, rawValue: String?, fo
         }
 
         private val xmlKeyReplace: Regex = Regex("[^-a-zA-Z0-9_:.]+")
-        private val htmlKeyReplace: Regex = Regex("[\\x00-\\x1f\\x7f-\\x9f \"'/=]+")
+        private val htmlKeyReplace = Regex("""[\x00-\x1f\x7f-\x9f "'/=]+""")
 
         fun getValidKey(key: String, syntax: Syntax): String? = when (syntax) {
             Syntax.XML -> if (key.isXmlName()) key else xmlKeyReplace.replace(key, "_").takeIf { it.isXmlName() }
             Syntax.HTML -> if (isValidHtmlKey(key)) key else htmlKeyReplace.replace(key, "_").takeIf(::isValidHtmlKey)
         }
 
-        private fun isValidHtmlKey(key: String): Boolean {
-            // =~ [\x00-\x1f\x7f-\x9f "'/=]+
-            val length = key.length
-            if (length == 0) return false
-            for (i in 0 until length) {
-                val c = key[i]
-                if ((c.code <= 0x1f) || (c.code in 0x7f..0x9f) || c == ' ' || c == '"' || c == '\'' || c == '/' || c == '=') return false
-            }
-            return true
-        }
+        private fun isValidHtmlKey(key: String) = key.isNotEmpty() && !htmlKeyReplace.containsMatchIn(key)
 
         // collapse unknown foo=null, known checked=null, checked="", checked=checked; write out others
         private fun shouldCollapseAttribute(key: String, value: String?, out: Document.OutputSettings): Boolean {

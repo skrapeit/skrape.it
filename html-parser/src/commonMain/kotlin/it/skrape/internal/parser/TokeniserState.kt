@@ -10,7 +10,7 @@ internal enum class TokeniserState {
         override fun read(t: Tokeniser, r: CharacterReader) {
             val text = r.consumeData()
             if (text.isNotEmpty()) t.emit(text)
-            if (r.isEmpty()) return t.emit(Token.EOF())
+            if (r.isEmpty()) return t.emit(Token.EOF)
             when (r.consume()) {
                 '&' -> t.transition(CharacterReferenceInData)
                 '<' -> {
@@ -31,7 +31,7 @@ internal enum class TokeniserState {
     Rcdata { // Rcdata has text with character references
         // / handles data in title, textarea etc
         override fun read(t: Tokeniser, r: CharacterReader) {
-            if (r.isEmpty()) return t.emit(Token.EOF())
+            if (r.isEmpty()) return t.emit(Token.EOF)
             when (r.current()) {
                 '&' -> t.advanceTransition(CharacterReferenceInRcdata)
                 '<' -> t.advanceTransition(RcdataLessthanSign)
@@ -64,7 +64,7 @@ internal enum class TokeniserState {
     },
     PLAINTEXT {
         override fun read(t: Tokeniser, r: CharacterReader) {
-            if (r.isEmpty()) return t.emit(Token.EOF())
+            if (r.isEmpty()) return t.emit(Token.EOF)
             when (r.current()) {
                 NULL_CHAR -> {
                     r.advance()
@@ -122,7 +122,7 @@ internal enum class TokeniserState {
                 t.advanceTransition(Data)
             } else {
                 r.report("invalid-first-character-of-tag-name")
-                t.createBogusCommentPending()
+                t.commentPending.reset()
                 t.transition(BogusComment)
             }
         }
@@ -154,7 +154,7 @@ internal enum class TokeniserState {
         // from < in rcdata
         override fun read(t: Tokeniser, r: CharacterReader) {
             if (r.matches('/')) {
-                t.createTempBuffer()
+                t.dataBuffer.reset()
                 t.advanceTransition(RCDATAEndTagOpen)
             } else {
                 t.emit('<')
@@ -226,7 +226,7 @@ internal enum class TokeniserState {
     RawtextLessthanSign {
         override fun read(t: Tokeniser, r: CharacterReader) {
             if (r.matches('/')) {
-                t.createTempBuffer()
+                t.dataBuffer.reset()
                 t.advanceTransition(RawtextEndTagOpen)
             } else {
                 t.emit('<')
@@ -252,7 +252,7 @@ internal enum class TokeniserState {
             }
             when (r.consume()) {
                 '/' -> {
-                    t.createTempBuffer()
+                    t.dataBuffer.reset()
                     t.transition(ScriptDataEndTagOpen)
                 }
 
@@ -387,13 +387,13 @@ internal enum class TokeniserState {
             r: CharacterReader,
         ) {
             if (r.matchesAsciiAlpha()) {
-                t.createTempBuffer()
+                t.dataBuffer.reset()
                 t.dataBuffer.append(r.current())
                 t.emit('<')
                 t.emit(r.current())
                 t.advanceTransition(ScriptDataDoubleEscapeStart)
             } else if (r.matches('/')) {
-                t.createTempBuffer()
+                t.dataBuffer.reset()
                 t.advanceTransition(ScriptDataEscapedEndTagOpen)
             } else {
                 t.emit('<')
@@ -519,7 +519,7 @@ internal enum class TokeniserState {
         override fun read(t: Tokeniser, r: CharacterReader) {
             if (r.matches('/')) {
                 t.emit('/')
-                t.createTempBuffer()
+                t.dataBuffer.reset()
                 t.advanceTransition(ScriptDataDoubleEscapeEnd)
             } else {
                 t.transition(ScriptDataDoubleEscaped)
@@ -550,7 +550,7 @@ internal enum class TokeniserState {
                     val code = if (c == '=') "unexpected-equals-sign-before-attribute-name"
                     else "unexpected-character-in-attribute-name"
                     r.report(code)
-                    t.tagPending.appendAttributeName(c)
+                    t.tagPending.attrName.append(c)
                     t.advanceTransition(AttributeName)
                 }
                 else -> {
@@ -565,7 +565,7 @@ internal enum class TokeniserState {
     AttributeName {
         // from before attribute name
         override fun read(t: Tokeniser, r: CharacterReader) {
-            t.tagPending.appendAttributeName(r.consumeAttributeName())
+            t.tagPending.attrName.append(r.consumeAttributeName().replace(NULL_CHAR, REPLACEMENT_CHAR))
             if (r.diagnostics != null) t.tagPending.checkDuplicate(r)
 
             if (r.isEmpty()) {
@@ -586,18 +586,18 @@ internal enum class TokeniserState {
 
                 '"', '\'', '<' -> {
                     r.report("unexpected-character-in-attribute-name", -1)
-                    t.tagPending.appendAttributeName(c)
+                    t.tagPending.attrName.append(c)
                 }
 
                 '?' -> {
                     if (t.syntax == Document.OutputSettings.Syntax.XML && t.tagPending is Token.XmlDecl) {
                         t.transition(AfterAttributeName)
                     } else {
-                        t.tagPending.appendAttributeName(c)
+                        t.tagPending.attrName.append(c)
                     }
                 }
 
-                else -> t.tagPending.appendAttributeName(c)
+                else -> t.tagPending.attrName.append(c)
             }
         }
     },
@@ -618,14 +618,14 @@ internal enum class TokeniserState {
 
                 NULL_CHAR -> {
                     t.tagPending.newAttribute()
-                    t.tagPending.appendAttributeName(TokeniserState.REPLACEMENT_CHAR)
+                    t.tagPending.attrName.append(TokeniserState.REPLACEMENT_CHAR)
                     t.transition(AttributeName)
                 }
 
                 '"', '\'', '<' -> {
                     t.tagPending.newAttribute()
                     r.report("unexpected-character-in-attribute-name", -1)
-                    t.tagPending.appendAttributeName(c)
+                    t.tagPending.attrName.append(c)
                     t.transition(AttributeName)
                 }
 
@@ -654,9 +654,8 @@ internal enum class TokeniserState {
                     t.transition(AttributeValueUnquoted)
                 }
 
-
                 NULL_CHAR -> {
-                    t.tagPending.appendAttributeValue(TokeniserState.REPLACEMENT_CHAR)
+                    t.tagPending.attrValue.append(TokeniserState.REPLACEMENT_CHAR)
                     t.transition(AttributeValueUnquoted)
                 }
 
@@ -668,7 +667,7 @@ internal enum class TokeniserState {
 
                 '<', '=', '`' -> {
                     r.report("unexpected-character-in-unquoted-attribute-value", -1)
-                    t.tagPending.appendAttributeValue(c)
+                    t.tagPending.attrValue.append(c)
                     t.transition(AttributeValueUnquoted)
                 }
 
@@ -688,7 +687,7 @@ internal enum class TokeniserState {
     AttributeValueUnquoted {
         override fun read(t: Tokeniser, r: CharacterReader) {
             val value: String = r.consumeUnquotedValue()
-            if (value.isNotEmpty()) t.tagPending.appendAttributeValue(value)
+            if (value.isNotEmpty()) t.tagPending.attrValue.append(value)
 
             if (r.isEmpty()) {
                 r.report("eof-in-tag")
@@ -697,11 +696,11 @@ internal enum class TokeniserState {
             when (val c: Char = r.consume()) {
                 '\t', '\n', '\r', '\u000c', ' ' -> t.transition(BeforeAttributeName)
                 '&' -> {
-                    val ref: IntArray? = t.consumeCharacterReference('>', true)
+                    val ref: IntArray? = t.references.consume('>', true)
                     if (ref != null) {
-                        t.tagPending.appendAttributeValue(ref)
+                        t.tagPending.attrValue.append(ref)
                     } else {
-                        t.tagPending.appendAttributeValue('&')
+                        t.tagPending.attrValue.append('&')
                     }
                 }
 
@@ -711,15 +710,15 @@ internal enum class TokeniserState {
                 }
 
                 NULL_CHAR -> {
-                    t.tagPending.appendAttributeValue(TokeniserState.REPLACEMENT_CHAR)
+                    t.tagPending.attrValue.append(TokeniserState.REPLACEMENT_CHAR)
                 }
 
                 '"', '\'', '<', '=', '`' -> {
                     r.report("unexpected-character-in-unquoted-attribute-value", -1)
-                    t.tagPending.appendAttributeValue(c)
+                    t.tagPending.attrValue.append(c)
                 }
 
-                else -> t.tagPending.appendAttributeValue(c)
+                else -> t.tagPending.attrValue.append(c)
             }
         }
     }, // CharacterReferenceInAttributeValue state handled inline
@@ -783,28 +782,28 @@ internal enum class TokeniserState {
         override fun read(t: Tokeniser, r: CharacterReader) {
             t.commentPending.append(r.consumeTo('>').replace(NULL_CHAR, REPLACEMENT_CHAR))
             if (!r.isEmpty()) r.advance()
-            t.emitCommentPending()
+            t.emit(t.commentPending)
             t.transition(Data)
         }
     },
     MarkupDeclarationOpen { // from <!
         override fun read(t: Tokeniser, r: CharacterReader) {
             if (r.matchConsume("--")) {
-                t.createCommentPending()
+                t.commentPending.reset()
                 t.transition(CommentStart)
             } else if (r.matchDoctypeKeyword("DOCTYPE")) {
                 t.transition(Doctype)
             } else if (t.allowsCdata() && r.matchConsume("[CDATA[")) {
-                t.createTempBuffer()
+                t.dataBuffer.reset()
                 t.transition(CdataSection)
             } else {
                 if (t.syntax == Document.OutputSettings.Syntax.XML && r.matchesAsciiAlpha()) {
                     t.createXmlDeclPending(true)
                     t.transition(TagName) // treat <!ENTITY as XML Declaration, with tag-like handling
                 } else {
-                    if (r.matches("[CDATA[")) r.report("cdata-in-html-content", 6)
+                    if (r.matches("[CDATA[")) r.report("cdata-in-html-content", "[CDATA[".lastIndex)
                     else r.report("incorrectly-opened-comment")
-                    t.createBogusCommentPending()
+                    t.commentPending.reset()
                     t.transition(BogusComment)
                 }
             }
@@ -814,9 +813,9 @@ internal enum class TokeniserState {
         override fun read(t: Tokeniser, r: CharacterReader) {
             if (r.matchesAsciiAlpha()) {
                 t.createXmlDeclPending(false)
-                t.transition(TagName) // treat <?xml... as XML Declaration (processing instruction), with tag-like handling
+                t.transition(TagName)
             } else {
-                t.createBogusCommentPending()
+                t.commentPending.reset()
                 t.commentPending.append('?') // push the ? to the start of the comment
                 t.transition(BogusComment)
             }
@@ -826,7 +825,7 @@ internal enum class TokeniserState {
         override fun read(t: Tokeniser, r: CharacterReader) {
             if (r.isEmpty()) {
                 r.report("eof-in-comment")
-                t.emitCommentPending()
+                t.emit(t.commentPending)
                 return t.transition(Data)
             }
             val c: Char = r.consume()
@@ -839,7 +838,7 @@ internal enum class TokeniserState {
 
                 '>' -> {
                     r.report("abrupt-closing-of-empty-comment", -1)
-                    t.emitCommentPending()
+                    t.emit(t.commentPending)
                     t.transition(Data)
                 }
 
@@ -857,7 +856,7 @@ internal enum class TokeniserState {
                 r.isEmpty() || r.matches('>') -> {
                     r.report(if (r.isEmpty()) "eof-in-comment" else "abrupt-closing-of-empty-comment")
                     if (!r.isEmpty()) r.advance()
-                    t.emitCommentPending()
+                    t.emit(t.commentPending)
                     t.transition(Data)
                 }
                 else -> {
@@ -871,7 +870,7 @@ internal enum class TokeniserState {
         override fun read(t: Tokeniser, r: CharacterReader) {
             if (r.isEmpty()) {
                 r.report("eof-in-comment")
-                t.emitCommentPending()
+                t.emit(t.commentPending)
                 return t.transition(Data)
             }
             val c: Char = r.current()
@@ -890,12 +889,12 @@ internal enum class TokeniserState {
         override fun read(t: Tokeniser, r: CharacterReader) {
             if (r.isEmpty()) {
                 r.report("eof-in-comment")
-                t.emitCommentPending()
+                t.emit(t.commentPending)
                 return t.transition(Data)
             }
             when (val c: Char = r.consume()) {
                 '-' -> {
-                    if (r.diagnostics != null && r.nestedCommentStart() && !r.isEmpty() && !r.matches('>')) {
+                    if (r.nestedCommentStart() && !r.isEmpty() && !r.matches('>')) {
                         r.report("nested-comment")
                     }
                     t.transition(CommentEnd)
@@ -916,12 +915,12 @@ internal enum class TokeniserState {
         override fun read(t: Tokeniser, r: CharacterReader) {
             if (r.isEmpty()) {
                 r.report("eof-in-comment")
-                t.emitCommentPending()
+                t.emit(t.commentPending)
                 return t.transition(Data)
             }
             when (val c: Char = r.consume()) {
                 '>' -> {
-                    t.emitCommentPending()
+                    t.emit(t.commentPending)
                     t.transition(Data)
                 }
 
@@ -943,7 +942,7 @@ internal enum class TokeniserState {
         override fun read(t: Tokeniser, r: CharacterReader) {
             if (r.isEmpty()) {
                 r.report("eof-in-comment")
-                t.emitCommentPending()
+                t.emit(t.commentPending)
                 return t.transition(Data)
             }
             when (val c: Char = r.consume()) {
@@ -954,7 +953,7 @@ internal enum class TokeniserState {
 
                 '>' -> {
                     r.report("incorrectly-closed-comment", -1)
-                    t.emitCommentPending()
+                    t.emit(t.commentPending)
                     t.transition(Data)
                 }
 
@@ -972,9 +971,9 @@ internal enum class TokeniserState {
     },
     Doctype {
         override fun read(t: Tokeniser, r: CharacterReader) {
-            t.createDoctypePending()
+            t.doctypePending.reset()
             t.doctypePending.readFrom(r, t.syntax)
-            t.emitDoctypePending()
+            t.emit(t.doctypePending)
             t.transition(Data)
         }
     },
@@ -1002,17 +1001,17 @@ internal enum class TokeniserState {
         private fun readQuotedValue(t: Tokeniser, r: CharacterReader, quote: Char) {
             val value = r.consumeAttributeQuoted(quote)
             val tag = t.tagPending
-            if (value.isEmpty()) tag.setEmptyAttributeValue() else tag.appendAttributeValue(value)
+            if (value.isEmpty()) tag.hasEmptyAttrValue = true else tag.attrValue.append(value)
             if (r.isEmpty()) {
                 r.report("eof-in-tag")
                 return t.transition(Data)
             }
             when (r.consume()) {
                 quote -> t.transition(AfterAttributeValueQuoted)
-                NULL_CHAR -> tag.appendAttributeValue(REPLACEMENT_CHAR)
+                NULL_CHAR -> tag.attrValue.append(REPLACEMENT_CHAR)
                 '&' -> {
-                    val reference = t.consumeCharacterReference(quote, true)
-                    if (reference == null) tag.appendAttributeValue('&') else tag.appendAttributeValue(reference)
+                    val reference = t.references.consume(quote, true)
+                    if (reference == null) tag.attrValue.append('&') else tag.attrValue.append(reference)
                 }
             }
         }
@@ -1057,7 +1056,7 @@ internal enum class TokeniserState {
         }
 
         private fun readRawData(t: Tokeniser, r: CharacterReader, advance: TokeniserState) {
-            if (r.isEmpty()) return t.emit(Token.EOF())
+            if (r.isEmpty()) return t.emit(Token.EOF)
             when (r.current()) {
                 '<' -> t.advanceTransition(advance)
                 NULL_CHAR -> {
@@ -1073,7 +1072,7 @@ internal enum class TokeniserState {
         }
 
         private fun readCharRef(t: Tokeniser, advance: TokeniserState) {
-            val c: IntArray? = t.consumeCharacterReference(null, false)
+            val c: IntArray? = t.references.consume(null, false)
             if (c == null) t.emit('&') else t.emit(c)
             t.transition(advance)
         }

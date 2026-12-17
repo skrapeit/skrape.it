@@ -1,7 +1,7 @@
 package it.skrape.internal.parser.select
 
 import it.skrape.internal.parser.TokenQueue
-import it.skrape.internal.parser.nodes.Element
+import it.skrape.internal.parser.nodes.*
 
 /** Parse each query once, even when it is evaluated against several roots. */
 internal object Selector {
@@ -18,7 +18,7 @@ internal object Selector {
     /** Siblings share the same query scope. Only descendants can appear in the results. */
     fun descendants(query: String, root: Element): Sequence<Element> {
         val evaluator = QueryParser.parse(query)
-        return root.stream().drop(1).filter { evaluator.matches(root, it) }
+        return Collector.stream(evaluator, root, descendantsOnly = true)
     }
 
     fun escapeCssIdentifier(input: String): String = TokenQueue.escapeCssIdentifier(input)

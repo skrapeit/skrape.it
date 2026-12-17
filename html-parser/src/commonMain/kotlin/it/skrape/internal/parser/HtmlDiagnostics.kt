@@ -1,6 +1,8 @@
 package it.skrape.internal.parser
 
-/** A tokenizer diagnostic or unacknowledged self-closing tag. One-based lines and UTF-16 columns after newline normalization. */
+import it.skrape.internal.parser.text.codePointValueAt
+
+/** Tokenizer diagnostic with one-based lines and UTF-16 columns after newline normalization. */
 internal data class HtmlParseError(
     val code: String,
     val line: Int,
@@ -30,13 +32,9 @@ internal class HtmlDiagnostics(
     private fun inspect() {
         if (cursor >= source.length || cursor == inspected) return
         inspected = cursor
-        val ch = source[cursor]
-        val next = source.getOrNull(cursor + 1)
-        val cp = if (ch.isHighSurrogate() && next != null && next.isLowSurrogate()) {
-            0x10000 + ((ch.code - 0xD800) shl 10) + next.code - 0xDC00
-        } else ch.code
+        val cp = source.codePointValueAt(cursor)
         when {
-            cp in 0xD800..0xDFFF -> add("surrogate-in-input-stream")
+            cp in SURROGATES -> add("surrogate-in-input-stream")
             isNoncharacter(cp) -> add("noncharacter-in-input-stream")
             isControl(cp) -> add("control-character-in-input-stream")
         }
@@ -81,7 +79,8 @@ internal class HtmlDiagnostics(
 
     fun checkSolidus() {
         if (!acknowledged && errors.size < limit) {
-            errors.add(HtmlParseError("non-void-html-element-start-tag-with-trailing-solidus", tagLine, tagColumn, line, column))
+            val code = "non-void-html-element-start-tag-with-trailing-solidus"
+            errors.add(HtmlParseError(code, tagLine, tagColumn, line, column))
         }
     }
 
@@ -89,7 +88,7 @@ internal class HtmlDiagnostics(
         val issue = when {
             value !in 0..0x10FFFF -> "character-reference-outside-unicode-range"
             value == 0 -> "null-character-reference"
-            value in 0xD800..0xDFFF -> "surrogate-character-reference"
+            value in SURROGATES -> "surrogate-character-reference"
             isNoncharacter(value) -> "noncharacter-character-reference"
             isControl(value) || value == 13 -> "control-character-reference"
             else -> return
@@ -97,7 +96,20 @@ internal class HtmlDiagnostics(
         report(issue, offset)
     }
 
-    private fun isNoncharacter(cp: Int) = cp in 0xFDD0..0xFDEF || (cp and 0xFFFF) >= 0xFFFE
+    private fun isNoncharacter(cp: Int) = cp in RESERVED_NONCHARACTERS || (cp and PLANE_MASK) >= PLANE_END
 
-    private fun isControl(cp: Int) = cp in 1..8 || cp == 11 || cp in 14..31 || cp in 0x7F..0x9F
+    private fun isControl(cp: Int) = when (cp) {
+        in LOW_CONTROLS, '\u000B'.code, in HIGH_CONTROLS, in C1_CONTROLS -> true
+        else -> false
+    }
+
+    private companion object {
+        val SURROGATES = 0xD800..0xDFFF
+        val RESERVED_NONCHARACTERS = 0xFDD0..0xFDEF
+        const val PLANE_MASK = 0xFFFF
+        const val PLANE_END = 0xFFFE
+        val LOW_CONTROLS = 1..8
+        val HIGH_CONTROLS = 14..31
+        val C1_CONTROLS = 0x7F..0x9F
+    }
 }

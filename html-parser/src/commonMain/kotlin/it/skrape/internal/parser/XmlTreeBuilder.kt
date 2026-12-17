@@ -11,9 +11,9 @@ internal class XmlTreeBuilder : TreeBuilder() {
     private val namespaces = mutableMapOf<String, String>()
     private val bindings = ArrayDeque<Binding>()
 
-    override fun defaultSettings(): ParseSettings = ParseSettings.preserveCase
-    override fun defaultNamespace(): String = NAMESPACE_XML
-    override fun defaultTagSet(): TagSet = TagSet()
+    override val defaultSettings: ParseSettings = ParseSettings.preserveCase
+    override val defaultNamespace: String = NAMESPACE_XML
+    override val defaultTagSet: TagSet get() = TagSet()
 
     override fun initialiseParse(input: String, baseUri: String, parser: Parser) {
         super.initialiseParse(input, baseUri, parser)
@@ -42,8 +42,8 @@ internal class XmlTreeBuilder : TreeBuilder() {
             is Token.Doctype ->
                 currentElement().appendChild(token.toDocumentType(settings.normalizeTag(token.getName())))
             is Token.XmlDecl -> {
-                val node = XmlDeclaration(token.name(), token.isDeclaration)
-                token.attributes?.let { node.attributes().addAll(it) }
+                val node = XmlDeclaration(token.name, token.isDeclaration)
+                token.attributes?.let { node.attributes.addAll(it) }
                 currentElement().appendChild(node)
             }
             is Token.ProcessingInstruction -> error("HTML processing instruction in XML")
@@ -53,7 +53,7 @@ internal class XmlTreeBuilder : TreeBuilder() {
     }
 
     private fun characterNode(token: Token.Character): LeafNode = when {
-        token.isCData() -> CDataNode(token.getData())
+        token is Token.CData -> CDataNode(token.getData())
         currentElement().tag.has(Tag.DATA) -> DataNode(token.getData())
         else -> TextNode(token.getData())
     }
@@ -73,9 +73,9 @@ internal class XmlTreeBuilder : TreeBuilder() {
 
     private fun insertElement(token: Token.StartTag) {
         inherit(token.attributes)
-        val name = token.name()
+        val name = token.name
         val namespace = namespaces[name.substringBefore(':', "")] ?: namespaces.getValue("")
-        val tag = tagFor(name, token.retrieveNormalName(), namespace, settings)
+        val tag = tagFor(name, token.normalName, namespace, settings)
         val element = Element(tag, null, token.attributes)
         currentElement().appendChild(element)
         push(element)
@@ -100,7 +100,7 @@ internal class XmlTreeBuilder : TreeBuilder() {
     }
 
     private fun popStackToClose(endTag: Token.EndTag) {
-        val name = settings.normalizeTag(endTag.name())
+        val name = settings.normalizeTag(endTag.name)
         val top = openElements.lastIndex
         val limit = (top - MAX_QUEUE_DEPTH).coerceAtLeast(0)
         val match = (top downTo limit).firstOrNull { openElements[it].nodeName() == name } ?: return

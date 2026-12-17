@@ -1,8 +1,8 @@
 package it.skrape.internal.parser
 
-import it.skrape.internal.parser.util.StringUtil
 import it.skrape.internal.parser.text.MAX_CODE_POINT
-import it.skrape.internal.parser.text.appendCodePoint
+import it.skrape.internal.parser.text.appendUnicodeScalar
+import it.skrape.internal.parser.util.StringUtil
 import kotlin.jvm.JvmStatic
 
 /**
@@ -10,94 +10,42 @@ import kotlin.jvm.JvmStatic
  * API subject to changes.
  */
 internal class TokenQueue(data: String) : AutoCloseable {
-    private val reader = CharacterReader(data)
-
-    fun isEmpty(): Boolean = reader.isEmpty()
-
-    fun consume(): Char = reader.consume()
-
-    fun advance() {
-        if (!isEmpty()) reader.advance()
-    }
-
-    fun current(): Char = reader.current()
-
-    fun matches(seq: String): Boolean = reader.matchesIgnoreCase(seq)
-
-    /** Tests if the next character on the queue matches the character, case-sensitively.  */
-    fun matches(c: Char): Boolean {
-        return reader.matches(c)
-    }
-
-    fun matchChomp(seq: String): Boolean = reader.matchConsumeIgnoreCase(seq)
-
-    /** If the queue matches the supplied (case-sensitive) character, consume it off the queue.  */
-    fun matchChomp(c: Char): Boolean {
-        if (reader.matches(c)) {
-            consume()
-            return true
-        }
-        return false
-    }
-
-    fun matchesWhitespace(): Boolean = reader.current().isWhitespace()
-
-    fun matchesWord(): Boolean = reader.current().isLetterOrDigit()
-
-    fun consumeToAny(seq: Array<String>): String = buildString {
-        while (!this@TokenQueue.isEmpty() && seq.none(reader::matchesIgnoreCase)) append(consume())
-    }
+    val reader = CharacterReader(data)
 
     fun chompBalanced(open: Char, close: Char): String {
         val accum = StringBuilder()
-        var depth = 0
-        var prev: Char = 0.toChar()
-        var inSingle = false
-        var inDouble = false
-        var inRegexQE = false
-        reader.mark()
+        var depth = 1
+        require(matchChomp(open)) { "Expected '$open'" }
+        var escaped = false
+        var quote: Char? = null
+        var literal = false
 
-        do {
-            if (isEmpty()) break
+        while (!isEmpty()) {
             val c = consume()
-            if (prev == ESC) {
-                if (c == 'Q') inRegexQE = true
-                else if (c == 'E') inRegexQE = false
-                accum.append(c)
-            } else {
-                if (c == '\'' && c != open && !inDouble) inSingle = !inSingle
-                else if (c == '"' && c != open && !inSingle) inDouble = !inDouble
-
-                if (inSingle || inDouble || inRegexQE) {
-                    accum.append(c)
-                } else if (c == open) {
-                    depth++
-                    if (depth > 1) accum.append(c) // don't include the outer match pair in the return
-                } else if (c == close) {
-                    depth--
-                    if (depth > 0) accum.append(c)
-                } else {
-                    accum.append(c)
+            when {
+                escaped -> {
+                    literal = regexLiteral(c, literal)
+                    escaped = false
                 }
+                c == ESC -> escaped = true
+                literal -> Unit
+                quote != null -> if (quote == c) quote = null
+                c == '\'' || c == '"' -> quote = c
+                c == open -> depth++
+                c == close -> depth--
             }
-            prev = c
-        } while (depth > 0)
-
-        val out = accum.toString()
-        if (depth > 0) {
-            reader.rewindToMark()
-            throw IllegalArgumentException("Did not find balanced marker at '$out'")
+            if (depth == 0) break
+            accum.append(c)
         }
+        val out = accum.toString()
+        require(depth == 0) { "Did not find balanced marker at '$out'" }
         return out
     }
 
-    fun consumeWhitespace(): Boolean {
-        var seen = false
-        while (matchesWhitespace()) {
-            advance()
-            seen = true
-        }
-        return seen
+    private fun regexLiteral(escape: Char, previous: Boolean) = when (escape) {
+        'Q' -> true
+        'E' -> false
+        else -> previous
     }
 
     fun consumeElementSelector(): String = consumeEscapedCssIdentifier()
@@ -105,34 +53,38 @@ internal class TokenQueue(data: String) : AutoCloseable {
     fun consumeCssIdentifier(): String {
         require(!isEmpty()) { "CSS identifier expected, but end of input found" }
         val identifier = reader.consumeMatching(::isIdent)
-        var c = current()
+        val c = current()
         if (c != ESC && c != UNICODE_NULL) {
             return identifier
         }
         val out = StringBuilder(identifier)
-        while (!isEmpty()) {
-            c = current()
-            when {
-                isIdent(c) -> out.append(consume())
-                c == UNICODE_NULL -> {
-                    advance()
-                    out.append(REPLACEMENT)
-                }
-
-                c == ESC -> {
-                    advance()
-                    if (!isEmpty() && isNewline(current())) {
-                        reader.unconsume()
-                        break
-                    } else {
-                        consumeCssEscapeSequenceInto(out)
-                    }
-                }
-
-                else -> break
-            }
+        while (!isEmpty() && isIdentifierPart(current())) {
+            if (!appendIdentifierChar(out)) break
         }
         return out.toString()
+    }
+
+    private fun isIdentifierPart(c: Char) = isIdent(c) || c == ESC || c == UNICODE_NULL
+
+    private fun appendIdentifierChar(out: StringBuilder): Boolean {
+        val c = current()
+        when {
+            isIdent(c) -> out.append(consume())
+            c == UNICODE_NULL -> {
+                advance()
+                out.append(REPLACEMENT)
+            }
+            c == ESC -> {
+                advance()
+                if (!isEmpty() && isNewline(current())) {
+                    reader.unconsume()
+                    return false
+                }
+                consumeCssEscapeSequenceInto(out)
+            }
+            else -> error("Invalid identifier character")
+        }
+        return true
     }
 
     private fun consumeCssEscapeSequenceInto(out: StringBuilder) {
@@ -147,7 +99,7 @@ internal class TokenQueue(data: String) : AutoCloseable {
             reader.unconsume()
             val hex = reader.consumeMatching({ StringUtil.isHexDigit(it) }, 6)
             val cp = hex.toIntOrNull(16) ?: throw IllegalArgumentException("Invalid escape sequence: $hex")
-            if (isValidCodePoint(cp)) out.appendCodePoint(cp) else out.append(REPLACEMENT)
+            if (isValidCodePoint(cp)) out.appendUnicodeScalar(cp) else out.append(REPLACEMENT)
             if (!isEmpty()) {
                 val c2 = current()
                 if (c2 == '\r') {
@@ -166,16 +118,14 @@ internal class TokenQueue(data: String) : AutoCloseable {
             val c = current()
             if (c == ESC) {
                 advance()
-                if (!isEmpty()) sb.append(consume()) else break
-            } else if (matchesWord() || c in ELEMENT_SELECTOR_CHARS) {
+                if (!isEmpty()) sb.append(consume())
+            } else if (current().isLetterOrDigit() || c in ELEMENT_SELECTOR_CHARS) {
                 sb.append(c)
                 advance()
             } else break
         }
         return sb.toString()
     }
-
-    fun remainder(): String = reader.consumeToEnd()
 
     override fun toString(): String = reader.toString()
 
@@ -184,6 +134,7 @@ internal class TokenQueue(data: String) : AutoCloseable {
     }
 
     companion object {
+        private const val HEX_RADIX = 16
         private const val ESC: Char = '\\'
         private const val HYPHEN_MINUS: Char = '-'
         private const val UNICODE_NULL: Char = '\u0000'
@@ -245,7 +196,7 @@ internal class TokenQueue(data: String) : AutoCloseable {
         }
 
         private fun appendEscapedCodepoint(out: StringBuilder, c: Char) {
-            out.append(ESC).append(c.code.toString(16)).append(' ')
+            out.append(ESC).append(c.code.toString(HEX_RADIX)).append(' ')
         }
 
         private fun isNonAscii(c: Char): Boolean = c >= '\u0080'

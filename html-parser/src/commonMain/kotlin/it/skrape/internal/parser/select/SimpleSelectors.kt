@@ -1,0 +1,70 @@
+package it.skrape.internal.parser.select
+
+import it.skrape.internal.parser.*
+
+internal fun TokenQueue.byId(): Evaluator {
+    val id: String = consumeCssIdentifier()
+    require(id.isNotEmpty()) { "Expected a non-empty id" }
+    return Evaluator.Id(id)
+}
+
+internal fun TokenQueue.byClass(): Evaluator {
+    val className: String = consumeCssIdentifier()
+    require(className.isNotEmpty()) { "Expected a class name" }
+    return Evaluator.Class(className.trim { it <= ' ' })
+}
+
+internal fun normalize(value: String): String = value.lowercase().trim { it <= ' ' }
+
+internal fun TokenQueue.byTag(): Evaluator {
+    val name = normalize(consumeElementSelector())
+    require(name.isNotEmpty()) { "Expected a tag name" }
+    return when {
+        name.startsWith("*|") -> {
+            val local = name.removePrefix("*|")
+            CombiningEvaluator.Or(Evaluator.Tag(local), Evaluator.TagEndsWith(":$local"))
+        }
+        name.endsWith("|*") -> Evaluator.TagStartsWith(name.dropLast(2) + ":")
+        else -> Evaluator.Tag(name.replace('|', ':'))
+    }
+}
+
+internal fun TokenQueue.byAttribute(): Evaluator = TokenQueue(chompBalanced('[', ']')).use { attribute ->
+    val key = attribute.consumeToAny(AttributeEvals).trim()
+    require(key.isNotEmpty() && key != "abs:") { "Expected an attribute name" }
+    when {
+        attribute.isEmpty() -> attributePresence(key)
+        attribute.matchChomp('=') -> Evaluator.AttributeWithValue(key, attribute.remainder())
+        attribute.matchChomp("!=") -> Evaluator.AttributeWithValueNot(key, attribute.remainder())
+        attribute.matchChomp("^=") -> Evaluator.AttributeWithValueStarting(key, attribute.remainder())
+        attribute.matchChomp("$=") -> Evaluator.AttributeWithValueEnding(key, attribute.remainder())
+        attribute.matchChomp("*=") -> Evaluator.AttributeWithValueContaining(key, attribute.remainder())
+        attribute.matchChomp("~=") ->
+            Evaluator.AttributeWithValueMatching(key, selectorRegex(attribute.remainder()))
+        else -> throw Selector.SelectorParseException("Invalid attribute query")
+    }
+}
+
+private fun attributePresence(key: String): Evaluator = when {
+    key.startsWith('^') -> Evaluator.AttributeStarting(key.drop(1))
+    key == "*" -> Evaluator.AttributeStarting("")
+    else -> Evaluator.Attribute(key)
+}
+
+internal fun TokenQueue.consumeParens(): String {
+    require(matches('(')) { "Expected '('" }
+    return chompBalanced('(', ')')
+}
+
+private val AttributeEvals = arrayOf("=", "!=", "^=", "$=", "*=", "~=")
+
+// Some engines (notably JavaScript) only accept a separate case-insensitive flag.
+private const val IGNORE_CASE = "(?i)"
+private val supportsInlineFlags by lazy { runCatching { Regex(IGNORE_CASE) }.isSuccess }
+
+internal fun selectorRegex(pattern: String): Regex =
+    if (IGNORE_CASE in pattern && !supportsInlineFlags) {
+        Regex(pattern.replace(IGNORE_CASE, ""), RegexOption.IGNORE_CASE)
+    } else {
+        Regex(pattern)
+    }

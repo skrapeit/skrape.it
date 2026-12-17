@@ -5,9 +5,9 @@ package it.skrape.selects
 import aValidDocument
 import aValidMarkupWithLinks
 import aValidMarkupWithPictures
-import it.skrape.internal.parser.Parser
-import it.skrape.internal.parser.nodes.Element
 import it.skrape.core.htmlDocument
+import it.skrape.internal.parser.Parser
+import it.skrape.internal.parser.nodes.*
 import it.skrape.selects.html5.*
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Test

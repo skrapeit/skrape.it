@@ -1,8 +1,7 @@
 package it.skrape.core
 
-import it.skrape.internal.parser.nodes.TextNode
-import it.skrape.internal.parser.nodes.XmlInfoset
 import it.skrape.internal.parser.Parser
+import it.skrape.internal.parser.nodes.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

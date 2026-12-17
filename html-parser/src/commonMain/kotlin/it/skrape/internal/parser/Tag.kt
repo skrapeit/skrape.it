@@ -1,6 +1,6 @@
 package it.skrape.internal.parser
 
-import it.skrape.internal.parser.nodes.TagSet
+import it.skrape.internal.parser.nodes.*
 
 /** Names are fixed. Each document keeps its own flags, including observed self-closing tags. */
 internal data class Tag(
@@ -22,7 +22,7 @@ internal data class Tag(
 
     fun has(option: Int): Boolean = options and option != 0
     fun isBlock(): Boolean = has(BLOCK)
-    fun isInline(): Boolean = !isBlock()
+    val isInline: Boolean get() = !isBlock()
     fun isEmpty(): Boolean = has(VOID)
     fun isKnownTag(): Boolean = has(KNOWN)
     fun isSelfClosing(): Boolean = has(SELF_CLOSE or VOID)

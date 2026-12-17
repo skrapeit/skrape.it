@@ -7,6 +7,8 @@ package it.skrape.internal.parser.nodes
  * @param isDeclaration  true if a declaration (first char `!`), false for a processing instruction (first char `?`)
  */
 internal class XmlDeclaration(name: String, private val isDeclaration: Boolean) : LeafNode(name) {
+    val attributes = Attributes()
+
     override fun nodeName(): String {
         return "#declaration"
     }
@@ -20,7 +22,7 @@ internal class XmlDeclaration(name: String, private val isDeclaration: Boolean) 
     }
 
     private fun getWholeDeclaration(accum: Appendable, out: Document.OutputSettings) {
-        for (attribute in attributes()) {
+        for (attribute in attributes) {
             val key: String = attribute.key
             val value: String = attribute.value
             if (key != nodeName()) { // skips coreValue (name)

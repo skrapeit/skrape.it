@@ -1,6 +1,6 @@
 package it.skrape.selects
 
-import it.skrape.internal.parser.nodes.Element
+import it.skrape.internal.parser.nodes.*
 import it.skrape.internal.parser.select.Elements
 import it.skrape.internal.parser.select.Selector
 import it.skrape.SkrapeException

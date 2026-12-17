@@ -1,6 +1,6 @@
 package it.skrape.internal.parser
 
-import it.skrape.internal.parser.text.appendCodePoint
+import it.skrape.internal.parser.text.appendUnicodeScalar
 
 /** Keep a single text run as-is. Reuse a bounded buffer locally for split runs. */
 internal class TokenData {
@@ -21,13 +21,17 @@ internal class TokenData {
         if (hasData()) buffer().append(c) else value = c.toString()
     }
 
-    fun appendCodePoint(codepoint: Int) {
+    fun append(codepoints: IntArray) {
+        for (codepoint in codepoints) appendUnicodeScalar(codepoint)
+    }
+
+    fun appendUnicodeScalar(codepoint: Int) {
         if (hasData()) {
-            buffer().appendCodePoint(codepoint)
+            buffer().appendUnicodeScalar(codepoint)
         } else if (codepoint <= Char.MAX_VALUE.code) {
             value = codepoint.toChar().toString()
         } else {
-            value = buildString(2) { appendCodePoint(codepoint) }
+            value = buildString(2) { appendUnicodeScalar(codepoint) }
         }
     }
 

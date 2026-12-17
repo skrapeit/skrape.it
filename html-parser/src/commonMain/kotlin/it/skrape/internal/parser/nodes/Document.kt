@@ -12,11 +12,10 @@ internal class Document(
 ) : Element(Tag("#root", namespace), location) {
     override val outputSettings = if (namespace == Parser.NAMESPACE_XML) OutputSettings.XML else OutputSettings.HTML
     var quirksMode = QuirksMode.NO_QUIRKS
-    private var templates: MutableList<TemplateElement>? = null
+    private val templates = mutableListOf<TemplateElement>()
 
     internal fun registerTemplate(host: TemplateElement) {
-        val list = templates ?: mutableListOf<TemplateElement>().also { templates = it }
-        list.add(host)
+        templates.add(host)
     }
 
     /**
@@ -24,9 +23,8 @@ internal class Document(
      * Move them only after tree construction, when adopting this document for that API.
      */
     fun exposeTemplateContentsForScraping() {
-        val hosts = templates ?: return
-        for (host in hosts) host.takeTemplateContent(host.content)
-        templates = null
+        for (host in templates) host.takeTemplateContent(host.content)
+        templates.clear()
     }
 
     private fun Element.childNamed(name: String): Element? =
@@ -44,7 +42,7 @@ internal class Document(
         return StringUtil.normaliseWhitespace(title.text()).trim()
     }
 
-    override fun outerHtml(): String = super.html()
+    override fun outerHtml(): String = html()
     override fun nodeName(): String = "#document"
     fun parser(): Parser = parser
 

@@ -1,8 +1,6 @@
 package it.skrape.internal.parser
 
-import it.skrape.internal.parser.nodes.Attributes
-import it.skrape.internal.parser.nodes.Document
-import it.skrape.internal.parser.nodes.Element
+import it.skrape.internal.parser.nodes.*
 
 /** A bounded synchronous insertion hook. The library never interprets script text itself. */
 internal class ScriptHost(private val handler: (Document, Element) -> String?) {

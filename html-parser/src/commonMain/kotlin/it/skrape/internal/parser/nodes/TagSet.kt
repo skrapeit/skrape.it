@@ -61,25 +61,31 @@ internal class TagSet(private val source: TagSet? = null) {
                 "html", "head", "body", "frameset", "script", "noscript", "style", "meta", "link", "title", "frame",
                 "noframes", "section", "nav", "aside", "hgroup", "header", "footer", "p", "h1", "h2", "h3", "h4", "h5",
                 "h6", "button",
-                "ul", "ol", "pre", "div", "blockquote", "hr", "address", "figure", "figcaption", "form", "fieldset", "ins",
-                "del", "dl", "dt", "dd", "li", "table", "caption", "thead", "tfoot", "tbody", "colgroup", "col", "tr", "th",
-                "td", "video", "audio", "canvas", "details", "menu", "plaintext", "template", "article", "main", "dialog", "search",
+                "ul", "ol", "pre", "div", "blockquote", "hr", "address", "figure", "figcaption", "form", "fieldset",
+                "ins",
+                "del", "dl", "dt", "dd", "li", "table", "caption", "thead", "tfoot", "tbody", "colgroup", "col",
+                "tr", "th",
+                "td", "video", "audio", "canvas", "details", "menu", "plaintext", "template", "article", "main",
+                "dialog", "search",
                 "center",
                 "dir", "applet", "marquee", "listing",  // deprecated but still known / special handling
                 "#root" // the outer Document
             )
             val inlineTags = arrayOf(
-                "object", "base", "font", "tt", "i", "b", "u", "big", "small", "em", "strong", "dfn", "code", "samp", "kbd",
+                "object", "base", "font", "tt", "i", "b", "u", "big", "small", "em", "strong", "dfn", "code",
+                "samp", "kbd",
                 "var", "cite", "abbr", "time", "acronym", "mark", "ruby", "rt", "rp", "rtc", "a", "img", "wbr", "map",
                 "q",
                 "sub", "sup", "bdo", "iframe", "embed", "span", "input", "select", "textarea", "label", "optgroup",
-                "option", "legend", "datalist", "keygen", "output", "progress", "meter", "area", "param", "source", "track",
+                "option", "legend", "datalist", "keygen", "output", "progress", "meter", "area", "param", "source",
+                "track",
                 "summary", "command", "device", "basefont", "bgsound", "menuitem",
                 "data", "bdi", "s", "strike", "nobr",
                 "rb",  // deprecated but still known / special handling
             )
             val inlineContainers = arrayOf( // can only contain inline; aka phrasing content
-                "title", "a", "p", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "address", "li", "th", "td", "script", "style",
+                "title", "a", "p", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "address", "li", "th", "td", "script",
+                "style",
                 "ins", "del", "s", "button"
             )
             val voidTags = arrayOf(
@@ -94,7 +100,7 @@ internal class TagSet(private val source: TagSet? = null) {
 
             val blockMathTags = arrayOf("math")
             val inlineMathTags = arrayOf("mi", "mo", "msup", "mn", "mtext")
-            val blockSvgTags = arrayOf("svg", "femerge", "femergenode") // note these are LC versions, but actually preserve case
+            val blockSvgTags = arrayOf("svg", "femerge", "femergenode")
             val inlineSvgTags = arrayOf("text")
             val dataSvgTags = arrayOf("script")
 

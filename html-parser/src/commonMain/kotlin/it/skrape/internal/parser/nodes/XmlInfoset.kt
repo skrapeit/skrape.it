@@ -25,6 +25,14 @@ internal object XmlInfoset {
 
     fun comment(value: String): String = convert(value, comment = true)
 
+    private fun replacement(ch: Char, comment: Boolean, next: Char?): String? = when {
+        ch == '\u000C' -> " "
+        comment && ch == '-' && (next == null || next == '-') -> "- "
+        ch == '\t' || ch == '\n' || ch == '\r' -> null
+        ch in ' '..'\uD7FF' || ch in '\uE000'..'\uFFFD' -> null
+        else -> "\uFFFD"
+    }
+
     // Copy unchanged spans only when a replacement is necessary.
     private fun convert(value: String, comment: Boolean): String {
         var result: StringBuilder? = null
@@ -32,19 +40,16 @@ internal object XmlInfoset {
         var index = 0
         while (index < value.length) {
             val ch = value[index++]
-            val replacement = when {
-                ch == '\u000C' -> " "
-                comment && ch == '-' && (index == value.length || value[index] == '-') -> "- "
-                ch.isHighSurrogate() && value.getOrNull(index)?.isLowSurrogate() == true -> {
-                    index++
-                    continue
-                }
-                ch == '\t' || ch == '\n' || ch == '\r' || ch in ' '..'\uD7FF' || ch in '\uE000'..'\uFFFD' -> continue
-                else -> "\uFFFD"
+            if (ch.isHighSurrogate() && value.getOrNull(index)?.isLowSurrogate() == true) {
+                index++
+                continue
             }
-            if (result == null) result = StringBuilder(value.length)
-            result.append(value, start, index - 1).append(replacement)
-            start = index
+            val replacement = replacement(ch, comment, value.getOrNull(index))
+            if (replacement != null) {
+                if (result == null) result = StringBuilder(value.length)
+                result.append(value, start, index - 1).append(replacement)
+                start = index
+            }
         }
         return result?.append(value, start, value.length)?.toString() ?: value
     }

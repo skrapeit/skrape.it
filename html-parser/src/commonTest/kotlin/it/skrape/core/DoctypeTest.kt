@@ -1,12 +1,13 @@
 package it.skrape.core
 
-import it.skrape.internal.parser.nodes.Document.QuirksMode
 import it.skrape.internal.parser.HtmlTreeBuilder
 import it.skrape.internal.parser.Parser
 import it.skrape.internal.parser.Token
+import it.skrape.internal.parser.nodes.Document.QuirksMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class DoctypeTest {
@@ -94,7 +95,7 @@ class DoctypeTest {
         val builder = HtmlTreeBuilder()
         builder.initialiseParse(input, "", Parser(builder))
         return try {
-            builder.tokeniser.read().asDoctype()
+            assertIs<Token.Doctype>(builder.tokeniser.read())
         } finally {
             builder.completeParse()
         }

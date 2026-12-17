@@ -1,6 +1,6 @@
 package it.skrape.selects
 
-import it.skrape.internal.parser.nodes.Element
+import it.skrape.internal.parser.nodes.*
 import it.skrape.SkrapeItDsl
 
 @Suppress("TooManyFunctions")
@@ -185,17 +185,6 @@ public class DocElement internal constructor(
 
         fun classTokens(value: String): Set<String> =
             value.split(asciiWhitespaceRegex).filter { it.isNotEmpty() }.toSet()
-    }
-}
-
-// The DOM attribute getter folds case even for XML and returns an empty string on a miss.
-internal fun Element.attributeOrNull(key: String): String? {
-    val attributes = this.attributes()
-    return when {
-        attributes.hasKey(key) -> attributes[key]
-        !attributes.hasKeyIgnoreCase(key) -> null
-        ownerDocument()?.parser()?.settings()?.preserveAttributeCase == true -> null
-        else -> attributes.getIgnoreCase(key)
     }
 }
 

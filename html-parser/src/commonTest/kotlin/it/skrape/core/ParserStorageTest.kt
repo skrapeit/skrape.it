@@ -1,7 +1,7 @@
 package it.skrape.core
 
 import it.skrape.internal.parser.Parser
-import it.skrape.internal.parser.nodes.Element
+import it.skrape.internal.parser.nodes.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -41,6 +41,25 @@ class ParserStorageTest {
         assertNull(input.attribute("missing"))
         assertEquals("last", input.attribute("name"))
         for (index in 0..32) assertEquals(index.toString(), input.attribute("data-$index"))
+    }
+
+    @Test
+    fun repairsSiblingIndicesAfterMovingChildrenWithinAndBetweenParents() {
+        val root = Element("main")
+        val nodes = List(40) { Element("p").also(root::appendChild) }
+        val destination = Element("aside")
+        destination.appendChild(nodes.first())
+        nodes.last().before(nodes[1])
+        nodes[2].before(nodes.last())
+        val expected = listOf(nodes.last()) + nodes.subList(2, nodes.lastIndex) + nodes[1]
+        assertEquals(expected, root.childNodes)
+        for ((index, node) in expected.withIndex()) {
+            assertEquals(index, node.siblingIndex())
+            assertEquals(expected.getOrNull(index - 1), node.previousSibling())
+            assertEquals(expected.getOrNull(index + 1), node.nextSibling())
+        }
+        assertEquals(destination, nodes.first().parent())
+        assertNull(nodes.first().nextSibling())
     }
 
     @Test

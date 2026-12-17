@@ -7,7 +7,7 @@ import it.skrape.internal.parser.nodes.TagSet
 
 /** HTML or XML parser. Reuse sequentially only. Each parse resets its tree and diagnostics. */
 internal class Parser(private val treeBuilder: TreeBuilder) {
-    private val settings = treeBuilder.defaultSettings()
+    private val settings = treeBuilder.defaultSettings
     private var tagSet: TagSet? = null
 
     /** Treat HTML noscript as raw text when enabled. No scripts are fetched or executed. */
@@ -27,7 +27,7 @@ internal class Parser(private val treeBuilder: TreeBuilder) {
     var errors: List<HtmlParseError> = emptyList()
         private set
 
-    internal fun newTagSet(): TagSet = treeBuilder.defaultTagSet().also { tagSet = it }
+    internal fun newTagSet(): TagSet = treeBuilder.defaultTagSet.also { tagSet = it }
 
     internal fun beginDiagnostics(input: CharSequence): HtmlDiagnostics? {
         if (errorLimit == 0) {
@@ -48,7 +48,7 @@ internal class Parser(private val treeBuilder: TreeBuilder) {
 
     fun tagSet(): TagSet = tagSet ?: newTagSet()
 
-    fun defaultNamespace(): String = treeBuilder.defaultNamespace()
+    val defaultNamespace: String get() = treeBuilder.defaultNamespace
 
     companion object {
         const val NAMESPACE_HTML: String = "http://www.w3.org/1999/xhtml"

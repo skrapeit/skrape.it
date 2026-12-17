@@ -67,9 +67,7 @@ jobs:
 
       - name: Check HTML tokenizer, WPT trees and trusted script fixtures
         if: matrix.os == 'ubuntu-latest' && matrix.test-java-version == '25'
-        run: |
-          ./gradlew :html-parser:jvmJar :dsl:jvmJar
-          python3 -B tools/parser-conformance/run.py
+        run: ./gradlew :html-parser:parserConformance
 
       - name: Run Moli browser fixtures
         if: matrix.test-java-version == '17'

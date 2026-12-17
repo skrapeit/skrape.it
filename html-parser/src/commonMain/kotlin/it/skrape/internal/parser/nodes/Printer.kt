@@ -1,8 +1,8 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.util.StringUtil
 import it.skrape.internal.parser.Tag
 import it.skrape.internal.parser.select.NodeVisitor
+import it.skrape.internal.parser.util.StringUtil
 
 internal open class Printer(
     val root: Node,
@@ -52,7 +52,7 @@ internal open class Printer(
         private tailrec fun preservesWhitespace(node: Node?): Boolean = when {
             node == null -> false
             tagIs(Tag.PRESERVE_WHITESPACE, node) -> true
-            else -> preservesWhitespace(node.parentNode())
+            else -> preservesWhitespace(node.parent())
         }
 
         override fun addHead(el: Element, depth: Int) {
@@ -90,14 +90,14 @@ internal open class Printer(
                 options = options or Entities.NORMALISE
                 options = textTrim(node, options)
 
-                if (!node.isBlank() && isBlockEl(node.parentNode()) && shouldIndent(node))
+                if (!node.isBlank() && isBlockEl(node.parent()) && shouldIndent(node))
                     indent(depth)
             }
             super.addText(node, options, depth)
         }
 
         fun textTrim(node: TextNode, options: Int): Int {
-            if (!isBlockEl(node.parentNode())) return options
+            if (!isBlockEl(node.parent())) return options
             val prev = node.previousSibling()
             var next = node.nextSibling()
             var opts = options
@@ -137,7 +137,7 @@ internal open class Printer(
         private fun isBlockEl(node: Node?): Boolean {
             if (node !is Element) return false
             return node.nameIs("br") || node.isBlock() ||
-                (!node.tag.isKnownTag() && (node.parentNode() is Document || hasChildBlocks(node)))
+                (!node.tag.isKnownTag() && (node.parent() is Document || hasChildBlocks(node)))
         }
 
         companion object {

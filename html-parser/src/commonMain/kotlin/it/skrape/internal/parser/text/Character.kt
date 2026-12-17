@@ -12,7 +12,7 @@ internal fun CharSequence.codePointValueAt(index: Int): Int {
     return SUPPLEMENTARY_START + ((high - Char.MIN_HIGH_SURROGATE) shl SURROGATE_BITS) + (low - Char.MIN_LOW_SURROGATE)
 }
 
-internal fun Appendable.appendCodePoint(codePoint: Int) {
+internal fun Appendable.appendUnicodeScalar(codePoint: Int) {
     if (codePoint < SUPPLEMENTARY_START) {
         append(codePoint.toChar())
     } else {

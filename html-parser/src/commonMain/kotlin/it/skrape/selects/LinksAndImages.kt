@@ -1,5 +1,6 @@
 package it.skrape.selects
 
+import it.skrape.internal.parser.nodes.*
 import it.skrape.internal.parser.select.Elements
 
 /** Visible link [text] and the original href, including relative URLs. */

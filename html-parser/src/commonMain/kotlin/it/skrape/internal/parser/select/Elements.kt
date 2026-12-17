@@ -1,6 +1,6 @@
 package it.skrape.internal.parser.select
 
-import it.skrape.internal.parser.nodes.Element
+import it.skrape.internal.parser.nodes.*
 
 /** Ordered matches, also used as roots for a nested query. */
 internal class Elements(items: ArrayList<Element> = arrayListOf()) : MutableList<Element> by items {

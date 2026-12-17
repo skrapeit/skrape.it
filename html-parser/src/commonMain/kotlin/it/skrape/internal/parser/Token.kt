@@ -1,12 +1,12 @@
 package it.skrape.internal.parser
 
-import it.skrape.internal.parser.nodes.Attributes
+import it.skrape.internal.parser.nodes.*
 
 /** Mutable tokens belong to one parse and reset before reuse. */
-internal sealed class Token(val type: TokenType) {
+internal sealed class Token {
     open fun reset(): Token = this
 
-    class Doctype : Token(TokenType.Doctype) {
+    class Doctype : Token() {
         val name: TokenData = TokenData()
         var pubSysKey: String? = null
         val publicIdentifier: TokenData = TokenData()
@@ -15,7 +15,6 @@ internal sealed class Token(val type: TokenType) {
         var forceQuirks: Boolean = false
 
         override fun reset(): Token {
-            super.reset()
             name.reset()
             pubSysKey = null
             publicIdentifier.reset()
@@ -34,26 +33,26 @@ internal sealed class Token(val type: TokenType) {
         override fun toString(): String = "<!doctype ${getName()}>"
     }
 
-    sealed class Tag(type: TokenType, private val treeBuilder: TreeBuilder) : Token(type) {
-        private var tagName = ""
-        internal var normalName: String? = null
+    sealed class Tag(private val treeBuilder: TreeBuilder) : Token() {
+        var name = ""
+            private set
+        var normalName: String = ""
             private set
         var selfClosing: Boolean = false
 
         var attributes: Attributes? = null
 
-        private val attrName = TokenData()
-        private var indexedNames: MutableSet<String>? = null
-        private val attrValue = TokenData()
-        private var hasEmptyAttrValue = false // distinguish boolean attribute from empty string value
+        val attrName = TokenData()
+        private val indexedNames = hashSetOf<String>()
+        val attrValue = TokenData()
+        var hasEmptyAttrValue = false // distinguish boolean attribute from empty string value
 
         override fun reset(): Tag {
-            super.reset()
-            tagName = ""
-            normalName = null
+            name = ""
+            normalName = ""
             selfClosing = false
             attributes = null
-            indexedNames = null
+            if (indexedNames.isNotEmpty()) indexedNames.clear()
             resetPendingAttr()
             return this
         }
@@ -68,13 +67,13 @@ internal sealed class Token(val type: TokenType) {
             if (!attrName.hasData()) return
             val attrs = attributes ?: Attributes().also { attributes = it }
             // Small tags use a compact linear scan. Index wide tags once, after normalizing names.
-            if (indexedNames == null && attrs.size() >= INDEX_THRESHOLD) {
+            if (indexedNames.isEmpty() && attrs.entryCount >= INDEX_THRESHOLD) {
                 attrs.deduplicate()
-                indexedNames = attrs.mapTo(mutableSetOf()) { it.key }
+                attrs.mapTo(indexedNames) { it.key }
             }
             val raw = attrName.value()
             val name = if (treeBuilder is HtmlTreeBuilder) raw.asciiLowercase() else raw.trim { it <= ' ' }
-            if (name.isNotEmpty() && indexedNames?.add(name) != false) {
+            if (name.isNotEmpty() && (indexedNames.isEmpty() || indexedNames.add(name))) {
                 val value = when {
                     attrValue.hasData() -> attrValue.value()
                     hasEmptyAttrValue -> ""
@@ -89,71 +88,40 @@ internal sealed class Token(val type: TokenType) {
             if (!attrName.hasData()) return
             if (!reader.isEmpty() && !reader.matchesAny(' ', '\t', '\n', '\r', '\u000c', '/', '=', '>')) return
             val key = attrName.value().asciiLowercase()
-            if ((indexedNames?.contains(key) ?: attributes?.hasKey(key)) == true) {
+            val duplicate = if (indexedNames.isEmpty()) attributes?.hasKey(key) == true else key in indexedNames
+            if (duplicate) {
                 reader.report("duplicate-attribute")
             }
         }
-
-        fun hasAttributes(): Boolean = attributes != null
 
         fun hasAttributeIgnoreCase(key: String): Boolean = attributes?.hasKeyIgnoreCase(key) == true
 
         fun finaliseTag() {
             if (attrName.hasData()) newAttribute()
-            if (treeBuilder is HtmlTreeBuilder) tagName = retrieveNormalName()
+            if (treeBuilder is HtmlTreeBuilder) name = normalName
             // HTML names are already ASCII-folded. XML names keep their original spelling.
-            if (indexedNames == null) attributes?.deduplicate()
+            if (indexedNames.isEmpty()) attributes?.deduplicate()
         }
 
-        fun name(): String = tagName
+        val displayName: String get() = name.ifEmpty { "[unset]" }
 
-        fun retrieveNormalName(): String = checkNotNull(normalName)
-
-        fun toStringName(): String = tagName.ifEmpty { "[unset]" }
-
-        fun name(name: String): Tag = apply {
-            tagName = name
+        fun rename(name: String): Tag = apply {
+            this.name = name
             normalName = ParseSettings.normalName(name)
         }
 
         // Ordinary tags arrive in a single run. An RCDATA or script end tag may have a prefix.
         fun appendTagName(part: String) {
             val text = part.replace(TokeniserState.NULL_CHAR, Tokeniser.REPLACEMENT_CHAR)
-            tagName = if (tagName.isEmpty()) text else tagName + text
+            name = if (name.isEmpty()) text else name + text
             normalName = if (treeBuilder is HtmlTreeBuilder) {
-                tagName.asciiLowercase()
+                name.asciiLowercase()
             } else {
-                ParseSettings.normalName(tagName)
+                ParseSettings.normalName(name)
             }
         }
 
         fun appendTagName(char: Char) = appendTagName(char.toString())
-
-        fun appendAttributeName(append: String) {
-            attrName.append(append.replace(TokeniserState.NULL_CHAR, Tokeniser.REPLACEMENT_CHAR))
-        }
-
-        fun appendAttributeName(append: Char) {
-            attrName.append(append)
-        }
-
-        fun appendAttributeValue(append: String) {
-            attrValue.append(append)
-        }
-
-        fun appendAttributeValue(append: Char) {
-            attrValue.append(append)
-        }
-
-        fun appendAttributeValue(appendCodepoints: IntArray) {
-            for (codepoint in appendCodepoints) {
-                attrValue.appendCodePoint(codepoint)
-            }
-        }
-
-        fun setEmptyAttributeValue() {
-            hasEmptyAttrValue = true
-        }
 
         abstract override fun toString(): String
 
@@ -162,31 +130,28 @@ internal sealed class Token(val type: TokenType) {
         }
     }
 
-    class StartTag(treeBuilder: TreeBuilder) : Tag(TokenType.StartTag, treeBuilder) {
+    class StartTag(treeBuilder: TreeBuilder) : Tag(treeBuilder) {
         override fun toString(): String {
             val closer = if (selfClosing) "/>" else ">"
             return if (attributes?.isEmpty() == false) {
-                "<${toStringName()} $attributes$closer"
+                "<$displayName $attributes$closer"
             } else {
-                "<${toStringName()}$closer"
+                "<$displayName$closer"
             }
         }
     }
 
-    class EndTag(treeBuilder: TreeBuilder) : Tag(TokenType.EndTag, treeBuilder) {
-        override fun toString(): String = "</${toStringName()}>"
+    class EndTag(treeBuilder: TreeBuilder) : Tag(treeBuilder) {
+        override fun toString(): String = "</$displayName>"
     }
 
-    internal class ProcessingInstruction(val target: String, val data: String) : Token(TokenType.ProcessingInstruction)
+    internal class ProcessingInstruction(val target: String, val data: String) : Token()
 
-    class Comment : Token(TokenType.Comment) {
+    class Comment : Token() {
         private val data = TokenData()
-        var bogus: Boolean = false
 
         override fun reset(): Token {
-            super.reset()
             data.reset()
-            bogus = false
             return this
         }
 
@@ -205,7 +170,7 @@ internal sealed class Token(val type: TokenType) {
         override fun toString(): String = "<!--${getData()}-->"
     }
 
-    open class Character() : Token(TokenType.Character) {
+    open class Character() : Token() {
         val data: TokenData = TokenData()
 
         /** Deep copy */
@@ -214,7 +179,6 @@ internal sealed class Token(val type: TokenType) {
         }
 
         override fun reset(): Token {
-            super.reset()
             data.reset()
             return this
         }
@@ -264,7 +228,7 @@ internal sealed class Token(val type: TokenType) {
     /**
      * XmlDeclaration - extends Tag for pseudo attribute support
      */
-    class XmlDecl(treeBuilder: TreeBuilder) : Tag(TokenType.XmlDecl, treeBuilder) {
+    class XmlDecl(treeBuilder: TreeBuilder) : Tag(treeBuilder) {
         var isDeclaration: Boolean = true // <!..>, or <?...?> if false (a processing instruction)
 
         override fun reset(): XmlDecl {
@@ -277,50 +241,13 @@ internal sealed class Token(val type: TokenType) {
             val open = if (isDeclaration) "<!" else "<?"
             val close = if (isDeclaration) ">" else "?>"
             return if (attributes?.isEmpty() == false)
-                "$open${toStringName()} ${attributes}$close"
+                "$open$displayName $attributes$close"
             else
-                "$open${toStringName()}$close"
+                "$open$displayName$close"
         }
     }
 
-    internal class EOF : Token(TokenType.EOF) {
+    object EOF : Token() {
         override fun toString(): String = ""
-    }
-
-    fun isDoctype(): Boolean = type == TokenType.Doctype
-
-    fun asDoctype(): Doctype = this as Doctype
-
-    fun isStartTag(): Boolean = type == TokenType.StartTag
-
-    fun asStartTag(): StartTag = this as StartTag
-
-    fun isEndTag(): Boolean = type == TokenType.EndTag
-
-    fun asEndTag(): EndTag = this as EndTag
-
-    fun isComment(): Boolean = type == TokenType.Comment
-
-    fun asComment(): Comment = this as Comment
-
-    fun isCharacter(): Boolean = type == TokenType.Character
-
-    fun isCData(): Boolean = this is CData
-
-    fun asCharacter(): Character = this as Character
-
-    fun asXmlDecl(): XmlDecl = this as XmlDecl
-
-    fun isEOF(): Boolean = type == TokenType.EOF
-
-    enum class TokenType {
-        Doctype,
-        StartTag,
-        EndTag,
-        Comment,
-        ProcessingInstruction,
-        Character, // note no CData - treated in builder as an extension of Character
-        XmlDecl,
-        EOF,
     }
 }

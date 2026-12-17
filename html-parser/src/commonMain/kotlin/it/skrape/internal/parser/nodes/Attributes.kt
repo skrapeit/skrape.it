@@ -1,31 +1,19 @@
 package it.skrape.internal.parser.nodes
 
-/**
- * The attributes of an Element.
- * <p>
- * During parsing, attributes in with the same name in an element are deduplicated, according to the configured parser's
- * attribute case-sensitive setting. It is possible to have duplicate attributes subsequently if
- * {@link #add(String, String)} vs {@link #put(String, String)} is used.
- * </p>
- * <p>
- * Attribute name and value comparisons are generally <b>case sensitive</b>. By default for HTML, attribute names are
- * normalized to lower-case on parsing. That means you should use lower-case strings when referring to attributes by
- * name.
- * </p>
- *
- */
+/** Even slots hold keys, odd slots their values. Null denotes a valueless attribute. */
+internal class Attributes(source: Attributes? = null) : Iterable<Attribute> {
+    private var entries: Array<String?> = source?.entries?.copyOf() ?: arrayOfNulls<String>(2)
+    private var used: Int = source?.used ?: 0
+    private val indices get() = 0 until used step 2
+    var foreign: Boolean = source?.foreign ?: false
+    // Tokenization only sees source attributes, before the DOM can add internal keys.
+    val entryCount get() = used / 2
+    val size get() = indices.count { !isInternalKey(entries.keyAt(it)) }
 
-internal class Attributes private constructor(
-    private var entries: Array<String?>,
-    private var used: Int,
-) : Iterable<Attribute> {
-    // Even slots hold keys, odd slots their values. Null distinguishes a valueless
-    // attribute from an explicit empty string. Only the first used slots are live.
-    constructor() : this(arrayOfNulls(2), 0)
-
-    internal var foreign: Boolean = false
-
-    private fun keyAt(index: Int): String = checkNotNull(entries[index])
+    fun value(key: String, ignoreCase: Boolean = false): String? {
+        val index = find(key, ignoreCase)
+        return if (index < 0) null else entries[index + 1].orEmpty()
+    }
 
     private fun find(key: String, ignoreCase: Boolean = false, limit: Int = used): Int {
         var index = 0
@@ -35,13 +23,6 @@ internal class Attributes private constructor(
         }
         return -1
     }
-
-    private fun valueAt(index: Int): String = if (index < 0) "" else entries[index + 1].orEmpty()
-
-    operator fun get(key: String): String = valueAt(find(key))
-    fun getIgnoreCase(key: String): String = valueAt(find(key, true))
-    fun hasKey(key: String): Boolean = find(key) >= 0
-    fun hasKeyIgnoreCase(key: String): Boolean = find(key, true) >= 0
 
     fun add(key: String, value: String?): Attributes = apply {
         if (used == entries.size) entries = entries.copyOf(used * 2)
@@ -60,104 +41,13 @@ internal class Attributes private constructor(
         }
     }
 
-    fun putIgnoreCase(key: String, value: String?) = put(key, value, true)
-    fun put(attribute: Attribute) = put(attribute.key, attribute.value)
-
-    fun remove(key: String) {
-        val index = find(key)
-        if (index < 0) return
-        entries.copyInto(entries, destinationOffset = index, startIndex = index + 2, endIndex = used)
-        truncate(used - 2)
-    }
-
-    private fun truncate(end: Int) {
-        entries.fill(null, end, used)
-        used = end
-    }
-
-    fun size(): Int {
-        var count = 0
-        for (index in 0 until used step 2) if (!isInternalKey(keyAt(index))) count++
-        return count
-    }
-
-    fun isEmpty(): Boolean {
-        for (index in 0 until used step 2) if (!isInternalKey(keyAt(index))) return false
-        return true
-    }
-
-    fun addAll(incoming: Attributes) {
-        incoming.forEach { put(it) }
-    }
-
-    override fun iterator(): Iterator<Attribute> = iterator {
-        for (index in 0 until used step 2) {
-            val key = keyAt(index)
-            if (!isInternalKey(key)) yield(Attribute(key, entries[index + 1], foreign))
-        }
-    }
-
-    fun html(accum: Appendable, out: Document.OutputSettings) {
-        for (index in 0 until used step 2) {
-            val key = keyAt(index)
-            if (isInternalKey(key)) continue
-            val validKey = Attribute.getValidKey(key, out.syntax) ?: continue
-            Attribute.htmlNoValidate(validKey, entries[index + 1], accum.append(' '), out)
-        }
-    }
-
-    // A start tag in a noscript fallback can become literal text.
-    override fun toString(): String = buildString {
-        html(this, Document.OutputSettings.HTML)
-    }
-
-    override fun equals(other: Any?): Boolean {
-        if (other !is Attributes || used != other.used) return false
-        if (used >= 128) {
-            val counts = mutableMapOf<Pair<String, String?>, Int>()
-            for (i in 0 until used step 2) {
-                val pair = keyAt(i) to entries[i + 1]
-                counts[pair] = (counts[pair] ?: 0) + 1
-            }
-            for (i in 0 until used step 2) {
-                val pair = other.keyAt(i) to other.entries[i + 1]
-                val count = counts[pair] ?: return false
-                if (count == 1) counts.remove(pair) else counts[pair] = count - 1
-            }
-            return true
-        }
-        return (0 until used step 2).all { index ->
-            (0 until used step 2).any { match ->
-                entries[index] == other.entries[match] && entries[index + 1] == other.entries[match + 1]
-            }
-        }
-    }
-
-    override fun hashCode(): Int = (0 until used step 2).sumOf { index ->
-        31 * keyAt(index).hashCode() + entries[index + 1].hashCode()
-    }
-
-    fun clone(): Attributes = Attributes(entries.copyOf(), used).also { it.foreign = foreign }
-
-    internal fun convertXmlCharacters() {
-        for (index in 0 until used step 2) {
-            if (isInternalKey(keyAt(index))) continue
-            val value = entries[index + 1] ?: continue
-            entries[index + 1] = XmlInfoset.text(value)
-        }
-    }
-
-    internal fun adjustNames(adjust: (String) -> String) {
-        for (index in 0 until used step 2) entries[index] = adjust(keyAt(index))
-    }
-
     fun deduplicate() {
-        if (used < 4) return
+        if (used <= 2) return
         // The compacted prefix contains the first occurrence of each key in source order.
         var write = 2
         var read = 2
         while (read < used) {
-            val key = keyAt(read)
+            val key = entries.keyAt(read)
             if (find(key, limit = write) < 0) {
                 if (write != read) {
                     entries[write] = key
@@ -167,11 +57,58 @@ internal class Attributes private constructor(
             }
             read += 2
         }
-        if (write < used) truncate(write)
+        if (write < used) {
+            entries.fill(null, write, used)
+            used = write
+        }
     }
 
-    companion object {
-        fun internalKey(key: String): String = "/$key"
-        private fun isInternalKey(key: String): Boolean = key.length > 1 && key[0] == '/'
+    fun transform(key: (String) -> String, value: (String) -> String = { it }) {
+        for (index in indices) {
+            val name = entries.keyAt(index)
+            if (!isInternalKey(name)) {
+                entries[index] = key(name)
+                entries[index + 1] = entries[index + 1]?.let(value)
+            }
+        }
+    }
+
+    fun html(accum: Appendable, out: Document.OutputSettings) {
+        for (index in indices) {
+            val name = entries.keyAt(index)
+            if (!isInternalKey(name)) {
+                val key = Attribute.getValidKey(name, out.syntax) ?: continue
+                Attribute.htmlNoValidate(key, entries[index + 1], accum.append(' '), out)
+            }
+        }
+    }
+
+    override fun iterator(): Iterator<Attribute> = iterator {
+        for (index in indices) {
+            val key = entries.keyAt(index)
+            if (!isInternalKey(key)) yield(Attribute(key, entries[index + 1], foreign))
+        }
+    }
+
+    override fun toString(): String = buildString { html(this, Document.OutputSettings.HTML) }
+
+    override fun equals(other: Any?): Boolean =
+        other is Attributes && used == other.used &&
+            (this === other || entries.sameEntries(other.entries, used))
+
+    override fun hashCode(): Int = indices.sumOf { index ->
+        HASH_MULTIPLIER * entries.keyAt(index).hashCode() + entries[index + 1].hashCode()
     }
 }
+
+private const val HASH_MULTIPLIER = 31
+private fun isInternalKey(key: String) = key.length > 1 && key[0] == '/'
+
+private fun Array<String?>.sameEntries(other: Array<String?>, used: Int): Boolean {
+    if ((0 until used).all { this[it] == other[it] }) return true
+    // Formatting equality ignores order, including for attributes adjusted after parsing.
+    fun Array<String?>.counts() = (0 until used step 2).groupingBy { this[it] to this[it + 1] }.eachCount()
+    return counts() == other.counts()
+}
+
+private fun Array<String?>.keyAt(index: Int) = checkNotNull(this[index])

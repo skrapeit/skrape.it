@@ -7,42 +7,41 @@ import it.skrape.internal.parser.Parser.Companion.NAMESPACE_SVG
 internal fun Element.populateSelectedContent(doc: Document, budget: Int): Int {
     val targets = mutableListOf<Element>()
     val options = mutableListOf<Element>()
-    var firstEnabled: Element? = null
-    var selected: Element? = null
     val stack = ArrayDeque<Element>()
     stack.addLast(this)
     while (stack.isNotEmpty()) {
         val node = stack.removeLast()
-        if (node !== this && node.tag.namespace == NAMESPACE_HTML) {
-            when (node.normalName()) {
-                "select", "datalist" -> continue
-                "selectedcontent" -> {
-                    targets.add(node)
-                    continue
-                }
-                "option" -> {
-                    options.add(node)
-                    if (node.hasAttr("selected")) selected = node
-                    if (firstEnabled == null && !node.hasAttr("disabled") &&
-                        !(node.parent()?.let { it.nameIs("optgroup") && it.hasAttr("disabled") } ?: false)
-                    ) firstEnabled = node
-                    continue
-                }
+        val name = node.normalName().takeIf { node !== this && node.tag.namespace == NAMESPACE_HTML }
+        when (name) {
+            "select", "datalist" -> Unit
+            "selectedcontent" -> targets.add(node)
+            "option" -> options.add(node)
+            else -> for (i in node.childNodeSize() - 1 downTo 0) {
+                (node.childNode(i) as? Element)?.let(stack::addLast)
             }
         }
-        for (i in node.childNodeSize() - 1 downTo 0) {
-            (node.childNode(i) as? Element)?.let { stack.addLast(it) }
-        }
     }
+    return fillTargets(targets, options, doc, budget)
+}
 
+private fun Element.enabledOption(): Boolean =
+    !hasAttr("disabled") && parent()?.let { it.nameIs("optgroup") && it.hasAttr("disabled") } != true
+
+private fun Element.fillTargets(
+    targets: List<Element>,
+    options: List<Element>,
+    doc: Document,
+    budget: Int,
+): Int {
     val multiple = hasAttr("multiple")
-    if (selected == null && (attr("size").toIntOrNull() ?: 1) <= 1) selected = firstEnabled
+    val selected = options.lastOrNull { it.hasAttr("selected") }
+        ?: if ((attr("size").toIntOrNull() ?: 1) <= 1) options.firstOrNull { it.enabledOption() } else null
     var remaining = budget
     for (target in targets) {
         target.empty()
         if (multiple) {
             for (option in options) {
-                remaining -= 1 + (option.attributes?.size() ?: 0)
+                remaining -= 1 + (option.attributes?.size ?: 0)
                 require(remaining >= 0) { "Selected content exceeds the document copy budget" }
                 val clone = Element(option.tag, null, option.attributes?.clone())
                 target.appendChild(clone)
@@ -65,24 +64,9 @@ private fun copyOption(source: Element, target: Element, doc: Document, budget: 
         val (from, to) = stack.removeLast()
         for (i in 0 until from.childNodeSize()) {
             val child = from.childNode(i)
-            if (child is Element) {
-                if (child.elementIs("script", NAMESPACE_SVG) ||
-                    child.tag.namespace == NAMESPACE_HTML && child.normalName() in excludedElements
-                ) continue
-                remaining -= child.attributes?.size() ?: 0
-            }
-            require(--remaining >= 0) { "Selected content exceeds the document copy budget" }
-            val clone = when (child) {
-                is TemplateElement -> TemplateElement(child.tag, child.attributes?.clone(), doc.baseUri())
-                    .also(doc::registerTemplate)
-                is Element -> Element(child.tag, null, child.attributes?.clone())
-                is CDataNode -> CDataNode(child.getWholeText())
-                is TextNode -> TextNode(child.getWholeText())
-                is DataNode -> DataNode(child.getWholeData())
-                is Comment -> Comment(child.getData())
-                is ProcessingInstruction -> ProcessingInstruction(child.target, child.data)
-                else -> continue
-            }
+            val clone = child.cloneForOption(doc) ?: continue
+            remaining -= 1 + ((child as? Element)?.attributes?.size ?: 0)
+            require(remaining >= 0) { "Selected content exceeds the document copy budget" }
             to.appendChild(clone)
             if (child is Element && clone is Element) {
                 stack.addLast(CopyFrame(child.serializationTarget(), clone.insertionTarget()))
@@ -93,3 +77,18 @@ private fun copyOption(source: Element, target: Element, doc: Document, budget: 
 }
 
 private val excludedElements = setOf("script", "frame", "iframe", "embed", "object")
+
+private fun Node.cloneForOption(doc: Document): Node? = when (val child = this) {
+    is TemplateElement -> TemplateElement(child.tag, child.attributes?.clone(), doc.baseUri)
+        .also(doc::registerTemplate)
+    is Element -> if (child.excludedFromOptions()) null else Element(child.tag, null, child.attributes?.clone())
+    is CDataNode -> CDataNode(child.getWholeText())
+    is TextNode -> TextNode(child.getWholeText())
+    is DataNode -> DataNode(child.getWholeData())
+    is Comment -> Comment(child.getData())
+    is ProcessingInstruction -> ProcessingInstruction(child.target, child.data)
+    else -> null
+}
+
+private fun Element.excludedFromOptions() =
+    elementIs("script", NAMESPACE_SVG) || tag.namespace == NAMESPACE_HTML && normalName() in excludedElements

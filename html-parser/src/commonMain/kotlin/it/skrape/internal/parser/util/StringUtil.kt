@@ -10,8 +10,6 @@ internal object StringUtil {
 
     fun isBlank(string: String?): Boolean = string == null || string.all { isWhitespace(it.code) }
 
-    fun isNumeric(string: String): Boolean = string.isNotEmpty() && string.all(::isDigit)
-
     // HTML whitespace excludes NBSP, but extracted text treats it as a space.
     fun isWhitespace(c: Int): Boolean = when (c) {
         ' '.code, '\t'.code, '\n'.code, '\u000C'.code, '\r'.code -> true
@@ -44,11 +42,6 @@ internal object StringUtil {
     }
 
     fun inSorted(needle: String, haystack: Array<out String>): Boolean = haystack.binarySearch(needle) >= 0
-
-    fun resolve(baseUrl: String, relUrl: String): String =
-        URLUtil.resolve(baseUrl.withoutControls(), relUrl.withoutControls())
-
-    private fun String.withoutControls(): String = if (none { it < ' ' }) this else filter { it >= ' ' }
 
     fun isAsciiLetter(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z'
     fun isDigit(c: Char): Boolean = c in '0'..'9'

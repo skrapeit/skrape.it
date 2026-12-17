@@ -1,8 +1,7 @@
 package it.skrape.core
 
-import it.skrape.internal.parser.nodes.Element
-import it.skrape.internal.parser.nodes.TemplateElement
 import it.skrape.internal.parser.Parser
+import it.skrape.internal.parser.nodes.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -76,9 +75,9 @@ class HtmlTemplateTest {
         val nested = outer.content.childNode(0) as TemplateElement
         val empty = doc.select("template").last() as TemplateElement
         assertSame(outer, outer.content.host)
-        assertSame(outer.content, nested.parentNode())
-        assertNull(nested.content.parentNode())
-        assertSame(nested.content, nested.content.childNode(0).parentNode())
+        assertSame(outer.content, nested.parent())
+        assertNull(nested.content.parent())
+        assertSame(nested.content, nested.content.childNode(0).parent())
         assertEquals(0, empty.content.childNodeSize())
         assertTrue(empty.content !== nested.content)
         assertEquals(1, doc.outerHtml().split("deep").size - 1)

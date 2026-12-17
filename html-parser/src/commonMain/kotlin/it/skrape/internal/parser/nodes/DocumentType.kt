@@ -1,7 +1,7 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.util.StringUtil
 import it.skrape.internal.parser.nodes.Document.OutputSettings.Syntax
+import it.skrape.internal.parser.util.StringUtil
 
 /**
  * A `<!DOCTYPE>` node.
@@ -11,83 +11,39 @@ import it.skrape.internal.parser.nodes.Document.OutputSettings.Syntax
  * @param systemId the doctype's system ID
  */
 internal class DocumentType(name: String, publicId: String?, systemId: String?) : LeafNode(name) {
-    init {
-        attributes().add(NAME_KEY, name)
-        // Missing identifiers have no attribute. An explicitly empty one still needs its quotes.
-        if (publicId != null) attributes().add(PUBLIC_ID, publicId)
-        if (systemId != null) attributes().add(SYSTEM_ID, systemId)
-        updatePubSyskey()
+    private val publicId = publicId
+    private val systemId = systemId
+    private var keyword = when {
+        publicId != null -> PUBLIC_KEY
+        systemId != null -> SYSTEM_KEY
+        else -> ""
     }
 
     fun setPubSysKey(value: String?) {
-        if (value != null) attr(PUB_SYS_KEY, value)
+        if (value != null) keyword = value
     }
 
-    private fun updatePubSyskey() {
-        if (hasAttr(PUBLIC_ID)) {
-            attributes().add(PUB_SYS_KEY, PUBLIC_KEY)
-        } else if (hasAttr(SYSTEM_ID)) {
-            attributes().add(PUB_SYS_KEY, SYSTEM_KEY)
-        }
-    }
-
-    /**
-     * Get this doctype's name (when set, or empty string)
-     * @return doctype name
-     */
-    fun name(): String {
-        return attr(NAME_KEY)
-    }
-
-    /**
-     * Get this doctype's Public ID (when set, or empty string)
-     * @return doctype Public ID
-     */
-    fun publicId(): String {
-        return attr(PUBLIC_ID)
-    }
-
-    /**
-     * Get this doctype's System ID (when set, or empty string)
-     * @return doctype System ID
-     */
-    fun systemId(): String {
-        return attr(SYSTEM_ID)
-    }
+    fun name(): String = coreValue()
+    fun publicId(): String = publicId.orEmpty()
+    fun systemId(): String = systemId.orEmpty()
 
     override fun nodeName(): String {
         return "#doctype"
     }
 
     override fun outerHtmlHead(accum: Appendable, out: Document.OutputSettings) {
-        if (out.syntax == Syntax.HTML && !hasAttr(PUBLIC_ID) && !hasAttr(SYSTEM_ID)) {
-            // looks like a html5 doctype, go lowercase for aesthetics
-            accum.append("<!doctype")
-        } else {
-            accum.append("<!DOCTYPE")
-        }
-        if (has(NAME_KEY))
-            accum.append(" ").append(attr(NAME_KEY))
-        if (has(PUB_SYS_KEY))
-            accum.append(" ").append(attr(PUB_SYS_KEY))
-        if (hasAttr(PUBLIC_ID))
-            accum.append(" \"").append(attr(PUBLIC_ID)).append('"')
-        if (hasAttr(SYSTEM_ID))
-            accum.append(" \"").append(attr(SYSTEM_ID)).append('"')
+        val simple = out.syntax == Syntax.HTML && publicId == null && systemId == null
+        accum.append(if (simple) "<!doctype" else "<!DOCTYPE")
+        if (!StringUtil.isBlank(name())) accum.append(' ').append(name())
+        if (keyword.isNotEmpty()) accum.append(' ').append(keyword)
+        // Missing identifiers have no quotes. Explicitly empty ones keep their quotes.
+        publicId?.let { accum.append(" \"").append(it).append('"') }
+        systemId?.let { accum.append(" \"").append(it).append('"') }
         accum.append('>')
     }
 
-    private fun has(attribute: String): Boolean {
-        return !StringUtil.isBlank(attr(attribute))
-    }
-
     companion object {
-        // todo needs a bit of a chunky cleanup. this level of detail isn't needed
         const val PUBLIC_KEY: String = "PUBLIC"
         const val SYSTEM_KEY: String = "SYSTEM"
-        private const val NAME_KEY: String = "name"
-        private const val PUB_SYS_KEY: String = "pubSysKey" // PUBLIC or SYSTEM
-        private const val PUBLIC_ID: String = "publicId"
-        private const val SYSTEM_ID: String = "systemId"
     }
 }

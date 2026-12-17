@@ -1,7 +1,7 @@
 package it.skrape.internal.parser.nodes
 
 import it.skrape.internal.parser.nodes.Document.OutputSettings
-import it.skrape.internal.parser.text.appendCodePoint
+import it.skrape.internal.parser.text.appendUnicodeScalar
 import it.skrape.internal.parser.text.binarySearch
 import it.skrape.internal.parser.text.codePointValueAt
 import it.skrape.internal.parser.util.StringUtil
@@ -69,7 +69,7 @@ internal object Entities {
 
     private fun appendEscaped(accum: Appendable, point: Int, out: OutputSettings, options: Int) {
         if (point > Char.MAX_VALUE.code) {
-            accum.appendCodePoint(point)
+            accum.appendUnicodeScalar(point)
             return
         }
         val c = point.toChar()
@@ -79,12 +79,15 @@ internal object Entities {
             '>' -> accum.append("&gt;")
             '"' -> if (options and FOR_ATTRIBUTE != 0) accum.append("&quot;") else accum.append(c)
             '\u00A0' -> accum.append(if (out == OutputSettings.XML) "&#xa0;" else "&nbsp;")
-            '\t', '\n', '\r' -> accum.append(c)
-            else -> when {
-                out == OutputSettings.XML && !isXmlCharacter(c) -> Unit
-                c < ' ' || c.isSurrogate() -> accum.append("&#x").append(point.toString(HEX_RADIX)).append(';')
-                else -> accum.append(c)
-            }
+            '\t', '\n', '\r' -> accum.append(c)            else -> appendCharacter(accum, c, out)
+        }
+    }
+
+    private fun appendCharacter(accum: Appendable, c: Char, out: OutputSettings) {
+        when {
+            out == OutputSettings.XML && !isXmlCharacter(c) -> Unit
+            c < ' ' || c.isSurrogate() -> accum.append("&#x").append(c.code.toString(HEX_RADIX)).append(';')
+            else -> accum.append(c)
         }
     }
 
