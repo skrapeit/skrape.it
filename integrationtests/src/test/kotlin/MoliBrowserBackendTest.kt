@@ -96,10 +96,10 @@ class MoliBrowserBackendTest {
                 }
                 expectThat(extract { findFirst("#ready").text }).isEqualTo("Grüße 🌍")
                 response {
-                    val meta = checkNotNull(navigation)
-                    expectThat(meta.responseUrl).isEqualTo(fixture.url + "/form")
-                    expectThat(meta.status).isEqualTo(200)
-                    expectThat(meta.headers.count { it.first.equals("Set-Cookie", true) }).isEqualTo(2)
+                    (val responseUrl, val status, val headers) = checkNotNull(navigation)
+                    expectThat(responseUrl).isEqualTo(fixture.url + "/form")
+                    expectThat(status).isEqualTo(200)
+                    expectThat(headers.count { it.first.equals("Set-Cookie", true) }).isEqualTo(2)
                 }
             }
             expectThat(fixture.formRequests.get()).isEqualTo(1)
