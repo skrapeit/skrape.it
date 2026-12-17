@@ -80,15 +80,15 @@ The ten [checksummed snapshots](measurements/pages.tsv) contained 81,380,163 byt
 
 | Direct parser | Parse time | Bytes allocated | Retained DOM |
 |---|---:|---:|---:|
-| **skrape{it}** | **361.65 ms** | **317.05 MiB** | **270.59 MiB** |
-| jsoup 1.23.2 | 395.82 ms | 387.13 MiB | 346.85 MiB |
-| Ksoup 0.2.6 | 719.23 ms | 649.31 MiB | 392.69 MiB |
+| **skrape{it}** | **389.27 ms** | **316.51 MiB** | **270.59 MiB** |
+| jsoup 1.23.2 | 392.07 ms | 387.13 MiB | 346.85 MiB |
+| Ksoup 0.2.6 | 494.49 ms | 620.35 MiB | 392.69 MiB |
 
-Across these ten pages, skrape{it} used 8.6% less parse time, allocated 18.1% fewer bytes and retained 22.0% less DOM memory than jsoup. The 33 MB Debian package list took 140.05 ms against 144.52 ms for jsoup. On *War and Peace*, skrape{it} took 10.38 ms against 10.99 ms but allocated **30.7% more** memory (22.89 vs 17.51 MiB). Its retained DOM was 8.7% smaller there.
+Across these ten pages, skrape{it} took 0.7% less time than jsoup. The time difference is small relative to run-to-run variation. skrape{it} allocated 18.2% fewer bytes and retained 22.0% less DOM memory. The 33 MB Debian package list took 144.07 vs 142.41 ms for skrape{it} and jsoup respectively. On *War and Peace*, skrape{it} allocated **30.6% more** memory (22.87 vs 17.51 MiB). Its retained DOM was 8.7% smaller there.
 
 [Per-page results](measurements/results.csv) · [Raw JVM measurements](measurements/jvm.csv) · [Run the benchmark](measurements/README.md)
 
-Measured on 17 December 2026 on Apple Silicon, JDK 25, G1 and a fixed 2 GiB heap. Each parser ran in three fresh JVMs in rotating order with 96 warmup calls, two extra warmups per page and five to seven timing samples per page. Each column sums per-page medians across the three process medians. Allocations cover the parsing thread, including temporary objects. Retained memory estimates the additional live heap after GC with the input already loaded. Neither measures peak process memory. JVM results do not predict performance on other targets.
+Measured on 18 December 2026 using parser revision `827bed7f` on Apple Silicon, JDK 25, G1 and a fixed 2 GiB heap. Each parser ran in three fresh JVMs in rotating order with 96 warmup calls, two extra warmups per page and five to seven timing samples per page. Each column sums per-page medians across the three process medians. Allocations cover the parsing thread, including temporary objects. Retained memory estimates the additional live heap after GC with the input already loaded. Neither measures peak process memory. JVM results do not predict performance on other targets.
 
 In a separate run before this revision, the same inputs took 2,308.75 ms in parse5 on Node 26.3.0 and 871.10 ms in a separate Chromium measurement using inert documents. Node heap and browser memory counters have different scopes, so the table compares JVM memory only.
 
