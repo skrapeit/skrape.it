@@ -48,9 +48,11 @@ public class BodyBuilder internal constructor() {
 }
 
 @SkrapeItDsl
+@MustUseReturnValues
 public class Json internal constructor() {
     private val elements = linkedMapOf<String, JsonElement>()
 
+    /** Builds a nested object. Attach it to a field with `"child" to json { "id" to 7 }`. */
     @Suppress("MemberNameEqualsClassName")
     public fun json(init: Json.() -> Unit): Json = Json().also(init)
 

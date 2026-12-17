@@ -1,6 +1,7 @@
 package it.skrape.browser.htmlunit
 
 import Testcontainer
+import WireMockFixture
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.asFetcher
@@ -12,6 +13,7 @@ import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
 import it.skrape.fetcher.SameSite
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
@@ -28,14 +30,12 @@ import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 import kotlin.time.Duration.Companion.seconds
 
-private val wiremock = Testcontainer.wiremock
-private val httpBin = Testcontainer.httpBin
-
 @Execution(ExecutionMode.SAME_THREAD)
-@DisabledOnOs(OS.WINDOWS)
 class HtmlUnitBackendTest {
+    @AutoClose
+    private val wiremock = WireMockFixture()
 
-    private val baseRequest by lazy { Request(url = wiremock.httpUrl) }
+    private val baseRequest by lazy { Request(url = wiremock.httpUrl, timeout = 15.seconds) }
 
     @Test
     fun `can render from string`() = runBlocking<Unit> {
@@ -46,7 +46,7 @@ class HtmlUnitBackendTest {
     }
 
     @Test
-    fun `will fetch localhost 8080 with defaults if no params`() = runBlocking<Unit> {
+    fun `fetches a local page with the default settings`() = runBlocking<Unit> {
         wiremock.setupStub()
 
         val fetched = render(baseRequest)
@@ -99,6 +99,7 @@ class HtmlUnitBackendTest {
 
         val fetched = render(baseRequest)
 
+        expectThat(fetched.baseUri).isEqualTo("${wiremock.httpUrl}/redirected")
         expectThat(fetched.status { code }).isEqualTo(404)
     }
 
@@ -150,9 +151,10 @@ class HtmlUnitBackendTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     fun `can POST body`() = runBlocking<Unit> {
         val request = Request(
-            url = "$httpBin/post",
+            url = "${Testcontainer.httpBin}/post",
             method = Method.POST,
         ).apply {
             body {
@@ -212,5 +214,5 @@ class HtmlUnitBackendTest {
         headers = request.headers
     }.asFetcher().fetch(BrowserRequest(request.url, timeout = request.timeout))
 
-    private fun getMarkupFromFile(file: String) = javaClass.getResource("/__files/$file").readText()
+    private fun getMarkupFromFile(file: String) = javaClass.getResource("/wiremock/__files/$file").readText()
 }

@@ -1,59 +1,12 @@
-import com.github.tomakehurst.wiremock.client.WireMock
-import org.testcontainers.containers.BindMode
 import org.testcontainers.containers.GenericContainer
-import org.testcontainers.containers.wait.strategy.Wait
 import org.testcontainers.utility.DockerImageName
 
 public object Testcontainer {
-    public data class Wiremock(
-        val client: WireMock,
-        val httpUrl: String,
-        val httpsUrl: String,
-    )
-
-    public val wiremock: Wiremock by lazy {
-        with(WireMockContainer().apply {
-            if (!isWindows) {
-                start()
-            }
-        }) {
-            val host = host
-            Wiremock(
-                client = WireMock(host, getMappedPort(httpPort)),
-                httpUrl = "http://$host:${getMappedPort(httpPort)}",
-                httpsUrl = "https://$host:${getMappedPort(httpsPort)}",
-            )
-        }
-    }
-
     public val httpBin: String by lazy {
-        with(HttpBinContainer().apply {
-            if (!isWindows) {
-                start()
-            }
-        }) {
-            "http://$host:${getMappedPort(internalPort)}"
-        }
-    }
-
-    private val isWindows: Boolean by lazy {
-        System.getProperty("os.name").startsWith("Windows")
+        val container = HttpBinContainer().apply { start() }
+        "http://${container.host}:${container.getMappedPort(container.internalPort)}"
     }
 }
-
-private class WireMockContainer(
-    version: String = "3.13.2",
-    val httpPort: Int = 8080,
-    val httpsPort: Int = 8443,
-) : GenericContainer<WireMockContainer>(DockerImageName.parse("wiremock/wiremock:$version")) {
-    init {
-        withExposedPorts(httpPort, httpsPort)
-        withCommand("--https-port $httpsPort")
-        withClasspathResourceMapping("./__files", "/home/wiremock/__files/", BindMode.READ_ONLY)
-        waitingFor(Wait.forListeningPort())
-    }
-}
-
 
 private class HttpBinContainer(
     version: String = "latest",

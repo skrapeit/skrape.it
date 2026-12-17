@@ -21,12 +21,7 @@ public data class Request(
      */
     var method: Method = Method.GET,
 
-    /**
-     * Defines the URL the request is made against.
-     * Defaults to "http://localhost:8080/".
-     * If you set this parameter other url-specific parameters (protocol, host, port, path, queryParam)
-     * will have no effect.
-     */
+    /** The request URL. Use the URL builder to edit its existing components. */
     var url: String = UrlBuilder().toString(),
 
     var userAgent: String = "Mozilla/5.0 skrape.it",
@@ -39,11 +34,17 @@ public data class Request(
     var body: String? = null,
     override var proxyConfig: ProxyConfig? = null,
 ) : ProxyRequest {
+    override fun toString(): String =
+        "Request(method=$method, timeout=$timeout, headers=${headers.size}, cookies=${cookies.size})"
+
+    /** Edit an HTTP, HTTPS, FTP or file URL. For custom schemes, assign [url] directly. */
     public fun url(init: UrlBuilder.() -> Unit) {
         val formerUrl = Url(url)
         val rawQuery = url.substringBefore('#').substringAfter('?', missingDelimiterValue = "")
         url = UrlBuilder().apply {
-            protocol = protocol.findOrDefault(formerUrl.protocol.name)
+            protocol = requireNotNull(UrlBuilder.Protocol.entries.find { it.value == formerUrl.protocol.name }) {
+                "Unsupported URL scheme for the URL builder"
+            }
             host = formerUrl.host
             port = formerUrl.specifiedPort.takeIf { it != 0 } ?: -1
             path = formerUrl.encodedPath

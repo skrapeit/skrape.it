@@ -34,7 +34,7 @@ public data class BrowserRequest(
 
     public fun snapshot(): BrowserRequest = copy(steps = steps.toList(), headers = headers.toMap())
 
-    override fun toString(): String = "BrowserRequest(url=$url, timeout=$timeout, proxy=$proxyConfig)"
+    override fun toString(): String = "BrowserRequest(timeout=$timeout, steps=${steps.size}, headers=${headers.size})"
 
     public fun actions(init: BrowserActions.() -> Unit) {
         steps = steps + BrowserActions().apply(init).steps
@@ -49,7 +49,9 @@ public sealed interface BrowserStep {
     }
 
     public data class WaitFor(override val selector: String) : Element
-    public data class Fill(override val selector: String, val value: String) : Element
+    public data class Fill(override val selector: String, val value: String) : Element {
+        override fun toString(): String = "Fill(selector=$selector)"
+    }
     public data class Click(override val selector: String) : Element
     public data class Press(val key: Key) : BrowserStep
     public data class JavaScript(val source: String) : BrowserStep
@@ -104,7 +106,7 @@ public fun BrowserBackend.asFetcher(): Fetcher<BrowserRequest> =
                 throw NavigationUnavailable("${mode.backend} cannot report HTTP status for these steps. Use render().")
             }
             val requestedUrl = input.url
-            val (html, url, navigation) = render(input)
+            (val html, val url, val navigation) = render(input)
             val origin = navigation?.responseUrl ?: requestedUrl
             if (navigation == null || origin.substringBefore('#') != url.substringBefore('#')) {
                 throw NavigationUnavailable("${mode.backend} returned no matching HTTP response. Use render().")

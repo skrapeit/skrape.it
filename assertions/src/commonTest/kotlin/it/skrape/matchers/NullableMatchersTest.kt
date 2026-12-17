@@ -81,4 +81,14 @@ class NullableMatchersTest {
         assertContains(empty.message.orEmpty(), "empty")
         doc.findAll("img").toBeNotPresent
     }
+
+    @Test
+    fun numericMatchersAgreeAboutNegativeDecimalsAndMultilineText() {
+        assertEquals("-2.5", "-2.5".isNumeric.isDecimal)
+        assertEquals("-2", "-2".isInteger)
+        assertEquals("one\n4\ntwo", "one\n4\ntwo".containsNumeric)
+        assertFailsWith<AssertionError> { "one\ntwo".containsNumeric }
+        assertFailsWith<AssertionError> { "--2.5".isDecimal }
+        assertFailsWith<AssertionError> { "2.5x".isDecimal }
+    }
 }

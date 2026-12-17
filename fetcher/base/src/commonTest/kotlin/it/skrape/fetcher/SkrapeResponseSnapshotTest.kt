@@ -2,8 +2,23 @@ package it.skrape.fetcher
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class SkrapeResponseSnapshotTest {
+    @Test
+    fun headerSkipsEmptyListsAndPreservesCaseInsensitiveValueOrder() {
+        val headers = linkedMapOf(
+            "X-Trace" to emptyList(),
+            "x-trace" to listOf("first", "second"),
+            "X-TRACE" to listOf("third"),
+        )
+        val response = SkrapeResponse("", SkrapeResponse.Status(200, "OK"), null, headers, cookies = emptyList())
+
+        assertEquals("first", response.header("X-trace"))
+        assertEquals(listOf("first", "second", "third"), response.headerValues("X-trace"))
+        assertNull(response.header("missing"))
+    }
+
     @Test
     fun keepsHeadersAndCookiesWhenTheFetcherReusesItsBuffers() {
         val values = mutableListOf("first", "second")

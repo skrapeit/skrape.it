@@ -15,6 +15,9 @@ Install the Android compile SDK for the Android target. To run the full target m
 use macOS with Xcode and an Apple Silicon iOS simulator. Kotlin/JS runs tests in Node and
 Chrome, with JS tooling dependencies pinned in the Yarn lockfile.
 
+WireMock runs on loopback with dynamic ports and starts only when a test uses it.
+The HTTPBin tests for POST bodies and basic authentication still require Docker.
+
 Detekt uses 2.0.0-alpha.8 because the 1.x series does not support the new Kotlin toolchain.
 
 The full Ubuntu CI test run enforces at least 80% line coverage. Windows CI still builds, tests

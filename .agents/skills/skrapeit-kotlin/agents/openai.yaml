@@ -1,0 +1,3 @@
+interface:
+  display_name: "Kotlin for skrape{it}"
+  short_description: "Write and review idiomatic Kotlin Multiplatform library code"

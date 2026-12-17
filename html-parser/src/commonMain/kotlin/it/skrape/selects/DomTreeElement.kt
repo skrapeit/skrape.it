@@ -71,14 +71,22 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
     /** Every img with a src, including this element, in document order. */
     public val images: List<Image> get() = Elements(element).collectImages()
 
-    override fun applySelector(rawCssSelector: String): List<DocElement> {
+    override val searchRoot: DomTreeElement get() = this
+
+    internal fun applySelector(rawCssSelector: String): List<DocElement> {
         if (rawCssSelector.isEmpty()) return allElements
-        val selected = try {
-            element.children().select(rawCssSelector)
-        } catch (error: Selector.SelectorParseException) {
-            throw InvalidSelectorException(rawCssSelector, error)
-        }
-        return selected.map(::DocElement)
+        return selectChildren(rawCssSelector) { select(rawCssSelector) }.map(::DocElement)
+    }
+
+    internal fun selectFirst(rawCssSelector: String): DocElement? {
+        if (rawCssSelector.isEmpty()) return allElements.firstOrNull()
+        return selectChildren(rawCssSelector) { selectFirst(rawCssSelector) }?.let(::DocElement)
+    }
+
+    private inline fun <T> selectChildren(selector: String, lookup: Elements.() -> T): T = try {
+        element.children().lookup()
+    } catch (error: Selector.SelectorParseException) {
+        throw InvalidSelectorException(selector, error)
     }
 
     override fun toString(): String = element.toString()

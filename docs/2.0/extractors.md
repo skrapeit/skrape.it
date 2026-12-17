@@ -224,6 +224,23 @@ For instance, `"article" { ".tag" { eachText } }` returns one flat list of tags.
 `"article" { each { ".tag" { eachText } } }` returns a list per article, including empty lists.
 Use the second form whenever the association between a parent and its children matters.
 
+A comma separates alternatives within the same scope. The following selection includes only
+featured links and paragraphs inside articles and asides. Matches appear once in document order.
+
+```kotlin
+val featured = page.selection("article, aside") {
+    "a, p" {
+        withClass("featured")
+        eachText
+    }
+}
+```
+
+Kotlin 2.5 can bind a link's properties by name, even in reverse declaration order.
+For example, inside a block reading a page with at least one link, write
+`(val url, val text) = links.first()`. The [consumer test](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedLibraryTest.kt)
+checks both values on every target.
+
 ## Decide what a missing value means
 
 These shortcuts work inside both CSS and HTML tag blocks. The first three rows are intentionally
@@ -318,6 +335,9 @@ domain type and handle the source's currency and locale explicitly.
 Use the main `skrapeit` artifact and add the following imports at the top of the file.
 The two `extract` imports target different receivers. The core one reads a parsed tree.
 The fetcher one reads the HTML of a response.
+
+Each access to `response.document` parses the body again. To read several fields from the same
+page, group them in one `extract { ... }` block or store the document in a local `val`.
 
 ```kotlin
 import it.skrape.fetcher.extract

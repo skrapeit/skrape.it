@@ -9,6 +9,8 @@ import it.skrape.selects.links
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.time.LocalDateTime
 
 public suspend fun main() {
@@ -17,13 +19,9 @@ public suspend fun main() {
     }
 }
 
-public class KotlinWeekly {
-
-    public suspend fun search(partialHref: String): List<Link> = coroutineScope {
-        (223..257).map { issueNumber ->
-            async { scrape(issueNumber) }
-        }.awaitAll().flatten().filter { partialHref in it.url }.distinct()
-    }
+public class KotlinWeekly(private val maxConcurrentRequests: Int = 4) {
+    public suspend fun search(partialHref: String): List<Link> =
+        fetchIssues(223..257, maxConcurrentRequests, ::scrape).filter { partialHref in it.url }.distinct()
 
     private suspend fun scrape(issueNumber: Int) =
         skrape(HttpFetcher) {
@@ -34,4 +32,15 @@ public class KotlinWeekly {
                 htmlDocument { findAll("a[href]").links }
             }
         }
+}
+
+internal suspend fun fetchIssues(
+    issues: IntRange,
+    maxConcurrentRequests: Int,
+    scrape: suspend (Int) -> List<Link>,
+): List<Link> = coroutineScope {
+    val permits = Semaphore(maxConcurrentRequests)
+    issues.map { issue ->
+        async { permits.withPermit { scrape(issue) } }
+    }.awaitAll().flatten()
 }

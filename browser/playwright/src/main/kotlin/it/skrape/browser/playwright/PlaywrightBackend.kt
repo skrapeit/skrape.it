@@ -172,7 +172,7 @@ private fun Page.setOriginHeaders(request: BrowserRequest) {
 
 private fun mergeHeaders(original: JsonObject, extra: Map<String, String>): JsonArray {
     val merged = sortedMapOf<String, String>(String.CASE_INSENSITIVE_ORDER)
-    original.entrySet().forEach { (key, value) -> merged[key] = value.asString }
+    original.entrySet().forEach { (val key, val value) -> merged[key] = value.asString }
     merged.putAll(extra)
     val result = JsonArray()
     merged.forEach { (key, value) ->

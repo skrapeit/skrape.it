@@ -15,6 +15,7 @@ import it.skrape.selects.html5.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.intellij.lang.annotations.Language
+import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.OS
@@ -30,14 +31,14 @@ import it.skrape.SkrapeTimeoutException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-private val wiremock = Testcontainer.wiremock
-private val httpBin = Testcontainer.httpBin
-private val BASIC_AUTH_TEST_TIMEOUT = 15.seconds
+// The first HtmlUnit render includes browser initialization on the test JVM.
+private val INTEGRATION_TEST_TIMEOUT = 15.seconds
 
 @Execution(ExecutionMode.SAME_THREAD)
-@DisabledOnOs(OS.WINDOWS)
 @Suppress("LargeClass")
 class DslTest {
+    @AutoClose
+    private val wiremock = WireMockFixture()
 
     @Test
     fun `dsl can skrape by url`() = runBlocking<Unit> {
@@ -181,8 +182,10 @@ class DslTest {
         skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
+                timeout = INTEGRATION_TEST_TIMEOUT
             }
             response {
+                baseUri toBe "${wiremock.httpUrl}/redirected"
                 status {
                     code toBe 404
                     message toBe "Not Found"
@@ -678,6 +681,7 @@ class DslTest {
         skrape(HtmlUnitBackend()) {
             request {
                 url = "${wiremock.httpUrl}$interestingLink"
+                timeout = INTEGRATION_TEST_TIMEOUT
             }
             response {
                 htmlDocument {
@@ -696,6 +700,7 @@ class DslTest {
         skrape(HtmlUnitBackend()) {
             request {
                 url = "${wiremock.httpUrl}/"
+                timeout = INTEGRATION_TEST_TIMEOUT
             }
             response {
                 htmlDocument {
@@ -738,9 +743,10 @@ class DslTest {
 
     @ParameterizedTest(name = "can NOT scrape basic auth protected websites without credentials in {0}-mode")
     @EnumSource(FetchersTestEnum::class)
+    @DisabledOnOs(OS.WINDOWS)
     fun `cannot fetch without basic auth credentials`(fetcherMode: FetchersTestEnum) = runBlocking<Unit> {
         val result = fetcherMode.fetch(
-            Request(url = "$httpBin/basic-auth/cr1z/secure", timeout = BASIC_AUTH_TEST_TIMEOUT),
+            Request(url = "${Testcontainer.httpBin}/basic-auth/cr1z/secure", timeout = INTEGRATION_TEST_TIMEOUT),
         )
         result.status {
             code toBe 401
@@ -750,11 +756,12 @@ class DslTest {
 
     @ParameterizedTest(name = "can scrape basic auth protected websites in {0}-mode")
     @EnumSource(FetchersTestEnum::class)
+    @DisabledOnOs(OS.WINDOWS)
     fun `can scrape basic auth protected websites`(fetcherMode: FetchersTestEnum) = runBlocking<Unit> {
         val result = fetcherMode.fetch(
             Request(
-                url = "$httpBin/basic-auth/cr1z/secure",
-                timeout = BASIC_AUTH_TEST_TIMEOUT,
+                url = "${Testcontainer.httpBin}/basic-auth/cr1z/secure",
+                timeout = INTEGRATION_TEST_TIMEOUT,
                 authentication = basic {
                     username = "cr1z"
                     password = "secure"

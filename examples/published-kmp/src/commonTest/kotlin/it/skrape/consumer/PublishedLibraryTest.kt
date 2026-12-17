@@ -58,6 +58,9 @@ class PublishedLibraryTest {
         article.findAll(".error").toBeNotPresent
         assertEquals(listOf("/1", "/2", "/1"), doc.findAll("a").links.map { it.url })
         assertEquals(listOf(Link("Read", "/1"), Link("Read", "/2")), article.links.distinct())
+        (val url, val text) = article.links.first()
+        assertEquals("/1", url)
+        assertEquals("Read", text)
         assertEquals(listOf("a.png", "b.png", "a.png"), article.images.map { it.url })
         assertEquals(listOf(Image("Logo", "a.png"), Image("Logo", "b.png")), article.images.distinct())
     }

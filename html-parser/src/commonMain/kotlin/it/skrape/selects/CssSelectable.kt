@@ -8,8 +8,14 @@ import it.skrape.SkrapeItDsl
 public abstract class CssSelectable internal constructor() {
     public abstract val toCssSelector: String
 
-    internal abstract fun applySelector(rawCssSelector: String): List<DocElement>
+    internal abstract val searchRoot: DomTreeElement
+    internal open val query: String get() = ""
 
+    /**
+     * Create a [CssSelector] under the current selection and return the result of [init].
+     * Each comma-separated alternative stays within the parent scope. Conditions such as
+     * `withClass` apply to every alternative. Tag functions append their CSS suffix to the tag.
+     */
     public fun <T> selection(cssSelector: String, init: CssSelector.() -> T): T =
         CssSelector(rawCssSelector = cssSelector, doc = this).init()
 
@@ -17,7 +23,8 @@ public abstract class CssSelectable internal constructor() {
         this@CssSelectable.selection(this, init)
 
     /** Returns all matches in document order, or an empty list. */
-    public infix fun findAll(cssSelector: String): List<DocElement> = applySelector(cssSelector)
+    public infix fun findAll(cssSelector: String): List<DocElement> =
+        searchRoot.applySelector(query.descendants(cssSelector))
 
     /** Returns the current selection, or all elements when called on a document. */
     public fun findAll(): List<DocElement> = findAll("")
@@ -41,7 +48,7 @@ public abstract class CssSelectable internal constructor() {
     public fun findFirst(): DocElement = findFirst("")
 
     public fun findFirstOrNull(cssSelector: String = ""): DocElement? =
-        findAll(cssSelector).firstOrNull()
+        searchRoot.selectFirst(query.descendants(cssSelector))
 
     public fun findLast(cssSelector: String = ""): DocElement =
         findLastOrNull(cssSelector) ?: missing(cssSelector)
@@ -95,7 +102,7 @@ public abstract class CssSelectable internal constructor() {
     public fun <T> findSingleOrNull(cssSelector: String = "", init: DocElement.() -> T): T? =
         findSingleOrNull(cssSelector)?.init()
 
-    private fun selectorPath(cssSelector: String): String = "$toCssSelector $cssSelector".trim()
+    private fun selectorPath(cssSelector: String): String = toCssSelector.descendants(cssSelector)
 
     private fun missing(cssSelector: String): Nothing =
         throw ElementNotFoundException(selectorPath(cssSelector))

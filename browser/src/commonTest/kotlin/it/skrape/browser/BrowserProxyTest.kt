@@ -81,4 +81,12 @@ class BrowserProxyTest {
         }
         assertFailsWith<IllegalArgumentException> { mode.validate(request.copy(headers = mapOf("X" to "x\r\ny"))) }
     }
+
+    @Test
+    fun descriptionsOmitUrlParametersAndFormValues() {
+        val fill = BrowserStep.Fill("input", "private-value")
+        val request = BrowserRequest(url = "$page?q=private-query", steps = listOf(fill))
+        assertFalse("private-" in request.toString())
+        assertFalse("private-" in fill.toString())
+    }
 }

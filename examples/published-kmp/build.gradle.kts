@@ -9,7 +9,7 @@ plugins {
 
 plugins.withType<YarnPlugin> {
     extensions.configure<YarnRootExtension> {
-        lockFileDirectory = file("../../kotlin-js-store")
+        lockFileDirectoryProperty.set(layout.projectDirectory.dir("../../kotlin-js-store"))
     }
 }
 
@@ -44,6 +44,9 @@ kotlin {
         val version = providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-SNAPSHOT")
         commonMain.dependencies {
             implementation("it.skrape:skrapeit:$version")
+        }
+        named("androidHostTest") {
+            dependencies { implementation(libs.strikt.core) }
         }
         jvmTest.dependencies {
             implementation(libs.strikt.core)

@@ -35,11 +35,10 @@ public class CssSelector internal constructor(
         attributes.add(attributeName(name) to value)
     }
 
-    override val toCssSelector: String
-        get() = ("${doc.toCssSelector} $this").trim()
+    override val toCssSelector: String get() = doc.toCssSelector.descendants(toString())
 
-    override fun applySelector(rawCssSelector: String): List<DocElement> =
-        doc.applySelector("$this $rawCssSelector".trim())
+    override val searchRoot: DomTreeElement get() = doc.searchRoot
+    override val query: String get() = doc.query.descendants(toString())
 
     /** Normalized text of the first match. Throws [ElementNotFoundException] on a miss. */
     public val text: String get() = findFirst().text
@@ -104,11 +103,13 @@ internal fun formatCssSelector(
     attributeKeys: Collection<String>,
     attributes: List<Pair<String, String>>,
 ): String = buildString {
-    append(selector.trim())
     id?.let { append("#").append(Selector.escapeCssIdentifier(it.filterNot(Char::isWhitespace))) }
     classes.forEach { append(".").append(Selector.escapeCssIdentifier(it)) }
     attributeKeys.forEach { append("[$it]") }
     attributes.forEach { [name, value] -> append("[$name").append(value.condition()).append("]") }
+}.let { filters ->
+    val raw = selector.trim()
+    if (filters.isEmpty()) raw else raw.mapSelectors { it + filters }
 }
 
 // Ksoup keeps backslashes in quoted values. Match the literal using its regex operator
@@ -116,8 +117,11 @@ internal fun formatCssSelector(
 private fun String.condition(): String = when {
     '\\' !in this && '\'' !in this -> "='$this'"
     '\\' !in this && '"' !in this -> "=\"$this\""
-    else -> {
-        val literal = toList().joinToString("") { "\\u" + it.code.toString(16).padStart(4, '0') }
-        "~=^$literal$"
+    else -> buildString {
+        append("~=^")
+        for (unit in this@condition) {
+            append("\\u").append(unit.code.toUShort().toHexString())
+        }
+        append('$')
     }
 }

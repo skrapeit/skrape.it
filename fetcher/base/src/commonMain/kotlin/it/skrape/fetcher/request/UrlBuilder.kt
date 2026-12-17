@@ -52,9 +52,6 @@ public class UrlBuilder internal constructor(
         HTTPS("https"),
         FTP("ftp"),
         FILE("file"),
-        ;
-
-        internal fun findOrDefault(value: String): Protocol = entries.find { it.value == value } ?: HTTP
     }
 
     override fun toString(): String = buildString {

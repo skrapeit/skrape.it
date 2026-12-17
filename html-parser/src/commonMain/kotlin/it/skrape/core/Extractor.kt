@@ -1,3 +1,5 @@
+@file:MustUseReturnValues
+
 package it.skrape.core
 
 import it.skrape.selects.DomTreeElement
@@ -13,4 +15,5 @@ public typealias Extractor<T> = DomTreeElement.() -> T
 public fun <T> extractor(read: Extractor<T>): Extractor<T> = read
 
 /** Apply an extractor or an inline block to this already parsed document or element. */
+@IgnorableReturnValue
 public fun <S : DomTreeElement, T> S.extract(read: S.() -> T): T = read()

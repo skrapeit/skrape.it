@@ -10,7 +10,8 @@ import kotlinx.coroutines.sync.withLock
 
 @SkrapeItDsl
 public class BrowserActions internal constructor() {
-    internal val steps = mutableListOf<BrowserStep>()
+    internal val steps: List<BrowserStep>
+        field = mutableListOf<BrowserStep>()
 
     public fun fill(selector: String, value: String) {
         steps.add(BrowserStep.Fill(selector, value))
