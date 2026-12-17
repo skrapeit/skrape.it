@@ -1,0 +1,52 @@
+package it.skrape.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class ParserStorageTest {
+    @Test
+    fun readingSingleChildLinksPreservesTextNormalization() {
+        val page = htmlDocument("<p><a>plain</a><a>A&nbsp;  B</a><a>soft&shy;word</a><a>𝄞</a></p>")
+        val links = page.findAll("a")
+        assertEquals(listOf("plain", "A B", "softword", "𝄞"), links.map { it.text })
+        assertEquals("plainA Bsoftword𝄞", page.findFirst("p").text)
+        assertEquals("A\u00a0  B", links[1].wholeText)
+    }
+
+    @Test
+    fun keepsDistinctStringsWhenShortValuesShareACacheSlot() {
+        // Equal lengths and first, middle and last characters collide in the sampled cache.
+        val values = listOf("axcde", "aycfe", "axcde", "a", "ä", "abcdefghijkl", "abcdefghijklm", "äöü", "äöÜ")
+        val markup = values.joinToString("") { """<p data-value="$it">$it</p>""" }
+        val paragraphs = htmlDocument(markup).findAll("p")
+
+        assertEquals(values, paragraphs.map { it.text })
+        assertEquals(values, paragraphs.map { it.attribute("data-value") })
+    }
+
+    @Test
+    fun preservesOrderAndFirstHtmlValueAfterGrowingAndRemovingDuplicates() {
+        val extra = (0..32).joinToString(" ") { """data-$it="$it" """ }
+        val tag = """<input TYPE="text" type="number" disabled data-empty="" $extra TYPE="hidden" name="last">"""
+        val input = htmlDocument(tag).findFirst("input")
+        val expected = listOf("type", "disabled", "data-empty") + (0..32).map { "data-$it" } + "name"
+
+        assertEquals(expected, input.attributeKeys)
+        assertEquals("text", input.attribute("type"))
+        assertEquals("", input.attribute("disabled"))
+        assertEquals("", input.attribute("data-empty"))
+        assertNull(input.attribute("missing"))
+        assertEquals("last", input.attribute("name"))
+        for (index in 0..32) assertEquals(index.toString(), input.attribute("data-$index"))
+    }
+
+    @Test
+    fun preservesXmlAttributeCaseAfterCompactingDuplicateKeys() {
+        val item = xmlDocument("""<item Id="1" id="2" Id="ignored" name="first" name="second" flag=""/>""")
+            .findFirst("item")
+
+        assertEquals(listOf("Id", "id", "name", "flag"), item.attributeKeys)
+        assertEquals(listOf("1", "2", "first", ""), item.attributeValues)
+    }
+}

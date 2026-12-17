@@ -2,12 +2,28 @@
 
 package it.skrape.core
 
-import com.fleeksoft.ksoup.Ksoup
-import com.fleeksoft.ksoup.parser.Parser
+import it.skrape.internal.parser.nodes.XmlInfoset
+import it.skrape.internal.parser.Parser
 import it.skrape.selects.Doc
 
 /** Parses a decoded HTML string. [baseUri] is used when resolving relative URLs. */
-public fun htmlDocument(html: String, baseUri: String = ""): Doc = Doc(Ksoup.parse(html, baseUri))
+public fun htmlDocument(html: String, baseUri: String = ""): Doc =
+    parseHtml(html, baseUri, convertXmlCharacters = false)
+
+/**
+ * Parse HTML and adapt text, attribute values and comments for an XML 1.0 consumer.
+ * Replaces form feeds with spaces, invalid XML characters with U+FFFD and separates comment hyphens.
+ * HTML tree construction, names and namespaces are preserved. This does not serialize or validate XML.
+ */
+public fun htmlDocumentWithXmlCharacters(html: String, baseUri: String = ""): Doc =
+    parseHtml(html, baseUri, convertXmlCharacters = true)
+
+private fun parseHtml(html: String, baseUri: String, convertXmlCharacters: Boolean): Doc {
+    val document = Parser.parse(html, baseUri)
+    if (convertXmlCharacters) XmlInfoset.convert(document)
+    document.exposeTemplateContentsForScraping()
+    return Doc(document)
+}
 
 @IgnorableReturnValue
 public fun <T> htmlDocument(html: String, baseUri: String = "", init: Doc.() -> T): T =
@@ -15,7 +31,7 @@ public fun <T> htmlDocument(html: String, baseUri: String = "", init: Doc.() -> 
 
 /** Parses a decoded XML string using XML tag, attribute and namespace rules. */
 public fun xmlDocument(xml: String, baseUri: String = ""): Doc =
-    Doc(Ksoup.parse(xml, parser = Parser.xmlParser(), baseUri = baseUri))
+    Doc(Parser.xmlParser().parseInput(xml, baseUri))
 
 @IgnorableReturnValue
 public fun <T> xmlDocument(xml: String, baseUri: String = "", init: Doc.() -> T): T =

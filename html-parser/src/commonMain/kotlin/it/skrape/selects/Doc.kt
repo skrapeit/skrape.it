@@ -1,7 +1,7 @@
 package it.skrape.selects
 
-import com.fleeksoft.ksoup.nodes.Document
-import com.fleeksoft.ksoup.nodes.Element
+import it.skrape.internal.parser.nodes.Document
+import it.skrape.internal.parser.nodes.Element
 import it.skrape.SkrapeItDsl
 
 @Suppress("TooManyFunctions")

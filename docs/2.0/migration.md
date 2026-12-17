@@ -7,6 +7,17 @@ The 1.x snippets follow the [1.2.1 API](https://github.com/skrapeit/skrape.it/tr
 Run the replacements in the [independent consumer](../../examples/published-kmp/README.md).
 It resolves the published coordinates and serves its HTTP pages locally.
 
+## HTML recovery and XML character conversion
+
+The experimental HTML parser follows the HTML parsing rules for malformed markup.
+Review code that relies on whitespace at document boundaries, comments after the
+root, misnested formatting, table text, or child elements of `select`. For example,
+`htmlDocument("<table>loose<tr><td>cell").findFirst("table").text` returns `"cell"`.
+The text `loose` belongs before the table. The usual HTML and XML entry points keep
+their signatures. [XML character conversion](extractors.md#adapt-html-characters-for-xml)
+is opt-in. Very large expansions during formatting recovery or copying selected
+content can throw `IllegalArgumentException` to avoid returning an incomplete tree.
+
 ## Kotlin 2.5 and changes in the current 2.0 source build
 
 These changes require no new compiler flags or opt-ins in consumer projects. Kotlin 2.5's default

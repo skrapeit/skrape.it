@@ -2,10 +2,10 @@
 
 package it.skrape.selects
 
-import com.fleeksoft.ksoup.nodes.Element
-import com.fleeksoft.ksoup.nodes.LeafNode
-import com.fleeksoft.ksoup.nodes.Node
-import com.fleeksoft.ksoup.parser.Parser
+import it.skrape.internal.parser.nodes.Element
+import it.skrape.internal.parser.nodes.LeafNode
+import it.skrape.internal.parser.nodes.Node
+import it.skrape.internal.parser.Parser
 
 /** Compares this element and its contents, ignoring attribute order and the order of CSS classes. */
 public fun DocElement.matchesHtml(expected: String): Boolean =

@@ -1,6 +1,6 @@
 package it.skrape.selects
 
-import com.fleeksoft.ksoup.select.Elements
+import it.skrape.internal.parser.select.Elements
 
 /** Visible link [text] and the original href, including relative URLs. */
 public data class Link(val text: String, val url: String)
@@ -8,7 +8,7 @@ public data class Link(val text: String, val url: String)
 /** Original img src and alt text. A missing alt is null, an explicit alt="" is empty. */
 public data class Image(val altText: String?, val url: String)
 
-// Ksoup visits each matching node once even when selected subtrees overlap.
+// The traversal visits each matching node once even when selected subtrees overlap.
 internal fun Elements.collectLinks(): List<Link> =
     this.select("[href]").mapNotNull { link -> link.attributeOrNull("href")?.let { Link(link.text(), it) } }
 

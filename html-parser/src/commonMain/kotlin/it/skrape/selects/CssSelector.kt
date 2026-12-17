@@ -1,6 +1,6 @@
 package it.skrape.selects
 
-import com.fleeksoft.ksoup.select.Selector
+import it.skrape.internal.parser.select.Selector
 import it.skrape.SkrapeItDsl
 
 @Suppress("TooManyFunctions")
@@ -112,7 +112,7 @@ internal fun formatCssSelector(
     if (filters.isEmpty()) raw else raw.mapSelectors { it + filters }
 }
 
-// Ksoup keeps backslashes in quoted values. Match the literal using its regex operator
+// The selector engine keeps backslashes in quoted values. Match the literal using its regex operator
 // when neither kind of quote can delimit the value safely.
 private fun String.condition(): String = when {
     '\\' !in this && '\'' !in this -> "='$this'"

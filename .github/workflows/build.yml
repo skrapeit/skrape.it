@@ -65,6 +65,12 @@ jobs:
         # Docker-backed tests are skipped on Windows, so its coverage is not comparable to Ubuntu.
         run: ./gradlew build dokkaGenerate --stacktrace "-PtestJavaVersion=${{ matrix.test-java-version }}" "-Pkover.verify.warn=${{ runner.os == 'Windows' }}"
 
+      - name: Check HTML tokenizer, WPT trees and trusted script fixtures
+        if: matrix.os == 'ubuntu-latest' && matrix.test-java-version == '25'
+        run: |
+          ./gradlew :html-parser:jvmJar :dsl:jvmJar
+          python3 -B tools/parser-conformance/run.py
+
       - name: Run Moli browser fixtures
         if: matrix.test-java-version == '17'
         run: ./gradlew :integrationtests:test --tests MoliBrowserBackendTest -PmoliTests=true -PtestJavaVersion=17 --stacktrace

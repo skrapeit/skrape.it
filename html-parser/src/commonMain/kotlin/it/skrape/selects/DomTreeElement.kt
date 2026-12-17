@@ -1,8 +1,8 @@
 package it.skrape.selects
 
-import com.fleeksoft.ksoup.nodes.Element
-import com.fleeksoft.ksoup.select.Elements
-import com.fleeksoft.ksoup.select.Selector
+import it.skrape.internal.parser.nodes.Element
+import it.skrape.internal.parser.select.Elements
+import it.skrape.internal.parser.select.Selector
 import it.skrape.SkrapeException
 
 public abstract class DomTreeElement internal constructor() : CssSelectable() {
@@ -26,7 +26,7 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
      * @return String of HTML.
      * @see outerHtml
      */
-    public val html: String by lazy { element.html() }
+    public val html: String get() = details.html
 
     /**
      * Get the outer HTML of this node. For example, on a `p` element, may return `<p>Para</p>`.
@@ -34,23 +34,19 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
      * @see html
      * @see text
      */
-    public val outerHtml: String by lazy { element.outerHtml() }
+    public val outerHtml: String get() = details.outerHtml
 
     /**
      * Find all elements in the document.
      * @return List<DocElement>
      */
-    public val allElements: List<DocElement> by lazy {
-        element.getAllElements().map(::DocElement)
-    }
+    public val allElements: List<DocElement> get() = details.allElements
 
     /**
      * Get this element's child elements.
      * @return List<DocElement> of child elements. If this element has no children, returns an empty list.
      */
-    public val children: List<DocElement> by lazy {
-        element.children().map(::DocElement)
-    }
+    public val children: List<DocElement> get() = details.children
 
     /**
      * Get this element's child elements.
@@ -61,9 +57,9 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
     /** Returns present values, including empty values, in document order. */
     public fun eachAttribute(attributeKey: String): List<String> = allElements.eachAttribute(attributeKey)
 
-    public val eachHref: List<String> by lazy { eachAttribute("href") }
+    public val eachHref: List<String> get() = details.eachHref
 
-    public val eachSrc: List<String> by lazy { eachAttribute("src") }
+    public val eachSrc: List<String> get() = details.eachSrc
 
     /** Every element with an href, including this element, in document order. */
     public val links: List<Link> get() = Elements(element).collectLinks()
@@ -87,6 +83,22 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
         element.children().lookup()
     } catch (error: Selector.SelectorParseException) {
         throw InvalidSelectorException(selector, error)
+    }
+
+    // A broad selector can match hundreds of thousands of nodes. Allocate derived caches on first use.
+    private val details by lazy { Details() }
+
+    private inner class Details {
+        val html: String by lazy { element.html() }
+        val outerHtml: String by lazy { element.outerHtml() }
+        val allElements: List<DocElement> by lazy {
+            element.getAllElements().map(::DocElement)
+        }
+        val children: List<DocElement> by lazy {
+            element.children().map(::DocElement)
+        }
+        val eachHref: List<String> by lazy { eachAttribute("href") }
+        val eachSrc: List<String> by lazy { eachAttribute("src") }
     }
 
     override fun toString(): String = element.toString()

@@ -1,3 +1,4 @@
+from io import BytesIO
 import json
 import sys
 from pathlib import Path
@@ -120,6 +121,23 @@ for artifact, binary in artifacts.items():
     artifact_id = pom.findtext("{*}artifactId")
     if artifact_id != artifact:
         raise SystemExit(f"{artifact}: unexpected POM artifactId {artifact_id!r}")
+
+# Verify the actual publication, including sources and Android's embedded classes.jar.
+notice = "META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt"
+source = Path(__file__).resolve().parents[2] / "html-parser/src/commonMain/resources" / notice
+for module in [f"{root}-html-parser", *(f"{root}-html-parser-{t}" for t in targets)]:
+    for file in (group_path / module / version).iterdir():
+        if file.suffix not in {".jar", ".klib", ".aar"}:
+            continue
+        with ZipFile(file) as package:
+            if file.suffix == ".aar":
+                with ZipFile(BytesIO(package.read("classes.jar"))) as classes:
+                    bundled = classes.read(notice)
+            else:
+                path, = [name for name in package.namelist() if name.endswith(notice)]
+                bundled = package.read(path)
+            if bundled != source.read_bytes():
+                raise SystemExit(f"Incorrect parser notice in {file.name}")
 
 for backend in ("cdp", "lightpanda", "moli"):
     pom = ElementTree.parse(published_file(f"{browser}-{backend}", ".pom"))

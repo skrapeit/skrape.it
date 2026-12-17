@@ -11,7 +11,7 @@ internal fun String.descendants(child: String): String = when {
     }
 }
 
-/** Split only at CSS list boundaries. Leave validation and matching to Ksoup. */
+/** Split only at CSS list boundaries. Leave validation and matching to the selector engine. */
 internal fun String.mapSelectors(transform: (String) -> String): String {
     if (',' !in this) return transform(this)
     val selectors = mutableListOf<String>()

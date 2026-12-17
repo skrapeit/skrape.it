@@ -1,0 +1,336 @@
+<SmellBaseline>
+  <ManuallySuppressedIssues />
+  <CurrentIssues>
+    <ID>AbstractClassCanBeConcreteClass:Token.kt:Token$Token</ID>
+    <ID>ComplexCondition:Attribute.kt:Attribute.Companion$!((c in 'a'..'z') || (c in 'A'..'Z') || (c == '_') || (c == ':'))</ID>
+    <ID>ComplexCondition:Attribute.kt:Attribute.Companion$!((c in 'a'..'z') || (c in 'A'..'Z') || (c in '0'..'9') || c == '-' || c == '_' || c == ':' || c == '.')</ID>
+    <ID>ComplexCondition:Attribute.kt:Attribute.Companion$(c.code &lt;= 0x1f) || (c.code in 0x7f..0x9f) || c == ' ' || c == '"' || c == '\'' || c == '/' || c == '='</ID>
+    <ID>ComplexCondition:Element.kt:Element$xmlMode &amp;&amp; (tag.`is`(Tag.SeenSelfClose) || (tag.isKnownTag() &amp;&amp; (tag.isEmpty() || tag.isSelfClosing())))</ID>
+    <ID>ComplexCondition:Element.kt:Element.TextAccumulator$accum.isNotEmpty() &amp;&amp; (node.isBlock() || node.nameIs("br")) &amp;&amp; !lastCharIsWhitespace(accum)</ID>
+    <ID>ComplexCondition:HtmlTreeBuilder.kt:HtmlTreeBuilder$Parser.NamespaceMathml == ns &amp;&amp; el.nameIs("annotation-xml") &amp;&amp; token.isStartTag() &amp;&amp; "svg" == token.asStartTag().normalName</ID>
+    <ID>ComplexCondition:HtmlTreeBuilder.kt:HtmlTreeBuilder$token.isEOF() &amp;&amp; templateModeSize() &gt; 0 &amp;&amp; state != HtmlTreeBuilderState.Text &amp;&amp; state != HtmlTreeBuilderState.InTableText</ID>
+    <ID>ComplexCondition:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.AfterAfterFrameset$t.isDoctype() || isWhitespace(t) || t.isStartTag() &amp;&amp; t.asStartTag() .retrieveNormalName() == "html"</ID>
+    <ID>ComplexCondition:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.ForeignContent$start.normalName.equals("font") &amp;&amp; ( start.hasAttributeIgnoreCase("color") || start.hasAttributeIgnoreCase("face") || start.hasAttributeIgnoreCase("size") )</ID>
+    <ID>ComplexCondition:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InCaption$( t.isStartTag() &amp;&amp; StringUtil.inSorted(t.asStartTag().retrieveNormalName(), Constants.InCellCol) || t.isEndTag() &amp;&amp; t.asEndTag().retrieveNormalName() == "table" )</ID>
+    <ID>ComplexCondition:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InHeadNoscript$isWhitespace(t) || t.isComment() || t.isStartTag() &amp;&amp; StringUtil.inSorted( t.asStartTag().retrieveNormalName(), Constants.InHeadNoScriptHead, )</ID>
+    <ID>ComplexCondition:Printer.kt:Printer.Outline$node == null || node == root || preserveWhitespace || isBlankText(node)</ID>
+    <ID>ComplexCondition:Printer.kt:Printer.Pretty$node == null || node == root || preserveWhitespace || isBlankText(node)</ID>
+    <ID>ComplexCondition:SelectedContent.kt:firstEnabled == null &amp;&amp; !node.hasAttr("disabled") &amp;&amp; !(node.parent()?.let { it.nameIs("optgroup") &amp;&amp; it.hasAttr("disabled") } ?: false)</ID>
+    <ID>ComplexCondition:Tokeniser.kt:Tokeniser$target.isEmpty() || target.equals("xml", true) || target.equals("xml-stylesheet", true) || (next != '?' &amp;&amp; next != '&gt;' &amp;&amp; !StringUtil.isWhitespace(next.code))</ID>
+    <ID>ComplexCondition:TokeniserState.kt:TokeniserState.CommentEndDash$r.diagnostics != null &amp;&amp; r.nestedCommentStart() &amp;&amp; !r.isEmpty() &amp;&amp; !r.matches('&gt;')</ID>
+    <ID>CyclomaticComplexMethod:Doctype.kt:internal fun Token.Doctype.documentMode: QuirksMode</ID>
+    <ID>CyclomaticComplexMethod:Doctype.kt:private fun Token.Doctype.readQuoted: Boolean</ID>
+    <ID>CyclomaticComplexMethod:Entities.kt:Entities$private fun appendEscaped</ID>
+    <ID>CyclomaticComplexMethod:ForeignNames.kt:internal fun svgAttributeName: String</ID>
+    <ID>CyclomaticComplexMethod:ForeignNames.kt:internal fun svgTagName: String</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilder.kt:HtmlTreeBuilder$fun createElementFor: Element</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilder.kt:HtmlTreeBuilder$fun resetInsertionMode: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilder.kt:HtmlTreeBuilder$override fun initialiseParseFragment</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilder.kt:HtmlTreeBuilder$override fun process: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilder.kt:HtmlTreeBuilder$private fun useCurrentOrForeignInsert: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.ForeignContent$override fun process: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$private fun inBodyEndTag: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$private fun inBodyEndTagAdoption: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$private fun inBodyStartTag: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InColumnGroup$override fun process: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InFrameset$override fun process: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InHead$override fun process: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InHeadNoscript$override fun process: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InTable$override fun process: Boolean</ID>
+    <ID>CyclomaticComplexMethod:NodeTraversor.kt:NodeTraversor$fun traverse</ID>
+    <ID>CyclomaticComplexMethod:QueryParser.kt:QueryParser$private fun cssNthChild: Evaluator</ID>
+    <ID>CyclomaticComplexMethod:QueryParser.kt:QueryParser$private fun parsePseudoSelector: Evaluator</ID>
+    <ID>CyclomaticComplexMethod:SelectedContent.kt:internal fun Element.populateSelectedContent: Int</ID>
+    <ID>CyclomaticComplexMethod:SelectedContent.kt:private fun copyOption: Int</ID>
+    <ID>CyclomaticComplexMethod:Token.kt:Token.Tag$fun newAttribute</ID>
+    <ID>CyclomaticComplexMethod:TokenQueue.kt:TokenQueue$fun chompBalanced: String</ID>
+    <ID>CyclomaticComplexMethod:TokenQueue.kt:TokenQueue$fun consumeCssIdentifier: String</ID>
+    <ID>CyclomaticComplexMethod:Tokeniser.kt:Tokeniser$internal fun readProcessingInstruction</ID>
+    <ID>CyclomaticComplexMethod:URLUtil.kt:URLUtil$fun resolve: String</ID>
+    <ID>CyclomaticComplexMethod:URLUtil.kt:URLUtil$private fun parseUrl: ParsedUrl</ID>
+    <ID>CyclomaticComplexMethod:XmlInfoset.kt:XmlInfoset$private fun convert: String</ID>
+    <ID>DoubleMutabilityForCollection:Document.kt:Document$private var templates: MutableList&lt;TemplateElement&gt;? = null</ID>
+    <ID>DoubleMutabilityForCollection:Element.kt:Element$private var children: MutableList&lt;Node&gt;? = null</ID>
+    <ID>DoubleMutabilityForCollection:Token.kt:Token.Tag$private var indexedNames: MutableSet&lt;String&gt;? = null</ID>
+    <ID>EmptyClassBlock:Evaluator.kt:Evaluator.IsFirstOfType${ }</ID>
+    <ID>EmptyClassBlock:Evaluator.kt:Evaluator.IsLastOfType${ }</ID>
+    <ID>EmptyClassBlock:FormElement.kt:FormElement${ }</ID>
+    <ID>EmptyElseBlock:Node.kt:Node$if (_parentNode == null) _parentNode = inNode._parentNode</ID>
+    <ID>EmptyFunctionBlock:LeafNode.kt:LeafNode${}</ID>
+    <ID>EmptyFunctionBlock:PseudoTextElement.kt:PseudoTextElement${ }</ID>
+    <ID>EmptyFunctionBlock:XmlDeclaration.kt:XmlDeclaration${ }</ID>
+    <ID>EmptyIfBlock:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.AfterHead${ }</ID>
+    <ID>EmptyIfBlock:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InHeadNoscript${ }</ID>
+    <ID>EnumNaming:Document.kt:Document.OutputSettings.Syntax$html</ID>
+    <ID>EnumNaming:Document.kt:Document.OutputSettings.Syntax$xml</ID>
+    <ID>EnumNaming:Document.kt:Document.QuirksMode$limitedQuirks</ID>
+    <ID>EnumNaming:Document.kt:Document.QuirksMode$noQuirks</ID>
+    <ID>EnumNaming:Document.kt:Document.QuirksMode$quirks</ID>
+    <ID>EnumNaming:Entities.kt:Entities.EscapeMode$base : EscapeMode</ID>
+    <ID>EnumNaming:Entities.kt:Entities.EscapeMode$extended : EscapeMode</ID>
+    <ID>EnumNaming:Entities.kt:Entities.EscapeMode$xhtml : EscapeMode</ID>
+    <ID>ExplicitCollectionElementAccessMethod:XmlTreeBuilder.kt:XmlTreeBuilder.Companion$namespaces.put("", value)</ID>
+    <ID>ExplicitCollectionElementAccessMethod:XmlTreeBuilder.kt:XmlTreeBuilder.Companion$namespaces.put(nsPrefix, value)</ID>
+    <ID>ForbiddenComment:Evaluator.kt:Evaluator.AttributeWithValueMatching$// TODO: test regex.find vs pattern.matcher</ID>
+    <ID>ForbiddenComment:Node.kt:Node$// TODO: unmodified list</ID>
+    <ID>FunctionNaming:QueryParser.kt:QueryParser$private fun `is`: Evaluator</ID>
+    <ID>FunctionNaming:Tag.kt:Tag$fun `is`: Boolean</ID>
+    <ID>FunctionNaming:TagSet.kt:TagSet.Companion$fun Html: TagSet</ID>
+    <ID>LargeClass:HtmlTreeBuilder.kt:HtmlTreeBuilder : TreeBuilder</ID>
+    <ID>LongMethod:ForeignNames.kt:internal fun svgAttributeName: String</ID>
+    <ID>LongMethod:HtmlTreeBuilder.kt:HtmlTreeBuilder$fun resetInsertionMode: Boolean</ID>
+    <ID>LongMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.ForeignContent$override fun process: Boolean</ID>
+    <ID>LongMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$private fun inBodyEndTag: Boolean</ID>
+    <ID>LongMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$private fun inBodyEndTagAdoption: Boolean</ID>
+    <ID>LongMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$private fun inBodyStartTag: Boolean</ID>
+    <ID>LongMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InHead$override fun process: Boolean</ID>
+    <ID>LongMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InRow$override fun process: Boolean</ID>
+    <ID>LongMethod:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InTable$override fun process: Boolean</ID>
+    <ID>LoopWithTooManyJumpStatements:Attributes.kt:Attributes$for</ID>
+    <ID>LoopWithTooManyJumpStatements:Entities.kt:Entities$while</ID>
+    <ID>LoopWithTooManyJumpStatements:HtmlTreeBuilder.kt:HtmlTreeBuilder$for</ID>
+    <ID>LoopWithTooManyJumpStatements:HtmlTreeBuilder.kt:HtmlTreeBuilder$while</ID>
+    <ID>LoopWithTooManyJumpStatements:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$for</ID>
+    <ID>LoopWithTooManyJumpStatements:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$while</ID>
+    <ID>LoopWithTooManyJumpStatements:NodeTraversor.kt:NodeTraversor$while</ID>
+    <ID>LoopWithTooManyJumpStatements:QueryParser.kt:QueryParser$while</ID>
+    <ID>LoopWithTooManyJumpStatements:SelectedContent.kt:for</ID>
+    <ID>LoopWithTooManyJumpStatements:SelectedContent.kt:while</ID>
+    <ID>LoopWithTooManyJumpStatements:TokenQueue.kt:TokenQueue$while</ID>
+    <ID>LoopWithTooManyJumpStatements:XmlInfoset.kt:XmlInfoset$while</ID>
+    <ID>MagicNumber:Attribute.kt:Attribute.Companion$0x7f</ID>
+    <ID>MagicNumber:Attribute.kt:Attribute.Companion$0x9f</ID>
+    <ID>MagicNumber:Attributes.kt:Attributes$128</ID>
+    <ID>MagicNumber:Attributes.kt:Attributes$4</ID>
+    <ID>MagicNumber:Character.kt:Character$0x3ff</ID>
+    <ID>MagicNumber:Character.kt:Character$10</ID>
+    <ID>MagicNumber:Character.kt:Character$16</ID>
+    <ID>MagicNumber:CharacterReader.kt:CharacterReader$4</ID>
+    <ID>MagicNumber:Element.kt:Element.Companion$6</ID>
+    <ID>MagicNumber:Entities.kt:Entities$0x10000</ID>
+    <ID>MagicNumber:Entities.kt:Entities$0x10FFFF</ID>
+    <ID>MagicNumber:Entities.kt:Entities$0x20</ID>
+    <ID>MagicNumber:Entities.kt:Entities$0x9</ID>
+    <ID>MagicNumber:Entities.kt:Entities$0xA</ID>
+    <ID>MagicNumber:Entities.kt:Entities$0xA0</ID>
+    <ID>MagicNumber:Entities.kt:Entities$0xD7FF</ID>
+    <ID>MagicNumber:Entities.kt:Entities$0xE000</ID>
+    <ID>MagicNumber:Entities.kt:Entities$0xFFFD</ID>
+    <ID>MagicNumber:Entities.kt:Entities.EscapeMode.base$106</ID>
+    <ID>MagicNumber:Entities.kt:Entities.EscapeMode.extended$2125</ID>
+    <ID>MagicNumber:Entities.kt:Entities.EscapeMode.xhtml$4</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$0x7F</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$0x9F</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$0xD800</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$0xDFFF</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$0xFDD0</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$0xFDEF</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$0xFFFE</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$0xFFFF</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$11</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$14</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$31</ID>
+    <ID>MagicNumber:HtmlDiagnostics.kt:HtmlDiagnostics$8</ID>
+    <ID>MagicNumber:HtmlTreeBuilder.kt:HtmlTreeBuilder$256L</ID>
+    <ID>MagicNumber:HtmlTreeBuilder.kt:HtmlTreeBuilder$3</ID>
+    <ID>MagicNumber:HtmlTreeBuilder.kt:HtmlTreeBuilder$65536L</ID>
+    <ID>MagicNumber:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$3</ID>
+    <ID>MagicNumber:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$8</ID>
+    <ID>MagicNumber:StringUtil.kt:StringUtil$160</ID>
+    <ID>MagicNumber:StringUtil.kt:StringUtil$173</ID>
+    <ID>MagicNumber:StringUtil.kt:StringUtil$8203</ID>
+    <ID>MagicNumber:StructuralEvaluator.kt:StructuralEvaluator.Ancestor$8</ID>
+    <ID>MagicNumber:StructuralEvaluator.kt:StructuralEvaluator.Has$10</ID>
+    <ID>MagicNumber:StructuralEvaluator.kt:StructuralEvaluator.PreviousSibling$3</ID>
+    <ID>MagicNumber:TokenQueue.kt:TokenQueue.Companion$16</ID>
+    <ID>MagicNumber:TokeniserState.kt:TokeniserState.MarkupDeclarationOpen$6</ID>
+    <ID>MaxLineLength:Attribute.kt:Attribute.Companion$*</ID>
+    <ID>MaxLineLength:Attribute.kt:Attribute.Companion$if (!((c in 'a'..'z') || (c in 'A'..'Z') || (c in '0'..'9') || c == '-' || c == '_' || c == ':' || c == '.')) return false</ID>
+    <ID>MaxLineLength:Attribute.kt:Attribute.Companion$if ((c.code &lt;= 0x1f) || (c.code in 0x7f..0x9f) || c == ' ' || c == '"' || c == '\'' || c == '/' || c == '=') return false</ID>
+    <ID>MaxLineLength:Character.kt:Character$return ((high.code shl 10) + low.code) + (MIN_SUPPLEMENTARY_CODE_POINT - (MIN_HIGH_SURROGATE.code shl 10) - MIN_LOW_SURROGATE.code)</ID>
+    <ID>MaxLineLength:Collector.kt:Collector$*</ID>
+    <ID>MaxLineLength:Doctype.kt:if (!space &amp;&amp; reader.isQuote()) reader.report("missing-whitespace-between-doctype-public-and-system-identifiers")</ID>
+    <ID>MaxLineLength:Doctype.kt:reader.matches('&gt;') -&gt; if (isPublic) "missing-doctype-public-identifier" else "missing-doctype-system-identifier"</ID>
+    <ID>MaxLineLength:Element.kt:Element$*</ID>
+    <ID>MaxLineLength:Element.kt:Element$// No unique ID, work up the parent stack and find either a unique ID to hang from, or just a GP &gt; Parent &gt; Child chain</ID>
+    <ID>MaxLineLength:Element.kt:Element$// this shouldn't really happen because the html parser won't see the cdata as anything special when parsing script.</ID>
+    <ID>MaxLineLength:Element.kt:Element$if</ID>
+    <ID>MaxLineLength:Element.kt:Element.TextAccumulator$// make sure there is a space between block tags and immediately following text nodes or inline elements &lt;div&gt;One&lt;/div&gt;Two should be "One Two".</ID>
+    <ID>MaxLineLength:Entities.kt:Entities$*</ID>
+    <ID>MaxLineLength:Entities.kt:Entities$// special case for the Entities.escape(string) method when we are maximally escaping. Otherwise, because we output attributes in "", there's no need to escape.</ID>
+    <ID>MaxLineLength:Entities.kt:Entities$// surrogate pairs, split implementation for efficiency on single char common case (saves creating strings, char[]):</ID>
+    <ID>MaxLineLength:Entities.kt:Entities.EscapeMode$// the results are ordered so lower case versions of same codepoint come after uppercase, and we prefer to emit lower</ID>
+    <ID>MaxLineLength:Entities.kt:Entities.EscapeMode$if (index &lt; nameVals.size - 1 &amp;&amp; codeKeys[index + 1] == codepoint) nameVals[index + 1]!! else nameVals[index]!!</ID>
+    <ID>MaxLineLength:Evaluator.kt:Evaluator$*</ID>
+    <ID>MaxLineLength:HtmlDiagnostics.kt:HtmlDiagnostics$errors.add(HtmlParseError("non-void-html-element-start-tag-with-trailing-solidus", tagLine, tagColumn, line, column))</ID>
+    <ID>MaxLineLength:HtmlDiagnostics.kt:HtmlParseError$/** A tokenizer diagnostic or unacknowledged self-closing tag. One-based lines and UTF-16 columns after newline normalization. */</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder$/** Places the body back onto the stack and moves to InBody, for cases in AfterBody / AfterAfterBody when more content comes */</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder$// If the adjusted current node is a MathML annotation-xml element and the token is a start tag whose tag name is "svg"</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder$// If the adjusted current node is a MathML text integration point and the token is a start tag whose tag name is neither "mglyph" nor "malignmark"</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder$// handle self-closing tags. when the spec expects an empty (void) tag, will directly hit insertEmpty, so won't generate this fake end tag.</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder$// ok, allow it. effectively a pop, but fiddles with the state. handles empty style, title etc which would otherwise leave us in data state</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder$doc.setBaseUri(href)</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder$pop()</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder$tokeniser!!.transition(TokeniserState.Data)</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder$transition(if (headElement == null) HtmlTreeBuilderState.BeforeHead else HtmlTreeBuilderState.AfterHead)</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder.Companion$"desc"</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder.Companion$"fieldset"</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder.Companion$"marquee"</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder.Companion$/* A node is an HTML integration point if it is one of the following elements: A MathML annotation-xml element whose start tag token had an attribute with the name "encoding" whose value was an ASCII case-insensitive match for the string "text/html" A MathML annotation-xml element whose start tag token had an attribute with the name "encoding" whose value was an ASCII case-insensitive match for the string "application/xhtml+xml" An SVG foreignObject element An SVG desc element An SVG title element */</ID>
+    <ID>MaxLineLength:HtmlTreeBuilder.kt:HtmlTreeBuilder.Companion$arrayOf&lt;String&gt;("annotation-xml", "mi", "mn", "mo", "ms", "mtext")</ID>
+    <ID>MaxLineLength:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.ForeignContent$// seemingly not in spec, but as browser behavior, get into ScriptData state for svg script; and allow custom data tags</ID>
+    <ID>MaxLineLength:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$// will be on stack if this is a nested body. won't be if closed (which is a variance from spec, which leaves it on)</ID>
+    <ID>MaxLineLength:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$if</ID>
+    <ID>MaxLineLength:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InCell$if (tb.inTableScope("td")) tb.processEndTag("td") else tb.processEndTag("th")</ID>
+    <ID>MaxLineLength:Node.kt:Node$*</ID>
+    <ID>MaxLineLength:Node.kt:Node$// todo clean up all these and use the list, not the var array. just need to be careful when iterating the incoming (as we are removing as we go)</ID>
+    <ID>MaxLineLength:Node.kt:Node$if (_parentNode == null) _parentNode = inNode._parentNode</ID>
+    <ID>MaxLineLength:NodeTraversor.kt:NodeTraversor$// was last in parent. need to walk up the tree, tail()ing on the way, until we find a suitable next. Otherwise, would revisit ancestor nodes.</ID>
+    <ID>MaxLineLength:NodeUtils.kt:NodeUtils$*</ID>
+    <ID>MaxLineLength:Normalizer.kt:Normalizer$return Attribute.getValidKey(tagname, Document.OutputSettings.Syntax.xml)</ID>
+    <ID>MaxLineLength:Parser.kt:Parser.Companion$*</ID>
+    <ID>MaxLineLength:QueryParser.kt:QueryParser$else -&gt; throw Selector.SelectorParseException("Could not parse query '$query': unknown node type '::${pseudo}'")</ID>
+    <ID>MaxLineLength:QueryParser.kt:QueryParser$if (!tq.isEmpty()) throw Selector.SelectorParseException("Could not parse query '$query': unexpected token at '${tq.remainder()}'")</ID>
+    <ID>MaxLineLength:QueryParser.kt:QueryParser$if (left == null) throw Selector.SelectorParseException("Could not parse query '$query': unexpected token at '${tq.remainder()}'")</ID>
+    <ID>MaxLineLength:QueryParser.kt:QueryParser.Companion$*</ID>
+    <ID>MaxLineLength:QueryParser.kt:QueryParser.Companion$private val Combinators: CharArray = charArrayOf('&gt;', '+', '~') // ' ' is also a combinator, but found implicitly</ID>
+    <ID>MaxLineLength:StringUtil.kt:StringUtil$*</ID>
+    <ID>MaxLineLength:StructuralEvaluator.kt:StructuralEvaluator.Ancestor$return 8 * evaluator.cost()</ID>
+    <ID>MaxLineLength:Tag.kt:Tag$*</ID>
+    <ID>MaxLineLength:Tag.kt:Tag.Companion$fun</ID>
+    <ID>MaxLineLength:TagSet.kt:TagSet.Companion$"del"</ID>
+    <ID>MaxLineLength:TagSet.kt:TagSet.Companion$"object"</ID>
+    <ID>MaxLineLength:TagSet.kt:TagSet.Companion$"option"</ID>
+    <ID>MaxLineLength:TagSet.kt:TagSet.Companion$"td"</ID>
+    <ID>MaxLineLength:TagSet.kt:TagSet.Companion$"title"</ID>
+    <ID>MaxLineLength:TagSet.kt:TagSet.Companion$"ul"</ID>
+    <ID>MaxLineLength:TagSet.kt:TagSet.Companion$val blockSvgTags = arrayOf("svg", "femerge", "femergenode") // note these are LC versions, but actually preserve case</ID>
+    <ID>MaxLineLength:Token.kt:Token.Character$data = (if (replace) data.replace(TokeniserState.nullChar, Tokeniser.ReplacementChar) else data.replace(nullString, ""))</ID>
+    <ID>MaxLineLength:Tokeniser.kt:Tokeniser$(treeBuilder is HtmlTreeBuilder &amp;&amp; treeBuilder.adjustedCurrentElement().tag().namespace() != Parser.NamespaceHtml)</ID>
+    <ID>MaxLineLength:Tokeniser.kt:Tokeniser$target.equals("xml", true) || target.equals("xml-stylesheet", true) -&gt; "disallowed-processing-instruction-target"</ID>
+    <ID>MaxLineLength:TokeniserState.kt:TokeniserState.MarkupProcessingOpen$t.transition(TagName)</ID>
+    <ID>MaxLineLength:URLUtil.kt:URLUtil$remainingUrl.indexOf('/').takeIf { it != -1 } ?: remainingUrl.indexOf('?').takeIf { it != -1 }</ID>
+    <ID>MaxLineLength:URLUtil.kt:URLUtil$return "${baseUrl.scheme}:${baseUrl.schemeSeparator}${baseUrl.authority}${baseUrl.path}${baseUrl.query ?: ""}$relative"</ID>
+    <ID>MaxLineLength:URLUtil.kt:URLUtil$val normalizedPath = normalizePath(resolvedPath, addRoot = baseUrl.authority.isNotEmpty()).let { if (queryOrFragment != null) it + queryOrFragment else it }</ID>
+    <ID>MaxLineLength:URLUtil.kt:URLUtil$val query = if (queryStartIndex != pathAndMore.length) pathAndMore.substring(queryStartIndex, fragmentStartIndex) else null</ID>
+    <ID>MaxLineLength:XmlTreeBuilder.kt:XmlTreeBuilder$private val namespacesStack: ArrayDeque&lt;HashMap&lt;String, String&gt;&gt; = ArrayDeque&lt;HashMap&lt;String, String&gt;&gt;() // stack of namespaces, prefix =&gt; urn</ID>
+    <ID>MayBeConstant:Character.kt:Character$val MIN_SUPPLEMENTARY_CODE_POINT: Int = 0x010000</ID>
+    <ID>MayBeConstant:Entities.kt:Entities$private val BaseCount = 106</ID>
+    <ID>NestedBlockDepth:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InTableText$override fun process: Boolean</ID>
+    <ID>NestedBlockDepth:NodeTraversor.kt:NodeTraversor$fun traverse</ID>
+    <ID>NestedBlockDepth:SelectedContent.kt:internal fun Element.populateSelectedContent: Int</ID>
+    <ID>NoNameShadowing:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody${ it === bookmarkAfter }</ID>
+    <ID>NoNameShadowing:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody${ it === formatting }</ID>
+    <ID>NoNameShadowing:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody${ it === node }</ID>
+    <ID>NoNameShadowing:Node.kt:Node$attributeKey</ID>
+    <ID>RedundantConstructorKeyword:CombiningEvaluator.kt:CombiningEvaluator.And</ID>
+    <ID>ReturnCount:Attribute.kt:Attribute.Companion$private fun isValidHtmlKey: Boolean</ID>
+    <ID>ReturnCount:Attribute.kt:Attribute.Companion$private fun isValidXmlKey: Boolean</ID>
+    <ID>ReturnCount:CharacterReader.kt:CharacterReader$fun matches: Boolean</ID>
+    <ID>ReturnCount:CharacterReader.kt:CharacterReader$fun matchesAny: Boolean</ID>
+    <ID>ReturnCount:CharacterReader.kt:CharacterReader$fun matchesIgnoreCase: Boolean</ID>
+    <ID>ReturnCount:CharacterReader.kt:CharacterReader$internal fun matchDoctypeKeyword: Boolean</ID>
+    <ID>ReturnCount:CharacterReader.kt:CharacterReader$private fun cachedString: String</ID>
+    <ID>ReturnCount:Doctype.kt:internal fun Token.Doctype.documentMode: QuirksMode</ID>
+    <ID>ReturnCount:Doctype.kt:private fun Token.Doctype.readIdentifiers: Boolean</ID>
+    <ID>ReturnCount:Doctype.kt:private fun Token.Doctype.readQuoted: Boolean</ID>
+    <ID>ReturnCount:Element.kt:Element$fun hasClass: Boolean</ID>
+    <ID>ReturnCount:Element.kt:Element$private fun uniqueIdSelector: String</ID>
+    <ID>ReturnCount:Entities.kt:Entities$fun codepointsForName: Int</ID>
+    <ID>ReturnCount:Evaluator.kt:Evaluator$open fun matches: Boolean</ID>
+    <ID>ReturnCount:Evaluator.kt:Evaluator.CssNthEvaluator$override fun matches: Boolean</ID>
+    <ID>ReturnCount:Evaluator.kt:Evaluator.IsEmpty$override fun matches: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilder.kt:HtmlTreeBuilder$fun insertInFosterParent</ID>
+    <ID>ReturnCount:HtmlTreeBuilder.kt:HtmlTreeBuilder$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilder.kt:HtmlTreeBuilder$private fun useCurrentOrForeignInsert: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilder.kt:HtmlTreeBuilder$private inline fun inSpecificScope: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.AfterAfterBody$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.AfterAfterFrameset$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.AfterBody$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.AfterFrameset$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.AfterHead$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.BeforeHead$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.BeforeHtml$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.Companion$private fun consumeLeadingSpace: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.ForeignContent$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$private fun inBodyEndTag: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$private fun inBodyEndTagAdoption: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$private fun inBodyStartTag: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InCaption$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InCell$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InColumnGroup$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InFrameset$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InHead$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InHeadNoscript$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InRow$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InTable$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InTableBody$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InTemplate$override fun process: Boolean</ID>
+    <ID>ReturnCount:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.Initial$override fun process: Boolean</ID>
+    <ID>ReturnCount:Node.kt:Node$open fun hasAttr: Boolean</ID>
+    <ID>ReturnCount:NodeIterator.kt:NodeIterator$private fun findNextNode: T?</ID>
+    <ID>ReturnCount:Printer.kt:Printer.Outline$override fun shouldIndent: Boolean</ID>
+    <ID>ReturnCount:Printer.kt:Printer.Pretty$open fun isBlockEl: Boolean</ID>
+    <ID>ReturnCount:Printer.kt:Printer.Pretty$open fun shouldIndent: Boolean</ID>
+    <ID>ReturnCount:QueryParser.kt:QueryParser$private fun byTag: Evaluator</ID>
+    <ID>ReturnCount:QueryParser.kt:QueryParser.Companion$fun and: Evaluator</ID>
+    <ID>ReturnCount:QueryParser.kt:QueryParser.Companion$fun combinator: Evaluator</ID>
+    <ID>ReturnCount:StringUtil.kt:StringUtil$fun isBlank: Boolean</ID>
+    <ID>ReturnCount:StringUtil.kt:StringUtil$fun isNumeric: Boolean</ID>
+    <ID>ReturnCount:StructuralEvaluator.kt:StructuralEvaluator.Ancestor$override fun evaluateMatch: Boolean</ID>
+    <ID>ReturnCount:StructuralEvaluator.kt:StructuralEvaluator.Has$override fun matches: Boolean</ID>
+    <ID>ReturnCount:StructuralEvaluator.kt:StructuralEvaluator.ImmediateParentRun$override fun evaluateMatch: Boolean</ID>
+    <ID>ReturnCount:StructuralEvaluator.kt:StructuralEvaluator.PreviousSibling$override fun evaluateMatch: Boolean</ID>
+    <ID>ReturnCount:TagSet.kt:TagSet$fun valueOf: Tag</ID>
+    <ID>ReturnCount:Tokeniser.kt:Tokeniser$internal fun readProcessingInstruction</ID>
+    <ID>ReturnCount:URLUtil.kt:URLUtil$fun resolve: String</ID>
+    <ID>SpreadOperator:Element.kt:Element$(*nodes.toTypedArray())</ID>
+    <ID>SpreadOperator:Element.kt:Element$(calculatedIndex, *children.toTypedArray())</ID>
+    <ID>SpreadOperator:Entities.kt:Entities$(*codeDelims)</ID>
+    <ID>SpreadOperator:HtmlTreeBuilder.kt:HtmlTreeBuilder.Companion$( el.tagName(), *TagSvgHtmlIntegration )</ID>
+    <ID>SpreadOperator:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.ForeignContent$(start.normalName!!, *Constants.InForeignToHtml)</ID>
+    <ID>SpreadOperator:HtmlTreeBuilderState.kt:HtmlTreeBuilderState.InBody$(*Constants.Headings)</ID>
+    <ID>SpreadOperator:QueryParser.kt:QueryParser$(*AttributeEvals)</ID>
+    <ID>SpreadOperator:QueryParser.kt:QueryParser$(*Combinators)</ID>
+    <ID>SpreadOperator:QueryParser.kt:QueryParser$(*SequenceEnders)</ID>
+    <ID>SpreadOperator:TokenQueue.kt:TokenQueue$(*ELEMENT_SELECTOR_CHARS)</ID>
+    <ID>StringShouldBeRawString:Attribute.kt:Attribute.Companion$"[\\x00-\\x1f\\x7f-\\x9f \"'/=]+"</ID>
+    <ID>StringShouldBeRawString:QueryParser.kt:QueryParser.Companion$"(([+-])?(\\d+)?)n(\\s*([+-])?\\s*\\d+)?"</ID>
+    <ID>SwallowedException:QueryParser.kt:QueryParser.Companion$e: IllegalArgumentException</ID>
+    <ID>ThrowingExceptionsWithoutMessageOrCause:Character.kt:IndexOutOfBoundsException()</ID>
+    <ID>ThrowingExceptionsWithoutMessageOrCause:HtmlInput.kt:HtmlInput$IndexOutOfBoundsException()</ID>
+    <ID>TooGenericExceptionThrown:NodeTraversor.kt:NodeTraversor$throw Exception("as depth &gt; 0, will have parent")</ID>
+    <ID>TooManyFunctions:Attributes.kt:Attributes : Iterable</ID>
+    <ID>TooManyFunctions:CharacterReader.kt:CharacterReader : AutoCloseable</ID>
+    <ID>TooManyFunctions:Document.kt:Document : Element</ID>
+    <ID>TooManyFunctions:Element.kt:Element : Node</ID>
+    <ID>TooManyFunctions:Entities.kt:Entities</ID>
+    <ID>TooManyFunctions:HtmlTreeBuilder.kt:HtmlTreeBuilder : TreeBuilder</ID>
+    <ID>TooManyFunctions:LeafNode.kt:LeafNode : Node</ID>
+    <ID>TooManyFunctions:Node.kt:Node</ID>
+    <ID>TooManyFunctions:QueryParser.kt:QueryParser : AutoCloseable</ID>
+    <ID>TooManyFunctions:StringUtil.kt:StringUtil</ID>
+    <ID>TooManyFunctions:Tag.kt:Tag</ID>
+    <ID>TooManyFunctions:Token.kt:Token</ID>
+    <ID>TooManyFunctions:Token.kt:Token$Tag : Token</ID>
+    <ID>TooManyFunctions:TokenQueue.kt:TokenQueue : AutoCloseable</ID>
+    <ID>TooManyFunctions:Tokeniser.kt:Tokeniser</ID>
+    <ID>TooManyFunctions:TreeBuilder.kt:TreeBuilder</ID>
+    <ID>TooManyFunctions:XmlTreeBuilder.kt:XmlTreeBuilder : TreeBuilder</ID>
+    <ID>UnnecessaryBracesAroundTrailingLambda:TagSet.kt:TagSet.Companion$setupTags</ID>
+    <ID>UnusedImport:TokenData.kt:import it.skrape.internal.parser.text.appendCodePoint</ID>
+    <ID>UnusedImport:TokenQueue.kt:import it.skrape.internal.parser.text.appendCodePoint</ID>
+    <ID>UseCheckOrError:TokenQueue.kt:TokenQueue$throw IllegalStateException("Queue did not match expected sequence")</ID>
+    <ID>UseCheckOrError:Validate.kt:Validate$throw IllegalStateException(msg)</ID>
+    <ID>UseOrEmpty:Element.kt:Element$baseUri ?: ""</ID>
+    <ID>UseOrEmpty:HtmlTreeBuilder.kt:HtmlTreeBuilder$node?.normalName() ?: ""</ID>
+    <ID>UseOrEmpty:Normalizer.kt:Normalizer$input?.lowercase() ?: ""</ID>
+    <ID>UseOrEmpty:URLUtil.kt:URLUtil$authority ?: ""</ID>
+    <ID>UseOrEmpty:URLUtil.kt:URLUtil$baseUrl.query ?: ""</ID>
+    <ID>UseRequire:TokenQueue.kt:TokenQueue$throw IllegalArgumentException("CSS identifier expected, but end of input found")</ID>
+    <ID>VarCouldBeVal:Document.kt:Document$private var outputSettings = OutputSettings()</ID>
+    <ID>VariableNaming:Node.kt:Node$var _parentNode: Element? = null // Nodes don't always have parents</ID>
+    <ID>VariableNaming:Node.kt:Node$var _siblingIndex: Int = 0</ID>
+  </CurrentIssues>
+</SmellBaseline>
