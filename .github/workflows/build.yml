@@ -211,20 +211,24 @@ jobs:
           from pathlib import Path
           from xml.etree import ElementTree
 
-          results = Path("examples/published-kmp/build/test-results")
-          expected_tests = {"iosSimulatorArm64Test": 14} if sys.argv[1] == "ios" else {
-              "jvmTest": 17,
-              "testAndroidHostTest": 14,
-              "jsNodeTest": 16,
-              "jsBrowserTest": 16,
-          }
-          for task, expected in expected_tests.items():
-              suites = [ElementTree.parse(path).getroot() for path in (results / task).glob("TEST-*.xml")]
-              tests = sum(int(suite.get("tests", 0)) for suite in suites)
-              failures = sum(int(suite.get(key, 0)) for suite in suites for key in ("failures", "errors", "skipped"))
-              if tests < expected or failures:
-                  raise SystemExit(f"{task}: expected at least {expected} passing tests, got {tests} tests and {failures} failures or skips")
-              print(f"{task}: {tests} passed")
+          def check(project, expected_tests):
+              results = project / "build/test-results"
+              for task, expected in expected_tests.items():
+                  suites = [ElementTree.parse(path).getroot() for path in (results / task).glob("TEST-*.xml")]
+                  tests = sum(int(suite.get("tests", 0)) for suite in suites)
+                  failures = sum(int(suite.get(key, 0)) for suite in suites for key in ("failures", "errors", "skipped"))
+                  if tests < expected or failures:
+                      raise SystemExit(f"{project}/{task}: expected at least {expected} passing tests, got {tests} tests and {failures} failures or skips")
+                  print(f"{project}/{task}: {tests} passed")
+
+          consumer = Path("examples/published-kmp")
+          if sys.argv[1] == "ios":
+              check(consumer, {"iosSimulatorArm64Test": 15})
+              parser_tasks = ["iosSimulatorArm64Test", "macosArm64Test", "wasmJsNodeTest", "wasmWasiWasmtimeTest"]
+          else:
+              check(consumer, {"jvmTest": 18, "testAndroidHostTest": 15, "jsNodeTest": 17, "jsBrowserTest": 17})
+              parser_tasks = ["jvmTest", "jsNodeTest", "linuxX64Test"]
+          check(consumer / "parser", dict.fromkeys(parser_tasks, 1))
           PY
 
       # The hosted Ubuntu runner cannot launch the downloaded Headless Shell with
