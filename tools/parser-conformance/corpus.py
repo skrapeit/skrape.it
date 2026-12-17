@@ -1,6 +1,7 @@
 """Read the pinned upstream suites without line-ending normalization or Unicode loss."""
 from pathlib import Path
 import csv, json, hashlib, re
+from zipfile import ZipFile
 from collections import Counter
 
 root=Path(__file__).resolve().parent
@@ -8,20 +9,22 @@ states={"Data state":"Data","PLAINTEXT state":"PLAINTEXT","RCDATA state":"Rcdata
         "RAWTEXT state":"Rawtext","Script data state":"ScriptData","CDATA section state":"CdataSection"}
 
 def files():
-    with (root/'suites.tsv').open() as f:
-        rows=list(csv.DictReader(f,delimiter='\t'))
-    seen=set()
-    for r in rows:
-        kind=r["Suite"]
-        p=root/'inputs'/kind/Path(r['Path']).name
-        if p in seen: raise ValueError(f"duplicate {p}")
-        seen.add(p)
-        raw=p.read_bytes()
-        sha=hashlib.sha1(f'blob {len(raw)}\0'.encode()+raw).hexdigest()
-        if sha!=r['Git-Blob'] or len(raw)!=int(r['Bytes']):raise ValueError(f"changed {p}")
-        yield kind,p.name,raw.decode('utf8')
-    have=set((root/'inputs/tokenizer').glob('*.test'))|set((root/'inputs/wpt').glob('*.dat'))
-    assert seen==have and len(seen)==76
+    with (root / "suites.tsv").open(encoding="utf-8") as manifest:
+        rows = list(csv.DictReader(manifest, delimiter="\t"))
+    with ZipFile(root / "inputs/fixtures.zip") as archive:
+        names = [row["Suite"] + "/" + Path(row["Path"]).name for row in rows]
+        if len(names) != 76 or len(set(names)) != len(names) or sorted(names) != sorted(archive.namelist()):
+            raise ValueError("fixture archive does not match suites.tsv")
+        for row, name in zip(rows, names, strict=True):
+            info = archive.getinfo(name)
+            if info.file_size != int(row["Bytes"]):
+                raise ValueError(f"unexpected size for {name}")
+            raw = archive.read(info)
+            digest = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+            if digest != row["Git-Blob"]:
+                raise ValueError(f"changed {name}")
+            yield row["Suite"], Path(name).name, raw.decode("utf-8")
+
 
 def expand(v):
     if isinstance(v,str):
