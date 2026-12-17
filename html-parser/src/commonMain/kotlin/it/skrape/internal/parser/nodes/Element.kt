@@ -18,6 +18,7 @@ internal open class Element(
 
     // Expose the read-only view directly, without allocating a second wrapper per match.
     override val tagName: String get() = tag.tagName
+    override val normalizedTagName: String get() = tag.normalName
     override val text: String get() = text()
     override val ownText: String get() = ownText()
     override val wholeText: String get() = wholeText()

@@ -12,7 +12,7 @@ internal fun Sequence<DomElement>.collectLinks(): List<Link> =
     collectByAttribute("href") { Link(text, it) }
 
 internal fun Sequence<DomElement>.collectImages(): List<Image> =
-    filter { it.tagName.equals("img", ignoreCase = true) }
+    filter { it.normalizedTagName == "img" }
         .collectByAttribute("src") { Image(attribute("alt"), it) }
 
 // Deduplicate only matching nodes, keeping distinct nodes with equal text and URLs.

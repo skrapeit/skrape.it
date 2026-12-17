@@ -17,6 +17,8 @@ internal interface DomDocument : DomElement {
  */
 internal interface DomElement {
     val tagName: String
+    /** The tag spelling used by CSS type selectors. */
+    val normalizedTagName: String get() = tagName.lowercase()
     val text: String
     val ownText: String
     val wholeText: String

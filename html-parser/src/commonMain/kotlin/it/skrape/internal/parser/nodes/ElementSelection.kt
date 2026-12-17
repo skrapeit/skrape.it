@@ -1,6 +1,8 @@
 package it.skrape.internal.parser.nodes
 
+import it.skrape.internal.dom.classTokens
 import it.skrape.internal.dom.escapeCssIdentifier
+import it.skrape.internal.dom.isClassSeparator
 import it.skrape.internal.parser.select.*
 
 internal fun Element.select(cssQuery: String): List<Element> = Collector.collect(QueryParser.parse(cssQuery), this)
@@ -8,8 +10,6 @@ internal fun Element.selectDescendants(css: String): Sequence<Element> =
     Collector.stream(QueryParser.parse(css), this, descendantsOnly = true)
 
 internal fun Element.selectFirst(evaluator: Evaluator): Element? = Collector.findFirst(evaluator, this)
-
-private val classSplit = Regex("\\s+")
 
 private fun Element.uniqueIdSelector(ownerDoc: Document?): String {
     val id = id()
@@ -43,7 +43,7 @@ private fun Element.cssSelectorComponent(): String {
     val tagName: String = escapeCssIdentifier(tagName()).replace("\\:", "|")
     val selector = StringBuilder().append(tagName)
 
-    val classes = className().split(classSplit).filterTo(linkedSetOf()) { it.isNotEmpty() }
+    val classes = classTokens(attr("class"))
         .joinToString(".", transform = ::escapeCssIdentifier)
     if (classes.isNotEmpty()) selector.append('.').append(classes)
     val parent: Element? = parent()
@@ -59,13 +59,12 @@ private fun Element.cssSelectorComponent(): String {
 }
 
 internal fun Element.id(): String = attr("id")
-internal fun Element.className(): String = attr("class").trim()
 
 internal fun Element.hasClass(className: String): Boolean {
     val classes = attributeOrNull("class").orEmpty()
     var start = 0
     for (end in 0..classes.length) {
-        if (end == classes.length || classes[end].isWhitespace()) {
+        if (end == classes.length || classes[end].isClassSeparator()) {
             if (end > start && end - start == className.length &&
                 classes.regionMatches(start, className, 0, end - start, true)
             ) {

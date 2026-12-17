@@ -2,6 +2,7 @@ package it.skrape.selects
 
 import it.skrape.SkrapeItDsl
 import it.skrape.internal.dom.escapeCssIdentifier
+import it.skrape.internal.dom.isClassSeparator
 
 @Suppress("TooManyFunctions")
 @SkrapeItDsl
@@ -17,8 +18,8 @@ public class CssSelector internal constructor(
     /** Require every class. Pass one token per argument. Repeated calls add more conditions. */
     public fun withClass(vararg names: String) {
         for (name in names) {
-            val token = name.trim()
-            require(token.isNotEmpty() && token.none { it.isWhitespace() }) {
+            val token = name.trim(Char::isClassSeparator)
+            require(token.isNotEmpty() && token.none(Char::isClassSeparator)) {
                 "Pass each class separately to withClass"
             }
             classes.add(token)

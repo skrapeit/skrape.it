@@ -12,7 +12,7 @@ internal fun TokenQueue.byId(): Evaluator {
 internal fun TokenQueue.byClass(): Evaluator {
     val className: String = consumeCssIdentifier()
     require(className.isNotEmpty()) { "Expected a class name" }
-    return Evaluator.Class(className.trim { it <= ' ' })
+    return Evaluator.Class(className)
 }
 
 internal fun normalize(value: String): String = value.lowercase().trim { it <= ' ' }

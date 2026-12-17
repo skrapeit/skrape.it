@@ -1,7 +1,10 @@
 package it.skrape.internal.dom
 
 private const val HEX_RADIX = 16
-private val asciiWhitespace = Regex("[ \t\n\u000C\r]+")
+private const val CLASS_SEPARATORS = " \t\n\u000C\r"
+private val asciiWhitespace = Regex("[$CLASS_SEPARATORS]+")
+
+internal fun Char.isClassSeparator(): Boolean = this in CLASS_SEPARATORS
 
 internal fun classTokens(value: String): Set<String> =
     value.split(asciiWhitespace).filterTo(linkedSetOf()) { it.isNotEmpty() }
