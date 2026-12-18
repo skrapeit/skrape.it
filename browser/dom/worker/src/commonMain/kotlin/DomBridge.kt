@@ -10,7 +10,7 @@ import it.skrape.internal.parser.select.QueryParser
 
 /** Handles are local to one document. Moving a node must preserve its JS identity. */
 internal class DomBridge {
-    private val handles = HashMap<Node, Int>()
+    private val handles = HashMap<Node, String>()
     private val nodes = mutableListOf<Node>()
     private val selectors = mutableMapOf<String, Evaluator>()
     private var ids: DocumentIds? = null
@@ -56,8 +56,11 @@ internal class DomBridge {
         return handles.getOrPut(node) {
             require(nodes.size < 100_000) { "Node handle limit" }
             nodes.add(node)
-            nodes.lastIndex
-        }.toString()
+            val id = nodes.lastIndex.toString()
+            // A typed handle avoids a tag lookup on every node in the JS adapter.
+            val canvas = node is Element && node.elementIs("canvas", Parser.NAMESPACE_HTML)
+            if (canvas) "v$id" else id
+        }
     }
 
     private fun typed(node: Node?): String = when (node) {

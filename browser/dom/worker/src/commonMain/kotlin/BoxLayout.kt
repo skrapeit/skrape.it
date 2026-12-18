@@ -1,5 +1,6 @@
 package it.skrape.script.host
 
+import it.skrape.internal.parser.Parser
 import it.skrape.internal.parser.nodes.*
 
 /** CSS pixels, in document coordinates. A hidden or detached subtree has no box. */
@@ -87,7 +88,8 @@ internal class BoxLayout(
             "p", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "br", "dt", "dd" -> 18.0
             else -> 0.0
         }
-        if (!hasDeclarations(el) && !el.hasAttr("width") && !el.hasAttr("height")) {
+        val canvas = el.elementIs("canvas", Parser.NAMESPACE_HTML)
+        if (!canvas && !hasDeclarations(el) && !el.hasAttr("width") && !el.hasAttr("height")) {
             val width = if (display == "block") parent.contentWidth else 0.0
             val top = parent.contentTop + flow.cursor
             flow.cursor += autoHeight
@@ -113,13 +115,21 @@ internal class BoxLayout(
         val vertical = padding.vertical + border.vertical
         val borderBox = css(el, "box-sizing") == "border-box"
         fun size(key: String, reference: Double, edges: Double, auto: Double): Double {
-            val value = length(key, reference) ?: el.attr(key).toDoubleOrNull()?.takeIf(Double::isFinite)
+            val value = length(key, reference) ?: if (canvas) {
+                el.attr(key).trimStart().removePrefix("+").takeWhile { it in '0'..'9' }.toIntOrNull()?.toDouble()
+            } else {
+                el.attr(key).toDoubleOrNull()?.takeIf(Double::isFinite)
+            }
             if (value == null) return auto.coerceAtLeast(edges)
             return if (borderBox) value.coerceAtLeast(edges) else value.coerceAtLeast(0.0) + edges
         }
-        val autoWidth = if (display == "block") available - margin.horizontal else 0.0
+        val autoWidth = when {
+            canvas -> 300.0 + horizontal
+            display == "block" -> available - margin.horizontal
+            else -> 0.0
+        }
         val width = size("width", available, horizontal, autoWidth)
-        val height = size("height", container.contentHeight, vertical, autoHeight)
+        val height = size("height", container.contentHeight, vertical, if (canvas) 150.0 + vertical else autoHeight)
         val floating = fixed || position == "absolute"
         val left = if (position == "static") 0.0 else length("left") ?: 0.0
         val top = if (position == "static") 0.0 else length("top", container.contentHeight) ?: 0.0

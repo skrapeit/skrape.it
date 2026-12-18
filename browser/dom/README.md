@@ -81,7 +81,41 @@ a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.1
   a matching document response.
 * For visual previews, precise geometry, full form semantics, browser security policies,
   service workers or complex web applications, use [Chromium](../playwright/README.md).
-  Canvas rendering, WebGL and WebAssembly are outside the current feature set.
+  WebGL and video playback are unsupported.
+
+## Canvas pixels and embedded WebAssembly
+
+A page can use `canvas.getContext("2d")` to fill and clear integer rectangles,
+save and restore fill state, and read or write RGBA pixels with `ImageData`.
+The adapter supports common named, hex and comma-separated RGB(A) colors and
+source-over alpha blending. Each pixel buffer is limited to 4,194,304 pixels.
+An untouched canvas has no backing allocation. Changing its dimensions clears
+the bitmap and drawing state. Paths, text, transforms, image loading and bitmap
+export are unsupported.
+
+To extract a computed value, copy it into the document before reading the snapshot.
+For example, after a page has painted its first pixel, use this request action.
+
+```kotlin
+actions {
+    javascript(
+        """
+        const chart = document.querySelector("canvas")
+        const pixel = chart.getContext("2d").getImageData(0, 0, 1, 1)
+        chart.setAttribute("data-rgba", pixel.data.join(","))
+        """.trimIndent(),
+    )
+}
+```
+
+Scripts can instantiate embedded WebAssembly bytes, including modules decoded
+with `atob`. QuickJS loads [polywasm 0.2.0](https://github.com/evanw/polywasm)
+on first access. It translates a subset of WebAssembly to JavaScript inside the
+worker. Its validation is incomplete. JavaScriptCore uses its native constructors
+and resolves `compile` and `instantiate` through the page's promise queue.
+The HTTP transport handles decoded text, so downloading binary `.wasm` files
+and streaming compilation are unsupported. Use Chromium for applications that
+require those capabilities.
 
 ## Styles and geometry
 
@@ -198,6 +232,7 @@ uses the emitted source. Page scripts always enter the engine as source. Consume
 need neither Node.js nor npm.
 
 The release script verifies the upstream archive digest and license before cross-compiling
-the workers. See the [QuickJS license](worker/QUICKJS-LICENSE), [WPT license](worker/WPT-LICENSE.md)
+the workers. See the [QuickJS license](worker/QUICKJS-LICENSE),
+[polywasm license](worker/POLYWASM-LICENSE), [WPT license](worker/WPT-LICENSE.md)
 and [parser notices](../../html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt).
 When upgrading Kotlin/Native, check the toolchain and sysroot names in `worker/build.sh`.

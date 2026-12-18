@@ -1,13 +1,13 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "ES2022",
+    "module": "none",
     "lib": ["ES2022"],
     "types": [],
     "strict": true,
     "noEmitOnError": true,
     "removeComments": true,
-    "outDir": "build"
+    "outFile": "build/bootstrap.js"
   },
-  "files": ["bootstrap.ts"]
+  "files": ["canvas.ts", "bootstrap.ts"]
 }

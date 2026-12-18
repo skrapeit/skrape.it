@@ -8,7 +8,13 @@ import it.skrape.script.port.ResourceLoader
 import it.skrape.script.port.Script
 import it.skrape.script.port.ModuleEngine
 import it.skrape.script.port.ModuleRealm
+import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
+
+// The synchronous bridge transports strings. Map each byte to a single code unit.
+private fun ByteArray.binaryString() = CharArray(size) { this[it].toUByte().toInt().toChar() }.concatToString()
+
+private fun String.binaryBytes() = ByteArray(length) { this[it].code.toByte() }
 
 /** The embedding platform resolves URLs. Resolution alone never authorizes a request. */
 internal fun interface UrlResolver {
@@ -232,10 +238,10 @@ internal class PageHost(
         budget.charge(value.length)
         val result = when (operation) {
             "url" -> url
-            "encode" -> argument.encodeToByteArray().let { bytes ->
-                CharArray(bytes.size) { bytes[it].toUByte().toInt().toChar() }.concatToString()
-            }
-            "decode" -> ByteArray(argument.length) { argument[it].code.toByte() }.decodeToString()
+            "encode" -> argument.encodeToByteArray().binaryString()
+            "decode" -> argument.binaryBytes().decodeToString()
+            "atob" -> Base64.decode(argument).binaryString()
+            "btoa" -> Base64.encode(argument.binaryBytes())
             "randomUUID" -> Uuid.random().toString()
             "cookies", "setCookie" -> checkNotNull(exchange)(operation, argument)
             "navigate" -> {

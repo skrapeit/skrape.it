@@ -16,7 +16,7 @@ import strikt.assertions.isEqualTo
 
 private const val SITE = "https://scripts.test"
 
-internal sealed class LocalPage(engine: ScriptEngine) {
+internal open class LocalPage protected constructor(engine: ScriptEngine) {
     private val worker = BundledRenderer(engine)
     protected val requests = mutableListOf<String>()
 

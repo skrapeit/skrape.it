@@ -6,7 +6,9 @@ type DomOperation =
   | 'insert' | 'append' | 'tag' | 'id' | 'closest' | 'matches' | 'first' | 'all'
   | 'set' | 'delete' | 'attribute' | 'html' | 'adjacent' | 'setHTML' | 'text' | 'setText'
   | 'current' | 'queueScript' | 'write' | 'computed' | 'box' | 'stylesheet'
-type PageOperation = 'encode' | 'decode' | 'inlineScript' | 'moduleSupport' | 'moduleMap' | 'randomUUID' | 'resolve' | 'url' | 'error' | 'net' | 'blocked' | 'cookies' | 'setCookie' | 'navigate'
+type PageOperation =
+  | 'atob' | 'btoa' | 'encode' | 'decode' | 'inlineScript' | 'moduleSupport' | 'moduleMap'
+  | 'randomUUID' | 'resolve' | 'url' | 'error' | 'net' | 'blocked' | 'cookies' | 'setCookie' | 'navigate'
 declare function bridge(op: DomOperation | PageOperation, node: number, argument: string, value: string): string
 
 declare const window: typeof globalThis & {
@@ -96,10 +98,11 @@ declare function scrollTo(x: number, y: number): void
   function get(handle: string): Node | null {
     const type = handle[0]
     const leaf = type === 'c' || type === 't' || type === 'd'
-    const i = leaf ? Number(handle.slice(1)) : Number(handle)
+    const i = leaf || type === 'v' ? Number(handle.slice(1)) : Number(handle)
     if (i < 0) return null
     if (!cache[i]) {
-      if (!leaf) cache[i] = new Element(i)
+      if (type === 'v') cache[i] = new HTMLCanvasElement(i)
+      else if (!leaf) cache[i] = new Element(i)
       else {
         const proto = type === 'c' ? Comment.prototype : type === 't' ? Text.prototype : Node.prototype
         const item = Object.create(proto)
@@ -264,8 +267,6 @@ declare function scrollTo(x: number, y: number): void
   }
   class Element extends Node {
     declare style: Record<PropertyKey, string>
-    declare width: number
-    declare height: number
     declare type: string
     declare checked: boolean
     declare disabled: boolean
@@ -639,6 +640,34 @@ declare function scrollTo(x: number, y: number): void
       this.write(...str, '\n')
     }
   }
+
+  class HTMLCanvasElement extends Element {
+    #context?: InstanceType<typeof CanvasRenderingContext2D>
+
+    getContext(type: string) {
+      if (type !== '2d') return null
+      return this.#context ??= new CanvasRenderingContext2D(this)
+    }
+    #size(name: string, fallback: number) {
+      const value = Number(/^\s*\+?(\d+)/.exec(this.getAttribute(name) ?? '')?.[1])
+      return value <= 0x7fffffff ? value : fallback
+    }
+    get width() { return this.#size('width', 300) }
+    get height() { return this.#size('height', 150) }
+    set width(value: number) { this.setAttribute('width', value >>> 0) }
+    set height(value: number) { this.setAttribute('height', value >>> 0) }
+
+    override setAttribute(name: string, value: unknown) {
+      super.setAttribute(name, value)
+      if (/^(width|height)$/i.test(name)) this.#context?.reset()
+    }
+    override removeAttribute(name: string) {
+      const reset = this.#context && /^(width|height)$/i.test(name) && this.hasAttribute(name)
+      super.removeAttribute(name)
+      if (reset) this.#context?.reset()
+    }
+  }
+
   class SVGElement extends Element {
     static [Symbol.hasInstance](node: unknown) {
       return node instanceof Element && node.namespaceURI === 'http://www.w3.org/2000/svg'
@@ -916,6 +945,7 @@ declare function scrollTo(x: number, y: number): void
     actionTarget,
     registerImports,
     scriptEvent,
+    HTMLCanvasElement,
     SVGElement,
     SVGAElement,
     MathMLElement,
@@ -1380,6 +1410,80 @@ declare function scrollTo(x: number, y: number): void
     }
     throw RangeError('timer execution budget exceeded')
   }
+
+  // JSCore's background compiler can finish after the snapshot. Use the same
+  // promise queue for both engines and keep QuickJS's optional module cold.
+  type Bytes = ArrayBuffer | ArrayBufferView
+  interface WasmApi {
+    Module: new (input: Bytes) => object
+    Instance: new (module: object, imports?: object) => object
+    validate(input: Bytes): boolean
+    compile(input: Bytes): Promise<object>
+    instantiate(input: object, imports?: object): Promise<object>
+    compileStreaming?: unknown
+    instantiateStreaming?: unknown
+  }
+  const loadWasm: (() => WasmApi) | undefined = Reflect.get(globalThis, 'loadWasm')
+  if (loadWasm) Reflect.deleteProperty(globalThis, 'loadWasm')
+
+  function installWasm(value: unknown) {
+    Object.defineProperty(globalThis, 'WebAssembly', { configurable: true, writable: true, value })
+  }
+
+  function wasmApi(api: WasmApi) {
+    if (loadWasm) {
+      // polywasm otherwise reads the entire backing buffer of a DataView.
+      const bytes = (input: Bytes) => ArrayBuffer.isView(input)
+        ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
+        : input
+      const { validate } = api
+      api.validate = input => validate(bytes(input))
+      api.Module = class Module extends api.Module {
+        constructor(input: Bytes) { super(bytes(input)) }
+      }
+    }
+    const { Module, Instance } = api
+    api.compile = async input => new Module(input)
+    api.instantiate = async (input, imports) => {
+      if (input instanceof Module) return new Instance(input, imports)
+      const module = new Module(input as Bytes)
+      return { module, instance: new Instance(module, imports) }
+    }
+    delete api.compileStreaming
+    delete api.instantiateStreaming
+    return api
+  }
+
+  if (loadWasm) {
+    Object.defineProperty(globalThis, 'WebAssembly', {
+      configurable: true,
+      get() {
+        const api = wasmApi(loadWasm())
+        installWasm(api)
+        return api
+      },
+      set: installWasm,
+    })
+  } else {
+    const native = Reflect.get(globalThis, 'WebAssembly')
+    if (native) wasmApi(native)
+  }
+
+  function invalidBase64(): never {
+    throw Object.assign(new Error('Invalid character'), { name: 'InvalidCharacterError' })
+  }
+  function atob(input: string) {
+    let value = String(input).replace(/[\t\n\f\r ]/g, '')
+    if (value.length % 4 === 0) value = value.replace(/==?$/, '')
+    if (value.length % 4 === 1 || /[^A-Za-z0-9+/]/.test(value)) invalidBase64()
+    return call('atob', value.padEnd(Math.ceil(value.length / 4) * 4, '='))
+  }
+  function btoa(input: string) {
+    const value = String(input)
+    if (/[^\x00-\xff]/.test(value)) invalidBase64()
+    return call('btoa', value)
+  }
+
   // The bridge uses strings. Encode each byte as one code unit for a lossless round trip.
   class TextEncoder {
     readonly encoding = 'utf-8'
@@ -1615,6 +1719,8 @@ declare function scrollTo(x: number, y: number): void
     drainTasks,
     Text,
     CustomEvent,
+    atob,
+    btoa,
     TextEncoder,
     TextDecoder,
     Blob,
@@ -1643,7 +1749,7 @@ declare function scrollTo(x: number, y: number): void
     pageYOffset: 0,
     pageXOffset: 0,
     Image: function Image(w: number, h: number) {
-      const img = document.createElement('img')
+      const img = document.createElement('img') as Element & { width: number; height: number }
       if (w) img.width = w
       if (h) img.height = h
       return img

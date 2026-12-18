@@ -2,6 +2,7 @@
   "name": "skrapeit-dom-worker",
   "private": true,
   "devDependencies": {
+    "polywasm": "0.2.0",
     "typescript": "5.9.2"
   }
 }

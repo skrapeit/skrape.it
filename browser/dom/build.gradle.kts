@@ -70,7 +70,7 @@ val verifyWorkers = tasks.register("verifyWorkers") {
     val directory = layout.projectDirectory.dir("worker/build/bundle/it/skrape/dom")
     inputs.dir(directory)
     doLast {
-        listOf("linuxArm64", "linuxX64", "macosArm64", "SHA256SUMS", "QUICKJS-LICENSE", "THIRD-PARTY-NOTICES.txt")
+        listOf("linuxArm64", "linuxX64", "macosArm64", "SHA256SUMS", "QUICKJS-LICENSE", "POLYWASM-LICENSE", "THIRD-PARTY-NOTICES.txt")
             .forEach { name ->
                 check(directory.file(name).asFile.length() > 0) {
                     "Run bash browser/dom/worker/build.sh before publishing"

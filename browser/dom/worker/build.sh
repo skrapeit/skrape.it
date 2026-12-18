@@ -20,10 +20,18 @@ diff -b QUICKJS-LICENSE build/ng/LICENSE
 mkdir -p build/typescript
 cp package.json package-lock.json build/typescript/
 npm ci --prefix build/typescript --ignore-scripts --include=dev --no-audit --no-fund
-node build/typescript/node_modules/typescript/bin/tsc --project tsconfig.json
+modules=build/typescript/node_modules
+tsc="$modules/typescript/bin/tsc"
+node "$tsc" --project tsconfig.json
+# Convert the pinned ES module to a synchronous script for QuickJS's lazy global.
+diff -b POLYWASM-LICENSE "$modules/polywasm/LICENSE.md"
+cp "$modules/polywasm/index.min.js" build/polywasm.js
+node "$tsc" --allowJs --target es2022 --module commonjs --outDir build/cjs build/polywasm.js
 python3 - <<'PY'
 from pathlib import Path
 import json
+wasm = Path('build/cjs/polywasm.js').read_text()
+Path('build/wasm.js').write_text('(() => { const exports = {};\n' + wasm + '\nreturn exports.WebAssembly })()')
 js = json.dumps(Path('build/bootstrap.js').read_text(), ensure_ascii=False).replace('$', '\\$')
 Path('build/host-source/Bootstrap.kt').write_text('package it.skrape.script.host\ninternal const val HOST_JS = '+js+'\n')
 PY
@@ -51,6 +59,7 @@ compile() {
         if [[ $dir == build/mac && $name == engine ]]; then
             "$@" -O2 -std=gnu11 build/ng/{qjsc,quickjs-libc}.c "${objects[@]}" -o build/qjsc
             build/qjsc -C -s -n host.js -N host_js -o build/bootstrap.h build/bootstrap.js
+            build/qjsc -C -s -n wasm.js -N wasm_js -o build/wasm.h build/wasm.js
         fi
         "$@" -O3 -std=gnu11 -fPIC -Ibuild/ng -Ibuild -c "$src" -o "$dir/$name.o"
         objects+=("$dir/$name.o")
@@ -75,6 +84,6 @@ mkdir -p "$out"
 for target in linuxX64 linuxArm64 macosArm64; do
     cp "build/bin/$target/releaseExecutable/renderer.kexe" "$out/$target"
 done
-cp QUICKJS-LICENSE "$out/"
+cp QUICKJS-LICENSE POLYWASM-LICENSE "$out/"
 cp "$root/html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt" "$out/"
 (cd "$out" && shasum -a 256 linuxX64 linuxArm64 macosArm64 > SHA256SUMS)

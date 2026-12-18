@@ -82,8 +82,9 @@ private class Repository(private val group: File, private val version: String) {
             }
             check(resource("native.sb").isNotEmpty())
             check(resource("THIRD-PARTY-NOTICES.txt").contentEquals(notice))
-            val license = File("browser/dom/worker/QUICKJS-LICENSE").readBytes()
-            check(resource("QUICKJS-LICENSE").contentEquals(license))
+            for (name in listOf("QUICKJS-LICENSE", "POLYWASM-LICENSE")) {
+                check(resource(name).contentEquals(File("browser/dom/worker/$name").readBytes()))
+            }
         }
     }
 

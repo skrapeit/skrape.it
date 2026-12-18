@@ -1,6 +1,7 @@
 #include "worker.h"
 #include <quickjs.h>
 #include "bootstrap.h"
+#include "wasm.h"
 #ifdef __APPLE__
 #include <JavaScriptCore/JavaScript.h>
 #endif
@@ -111,6 +112,18 @@ void skrape_close(ScriptEngine *e) {
     free(e);
 }
 
+// Only the embedded, build-time bytecode can reach this reader. JavaScriptCore
+// already provides WebAssembly. QuickJS loads its implementation on first use.
+static JSValue load_wasm(JSContext *ctx, JSValueConst receiver, int argc, JSValueConst *argv) {
+    JSValue code = JS_ReadObject(ctx, wasm_js, wasm_js_size, JS_READ_OBJ_BYTECODE);
+    return JS_IsException(code) ? JS_EXCEPTION : JS_EvalFunction(ctx, code);
+}
+
+static const JSCFunctionListEntry globals[] = {
+    JS_CFUNC_DEF("bridge", 4, bridge),
+    JS_CFUNC_DEF("loadWasm", 0, load_wasm),
+};
+
 ScriptEngine *skrape_open(void *owner, Dispatch dispatch) {
     ScriptEngine *e = calloc(1, sizeof(*e));
     if (!e) return NULL;
@@ -125,7 +138,7 @@ ScriptEngine *skrape_open(void *owner, Dispatch dispatch) {
     e->reason = e->pending = JS_UNDEFINED;
     JS_SetContextOpaque(e->ctx, e);
     JSValue obj = JS_GetGlobalObject(e->ctx);
-    int status = JS_SetPropertyStr(e->ctx, obj, "bridge", JS_NewCFunction(e->ctx, bridge, "bridge", 4));
+    int status = JS_SetPropertyFunctionList(e->ctx, obj, globals, sizeof(globals) / sizeof(globals[0]));
     JS_FreeValue(e->ctx, obj);
     if (status < 0) goto fail;
     JS_SetModuleLoaderFunc(e->runtime,normalize,load_module,e);
