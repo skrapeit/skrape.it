@@ -14,7 +14,7 @@ private const val NOTICE = "META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.tx
 internal val core = setOf(
     "skrapeit", "skrapeit-assertions", DSL, "skrapeit-fetcher-base", "skrapeit-fetcher-async", PARSER,
 )
-private val multiplatform = core + setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview")
+private val multiplatform = core + setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview", "$BROWSER-scripted")
 private val backends = listOf("htmlunit", "playwright", "cdp", "lightpanda", "moli")
 private val jvmOnly = backends.map { "$BROWSER-$it" } + listOf("skrapeit-extension-ktor", "skrapeit-extension-mock-mvc")
 private val standard = setOf("jvm", "android", "iosarm64", "iossimulatorarm64", "js")

@@ -41,6 +41,16 @@ internal class Attributes(source: Attributes? = null) : Iterable<Attribute> {
         }
     }
 
+    // Includes valueless attributes. Internal metadata is never script-visible.
+    fun removeForScript(name: String) {
+        if (isInternalKey(name)) return
+        val index = find(name)
+        if (index < 0) return
+        entries.copyInto(entries, index, index + 2, used)
+        used -= 2
+        entries.fill(null, used, used + 2)
+    }
+
     fun deduplicate() {
         if (used <= 2) return
         // The compacted prefix contains the first occurrence of each key in source order.

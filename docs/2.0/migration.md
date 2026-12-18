@@ -286,6 +286,11 @@ Use `page.links.associate { it.text to it.url }` only when the last URL for each
 
 ## Browser rendering
 
+For script-driven extraction on Apple Silicon and Linux JVMs, the optional
+[Scripted backend](../../browser/scripted/README.md) bundles its own JavaScript engine.
+Pass `scriptedBrowser()` to the browser DSL. Check the supported DOM and navigation
+features before switching an existing workflow.
+
 Replace `skrape(BrowserFetcher) { … }` with the [JVM HtmlUnit example](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserTest.kt).
 The browser DSL has its own `it.skrape.browser.skrapeBlocking` and `it.skrape.browser.htmlDocument` imports.
 

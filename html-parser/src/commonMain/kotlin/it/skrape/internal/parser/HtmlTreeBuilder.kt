@@ -34,7 +34,7 @@ internal class HtmlTreeBuilder : TreeBuilder() {
         val html = normalizeLineBreaks(input)
         host = parser.scriptHandler?.takeIf { parser.scriptingEnabled }?.let {
             require(parser.errorLimit == 0) { "Script insertion changes source positions" }
-            ScriptHost(it)
+            ScriptHost(it, parser.externalScripts)
         }
         initialiseTree(html, baseUri, parser)
         reader.diagnostics = parser.beginDiagnostics(html)

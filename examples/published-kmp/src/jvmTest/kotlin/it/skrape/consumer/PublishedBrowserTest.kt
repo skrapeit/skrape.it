@@ -1,5 +1,7 @@
 package it.skrape.consumer
 
+import it.skrape.browser.BrowserBackend
+import it.skrape.browser.scripted.scriptedBrowser
 import it.skrape.browser.extract
 import it.skrape.browser.htmlunit.HtmlUnitBackend
 import it.skrape.browser.skrapeBlocking
@@ -38,8 +40,18 @@ class PublishedBrowserTest {
         expectThat(renderTitle("http://127.0.0.1:18765/page")).isEqualTo("Published library rendered")
     }
 
-    private fun renderTitle(page: String, gateway: ProxyConfig? = null): String =
-        skrapeBlocking(HtmlUnitBackend()) {
+    @Test
+    fun rendersWithTheBundledWorker() {
+        val title = renderTitle("http://127.0.0.1:18765/page", backend = scriptedBrowser())
+        expectThat(title).isEqualTo("Published library rendered")
+    }
+
+    private fun renderTitle(
+        page: String,
+        gateway: ProxyConfig? = null,
+        backend: BrowserBackend = HtmlUnitBackend(),
+    ): String =
+        skrapeBlocking(backend) {
             request {
                 url = page
                 if (gateway != null) proxyConfig = gateway

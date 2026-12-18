@@ -1,8 +1,8 @@
-package it.skrape.browser.htmlunit
+package it.skrape.test
 
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
-import it.skrape.test.BrowserProxyContract
+import it.skrape.fetcher.Request
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import strikt.api.expectThrows
@@ -10,9 +10,9 @@ import strikt.assertions.contains
 import strikt.assertions.isNotNull
 import strikt.assertions.message
 
-class HtmlUnitProxyTest : BrowserProxyContract(HtmlUnitBackend()) {
+public abstract class LocalProxyContract(private val factory: LocalBrowserFactory) : BrowserProxyContract(factory()) {
     @Test
-    fun refusesToAuthenticateTheProxyHostAsAnOrigin() = runBlocking<Unit> {
+    public fun refusesToAuthenticateTheProxyHostAsAnOrigin(): Unit = runBlocking<Unit> {
         val request = BrowserRequest("http://127.0.0.1:3128/").apply {
             proxy {
                 host = "127.0.0.1"
@@ -22,18 +22,18 @@ class HtmlUnitProxyTest : BrowserProxyContract(HtmlUnitBackend()) {
             }
         }
         expectThrows<BrowserFailure> {
-            HtmlUnitBackend().render(request)
+            factory().render(request)
         }.message.isNotNull().contains("proxy as a page origin")
     }
 
     @Test
-    fun rejectsConflictingNavigationSettings() = runBlocking<Unit> {
+    public fun rejectsConflictingNavigationSettings(): Unit = runBlocking<Unit> {
         val request = BrowserRequest("https://example.test/").apply { proxy = "http://localhost:3128" }
         expectThrows<IllegalArgumentException> {
-            HtmlUnitBackend { proxy = "http://localhost:8080" }.render(request)
+            factory { proxy = "http://localhost:8080" }.render(request)
         }
         expectThrows<IllegalArgumentException> {
-            HtmlUnitBackend { headers { "Proxy-Authorization" to "invalid" } }.render(request)
+            factory { headers { "Proxy-Authorization" to "invalid" } }.render(request)
         }
     }
 }

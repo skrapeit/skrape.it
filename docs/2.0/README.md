@@ -84,7 +84,7 @@ Use the same group and version for additional modules.
 
 | Use case | Artifact or guide |
 | --- | --- |
-| JVM rendering | [HtmlUnit](../../README.md#htmlunit), [Playwright](../../browser/playwright/README.md), [CDP](../../browser/cdp/README.md), [Lightpanda](../../browser/lightpanda/README.md) or [Moli](../../browser/moli/README.md) under `skrapeit-browser-*` |
+| JVM rendering | [Scripted](../../browser/scripted/README.md), [HtmlUnit](../../README.md#htmlunit), [Playwright](../../browser/playwright/README.md), [CDP](../../browser/cdp/README.md), [Lightpanda](../../browser/lightpanda/README.md) or [Moli](../../browser/moli/README.md) under `skrapeit-browser-*` |
 | Android or iOS system browser | [`skrapeit-browser-webview`](../../browser/webview/README.md) |
 | Renderer running on another host | [`skrapeit-browser-remote`](../../browser/remote/README.md) |
 | JVM framework tests | [`skrapeit-extension-ktor` or `skrapeit-extension-mock-mvc`](../../README.md#jvm-test-integrations) |

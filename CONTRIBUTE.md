@@ -207,6 +207,15 @@ locally staged artifacts and use local HTTP fixtures.
 
 ### install project into local maven repository
 
+Staging **all** publications includes the [scripted browser](browser/scripted/README.md).
+Build its native resources on Apple Silicon before staging. The normal library build
+and tests with injected renderers run without the executables.
+
+```shell
+bash browser/scripted/worker/build.sh
+./gradlew :browser:scripted:jvmTest -PscriptedTests=true
+```
+
 ```shell
 ./gradlew clean publishToMavenLocal
 ```

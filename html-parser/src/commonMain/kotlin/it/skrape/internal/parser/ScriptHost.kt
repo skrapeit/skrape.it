@@ -3,10 +3,13 @@ package it.skrape.internal.parser
 import it.skrape.internal.parser.nodes.*
 
 /** A bounded synchronous insertion hook. The library never interprets script text itself. */
-internal class ScriptHost(private val handler: (Document, Element) -> String?) {
+internal class ScriptHost(
+    private val handler: (Document, Element) -> String?,
+    val externalScripts: Boolean,
+) {
     // The formatting list uses the original tokens even after the host mutates the DOM.
     val attributes = mutableMapOf<Element, Attributes>()
-    private var callsLeft = 64
+    private var callsLeft = if (externalScripts) 256 else 64
     private var charsLeft = 1_048_576
 
     fun remember(element: Element) {

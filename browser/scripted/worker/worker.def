@@ -1,0 +1,5 @@
+headers = worker.h
+headerFilter = worker.h
+package = it.skrape.script.nativeapi
+noStringConversion = skrape_eval
+staticLibraries = libworker.a
