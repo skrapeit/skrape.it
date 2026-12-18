@@ -59,10 +59,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     public fun canFetchUrlAndUseHttpVerbGETByDefault(): Unit = runBlocking {
         wiremock.setupStub(path = "/example")
 
-        val request = baseRequest.copy(
-            url = "${wiremock.httpUrl}/example",
-
-        )
+        val request = baseRequest.copy(url = "${wiremock.httpUrl}/example")
 
         val fetched = render(request)
 
@@ -105,10 +102,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     public fun canFetchCookies(): Unit = runBlocking {
         wiremock.setupCookiesStub(path = "/cookies")
 
-        val request = baseRequest.copy(
-            url = "${wiremock.httpUrl}/cookies",
-
-        )
+        val request = baseRequest.copy(url = "${wiremock.httpUrl}/cookies")
         val fetched = render(request)
 
         expectThat(fetched.headerValues("Set-Cookie").size).isEqualTo(3)
@@ -162,25 +156,15 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     }
 
     @Test
-    public fun canParseJsRenderedElements(): Unit = runBlocking {
-        wiremock.setupStub(fileName = "js.html")
-
-        val fetched = render(baseRequest)
-
-        expectThat(fetched.body).contains("I have been dynamically added via Javascript")
+    public fun canParseJsRenderedElementsFromInlineHtml(): Unit = runBlocking {
+        val html = factory().renderHtml(getMarkupFromFile("js.html"))
+        expectThat(html).contains("I have been dynamically added via Javascript")
     }
 
     @Test
     public fun canParseJsRenderedElementsFromHttpPage(): Unit = runBlocking {
         wiremock.setupStub(fileName = "js.html")
-        val request = baseRequest.copy(
-            url = wiremock.httpUrl,
-
-        )
-
-        val fetched = render(request)
-
-        expectThat(fetched.body).contains("I have been dynamically added via Javascript")
+        expectThat(render(baseRequest).body).contains("I have been dynamically added via Javascript")
     }
 
     @Test
@@ -207,5 +191,6 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
         headers = request.headers
     }.asFetcher().fetch(BrowserRequest(request.url, timeout = request.timeout))
 
-    private fun getMarkupFromFile(file: String) = javaClass.getResource("/wiremock/__files/$file").readText()
+    private fun getMarkupFromFile(file: String) =
+        requireNotNull(javaClass.getResource("/wiremock/__files/$file")).readText()
 }

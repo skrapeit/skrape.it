@@ -1,0 +1,243 @@
+package it.skrape.script.host
+
+import it.skrape.internal.parser.nodes.*
+import it.skrape.internal.parser.HtmlTreeBuilder
+import it.skrape.internal.parser.ParseSettings
+import it.skrape.internal.parser.Parser
+import it.skrape.internal.parser.Tag
+import it.skrape.internal.parser.select.Evaluator
+import it.skrape.internal.parser.select.QueryParser
+
+/** Handles are local to one document. Moving a node must preserve its JS identity. */
+internal class DomBridge {
+    private val handles = HashMap<Node, Int>()
+    private val nodes = mutableListOf<Node>()
+    private val selectors = mutableMapOf<String, Evaluator>()
+    private var ids: DocumentIds? = null
+
+    fun invalidateIds() {
+        ids = null
+    }
+
+    fun attach(document: Document) {
+        if (nodes.isEmpty()) ref(document)
+        require(nodes.first() === document) { "A page cannot change document" }
+    }
+
+    fun clear() {
+        nodes.clear()
+        handles.clear()
+        selectors.clear()
+        invalidateIds()
+    }
+
+    fun ref(node: Node?): String {
+        if (node == null) return "-1"
+        return handles.getOrPut(node) {
+            require(nodes.size < 100_000) { "Node handle limit" }
+            nodes.add(node)
+            nodes.lastIndex
+        }.toString()
+    }
+
+    private fun typed(node: Node?): String = when (node) {
+        null, is Element -> ref(node)
+        is Comment -> "c" + ref(node)
+        is DocumentType -> "d" + ref(node)
+        else -> "t" + ref(node)
+    }
+
+    private inline fun <T> query(css: String, run: (Evaluator) -> T): T {
+        require(css.length <= 8192) { "Selector length limit" }
+        val evaluator = selectors[css] ?: QueryParser.parse(css).also {
+            if (selectors.size < 128 && css.length <= 512) selectors[css] = it
+        }
+        try {
+            return run(evaluator)
+        } finally {
+            evaluator.reset()
+        }
+    }
+
+    private fun Element.treeRoot(): Element {
+        var top = this
+        while (true) top = top.parentRef ?: return top
+    }
+
+    private fun closest(element: Element, css: String, selfOnly: Boolean): Element? = query(css) { evaluator ->
+        val root = element.treeRoot()
+        var candidate: Element? = element
+        while (candidate != null && candidate !is Document) {
+            if (evaluator.matches(root, candidate)) return@query candidate
+            if (selfOnly) break
+            candidate = candidate.parent()
+        }
+        null
+    }
+
+    private fun select(root: Element, css: String, first: Boolean): String = query(css) { evaluator ->
+        if (first && evaluator is Evaluator.Id) return@query ref(root.byId(evaluator.id))
+        val matches = root.stream().filter { it !== root && evaluator.matches(root, it) }
+        if (first) ref(matches.firstOrNull()) else matches.joinToString(",", transform = ::ref)
+    }
+
+    private fun Element.byId(id: String): Element? {
+        if (id.isEmpty()) return null
+        if (this !== nodes.first()) return stream().firstOrNull { it !== this && it.id() == id }
+        val index = ids ?: DocumentIds(this).also { ids = it }
+        return index.find(id)
+    }
+
+    private fun insert(parent: Element, child: Node, before: Node? = null) {
+        require(before == null || before.parent() === parent) { "Not a child" }
+        require(child !is Document && child !is DocumentType)
+        var ancestor: Element? = parent
+        while (ancestor != null) {
+            require(ancestor !== child) { "DOM cycle" }
+            ancestor = ancestor.parent()
+        }
+        if (child === before) return
+        invalidateIds()
+        if (before == null) parent.appendChild(child) else before.before(child)
+    }
+
+    private fun adjacent(element: Element, position: String, html: String) {
+        val outside = position == "beforebegin" || position == "afterend"
+        val parent = if (outside) requireNotNull(element.parent()) else element
+        val before = when (position) {
+            "beforebegin" -> element
+            "afterend" -> element.nextSibling()
+            "afterbegin" -> parent.firstChild()
+            "beforeend" -> null
+            else -> error("Invalid insertion position")
+        }
+        for (node in parent.fragment(html)) insert(parent, node, before)
+    }
+
+    // Detach the list before reparenting nodes changes the fragment's children.
+    private fun Element.fragment(html: String): List<Node> =
+        Parser(HtmlTreeBuilder()).apply { scriptingEnabled = true }.parseFragmentInput(html, this, baseUri).toList()
+
+    private fun replaceHtml(element: Element, html: String) {
+        val children = element.fragment(html)
+        val target = element.insertionTarget()
+        invalidateIds()
+        target.empty()
+        for (node in children) target.appendChild(node)
+    }
+
+    private fun createElement(tag: String, url: String, namespace: String = Parser.NAMESPACE_HTML): Element =
+        if (namespace == Parser.NAMESPACE_HTML && tag.equals("template", ignoreCase = true)) {
+            TemplateElement(Tag.valueOf("template", Parser.NAMESPACE_HTML), Attributes(), url)
+        } else {
+            Element(tag.lowercase(), namespace)
+        }
+
+    fun apply(op: String, id: Int, key: String, value: String, url: String): String {
+        val node = nodes[id]
+        when (op) {
+            "create" -> return ref(createElement(key, url))
+            "createNS" -> return ref(createElement(key, url, value))
+            "template" -> return ref((node as TemplateElement).content)
+            "newText" -> return ref(TextNode(key))
+            "newComment" -> return ref(Comment(key))
+            "parseDoc" -> return ref(if (value == "text/html") Parser.parse(key, url) else Parser.xmlParser().parseInput(key, url))
+            "newDoc" -> return ref(Parser.parse("<!doctype html><html><head></head><body></body></html>", url))
+            "parent" -> return ref(node.parent())
+            "previous" -> return typed(node.previousSibling())
+            "next" -> return typed(node.nextSibling())
+            "firstNode" -> return typed(node.firstChild())
+            "lastNode" -> return typed(if (node.childNodeSize() == 0) null else node.childNode(node.childNodeSize() - 1))
+            "childNodes" -> return node.childNodes().joinToString(",", transform = ::typed)
+            "data" -> return node.nodeValue()
+            "setData" -> {
+                require(node is TextNode || node is DataNode || node is Comment)
+                node.coreValue(key)
+                return ""
+            }
+            "remove" -> {
+                invalidateIds()
+                node.remove()
+                return ""
+            }
+            else -> return elementOperation(node as Element, op, key, value)
+        }
+    }
+
+    private fun elementOperation(el: Element, op: String, key: String, value: String): String {
+        when (op) {
+            "root" -> return ref(el.firstElementChild())
+            "last" -> return ref(el.lastElementChild())
+            "children" -> return el.children.joinToString(",", transform = ::ref)
+            "attrs" -> return el.attributes?.joinToString(" ") { it.key }.orEmpty()
+            "insert" -> insert(el, nodes[key.toInt()], nodes[value.toInt()])
+            "append" -> insert(el, nodes[key.toInt()])
+            "namespace" -> return el.tag.namespace
+            "tag" -> return el.tagName.uppercase()
+            "id" -> return ref(el.byId(key))
+            "closest" -> return ref(closest(el, key, false))
+            "matches" -> return if (closest(el, key, true) === el) "1" else "0"
+            "first" -> return select(el, key, true)
+            "all" -> return select(el, key, false)
+            "set", "delete" -> {
+                if (ParseSettings.normalName(key) == "id") invalidateIds()
+                if (op == "set") el.attr(key, value) else el.attributes?.removeForScript(key.lowercase())
+            }
+            "attribute" -> {
+                val attr = el.attr(key)
+                return if (attr.isNotEmpty() || el.hasAttr(key)) "+$attr" else ""
+            }
+            "html" -> return el.html
+            "adjacent" -> adjacent(el, key, value)
+            "setHTML" -> replaceHtml(el, key)
+            "text" -> return if (el.normalName() == "script") el.data() else el.wholeText
+            "setText" -> {
+                if (el.firstElementChild() != null) invalidateIds()
+                el.empty()
+                if (key.isNotEmpty()) el.appendChild(TextNode(key))
+            }
+            "flowTop" -> return estimatedTop(el).toString()
+            else -> throw IllegalArgumentException("Unknown DOM operation")
+        }
+        return ""
+    }
+
+    // Estimate a document-flow offset for viewport-triggered scripts. No CSS box layout.
+    private fun estimatedTop(target: Element): Int {
+        val root = target.ownerDocument() ?: return 0
+        var rows = 0
+        for (el in root.stream()) {
+            if (el === target) break
+            if (el.normalName() in lineBreaks && !el.hasAttr("hidden")) rows++
+        }
+        return rows * 18
+    }
+
+    private companion object {
+        val lineBreaks = setOf("p", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "br", "dt", "dd")
+    }
+}
+
+/** Scan only as far as the first match. Later lookups reuse the prefix in document order. */
+private class DocumentIds(private val root: Element) {
+    private val firstById = mutableMapOf<String, Element>()
+    private val remaining = root.stream().drop(1).iterator()
+
+    fun find(id: String): Element? {
+        firstById[id]?.let { return it }
+        while (firstById.size < MAX_INDEXED_IDS) {
+            if (!remaining.hasNext()) return null
+            val element = remaining.next()
+            val key = element.id()
+            if (key.isEmpty()) continue
+            val first = firstById.getOrPut(key) { element }
+            if (key == id) return first
+        }
+        // Keep the index bounded even for pages with a different ID on every node.
+        return root.stream().firstOrNull { it !== root && it.id() == id }
+    }
+
+    private companion object {
+        const val MAX_INDEXED_IDS = 8192
+    }
+}

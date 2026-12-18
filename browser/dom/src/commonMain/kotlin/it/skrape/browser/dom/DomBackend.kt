@@ -1,0 +1,131 @@
+package it.skrape.browser.dom
+
+import io.ktor.http.Url
+import it.skrape.SkrapeTimeoutException
+import it.skrape.browser.*
+import it.skrape.fetcher.Request
+import it.skrape.fetcher.SkrapeResponse
+import it.skrape.fetcher.request.buildHeaders
+import it.skrape.fetcher.requestTimeoutMillis
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+internal const val MAX_ACTIONS = 64
+
+/**
+ * One cookie jar and one deadline per render. Supply a [renderer] for the target platform and a
+ * single-hop [fetch] that respects the request proxy, timeout and followRedirects=false.
+ * The JVM factory supplies both. [allowUrl] is invoked for every network destination including redirects.
+ * Script requests and form submissions are restricted to the document origin by default.
+ * Use trusted start URLs and restrict network access in the supplied transport for untrusted sites.
+ */
+public class DomBackend(
+    private val renderer: ScriptRenderer,
+    private val fetch: suspend (Request) -> SkrapeResponse,
+    private val allowUrl: (String) -> Boolean = { true },
+    private val allowExternalResource: (String) -> Boolean = { false },
+    private val proxy: ProxyCapabilities = ProxyCapabilities(),
+    private val configureNavigation: Request.() -> Unit = {},
+) : BrowserBackend {
+    override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
+        backend = "DOM",
+        actions = BrowserAction.entries.toSet(),
+        navigation = NavigationCapabilities(BrowserSupport.CONDITIONAL),
+        proxy = proxy,
+        requestHeaders = true,
+    )
+
+    override suspend fun render(request: BrowserRequest): BrowserSnapshot {
+        val input = request.snapshot()
+        input.validate()
+        val mode = capabilities(input.steps)
+        mode.validate(input)
+        require(input.steps.size <= MAX_ACTIONS) { "Too many browser actions" }
+        val options = Request().apply(configureNavigation)
+        require(options.proxyConfig == null) { "Select the proxy on BrowserRequest" }
+        val headers = buildHeaders(emptyMap()) {
+            options.headers.forEach { [name, value] -> name to value }
+            input.headers.forEach { [name, value] -> name to value }
+        }
+        mode.validate(input.copy(headers = headers))
+        val initial = options.copy(
+            url = input.url, timeout = input.timeout, proxyConfig = input.proxyConfig,
+            cookies = options.cookies.toMap(), headers = headers,
+        )
+        return timed(input.timeout) {
+            val session = NavigationSession(initial, fetch, allowExternalResource, allowUrl)
+            session.browse(input.steps)
+        }
+    }
+
+    /** Render supplied HTML offline. [timeout] must be a positive whole number of milliseconds. */
+    public suspend fun renderHtml(html: String, timeout: Duration = 5.seconds): String {
+        requestTimeoutMillis(timeout)
+        return timed(timeout) {
+            val url = "https://inline.invalid/"
+            val session = NavigationSession(Request(url = url), fetch) { false }
+            renderer.render(url, html, emptyList(), session.services(Url(url))).html
+        }
+    }
+
+    private suspend fun NavigationSession.browse(steps: List<BrowserStep>): BrowserSnapshot {
+        var next: Url? = null
+        var pending = steps
+        repeat(MAX_DOCUMENTS) {
+            (val url, val response) = navigate(next)
+            val location = url.pageUrl()
+            val responseUrl = location.substringBefore('#')
+            val type = response.contentType?.substringBefore(';')?.trim()
+            if (type != null && !type.equals("text/html", ignoreCase = true)) {
+                requireBrowser(pending.isEmpty(), "Actions require HTML")
+                return BrowserSnapshot(response.body, location, response.navigation(responseUrl))
+            }
+            val result = renderer.render(location, response.body, pending, services(url))
+            val finalUrl = address(result.url)
+            requireBrowser(url.sameOrigin(finalUrl), "Invalid history origin")
+            val move = result.navigation
+            if (move == null) {
+                val navigation = if (responseUrl == finalUrl.networkUrl) response.navigation(responseUrl) else null
+                return BrowserSnapshot(result.html, result.url, navigation)
+            }
+            requireBrowser(move.completedSteps in 1..pending.size, "Invalid action continuation")
+            val destination = address(move.destination)
+            requireBrowser(url.sameOrigin(destination), "Cross-origin action navigation")
+            pending = pending.drop(move.completedSteps)
+            next = destination
+        }
+        throw BrowserFailure("Document navigation limit exceeded")
+    }
+
+    // A user-supplied transport or renderer can throw platform-specific exceptions.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun <T : Any> timed(timeout: Duration, block: suspend () -> T): T = try {
+        withTimeoutOrNull(timeout) { block() } ?: throw BrowserTimeout("Browser deadline exceeded")
+    } catch (failure: CancellationException) {
+        throw failure
+    } catch (failure: BrowserTimeout) {
+        throw failure
+    } catch (failure: SkrapeTimeoutException) {
+        throw BrowserTimeout("Browser deadline exceeded", failure)
+    } catch (failure: BrowserFailure) {
+        throw failure
+    } catch (failure: Exception) {
+        currentCoroutineContext().ensureActive()
+        throw BrowserFailure("Browser session failed", failure)
+    }
+
+    private companion object {
+        const val MAX_DOCUMENTS = 8
+    }
+}
+
+private fun SkrapeResponse.navigation(location: String): Navigation = Navigation(
+    status.code,
+    status.message,
+    headers.flatMap { (name, values) -> values.map { name to it } },
+    responseUrl = location,
+)

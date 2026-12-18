@@ -6,7 +6,7 @@ import it.skrape.fetcher.Request
 /** Adapt inline rendering without adding a method to every BrowserBackend. */
 public class LocalBrowser(
     backend: BrowserBackend,
-    public val renderHtml: (String) -> String,
+    public val renderHtml: suspend (String) -> String,
 ) : BrowserBackend by backend
 
 public class LocalBrowserFactory(private val create: (Request.() -> Unit) -> LocalBrowser) {

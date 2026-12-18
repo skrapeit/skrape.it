@@ -1,0 +1,7 @@
+{
+  "name": "skrapeit-dom-worker",
+  "private": true,
+  "devDependencies": {
+    "typescript": "5.9.2"
+  }
+}

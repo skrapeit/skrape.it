@@ -143,7 +143,7 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
         run: |
-          bash browser/scripted/worker/build.sh
+          bash browser/dom/worker/build.sh
           ./gradlew publishToMavenLocal "-PVERSION_NAME=$RELEASE_VERSION" \
             -Dmaven.repo.local="$RUNNER_TEMP/skrapeit-release-repository" --stacktrace
           ./gradlew :verification:verifyPublication "-PskrapeitVersion=$RELEASE_VERSION" \

@@ -1,7 +1,7 @@
 package it.skrape.consumer
 
 import it.skrape.browser.BrowserBackend
-import it.skrape.browser.scripted.scriptedBrowser
+import it.skrape.browser.dom.domBrowser
 import it.skrape.browser.extract
 import it.skrape.browser.htmlunit.HtmlUnitBackend
 import it.skrape.browser.skrapeBlocking
@@ -42,7 +42,7 @@ class PublishedBrowserTest {
 
     @Test
     fun rendersWithTheBundledWorker() {
-        val title = renderTitle("http://127.0.0.1:18765/page", backend = scriptedBrowser())
+        val title = renderTitle("http://127.0.0.1:18765/page", backend = domBrowser())
         expectThat(title).isEqualTo("Published library rendered")
     }
 

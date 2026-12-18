@@ -125,10 +125,10 @@ jobs:
           packages: "platform-tools platforms;android-37.0"
 
       - name: Cross-compile bundled renderers and test scripted tree construction
-        run: bash browser/scripted/worker/build.sh
+        run: bash browser/dom/worker/build.sh
 
       - name: Check the public ABI on all targets and stage complete publications
-        run: ./gradlew :browser:scripted:jvmTest -PscriptedTests=true checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$STAGED_VERSION" -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
+        run: ./gradlew :browser:dom:jvmTest -PdomTests=true checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$STAGED_VERSION" -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
 
       - name: Verify artifact names, platform variants and optional dependencies
         run: ./gradlew :verification:verifyPublication "-PskrapeitVersion=$STAGED_VERSION"
@@ -183,11 +183,11 @@ jobs:
       - name: Run the browser contracts with the staged Linux worker
         if: runner.os == 'Linux'
         run: |
-          jar=$(find build/maven-smoke-test -name 'skrapeit-browser-scripted-jvm-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -1)
-          bundle=browser/scripted/worker/build/bundle
+          jar=$(find build/maven-smoke-test -name 'skrapeit-browser-dom-jvm-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -1)
+          bundle=browser/dom/worker/build/bundle
           mkdir -p "$bundle"
-          unzip -oq "$jar" 'it/skrape/scripted/*' -x 'it/skrape/scripted/native.sb' -d "$bundle"
-          ./gradlew :browser:scripted:jvmTest -PscriptedTests=true -PtestJavaVersion=17
+          unzip -oq "$jar" 'it/skrape/dom/*' -x 'it/skrape/dom/native.sb' -d "$bundle"
+          ./gradlew :browser:dom:jvmTest -PdomTests=true -PtestJavaVersion=17
 
       - name: Test the independent published library consumer
         run: |
@@ -428,7 +428,7 @@ jobs:
           packages: "platform-tools platforms;android-37.0"
 
       - name: Cross-compile bundled renderers and test scripted tree construction
-        run: bash browser/scripted/worker/build.sh
+        run: bash browser/dom/worker/build.sh
 
       - name: Publish snapshot to Maven Central
         env:

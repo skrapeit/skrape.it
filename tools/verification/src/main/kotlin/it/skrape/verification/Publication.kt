@@ -15,7 +15,7 @@ private const val NOTICE = "META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.tx
 internal val core = setOf(
     "skrapeit", "skrapeit-assertions", DSL, "skrapeit-fetcher-base", "skrapeit-fetcher-async", PARSER,
 )
-private val multiplatform = core + setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview", "$BROWSER-scripted")
+private val multiplatform = core + setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview", "$BROWSER-dom")
 private val backends = listOf("htmlunit", "playwright", "cdp", "lightpanda", "moli")
 private val jvmOnly = backends.map { "$BROWSER-$it" } + listOf("skrapeit-extension-ktor", "skrapeit-extension-mock-mvc")
 private val standard = setOf("jvm", "android", "iosarm64", "iossimulatorarm64", "js")
@@ -59,7 +59,7 @@ private class Repository(private val group: File, private val version: String) {
         val pom = published(".pom").readPom(Coordinates(GROUP, artifact, version))
         Dependencies(module, target, version).verify(pom, variants)
         if (module == PARSER) verifyNotices(directory)
-        if (module == "$BROWSER-scripted" && target == "jvm") verifyRenderers(published(".jar"))
+        if (module == "$BROWSER-dom" && target == "jvm") verifyRenderers(published(".jar"))
     }
 
     private fun extension(target: String) = when (target) {
@@ -71,7 +71,7 @@ private class Repository(private val group: File, private val version: String) {
     private fun verifyRenderers(artifact: File) {
         ZipFile(artifact).use { jar ->
             fun resource(name: String): ByteArray {
-                val entry = checkNotNull(jar.getEntry("it/skrape/scripted/$name")) { "Missing $name in $artifact" }
+                val entry = checkNotNull(jar.getEntry("it/skrape/dom/$name")) { "Missing $name in $artifact" }
                 return jar.getInputStream(entry).use { it.readBytes() }
             }
 
@@ -82,7 +82,7 @@ private class Repository(private val group: File, private val version: String) {
             }
             check(resource("native.sb").isNotEmpty())
             check(resource("THIRD-PARTY-NOTICES.txt").contentEquals(notice))
-            val license = File("browser/scripted/worker/QUICKJS-LICENSE").readBytes()
+            val license = File("browser/dom/worker/QUICKJS-LICENSE").readBytes()
             check(resource("QUICKJS-LICENSE").contentEquals(license))
         }
     }

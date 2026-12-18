@@ -31,7 +31,7 @@ private const val DELAYED_PAGE = """
 
 public open class BrowserActionsContract(private val factory: LocalBrowserFactory) {
     @Test
-    public fun waitsForDelayedJavaScriptInInlineHTML() {
+    public fun waitsForDelayedJavaScriptInInlineHTML(): Unit = runBlocking {
         expectThat(factory().renderHtml(DELAYED_PAGE)).contains("<title>After</title>")
     }
 
@@ -53,7 +53,7 @@ public open class BrowserActionsContract(private val factory: LocalBrowserFactor
         val backend = factory()
         expectThat(backend.capabilities().navigation)
             .isEqualTo(NavigationCapabilities(BrowserSupport.CONDITIONAL))
-        val [_, url, navigation] = skrapeBlocking(backend) {
+        (val url, val navigation) = skrapeBlocking(backend) {
             request {
                 url = page
                 timeout = SCRIPT_TEST_TIMEOUT

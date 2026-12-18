@@ -28,7 +28,7 @@ dependencies {
     dokka(projects.fetcher.base)
     dokka(projects.browser)
     dokka(projects.browser.htmlunit)
-    dokka(projects.browser.scripted)
+    dokka(projects.browser.dom)
     dokka(projects.browser.playwright)
     dokka(projects.browser.cdp)
     dokka(projects.browser.lightpanda)
