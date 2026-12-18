@@ -31,8 +31,9 @@ import it.skrape.SkrapeTimeoutException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-// The first HtmlUnit render includes browser initialization on the test JVM.
 private val INTEGRATION_TEST_TIMEOUT = 15.seconds
+// Either render can pay for HtmlUnit's cold start, which can exceed 15 seconds on Windows CI.
+private val HTML_UNIT_TEST_TIMEOUT = 30.seconds
 
 @Execution(ExecutionMode.SAME_THREAD)
 @Suppress("LargeClass")
@@ -681,7 +682,7 @@ class DslTest {
         skrape(HtmlUnitBackend()) {
             request {
                 url = "${wiremock.httpUrl}$interestingLink"
-                timeout = INTEGRATION_TEST_TIMEOUT
+                timeout = HTML_UNIT_TEST_TIMEOUT
             }
             response {
                 htmlDocument {
@@ -700,7 +701,7 @@ class DslTest {
         skrape(HtmlUnitBackend()) {
             request {
                 url = "${wiremock.httpUrl}/"
-                timeout = INTEGRATION_TEST_TIMEOUT
+                timeout = HTML_UNIT_TEST_TIMEOUT
             }
             response {
                 htmlDocument {

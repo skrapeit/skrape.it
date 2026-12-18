@@ -65,6 +65,10 @@ jobs:
         # Docker-backed tests are skipped on Windows, so its coverage is not comparable to Ubuntu.
         run: ./gradlew build dokkaGenerate --stacktrace "-PtestJavaVersion=${{ matrix.test-java-version }}" "-Pkover.verify.warn=${{ runner.os == 'Windows' }}"
 
+      - name: Check HTML tokenizer, WPT trees and trusted script fixtures
+        if: matrix.os == 'ubuntu-latest' && matrix.test-java-version == '25'
+        run: ./gradlew :html-parser:parserConformance
+
       - name: Run Moli browser fixtures
         if: matrix.test-java-version == '17'
         run: ./gradlew :integrationtests:test --tests MoliBrowserBackendTest -PmoliTests=true -PtestJavaVersion=17 --stacktrace
@@ -124,7 +128,7 @@ jobs:
         run: ./gradlew checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$STAGED_VERSION" -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
 
       - name: Verify artifact names, platform variants and optional dependencies
-        run: python3 examples/published-kmp/verify-publication.py build/maven-smoke-test "$STAGED_VERSION"
+        run: ./gradlew :verification:verifyPublication "-PskrapeitVersion=$STAGED_VERSION"
 
       - name: Share the staged Maven repository with all consumers
         uses: actions/upload-artifact@v7
@@ -175,13 +179,15 @@ jobs:
 
       - name: Test the independent published library consumer
         run: |
-          python3 examples/published-kmp/serve-fixture.py &
+          ./gradlew :verification:installDist
+          tools/verification/build/install/verification/bin/verification &
           fixture_pid=$!
           trap 'kill "$fixture_pid"' EXIT
           curl --retry 5 --retry-connrefused --retry-delay 1 --fail --silent --show-error \
             http://127.0.0.1:18765/page > /dev/null
           if [[ "$TARGET" == ios ]]; then
-            ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" linkDebugFrameworkIosArm64 iosSimulatorArm64Test --stacktrace
+            ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" linkDebugFrameworkIosArm64 iosSimulatorArm64Test \
+              :parser:assemble :parser:macosArm64Test :parser:wasmJsNodeTest :parser:wasmWasiWasmtimeTest --stacktrace
           else
             set -o pipefail
             cp -R docs/2.0/quickstart "$RUNNER_TEMP/quickstart"
@@ -191,34 +197,14 @@ jobs:
             grep -Fx "News by Anonymous" "$RUNNER_TEMP/quickstart.log"
             grep -Fx "/news" "$RUNNER_TEMP/quickstart.log"
             grep -Fx "Published library" "$RUNNER_TEMP/quickstart.log"
-            python3 examples/published-kmp/verify-return-values.py build/maven-smoke-test "$STAGED_VERSION"
+            ./gradlew :verification:verifyReturnValues "-PskrapeitVersion=$STAGED_VERSION"
             CHROME_BIN=$(command -v google-chrome)
             export CHROME_BIN
-            ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" jvmTest testAndroidHostTest jsNodeTest jsBrowserTest --stacktrace
+            ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" jvmTest testAndroidHostTest jsNodeTest jsBrowserTest :parser:linuxX64Test --stacktrace
           fi
 
       - name: Check the test count on each selected runtime
-        run: |
-          python3 - "$TARGET" <<'PY'
-          import sys
-          from pathlib import Path
-          from xml.etree import ElementTree
-
-          results = Path("examples/published-kmp/build/test-results")
-          expected_tests = {"iosSimulatorArm64Test": 14} if sys.argv[1] == "ios" else {
-              "jvmTest": 17,
-              "testAndroidHostTest": 14,
-              "jsNodeTest": 16,
-              "jsBrowserTest": 16,
-          }
-          for task, expected in expected_tests.items():
-              suites = [ElementTree.parse(path).getroot() for path in (results / task).glob("TEST-*.xml")]
-              tests = sum(int(suite.get("tests", 0)) for suite in suites)
-              failures = sum(int(suite.get(key, 0)) for suite in suites for key in ("failures", "errors", "skipped"))
-              if tests < expected or failures:
-                  raise SystemExit(f"{task}: expected at least {expected} passing tests, got {tests} tests and {failures} failures or skips")
-              print(f"{task}: {tests} passed")
-          PY
+        run: ./gradlew :verification:verifyConsumerResults "-PconsumerTarget=$TARGET"
 
       # The hosted Ubuntu runner cannot launch the downloaded Headless Shell with
       # Chromium sandboxing enabled. Reuse the Apple consumer runner for these fixtures.
@@ -310,8 +296,8 @@ jobs:
 
       - name: Verify the Chromium runtime in a network-isolated container
         run: |
-          seccomp="$RUNNER_TEMP/playwright-seccomp.json"
-          python3 examples/playwright-jvm/prepare-seccomp.py "$seccomp"
+          ./gradlew -p examples/playwright-jvm prepareSeccomp
+          seccomp="$PWD/examples/playwright-jvm/build/playwright-seccomp.json"
           docker build --tag skrape-playwright-smoke examples/playwright-jvm
           docker run --rm --init --network none --shm-size=256m \
             --security-opt "seccomp=$seccomp" skrape-playwright-smoke --smoke
@@ -367,17 +353,7 @@ jobs:
           script: ./gradlew -p examples/android "-PskrapeitVersion=$STAGED_VERSION" :app:connectedReleaseAndroidTest --stacktrace
 
       - name: Require executed Android tests
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from xml.etree import ElementTree as ET
-          reports = Path("examples/android/app/build/outputs/androidTest-results/connected/release").glob("TEST-*.xml")
-          suites = [ET.parse(path).getroot() for path in reports]
-          count = sum(int(suite.get("tests", 0)) for suite in suites)
-          assert count >= 4, f"Expected at least 4 Android tests, found {count}"
-          assert all(int(suite.get(key, 0)) == 0 for suite in suites for key in ("failures", "errors", "skipped"))
-          print(f"Verified {count} Android tests")
-          PY
+        run: ./gradlew :verification:verifyConsumerResults -PconsumerTarget=android
 
       - name: Upload Android reports
         if: always()

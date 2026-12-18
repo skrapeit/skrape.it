@@ -1,16 +1,15 @@
 package it.skrape.selects
 
-import com.fleeksoft.ksoup.nodes.Document
-import com.fleeksoft.ksoup.nodes.Element
 import it.skrape.SkrapeItDsl
+import it.skrape.internal.dom.DomDocument
+import it.skrape.internal.dom.DomElement
 
 @Suppress("TooManyFunctions")
 @SkrapeItDsl
 public class Doc internal constructor(
-    private val document: Document,
+    document: DomDocument,
 ) : DomTreeElement() {
-    override val element: Element
-        get() = document
+    override val element: DomElement = document
 
     /**
      * Get the (unencoded) text of all children of this element, including any newlines and spaces present in the
@@ -19,9 +18,9 @@ public class Doc internal constructor(
      * @return unencoded, un-normalized text
      * @see text
      */
-    public val wholeText: String by lazy { document.wholeText() }
+    public val wholeText: String by lazy { document.wholeText }
 
-    public val titleText: String by lazy { document.title() }
+    public val titleText: String by lazy { document.titleText }
 
     override val toCssSelector: String = ""
 }

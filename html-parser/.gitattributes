@@ -1,0 +1,3 @@
+# The upstream notice and fixture snapshots are preserved byte for byte.
+src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt -text -whitespace
+src/jvmTest/resources/skrape-outputs.tsv -text -whitespace

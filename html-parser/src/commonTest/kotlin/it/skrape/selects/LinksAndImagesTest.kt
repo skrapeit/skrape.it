@@ -1,6 +1,7 @@
 package it.skrape.selects
 
 import it.skrape.core.htmlDocument
+import it.skrape.core.xmlDocument
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -48,6 +49,14 @@ class LinksAndImagesTest {
         assertEquals(listOf(missing), doc.findFirst("img").images)
         assertEquals(doc.images, doc.findAll("main, img").images)
         assertEquals(doc.images.distinct(), doc.findAll("img").images.distinct())
+    }
+
+    @Test
+    fun imagesUseTheSameTagMatchingAsCssInXml() {
+        val page = xmlDocument("<root><IMG src='photo'/><ımg src='dotless'/><İmg src='dotted'/></root>")
+        assertEquals(listOf("photo"), page.findAll("img[src]").eachSrc)
+        assertEquals(listOf(Image(null, "photo")), page.images)
+        assertEquals(page.images, page.findAll().images)
     }
 
     @Test

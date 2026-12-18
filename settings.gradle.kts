@@ -2,8 +2,8 @@ import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 
 pluginManagement {
     repositories {
-        gradlePluginPortal()
         mavenCentral()
+        gradlePluginPortal()
     }
 }
 
@@ -27,6 +27,11 @@ dependencyResolutionManagement {
             maven("https://maven.mozilla.org/maven2/") {
                 content { includeGroup("org.mozilla.geckoview") }
             }
+        }
+        ivy("https://github.com/bytecodealliance/wasmtime/releases/download") {
+            patternLayout { artifact("v[revision]/[artifact]-v[revision]-[classifier].[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("bytecodealliance.wasmtime", "wasmtime") }
         }
         ivy("https://nodejs.org/dist") {
             patternLayout { artifact("v[revision]/[artifact](-v[revision]-[classifier]).[ext]") }
@@ -88,6 +93,8 @@ include(":integrationtests")
 include(":extension:ktor")
 include(":extension:mock-mvc")
 include(":test-utils")
+include(":verification")
+project(":verification").projectDir = file("tools/verification")
 
 if (providers.gradleProperty("browserPoc").orNull == "true") {
     include(":examples:browser-poc")

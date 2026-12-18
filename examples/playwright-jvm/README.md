@@ -29,13 +29,13 @@ It runs as an unprivileged user with Chromium sandboxing enabled.
 
 ```sh
 docker build --tag skrape-playwright examples/playwright-jvm
-seccomp=$(mktemp)
-python3 examples/playwright-jvm/prepare-seccomp.py "$seccomp"
+./gradlew -p examples/playwright-jvm prepareSeccomp
+seccomp="$PWD/examples/playwright-jvm/build/playwright-seccomp.json"
 docker run --rm --init --network none --shm-size=256m \
   --security-opt "seccomp=$seccomp" skrape-playwright --smoke
 ```
 
-The helper prepares a pinned Docker baseline with the namespace operations Chromium needs
+The Gradle task prepares a pinned Docker baseline with the namespace operations Chromium needs
 for sandboxing. The smoke check selects the renderer's `loopback` proxy profile.
 Playwright opens `http://origin.test/page` and submits a form while external networking
 is disabled. A local HTTP server verifies the proxy requests for both navigations.

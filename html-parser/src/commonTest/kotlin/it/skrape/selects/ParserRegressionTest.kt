@@ -1,0 +1,188 @@
+package it.skrape.selects
+
+import it.skrape.core.htmlDocument
+import it.skrape.core.xmlDocument
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ParserRegressionTest {
+    @Test
+    fun resolvesColonsInPathsQueriesAndNetworkReferences() {
+        val base = "https://shop.test/a/b?old"
+        assertEquals("https://cdn.test:8080/a", resolve(base, "//cdn.test:8080/a"))
+        assertEquals("https://shop.test/a:b", resolve(base, "/a:b"))
+        assertEquals("https://shop.test/a/b?next=https://x", resolve(base, "?next=https://x"))
+        assertEquals("https://shop.test/a/b?old#tab:2", resolve(base, "#tab:2"))
+        assertEquals("mailto:a@shop.test", resolve(base, "mailto:a@shop.test"))
+    }
+
+    @Test
+    fun keepsPathAndSuffixBoundariesWhenResolvingLinks() {
+        assertEquals("https://a/b/d", resolve("https://a/b/c#frag?q", "d"))
+        assertEquals("https://a/d", resolve("https://a?redirect=/b/c", "d"))
+        assertEquals("https://a/b/", resolve("https://a/b/c/d", ".."))
+        assertEquals("https://a/b//c?q=../x", resolve("https://a/b/", ".//c?q=../x"))
+        assertEquals("file:///b", resolve("file:///a", "b"))
+        assertEquals("", resolve("", "a/b:c"))
+    }
+
+    @Test
+    fun comparesNestedTemplateContentsEvenWhenOnlyOneTreeExposesThem() {
+        val inner = "<template><template><b>hello</b></template></template>"
+        val div = htmlDocument("<div>$inner</div>").findFirst("div")
+        assertTrue(div.matchesInnerHtml(inner))
+        assertTrue(div.matchesHtml("<div>$inner</div>"))
+        assertFalse(div.matchesInnerHtml(inner.replace("hello", "other")))
+        val empty = htmlDocument("<div><template></template></div>").findFirst("div")
+        assertFalse(empty.matchesInnerHtml(inner))
+    }
+
+    @Test
+    fun parsesSignedCssProgressionsWithWhitespace() {
+        val doc = htmlDocument("<ul><li>a<li>b<li>c<li>d</ul>")
+        assertEquals(listOf("a", "c"), doc.findAll("li:nth-child(2n + 1)").eachText)
+        assertEquals(listOf("b", "d"), doc.findAll("li:nth-last-child(2n - 1)").eachText)
+        assertEquals(listOf("a", "b"), doc.findAll("li:nth-of-type(-n + 2)").eachText)
+        assertEquals("c", doc.findSingle("li:nth-last-of-type(+2)").text)
+        assertEquals("a", doc.findSingle("li:nth-child(2147483647n + 1)").text)
+    }
+
+    @Test
+    fun rejectsMissingOffsetSignsAndMissingParentheses() {
+        val doc = htmlDocument("<p>1</p>")
+        for (invalid in listOf("p:nth-child(2n1)", "p:nth-child(n 1)", "p:contains!")) {
+            assertFailsWith<InvalidSelectorException>(invalid) { doc.findFirstOrNull(invalid) }
+        }
+    }
+
+    @Test
+    fun supportsCaseInsensitiveTextAndAttributePatterns() {
+        val page = htmlDocument("<p title='Pear'>Green</p><p title='Apple'>Red</p>")
+        assertEquals("Green", page.findSingle("p:matches((?i)^green$)").text)
+        assertEquals("Green", page.findSingle("p[title~=(?i)^pear$]").text)
+        assertNull(page.findFirstOrNull("p:matches(^green$)"))
+    }
+
+    @Test
+    fun distinguishesSupplementaryCssEscapesFromSurrogates() {
+        val doc = htmlDocument("<p id='&#x1d800;'>symbol</p><p id='&#xfffd;'>replacement</p>")
+        assertEquals("symbol", doc.findSingle("#\\1d800").text)
+        assertEquals("replacement", doc.findSingle("#\\d800").text)
+    }
+
+    @Test
+    fun readingTheTitleNeverCreatesAnHtmlTreeInXml() {
+        val doc = xmlDocument("<root/>")
+        assertEquals("", doc.titleText)
+        assertNull(doc.findFirstOrNull("html"))
+        assertEquals(listOf("root"), doc.children.eachTagName)
+    }
+
+    @Test
+    fun retainsWideXmlAttributesAndKeepsTheFirstOccurrencePerExactName() {
+        val attributes = (1..600).joinToString(" ") { "a$it='$it'" }
+        val root = xmlDocument("<r $attributes a1='duplicate' A1='uppercase'/>").findSingle("r")
+        assertEquals(601, root.attributes.size)
+        assertEquals("600", root.attribute("a600"))
+        assertEquals("1", root.attribute("a1"))
+        assertEquals("uppercase", root.attribute("A1"))
+    }
+
+    @Test
+    fun acceptsXmlNamesBeyondAsciiAndKeepsNumericReferencesLiteral() {
+        val doc = xmlDocument("<_root><Äpfel>&#128;</Äpfel><水果>pear</水果></_root>")
+        assertEquals(listOf("Äpfel", "水果"), doc.findSingle("_root").children.eachTagName)
+        assertEquals("\u0080", doc.findSingle("Äpfel").text)
+        assertEquals("pear", doc.findSingle("水果").text)
+        assertEquals("€", htmlDocument("<p>&#128;</p>").findSingle("p").text)
+    }
+
+    @Test
+    fun serializesUnicodeNamesAndSupplementaryTextWithoutLosingCodeUnits() {
+        val markup = """<Äpfel Größe="🍐"><水果>𝄞&#x1D800;</水果></Äpfel>"""
+        val xml = xmlDocument(markup)
+        val expected = "<Äpfel Größe=\"🍐\"><水果>𝄞\uD836\uDC00</水果></Äpfel>"
+        assertEquals(expected, xml.outerHtml)
+    }
+
+    @Test
+    fun selectorTraversalStopsAtTheSuppliedRootAndHandlesMixedSiblings() {
+        val page = htmlDocument("<main><i>a</i> text <b>b</b><!--x--><i>c</i></main><i>outside</i>")
+        val root = page.findFirst("main")
+        assertEquals(listOf("a", "c"), root.findAll("i, b + i").eachText)
+        assertEquals("c", root.findSingle("i:nth-of-type(2)").text)
+        assertEquals("a", root.findSingle("i:nth-last-of-type(2)").text)
+        assertEquals("c", root.findSingle("i:nth-child(3)").text)
+        assertEquals("main", page.findSingle("main:has(b + i)").tagName)
+        assertEquals(listOf("a", "c"), root.findAll("main > i").eachText)
+        assertEquals(listOf("a", "c"), root.findAll("> i").eachText)
+        assertEquals("c", root.findFirst("b + i").text)
+        assertEquals("c", root.findSingle("b ~ i").text)
+        assertNull(root.findFirstOrNull("main"))
+        assertNull(root.findFirstOrNull("body > main > i"))
+        assertNull(root.findFirstOrNull("body main i"))
+    }
+
+    @Test
+    fun anchorsSiblingSearchesInHasToTheirOwnSelectorBranch() {
+        val page = htmlDocument("<main></main><b></b><i><em></em></i>")
+        assertNull(page.findFirstOrNull("main:has(b + i)"))
+        assertNull(page.findFirstOrNull("main:has(b ~ i)"))
+        assertNull(page.findFirstOrNull("main:has(+ span, i)"))
+        for (query in listOf("+ b", "~ i", "+ span, + b", "+ b + i", "~ i > em")) {
+            assertEquals("main", page.findSingle("main:has($query)").tagName, query)
+        }
+    }
+
+    @Test
+    fun resolvesOnlyTheRequestedXmlAttribute() {
+        val base = "https://shop.test/"
+        val link = xmlDocument("<a Href='/a' href='/b'/>", base).findSingle("a")
+        assertEquals(base + "a", link.absoluteUrl("Href"))
+        assertEquals(base + "b", link.absoluteUrl("href"))
+        assertEquals("", link.absoluteUrl("HREF"))
+        assertEquals(base + "b", htmlDocument("<a href='/b'>", base).findSingle("a").absoluteUrl("HREF"))
+    }
+
+    @Test
+    fun matchingTextKeepsTheOriginalTreeAndCachedViewsIntact() {
+        val page = htmlDocument("<p class='a'>one<b>two</b>three</p>")
+        val paragraph = page.findSingle("p")
+        val markup = paragraph.outerHtml
+        assertEquals(listOf("b"), paragraph.children.eachTagName)
+        repeat(2) {
+            assertEquals(listOf("one", "three"), page.findAll("p.a:matchText").eachText)
+            assertEquals("two", page.findSingle("p > b:matchText").text)
+            assertEquals(listOf("b"), paragraph.findAll("*").eachTagName)
+            assertEquals(listOf("b"), paragraph.children.eachTagName)
+            assertEquals(markup, page.findSingle("p").outerHtml)
+        }
+    }
+
+    @Test
+    fun attributeSelectorsRespectTheCaseOfXmlKeys() {
+        val page = xmlDocument("<root><a Href='/a'/><a href='/b'/></root>")
+        assertEquals("/a", page.findSingle("a[Href]").attribute("Href"))
+        assertEquals("/a", page.findSingle("a[Href='/a']").attribute("Href"))
+        assertEquals("/b", page.findSingle("a[href]").attribute("href"))
+        assertNull(page.findFirstOrNull("a[HREF]"))
+        assertNull(page.findFirstOrNull("a[^HR]"))
+        assertEquals("/a", htmlDocument("<a href='/a'>").findSingle("a[HREF]").attribute("href"))
+    }
+
+    @Test
+    fun nestedTextSelectorsReturnTheirSubjectWithoutEditingTheDom() {
+        val page = htmlDocument("<main><p>one</p><p><b>two</b></p></main>")
+        val before = page.outerHtml
+        assertEquals("main", page.findSingle("main:has(p:matchText)").tagName)
+        assertEquals("one", page.findSingle("p:has(p:matchText)").text)
+        assertEquals(before, page.outerHtml)
+    }
+
+    private fun resolve(base: String, href: String): String =
+        htmlDocument("<a href='$href'>link</a>", base).findSingle("a").absoluteUrl("href")
+}

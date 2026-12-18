@@ -27,6 +27,11 @@ import kotlin.test.assertNull
 
 class PublishedLibraryTest {
     @Test
+    fun preparesHtmlTextForAnXmlConsumer() {
+        assertEquals("a b" to "x\uFFFD", readXmlCharacters("<p title='a&#12;b'>x\uFFFF</p>"))
+    }
+
+    @Test
     fun usesTheSameMappingWithLocalHtmlAndBothHttpEntryPoints() = runTest {
         val host = "http://127.0.0.1:18765"
         val local = htmlDocument("<h1>News</h1>").extract(readArticle)

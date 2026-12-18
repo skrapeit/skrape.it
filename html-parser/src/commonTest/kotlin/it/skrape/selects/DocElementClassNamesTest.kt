@@ -20,6 +20,18 @@ class DocElementClassNamesTest {
     }
 
     @Test
+    fun generatedPathsAndDslFiltersUseOnlyHtmlClassSeparators() {
+        val doc = htmlDocument("<div class='foo&nbsp;bar'>Match</div><div class='foo bar'>Other</div>")
+        val path = doc.findFirst("div").toCssSelector
+        assertEquals("Match", doc.findSingle(path).text)
+        assertEquals("Other", doc.findSingle(".foo").text)
+        assertEquals("Match", doc.selection("div") {
+            withClass("foo\u00A0bar")
+            findSingle().text
+        })
+    }
+
+    @Test
     fun keepsNonSeparatorsInClassNames() {
         val markup = "<div class=\"&nbsp;leading non&nbsp;breaking foo\u000Bbar &nbsp; trailing&nbsp;\">x</div>"
         val element = htmlDocument(markup).findFirst("div")

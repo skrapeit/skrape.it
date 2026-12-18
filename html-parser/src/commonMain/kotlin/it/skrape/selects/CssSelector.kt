@@ -1,7 +1,8 @@
 package it.skrape.selects
 
-import com.fleeksoft.ksoup.select.Selector
 import it.skrape.SkrapeItDsl
+import it.skrape.internal.dom.escapeCssIdentifier
+import it.skrape.internal.dom.isClassSeparator
 
 @Suppress("TooManyFunctions")
 @SkrapeItDsl
@@ -17,8 +18,8 @@ public class CssSelector internal constructor(
     /** Require every class. Pass one token per argument. Repeated calls add more conditions. */
     public fun withClass(vararg names: String) {
         for (name in names) {
-            val token = name.trim()
-            require(token.isNotEmpty() && token.none { it.isWhitespace() }) {
+            val token = name.trim(Char::isClassSeparator)
+            require(token.isNotEmpty() && token.none(Char::isClassSeparator)) {
                 "Pass each class separately to withClass"
             }
             classes.add(token)
@@ -103,8 +104,8 @@ internal fun formatCssSelector(
     attributeKeys: Collection<String>,
     attributes: List<Pair<String, String>>,
 ): String = buildString {
-    id?.let { append("#").append(Selector.escapeCssIdentifier(it.filterNot(Char::isWhitespace))) }
-    classes.forEach { append(".").append(Selector.escapeCssIdentifier(it)) }
+    id?.let { append("#").append(escapeCssIdentifier(it.filterNot(Char::isWhitespace))) }
+    classes.forEach { append(".").append(escapeCssIdentifier(it)) }
     attributeKeys.forEach { append("[$it]") }
     attributes.forEach { [name, value] -> append("[$name").append(value.condition()).append("]") }
 }.let { filters ->
@@ -112,7 +113,7 @@ internal fun formatCssSelector(
     if (filters.isEmpty()) raw else raw.mapSelectors { it + filters }
 }
 
-// Ksoup keeps backslashes in quoted values. Match the literal using its regex operator
+// The selector engine keeps backslashes in quoted values. Match the literal using its regex operator
 // when neither kind of quote can delimit the value safely.
 private fun String.condition(): String = when {
     '\\' !in this && '\'' !in this -> "='$this'"

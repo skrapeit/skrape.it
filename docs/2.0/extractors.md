@@ -1,5 +1,9 @@
 # From HTML to Kotlin objects
 
+For HTML and XML strings alone, use the [standalone parser](../../html-parser/README.md).
+It ships the HTML tree builder, XML reader and CSS selectors without HTTP or browser dependencies.
+Its Native and WebAssembly variants cover more platforms than the combined scraping library.
+
 A bookshop page lists staff picks alongside other books. We want only the picks, in order, with
 each book's own author, tags and absolute link. We'll read the same page twice, once with reusable
 extractors and once inline. Both versions return the same immutable `Bookshop`.
@@ -311,6 +315,27 @@ A named extractor can also read XML. Import `it.skrape.core.xmlDocument` and use
 attribute case, for example `xmlDocument(xml) { "Item" { each { attribute("Name") } } }`.
 Inline `page.extract { titleText }` retains the specific `Doc` receiver, and
 `firstCard.extract { tagName }` retains `DocElement`.
+
+## Adapt HTML characters for XML
+
+Use `htmlDocumentWithXmlCharacters` when an XML 1.0 consumer cannot accept the original
+character data. Parse first so HTML tokenization and element placement stay unchanged.
+
+```kotlin
+import it.skrape.core.htmlDocumentWithXmlCharacters
+
+val doc = htmlDocumentWithXmlCharacters("<p title='a&#12;b'>x\uFFFF</p>")
+val paragraph = doc.findFirst("p")
+check(paragraph.attribute("title") == "a b")
+check(paragraph.wholeText == "x\uFFFD")
+```
+
+The converter handles text, script and style data, comments and attribute values,
+including template content. It replaces form feeds with spaces and other characters
+outside the XML 1.0 character set with U+FFFD. In comments it separates consecutive
+hyphens and adds a space after a final hyphen. Element and attribute names stay
+unchanged. You still need an XML serializer for XML output. Use `htmlDocument`
+for unchanged HTML characters or `xmlDocument` to parse XML input.
 
 ## Add fallbacks and conversions
 

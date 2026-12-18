@@ -14,9 +14,9 @@ The first multiplatform release targets JVM, Android, iOS and Kotlin/JS. JVM cov
 | `js`, Node.js | Shared | Ktor, using the Node.js runtime | Deferred | Optional Remote. | Resolve and run the published consumer with Node against a local HTTP server. |
 | `js`, browser | Shared | Ktor, for same-origin or CORS-permitted requests | Deferred | Optional Remote. | Run the published consumer in a real browser. Test parsing, same-origin HTTP and a CORS-permitted response. |
 
-Ksoup core 0.2.6 publishes JVM, Android, iOS device and Apple Silicon simulator, and JS variants. The Ktor 3.6.2 client, its default engine bundle and its coroutine dependency publish JVM, iOS and JS variants. Android can use the JVM Ktor artifacts with OkHttp. These are checks on published metadata. The library's complete dependency graph and runtime behavior are verified in [#262](https://github.com/skrapeit/skrape.it/issues/262) and [#264](https://github.com/skrapeit/skrape.it/issues/264). [Ksoup metadata](https://repo.maven.apache.org/maven2/com/fleeksoft/ksoup/ksoup/0.2.6/ksoup-0.2.6.module) · [Ktor default engine metadata](https://repo.maven.apache.org/maven2/io/ktor/ktor-client-engine-defaults/3.6.2/ktor-client-engine-defaults-3.6.2.module)
+The Ktor 3.6.2 client, its default engine bundle and its coroutine dependency publish JVM, iOS and JS variants. Android can use the JVM Ktor artifacts with OkHttp. These are checks on published metadata. The library's complete dependency graph and runtime behavior are verified in [#262](https://github.com/skrapeit/skrape.it/issues/262) and [#264](https://github.com/skrapeit/skrape.it/issues/264). [Ktor default engine metadata](https://repo.maven.apache.org/maven2/io/ktor/ktor-client-engine-defaults/3.6.2/ktor-client-engine-defaults-3.6.2.module)
 
-Defer `wasmJs`, desktop Native, `iosX64` and other targets until they have an explicit support and CI plan. For example, the default Ktor engine dependency for Linux Native uses Curl, which changes the installation and test requirements. [Ktor engines](https://ktor.io/docs/client-engines.html) · [Browser CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)
+The [standalone HTML parser](../../html-parser/README.md) and DSL also publish Native and WebAssembly variants. CI checks their artifacts separately. Keep the HTTP stack and aggregate artifact on the original targets. For example, the default Ktor engine dependency for Linux Native uses Curl, which changes the installation and test requirements. [Ktor engines](https://ktor.io/docs/client-engines.html) · [Browser CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)
 
 ## Shared modules and platform boundaries
 
@@ -24,13 +24,13 @@ Defer `wasmJs`, desktop Native, `iosX64` and other targets until they have an ex
 | --- | --- |
 | `dsl` | Shared DSL markers and operational failure types for independent parser, HTTP and browser consumers. Use this module to establish reusable KMP build conventions. |
 | `fetcher/base` | Shared request and response models, suspend-based fetching and the `response` DSL. Use Kotlin's standard library for Base64 and invariant comparisons. Reuse Ktor's URL utilities for encoding and resolution. |
-| `html-parser` | Shared Ksoup-backed HTML/XML parsing, CSS selectors, `Doc`, `DocElement` and reusable extractors. Encapsulate the parser's raw nodes. Parse decoded strings. Evaluate shared byte/source I/O when a caller needs it. |
+| `html-parser` | Shared HTML/XML parsing, CSS selectors, `Doc`, `DocElement` and reusable extractors. Encapsulate the parser's raw nodes. Parse decoded strings. Evaluate shared byte/source I/O when a caller needs it. |
 | `assertions` | Shared DOM and HTTP assertions using the parser DSL and response models. |
 | `assertions/kotlinx-html` | Optional HTML matchers for all KMP targets. The module depends on `assertions` and exposes the kotlinx.html DSL only to consumers that select it. |
 | `fetcher/async` | Shared Ktor request/response mapping and execution. Evaluate Ktor's default engine bundle first and use explicit target dependencies when needed for predictable selection or configuration. Support an injected client, define who closes it and test engine-specific options. Browser headers, cookies, proxies and TLS are limited by the runtime. |
 | `browser`, `browser/htmlunit`, `extension/ktor`, `extension/mock-mvc` | Optional rendering and framework integrations. Keep them out of the main artifact's dependency graph. Use the suspend-based HTTP API in place of the blocking `http-fetcher`. |
 
-The shared aggregate exposes `assertions` and `fetcher/async` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `fetcher/base`. `html-parser` depends only on `dsl` and Ksoup. The aggregate provides `Scraper.extract`, `SkrapeResponse.document` and `SkrapeResponse.htmlDocument` so parsing strings never requires `fetcher/base` or Ktor. `fetcher/async` depends on `fetcher/base` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
+The shared aggregate exposes `assertions` and `fetcher/async` plus the core modules needed by its API. `assertions` depends on `html-parser`, `dsl` and `fetcher/base`. `html-parser` depends only on `dsl`. The aggregate provides `Scraper.extract`, `SkrapeResponse.document` and `SkrapeResponse.htmlDocument` so parsing strings never requires `fetcher/base` or Ktor. `fetcher/async` depends on `fetcher/base` and Ktor. Keep the parser independent of HTTP engines and browser implementations.
 
 Use the existing Kotlin 2.5.0, Gradle 9.9.4 and JDK 25 build toolchain for the first implementation and preserve the Java 17 runtime baseline. Test the project's Kotlin version in external consumers before documenting any lower compiler baseline. Use the Android-KMP library plugin from the project's AGP line for the AAR, with the example app remaining a consumer. Align Ktor and coroutine versions when the HTTP path is migrated, including the JVM Ktor extension. [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
 
@@ -60,7 +60,7 @@ Earlier snapshot users must switch the skrape.it import from `AsyncFetcher` to `
 | `browser` | `ktor-http` | Navigation cookie origins |
 | `browser/remote` | `fetcher/async` | Transport through the fetcher and mapping of shared timeout failures |
 
-[Publication verification](../../examples/published-kmp/verify-publication.py) checks direct
+[Publication verification](../../tools/verification/src/main/kotlin/it/skrape/verification/Publication.kt) checks direct
 Ktor dependencies in Gradle metadata and Maven POMs. JVM, Android and JS separate API from
 runtime dependencies. KMP root metadata and Native link variants include implementation
 dependencies. A Native compile dependency alone does not make a type part of a public
@@ -87,7 +87,7 @@ Android and iOS use their [system WebViews](../../browser/webview/README.md). Ko
 the [Remote backend](../../browser/remote/README.md) with a JVM renderer. See the
 [headless rendering decision](0002-headless-rendering.md) for the comparison and its test environments.
 
-Use [#196](https://github.com/skrapeit/skrape.it/pull/196) and [#209](https://github.com/skrapeit/skrape.it/pull/209) as references for Gradle, source sets, tests and compatibility. Review each useful piece against the current build and Ksoup-backed shared parser design. Evaluate [Johan Oskarsson's Chrome fetcher in #237](https://github.com/skrapeit/skrape.it/pull/237) as part of the rendering research. Preserve original commit authorship or justified co-author attribution when incorporating substantial code.
+Use [#196](https://github.com/skrapeit/skrape.it/pull/196) and [#209](https://github.com/skrapeit/skrape.it/pull/209) as references for Gradle, source sets, tests and compatibility. Review each useful piece against the current build and shared parser design. Evaluate [Johan Oskarsson's Chrome fetcher in #237](https://github.com/skrapeit/skrape.it/pull/237) as part of the rendering research. Preserve original commit authorship or justified co-author attribution when incorporating substantial code.
 
 ## Implementation order
 

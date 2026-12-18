@@ -41,7 +41,18 @@ class CssSelectorTest {
         assertFailsWith<IllegalArgumentException> { doc.selection("i") { withClass("") } }
         assertFailsWith<IllegalArgumentException> { doc.selection("i") { withAttribute("id], p[hidden") } }
     }
-
+    @Test
+    fun generatedIdentifiersRoundTripThroughTheSelectorEngine() {
+        for (id in listOf("-", "-5th", "123", "one:two", "größer", "a.b")) {
+            val doc = htmlDocument("<i id='$id'>OK</i>")
+            val selector = doc.findSingle("i").toCssSelector
+            assertEquals("OK", doc.findSingle(selector).text)
+            assertEquals("OK", doc.selection("i") {
+                withId = id
+                text
+            })
+        }
+    }
 
     @Test
     fun matchingASelectorPatternToleratesFrameworkAttributesOnOtherNodes() {
