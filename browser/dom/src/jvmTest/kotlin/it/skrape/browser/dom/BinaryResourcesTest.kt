@@ -12,63 +12,12 @@ import strikt.api.expectThrows
 import strikt.assertions.contains
 import strikt.assertions.isEmpty
 import strikt.assertions.isEqualTo
-import java.io.File
 import java.net.InetSocketAddress
 import kotlin.io.encoding.Base64
 
 @Tag("dom-runtime")
-internal class BrowserLibrariesTest {
+internal class BinaryResourcesTest {
     private val site = LocalPage()
-
-    @Test
-    fun chartJsDrawsAndUpdatesThreeBars() = runBlocking<Unit> {
-        val page = site.visit(
-            """
-            <div><canvas width="300" height="150"></canvas></div>
-            <script src="/chart.js"></script>
-            <script>
-              const canvas = document.querySelector('canvas')
-              const ticks = { display: false, autoSkip: false }
-              const chart = new Chart(canvas, {
-                type: 'bar',
-                data: {
-                  labels: ['a', 'b', 'c'],
-                  datasets: [{ data: [2, 4, 8], backgroundColor: '#3467ab' }]
-                },
-                options: {
-                  responsive: false, animation: false, plugins: { legend: { display: false } },
-                  scales: {
-                    x: { display: false, ticks },
-                    y: { display: false, min: 0, max: 10, ticks: { ...ticks, callback: String } }
-                  }
-                }
-              })
-              const sample = () => canvas.getContext('2d').getImageData(150, 110, 1, 1).data
-              const before = sample().join(',')
-              chart.data.datasets[0].data[1] = 1
-              chart.update('none')
-              document.title = [Chart.version, chart.getDatasetMeta(0).data.length, before, sample()[3]].join('/')
-              chart.destroy()
-            </script>
-            """.trimIndent(),
-            "/chart.js" to script("chartJs.script"),
-        )
-        expectThat(page.html).contains("<title>4.5.1/3/52,103,171,255/0</title>")
-    }
-
-    @Test
-    fun xxHashWasmHashesAsciiAndUnicodeInModuleMemory() = runBlocking<Unit> {
-        val page = site.visit(
-            """
-            <script src="/hash.js"></script>
-            <script>
-              xxhash().then(h => document.title = [h.h32ToString('skrape{it}'), h.h64ToString('🦊')].join('/'))
-            </script>
-            """.trimIndent(),
-            "/hash.js" to script("xxHash.script"),
-        )
-        expectThat(page.html).contains("<title>1c7c8ee8/5f713c7f79c3ecf6</title>")
-    }
 
     @Test
     fun encodesOnlyCompleteCharactersIntoTheSpecifiedView() = runBlocking<Unit> {
@@ -87,30 +36,6 @@ internal class BrowserLibrariesTest {
             """.trimIndent(),
         )
         expectThat(page.html).contains("<title>1/1/42,97,42,42,42,42/2/4/42,240,159,166,138,42</title>")
-    }
-
-    @Test
-    fun transformsRectanglesAndRestoresThePreviousClip() = runBlocking<Unit> {
-        val page = site.visit(
-            """
-            <canvas width="5" height="1"></canvas>
-            <script>
-              const ctx = document.querySelector('canvas').getContext('2d')
-              ctx.save()
-              ctx.setTransform(2, 0, 0, 1, 1, 0)
-              ctx.beginPath()
-              ctx.rect(0, 0, 1, 1)
-              ctx.clip()
-              ctx.resetTransform()
-              ctx.fillRect(0, 0, 5, 1)
-              ctx.restore()
-              ctx.fillRect(4, 0, 1, 1)
-              const data = ctx.getImageData(0, 0, 5, 1).data
-              document.title = data.filter((_, i) => i % 4 === 3).join(',')
-            </script>
-            """.trimIndent(),
-        )
-        expectThat(page.html).contains("<title>0,255,255,0,255</title>")
     }
 
     @Test
@@ -193,8 +118,6 @@ internal class BrowserLibrariesTest {
         expectThat(load(limit).html).contains("<title>application/octet-stream|$limit|$limit|128|255</title>")
         expectThrows<BrowserFailure> { load(limit + 1) }
     }
-
-    private fun script(property: String) = File(checkNotNull(System.getProperty(property))).readText()
 
     private fun HttpServer.serve(path: String, type: String, bytes: ByteArray) {
         createContext(path) { exchange ->

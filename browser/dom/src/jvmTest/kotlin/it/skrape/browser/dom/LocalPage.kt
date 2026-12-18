@@ -4,6 +4,7 @@ import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
 import strikt.api.expectThat
 import strikt.assertions.isEmpty
+import java.io.File
 
 internal class LocalPage {
     val origin = "https://scripts.test"
@@ -25,4 +26,9 @@ internal class LocalPage {
         expectThat(trace.scriptErrors).isEmpty()
         return trace.snapshot
     }
+}
+
+internal fun fixtureScript(property: String): String {
+    val path = checkNotNull(System.getProperty(property)) { "Missing fixture property $property" }
+    return File(path).readText()
 }

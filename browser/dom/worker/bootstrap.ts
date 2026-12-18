@@ -2,6 +2,7 @@
 import './web/dom'
 import './web/timers'
 import './web/window'
+import './web/numbers'
 import './web/elements'
 import './web/controls'
 import './web/network'

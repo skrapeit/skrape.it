@@ -12,6 +12,66 @@ internal class PageEnvironmentTest {
     private val site = LocalPage()
 
     @Test
+    fun roundsAxisLabelsAtDecimalTiesAndCarriesScientificExponents() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <script>
+              const { format } = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+              const scientific = new Intl.NumberFormat('de-DE', { notation: 'scientific', maximumFractionDigits: 1 })
+              const values = [1.005, -2.675, 999.999, 0.004, 0.005].map(format)
+              document.title = [...values, scientific.format(9.99), scientific.format(2.5)].join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>1.01/-2.68/1,000/0/0.01/1E1/2,5E0</title>")
+    }
+
+    @Test
+    fun runsAnimationFramesThatUpdateTheDomAndReportsUnavailableGraphicsContexts() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <canvas></canvas><output></output>
+            <script>
+              const canvas = document.querySelector('canvas')
+              const ctx = canvas.getContext('2d')
+              let frame = 0
+              const cancelled = requestAnimationFrame(() => { throw Error('cancelled') })
+              cancelAnimationFrame(cancelled)
+              function tick(now) {
+                ctx.fillRect(frame++, 0, 1, 1)
+                if (frame < 5) return requestAnimationFrame(tick)
+                const output = document.querySelector('output')
+                output.textContent = [now, ctx.getImageData(4, 0, 1, 1).data[3],
+                  canvas.getContext('webgl2') === null, canvas.getContext('webgpu') === null].join('/')
+              }
+              requestAnimationFrame(tick)
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<output>80/255/true/true</output>")
+    }
+
+    @Test
+    fun formatsDecimalLabelsWithoutSilentlyDroppingCurrency() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <script>
+              const { format } = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 })
+              const german = new Intl.NumberFormat('de-DE')
+              const scientific = new Intl.NumberFormat(undefined, { notation: 'scientific' })
+              try {
+                new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+              } catch (error) {
+                const values = [format(-1234.5), german.format(1234.5), scientific.format(0.00002)]
+                document.title = [...values, error.name].join('/')
+              }
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>-1,234.50/1.234,5/2E-5/RangeError</title>")
+    }
+
+    @Test
     fun readsSearchIndexAsUtf8BlobFromXhrAndFetch() = runBlocking<Unit> {
         val page = site.visit(
             """

@@ -70,7 +70,9 @@ a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.1
   Other responses arrive as decoded text. Reading their bytes re-encodes the text as UTF-8.
   Streaming decoding and media playback are unsupported.
   `waitFor` advances virtual time by a bounded interval and checks the selector. Deferred
-  and async scripts run in a deterministic queue. Page script errors can leave a
+  and async scripts run in a deterministic queue. A requested animation frame
+  runs after 16 ms of virtual time. A render returns one snapshot and does
+  not wait for an animation loop to stop. Page script errors can leave a
   partial DOM. Failed explicit actions fail the call.
 * Fill, click, press Enter and JavaScript use the existing actions DSL. Navigation
   supports same-origin links, simple GET forms and script-driven location changes.
@@ -82,19 +84,32 @@ a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.1
   a matching document response.
 * For visual previews, precise geometry, full form semantics, browser security policies,
   service workers or complex web applications, use [Chromium](../playwright/README.md).
-  WebGL and video playback are unsupported.
+  WebGL, WebGPU and video playback are unsupported. For example, a Three.js
+  page can expose text in HTML, but a scene drawn by its WebGL renderer is
+  unavailable to the DOM worker. Use Chromium when the scene controls the data.
 
 ## Canvas pixels and WebAssembly
 
-A page can use `canvas.getContext("2d")` to fill and clear integer rectangles,
-save and restore drawing state, and read or write RGBA pixels with `ImageData`.
-Scripts can build rectangle paths, clip to a single rectangle and set an axis-aligned
-scale and translation. The adapter rounds transformed edges to whole pixels.
-It supports common named, hex and comma-separated RGB(A) colors and
-source-over alpha blending. Each pixel buffer is limited to 4,194,304 pixels.
-An untouched canvas has no backing allocation. Changing its dimensions clears
-the bitmap and drawing state. Curves, strokes, text, rotation, image loading
-and bitmap export are unsupported.
+Use `canvas.getContext("2d")` for script-driven pixel operations. The context
+supports `ImageData`, drawing state, affine transforms, a rectangular clip,
+rectangle and polygon fills, solid and dashed strokes, arcs and Bézier curves.
+It supports common named, hex and comma-separated RGB(A) colors and source-over
+blending. The rasterizer samples whole pixels and approximates curves with line
+segments. Solid lines use bevel joins. Non-uniform scaling approximates pen width.
+
+`measureText` and `fillText` share a small fixed-width bitmap font with pixel sizes,
+alignment and baselines. Latin letters use capital glyphs. Digits and a few
+punctuation marks are available. Other characters render as question marks.
+The embedded number formatter covers decimal and scientific axis labels in
+English (US or UK) and German (Germany). Other locales and styles such as
+currency are unsupported.
+For browser fonts, antialiasing, image loading or bitmap export, use Chromium.
+
+Each pixel buffer is limited to 4,194,304 pixels. An untouched canvas has no
+backing allocation. Changing its dimensions clears the bitmap and drawing state.
+A path can contain up to 8,192 points including curve subdivisions. A stroke can
+produce up to 16,384 segments. A single rasterization allows up to 65,536 edges
+and 4,194,304 scan line crossings. A text draw accepts up to 4,096 UTF-16 code units.
 
 To extract a computed value, copy it into the document before reading the snapshot.
 For example, after a page has painted its first pixel, use this request action.
@@ -246,8 +261,10 @@ update its remaining count from one to zero and back to one without script error
 | QuickJS-NG with classic scripts | Backbone, Ember, JavaScript ES5, JavaScript ES6, jQuery, Preact, React, React Redux |
 | QuickJS-NG with module imports | Angular, Lit, Svelte, Vue, Web Components |
 
-The same opt-in suite checks an unmodified Chart.js 4.5.1 bar chart without labels,
-axes or animation and the 32-bit and 64-bit hashes from xxhash-wasm 1.1.0.
+The same opt-in suite checks unmodified Chart.js 4.5.1 with animation and responsive
+resizing disabled. It verifies bar updates, axis labels, a title, a legend and
+pixel samples from bars, straight lines and curved lines. The WebAssembly tests
+also check 32-bit and 64-bit hashes from xxhash-wasm 1.1.0.
 Run `:browser:dom:prepareChartJs` and `:browser:dom:prepareXxHash` to cache the
 SHA-256-verified scripts for offline testing. The tests serve them locally.
 A loopback HTTP test checks a binary WebAssembly module and opaque bytes over XHR.
