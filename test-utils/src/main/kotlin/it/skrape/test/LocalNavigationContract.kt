@@ -29,7 +29,7 @@ import strikt.assertions.isEqualTo
 import kotlin.time.Duration.Companion.seconds
 
 @Execution(ExecutionMode.SAME_THREAD)
-public abstract class LocalNavigationContract(private val factory: LocalBrowserFactory) {
+public open class LocalNavigationContract(private val factory: LocalBrowserFactory) {
     @AutoClose
     private val wiremock = WireMockFixture()
 

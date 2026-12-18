@@ -29,7 +29,7 @@ private const val DELAYED_PAGE = """
     </body></html>
 """
 
-public abstract class BrowserActionsContract(private val factory: LocalBrowserFactory) {
+public open class BrowserActionsContract(private val factory: LocalBrowserFactory) {
     @Test
     public fun waitsForDelayedJavaScriptInInlineHTML() {
         expectThat(factory().renderHtml(DELAYED_PAGE)).contains("<title>After</title>")

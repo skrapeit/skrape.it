@@ -9,7 +9,7 @@ import strikt.assertions.contains
 import strikt.assertions.isNotNull
 import strikt.assertions.message
 
-public abstract class LocalProxyContract(private val factory: LocalBrowserFactory) : BrowserProxyContract(factory()) {
+public open class LocalProxyContract(private val factory: LocalBrowserFactory) : BrowserProxyContract(factory()) {
     @Test
     public fun refusesToAuthenticateTheProxyHostAsAnOrigin(): Unit = runBlocking {
         val request = BrowserRequest("http://127.0.0.1:3128/").apply {
