@@ -60,10 +60,11 @@ internal class NavigationSession(
 
     fun services(document: Url): DocumentServices = object : DocumentServices {
         override suspend fun resource(url: String): String? {
-            val target = resourceAddress(url) ?: return null
-            val name = target.toString()
-            if (!allowUrl(name) || !document.sameOrigin(target) && !allowExternalResource(name)) return null
-            val request = initial.copy(url = name, method = Method.GET, body = null)
+            val target = resourceAddress(url)?.takeIf {
+                val name = it.toString()
+                allowUrl(name) && (document.sameOrigin(it) || allowExternalResource(name))
+            } ?: return null
+            val request = initial.copy(url = target.toString(), method = Method.GET, body = null)
             val response = navigate(request, document).second
             return response.body.takeIf { response.status.code in successful }
         }
@@ -76,9 +77,11 @@ internal class NavigationSession(
         var url = address(request.url)
         var method = request.method
         var body = request.body
-        repeat(MAX_HOPS) {
+        repeat(MAX_HOPS) { hopIndex ->
             requireBrowser(--remainingRequests >= 0, "Request limit exceeded")
-            validateTarget(url, resourceOwner)
+            // The first resource has already been authorized by DocumentServices.
+            if (resourceOwner == null || hopIndex > 0) validateTarget(url, resourceOwner)
+            rejectProxyOrigin(url)
             val trusted = origin.sameOrigin(url) && (resourceOwner == null || origin.sameOrigin(resourceOwner))
             val response = fetch(hop(url, method, body, trusted))
             val bytes = response.body.encodeToByteArray().size
@@ -108,9 +111,12 @@ internal class NavigationSession(
         if (owner != null && !owner.sameOrigin(url)) {
             requireBrowser(allowExternalResource(name), "Cross-origin resource redirect denied")
         }
-        initial.proxyConfig?.let { proxy ->
+    }
+
+    private fun rejectProxyOrigin(url: Url) {
+        initial.proxyConfig?.let { [_, host, port] ->
             requireBrowser(
-                !proxy.host.equals(url.host.removeSurrounding("[", "]"), true) || proxy.port != url.port,
+                !host.equals(url.host.removeSurrounding("[", "]"), true) || port != url.port,
                 "Cannot use the proxy as a page origin",
             )
         }

@@ -6,6 +6,7 @@ import it.skrape.browser.*
 import it.skrape.fetcher.Method
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
+import it.skrape.fetcher.requestTimeoutMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -58,6 +59,7 @@ public class ScriptedBackend(
 
     /** Render supplied HTML without granting the document any network access. */
     public suspend fun renderHtml(html: String, timeout: Duration = 5.seconds): String = timed(timeout) {
+        requestTimeoutMillis(timeout)
         val url = "https://inline.invalid/"
         val session = NavigationSession(Request(url = url), fetch) { false }
         renderer.render(url, html, emptyList(), session.services(Url(url))).html

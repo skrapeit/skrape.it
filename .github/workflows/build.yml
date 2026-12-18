@@ -184,7 +184,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           jar=$(find build/maven-smoke-test -name 'skrapeit-browser-scripted-jvm-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -1)
-          unzip -oq "$jar" 'it/skrape/scripted/*' -d browser/scripted/worker/build/bundle
+          bundle=browser/scripted/worker/build/bundle
+          mkdir -p "$bundle"
+          unzip -oq "$jar" 'it/skrape/scripted/*' -x 'it/skrape/scripted/native.sb' -d "$bundle"
           ./gradlew :browser:scripted:jvmTest -PscriptedTests=true -PtestJavaVersion=17
 
       - name: Test the independent published library consumer

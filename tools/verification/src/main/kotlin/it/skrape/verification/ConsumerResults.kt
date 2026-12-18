@@ -7,7 +7,7 @@ private val apple = listOf("iosSimulatorArm64Test", "macosArm64Test", "wasmJsNod
 private val portable = listOf("jvmTest", "jsNodeTest", "linuxX64Test")
 private const val ANDROID_MINIMUM = 4
 private const val IOS_MINIMUM = 15
-private val minimum = mapOf("jvmTest" to 18, "testAndroidHostTest" to 15, "jsNodeTest" to 17, "jsBrowserTest" to 17)
+private val minimum = mapOf("jvmTest" to 19, "testAndroidHostTest" to 15, "jsNodeTest" to 17, "jsBrowserTest" to 17)
 
 internal fun main(args: Array<String>) {
     when (val target = args.single()) {

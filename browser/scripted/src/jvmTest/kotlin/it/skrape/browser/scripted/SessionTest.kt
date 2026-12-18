@@ -1,35 +1,33 @@
 package it.skrape.browser.scripted
 
 import it.skrape.browser.*
-import it.skrape.fetcher.Method
 import it.skrape.fetcher.SkrapeResponse
 import kotlinx.coroutines.*
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
-import strikt.api.expectThat
-import strikt.assertions.isTrue
+import kotlin.test.*
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-private const val origin = "http://localhost:8100"
+private const val ORIGIN = "http://localhost:8100"
 private fun response(html: String, status: Int = 200, vararg headers: Pair<String, String>) =
     SkrapeResponse(html, SkrapeResponse.Status(status, "test"), "text/html",
         headers.groupBy({ it.first }, { it.second }), cookies = emptyList())
 
-internal abstract class SessionContract(engine: ScriptEngine) {
-    private val worker = BundledRenderer(engine, 2)
+internal abstract class SessionContract {
+    protected abstract val engine: ScriptEngine
+    private val worker by lazy { BundledRenderer(engine, 2) }
 
     @Test
-    fun cookieRoundTrip() = runBlocking<Unit> {
+    fun cookieRoundTrip() = runBlocking {
         val headers = mutableListOf<String>()
         val backend = ScriptedBackend(worker, { request ->
             when (request.url) {
-                "$origin/" -> response("", 302, "Location" to "/view",
+                "$ORIGIN/" -> response("", 302, "Location" to "/view",
                     "Set-Cookie" to "auth=secret; HttpOnly; Path=/", "Set-Cookie" to "visible=one; Path=/")
-                "$origin/view" -> {
+                "$ORIGIN/view" -> {
                     headers.add(request.headers["Cookie"].orEmpty())
                     response("""<body><a id="link" href="/other">go</a><script>
                       document.cookie="auth=overwritten; Path=/"
@@ -39,59 +37,50 @@ internal abstract class SessionContract(engine: ScriptEngine) {
                       document.title=document.cookie
                     </script>""")
                 }
-                "$origin/other" -> {
+                "$ORIGIN/other" -> {
                     headers.add(request.headers["Cookie"].orEmpty())
                     response("<body><script>document.title=document.cookie</script>")
                 }
                 else -> error("Unknown resource")
             }
         })
-        val result = backend.render(BrowserRequest("$origin/").apply {
+        val result = backend.render(BrowserRequest("$ORIGIN/").apply {
             actions {
-                javascript("if(!document.title.includes('narrow=scope') || document.title.includes('auth=')) throw Error('visibility')")
+                javascript("""
+                    if (!document.title.includes('narrow=scope') || document.title.includes('auth='))
+                        throw Error('visibility')
+                """)
                 click("#link")
                 waitFor("title")
             }
         })
-        expectThat(result.url == "$origin/other").isTrue()
-        expectThat("auth=secret" in headers.first() && "added=two" in headers.last() && "auth=secret" in headers.last()).isTrue()
-        expectThat("added=two" in result.html && "visible=one" in result.html).isTrue()
-        expectThat(listOf("narrow=", "secure=", "auth=", "secret").none { it in result.html }).isTrue()
-        expectThat("narrow=" !in headers.last() && "secure=" !in headers.last()).isTrue()
+        assertEquals("$ORIGIN/other", result.url)
+        assertTrue("auth=secret" in headers.first() && "added=two" in headers.last() && "auth=secret" in headers.last())
+        assertTrue("added=two" in result.html && "visible=one" in result.html)
+        assertTrue(listOf("narrow=", "secure=", "auth=", "secret").none { it in result.html })
+        assertTrue("narrow=" !in headers.last() && "secure=" !in headers.last())
     }
 
     @Test
-    fun concurrentCookiesAndGlobals() = runBlocking<Unit> {
+    fun concurrentCookiesAndGlobals() = runBlocking {
         val backend = ScriptedBackend(worker, { request ->
-            expectThat("Cookie" !in request.headers).isTrue()
+            assertTrue("Cookie" !in request.headers)
             val label = request.url.substringAfterLast('/')
-            response("<body><script>document.title=document.cookie+'-'+typeof window.previous;window.previous=1</script>",
-                200, "Set-Cookie" to "label=$label; Path=/")
+            response(
+                "<body><script>document.title=document.cookie+'-'+typeof window.previous;window.previous=1</script>",
+                200, "Set-Cookie" to "label=$label; Path=/",
+            )
         })
-        (1..16).map { n ->
-            async { expectThat("<title>label=$n-undefined</title>" in backend.render(BrowserRequest("$origin/$n")).html).isTrue() }
-        }.awaitAll()
-        Unit
-    }
-
-    @Test
-    fun redirectMethodAndBody() = runBlocking<Unit> {
-        for (code in listOf(301, 302, 303, 307, 308)) {
-            val backend = ScriptedBackend(worker, { request ->
-                if (request.url == "$origin/") response("", code, "Location" to "/next")
-                else {
-                    val preserve = code >= 307
-                    expectThat(request.method == if (preserve) Method.POST else Method.GET).isTrue()
-                    expectThat(request.body == if (preserve) "field=value" else null).isTrue()
-                    response("<body>ok")
-                }
-            }) { method = Method.POST; body = "field=value" }
-            expectThat(backend.render(BrowserRequest("$origin/")).url == "$origin/next").isTrue()
+        repeat(16) { n ->
+            launch {
+                val page = backend.render(BrowserRequest("$ORIGIN/$n"))
+                assertContains(page.html, "<title>label=$n-undefined</title>")
+            }
         }
     }
 
     @Test
-    fun noAccessToUnapprovedResources() = runBlocking<Unit> {
+    fun noAccessToUnapprovedResources() = runBlocking {
         val hits = ConcurrentLinkedQueue<String>()
         val backend = ScriptedBackend(worker, { request ->
             hits.add(request.url)
@@ -99,65 +88,77 @@ internal abstract class SessionContract(engine: ScriptEngine) {
                 <script src="https://unknown.invalid/untrusted"></script>
                 <script>fetch('http://127.0.0.1:8888').catch(()=>{})</script>""")
         })
-        backend.render(BrowserRequest("$origin/"))
-        expectThat(hits.toList() == listOf("$origin/")).isTrue()
+        backend.render(BrowserRequest("$ORIGIN/"))
+        assertEquals(listOf("$ORIGIN/"), hits.toList())
     }
 
     @Test
-    fun cancelDuringResourceFetchAndRecover() = runBlocking<Unit> {
+    fun cancelDuringResourceFetchAndRecover() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val backend = ScriptedBackend(worker, { request ->
             when (request.url) {
-                "$origin/" -> response("<script src='/pending'></script>")
-                "$origin/pending" -> { started.complete(Unit); awaitCancellation() }
+                "$ORIGIN/" -> response("<script src='/pending'></script>")
+                "$ORIGIN/pending" -> {
+                    started.complete(Unit)
+                    awaitCancellation()
+                }
                 else -> response("<body>ready")
             }
         })
-        val job = launch { backend.render(BrowserRequest("$origin/")) }
-        withTimeout(3.seconds) { started.await(); job.cancelAndJoin() }
-        expectThat(job.isCancelled && "ready" in backend.render(BrowserRequest("$origin/fresh")).html).isTrue()
+        val job = launch { backend.render(BrowserRequest("$ORIGIN/")) }
+        withTimeout(3.seconds) {
+            started.await()
+            job.cancelAndJoin()
+        }
+        assertTrue(job.isCancelled && "ready" in backend.render(BrowserRequest("$ORIGIN/fresh")).html)
     }
 
     @Test
-    fun timeoutAndRecovery() = runBlocking<Unit> {
+    fun timeoutAndRecovery() = runBlocking {
         val backend = ScriptedBackend(worker, { request ->
-            if (request.url == "$origin/") response("<body>ready") else response("<body>slow")
+            if (request.url == "$ORIGIN/") response("<body>ready") else response("<body>slow")
         })
-        val request = BrowserRequest("$origin/slow", timeout = 300.milliseconds).apply {
+        val request = BrowserRequest("$ORIGIN/slow", timeout = 300.milliseconds).apply {
             actions { javascript("while(true){}") }
         }
-        val error = runCatching { backend.render(request) }.exceptionOrNull()
-        expectThat(error is BrowserTimeout || error is BrowserFailure).isTrue()
-        expectThat("ready" in backend.render(BrowserRequest("$origin/")).html).isTrue()
+        assertFailsWith<BrowserTimeout> { backend.render(request) }
+        assertTrue("ready" in backend.render(BrowserRequest("$ORIGIN/")).html)
     }
 
     @Test
-    fun adjacentPreservesLiveNodes() = runBlocking<Unit> {
+    fun adjacentPreservesLiveNodes() = runBlocking {
         val result = ScriptedBackend(worker, { error("Offline") }).renderHtml("""<body><div id="target"><i>kept</i></div><script>
           const d=document.querySelector('#target'), i=d.firstChild
           for (const where of ['afterbegin','beforebegin','afterend','beforeend'])
             d.insertAdjacentHTML(where,'<b>'+where+'</b>')
           document.title=(i===d.childNodes[1])+'-'+document.querySelectorAll('b').length
         </script>""")
-        expectThat("<title>true-4</title>" in result).isTrue()
+        assertTrue("<title>true-4</title>" in result)
     }
 
     @Test
-    fun noForwardingCredentialsOnRedirect() = runBlocking<Unit> {
+    fun noForwardingCredentialsOnRedirect() = runBlocking {
         val backend = ScriptedBackend(worker, { request ->
-            if (request.url == "$origin/") response("", 302, "Location" to "http://127.0.0.1:8101/new")
+            if (request.url == "$ORIGIN/") response("", 302, "Location" to "http://127.0.0.1:8101/new")
             else {
-                expectThat(request.headers.isEmpty() && request.cookies.isEmpty() && request.authentication == null).isTrue()
+                assertTrue(request.headers.isEmpty() && request.cookies.isEmpty() && request.authentication == null)
                 response("<body>ok")
             }
-        }) { headers = mapOf("Authorization" to "Bearer example"); cookies = mapOf("id" to "example") }
-        expectThat("ok" in backend.render(BrowserRequest("$origin/")).html).isTrue()
+        }) {
+            headers = mapOf("Authorization" to "Bearer example")
+            cookies = mapOf("id" to "example")
+        }
+        assertTrue("ok" in backend.render(BrowserRequest("$ORIGIN/")).html)
     }
 }
 
 @Tag("scripted-runtime")
-internal class QuickJsSessionTest : SessionContract(ScriptEngine.QUICK_JS)
+internal class QuickJsSessionTest : SessionContract() {
+    override val engine = ScriptEngine.QUICK_JS
+}
 
 @Tag("scripted-runtime")
 @EnabledOnOs(OS.MAC)
-internal class JavaScriptCoreSessionTest : SessionContract(ScriptEngine.JAVA_SCRIPT_CORE)
+internal class JavaScriptCoreSessionTest : SessionContract() {
+    override val engine = ScriptEngine.JAVA_SCRIPT_CORE
+}

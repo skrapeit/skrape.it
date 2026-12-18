@@ -31,12 +31,12 @@ private const val DELAYED_PAGE = """
 
 public abstract class BrowserActionsContract(private val factory: LocalBrowserFactory) {
     @Test
-    public fun `waits for delayed JavaScript in inline HTML`() {
+    public fun waitsForDelayedJavaScriptInInlineHTML() {
         expectThat(factory().renderHtml(DELAYED_PAGE)).contains("<title>After</title>")
     }
 
     @Test
-    public fun `waits for delayed JavaScript without actions and preserves navigation metadata`(): Unit =
+    public fun waitsForDelayedJavaScriptWithoutActionsAndPreservesNavigationMetadata(): Unit =
         withPage(html = DELAYED_PAGE, status = 418) { url ->
             val result = runBlocking {
                 factory().asFetcher().fetch(BrowserRequest(url, timeout = SCRIPT_TEST_TIMEOUT))
@@ -49,24 +49,24 @@ public abstract class BrowserActionsContract(private val factory: LocalBrowserFa
         }
 
     @Test
-    public fun `history changes do not inherit stale HTTP details`(): Unit = withPage { url ->
+    public fun historyChangesDoNotInheritStaleHttpDetails(): Unit = withPage { page ->
         val backend = factory()
         expectThat(backend.capabilities().navigation)
             .isEqualTo(NavigationCapabilities(BrowserSupport.CONDITIONAL))
-        val snapshot = skrapeBlocking(backend) {
+        val [_, url, navigation] = skrapeBlocking(backend) {
             request {
-                this.url = url
+                url = page
                 timeout = SCRIPT_TEST_TIMEOUT
                 actions { javascript("history.pushState({}, '', '/local-route')") }
             }
             response { this }
         }
-        expectThat(snapshot.url).isEqualTo("${url}local-route")
-        expectThat(snapshot.navigation).isNull()
+        expectThat(url).isEqualTo("${page}local-route")
+        expectThat(navigation).isNull()
     }
 
     @Test
-    public fun `fills a field and submits the form with Enter`(): Unit = withPage(
+    public fun fillsAFieldAndSubmitsTheFormWithEnter(): Unit = withPage(
         html = """<html><body><form action="/submitted"><input id="query" name="q"></form></body></html>""",
     ) { url ->
         val snapshot = skrapeBlocking(factory()) {
@@ -85,7 +85,7 @@ public abstract class BrowserActionsContract(private val factory: LocalBrowserFa
     }
 
     @Test
-    public fun `blocking scrape executes multiline JavaScript between browser actions`(): Unit = withPage { url ->
+    public fun blockingScrapeExecutesMultilineJavaScriptBetweenBrowserActions(): Unit = withPage { url ->
         val text = skrapeBlocking(factory()) {
             request {
                 this.url = url
@@ -108,7 +108,7 @@ public abstract class BrowserActionsContract(private val factory: LocalBrowserFa
     }
 
     @Test
-    public fun `reports explicit script failures`(): Unit = withPage { url ->
+    public fun reportsExplicitScriptFailures(): Unit = withPage { url ->
         val error = runCatching {
             skrapeBlocking(factory()) {
                 request {
@@ -126,7 +126,7 @@ public abstract class BrowserActionsContract(private val factory: LocalBrowserFa
     }
 
     @Test
-    public fun `preserves exceptions from caller configuration`() {
+    public fun preservesExceptionsFromCallerConfiguration() {
         val original = java.io.IOException("user callback")
         val backend = factory { throw original }
         val error = runCatching { runBlocking { backend.render(BrowserRequest("https://example.test/")) } }
@@ -134,7 +134,7 @@ public abstract class BrowserActionsContract(private val factory: LocalBrowserFa
     }
 
     @Test
-    public fun `reports all non-text targets as browser failures`(): Unit =
+    public fun reportsAllNonTextTargetsAsBrowserFailures(): Unit =
         withPage(html = """<input type="checkbox"><button>Submit</button>""") { url ->
             for (selector in listOf("input", "button")) {
                 val request = BrowserRequest(url, timeout = SCRIPT_TEST_TIMEOUT).apply {

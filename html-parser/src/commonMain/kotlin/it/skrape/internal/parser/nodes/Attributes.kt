@@ -11,17 +11,8 @@ internal class Attributes(source: Attributes? = null) : Iterable<Attribute> {
     val size get() = indices.count { !isInternalKey(entries.keyAt(it)) }
 
     fun value(key: String, ignoreCase: Boolean = false): String? {
-        val index = find(key, ignoreCase)
+        val index = entries.findKey(key, used, ignoreCase)
         return if (index < 0) null else entries[index + 1].orEmpty()
-    }
-
-    private fun find(key: String, ignoreCase: Boolean = false, limit: Int = used): Int {
-        var index = 0
-        while (index < limit) {
-            if (key.equals(entries[index], ignoreCase)) return index
-            index += 2
-        }
-        return -1
     }
 
     fun add(key: String, value: String?): Attributes = apply {
@@ -32,7 +23,7 @@ internal class Attributes(source: Attributes? = null) : Iterable<Attribute> {
     }
 
     fun put(key: String, value: String?, ignoreCase: Boolean = false) {
-        val index = find(key, ignoreCase)
+        val index = entries.findKey(key, used, ignoreCase)
         if (index < 0) {
             add(key, value)
         } else {
@@ -44,7 +35,7 @@ internal class Attributes(source: Attributes? = null) : Iterable<Attribute> {
     // Includes valueless attributes. Internal metadata is never script-visible.
     fun removeForScript(name: String) {
         if (isInternalKey(name)) return
-        val index = find(name)
+        val index = entries.findKey(name, used)
         if (index < 0) return
         entries.copyInto(entries, index, index + 2, used)
         used -= 2
@@ -58,7 +49,7 @@ internal class Attributes(source: Attributes? = null) : Iterable<Attribute> {
         var read = 2
         while (read < used) {
             val key = entries.keyAt(read)
-            if (find(key, limit = write) < 0) {
+            if (entries.findKey(key, write) < 0) {
                 if (write != read) {
                     entries[write] = key
                     entries[write + 1] = entries[read + 1]
@@ -113,6 +104,15 @@ internal class Attributes(source: Attributes? = null) : Iterable<Attribute> {
 
 private const val HASH_MULTIPLIER = 31
 private fun isInternalKey(key: String) = key.length > 1 && key[0] == '/'
+
+private fun Array<String?>.findKey(key: String, limit: Int, ignoreCase: Boolean = false): Int {
+    var index = 0
+    while (index < limit) {
+        if (key.equals(this[index], ignoreCase)) return index
+        index += 2
+    }
+    return -1
+}
 
 private fun Array<String?>.sameEntries(other: Array<String?>, used: Int): Boolean {
     if ((0 until used).all { this[it] == other[it] }) return true

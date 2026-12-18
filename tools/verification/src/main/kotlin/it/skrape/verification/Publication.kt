@@ -2,6 +2,7 @@ package it.skrape.verification
 
 import kotlinx.serialization.json.*
 import java.io.File
+import java.security.MessageDigest
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
@@ -58,12 +59,32 @@ private class Repository(private val group: File, private val version: String) {
         val pom = published(".pom").readPom(Coordinates(GROUP, artifact, version))
         Dependencies(module, target, version).verify(pom, variants)
         if (module == PARSER) verifyNotices(directory)
+        if (module == "$BROWSER-scripted" && target == "jvm") verifyRenderers(published(".jar"))
     }
 
     private fun extension(target: String) = when (target) {
         "android" -> ".aar"
         "", "jvm" -> ".jar"
         else -> ".klib"
+    }
+
+    private fun verifyRenderers(artifact: File) {
+        ZipFile(artifact).use { jar ->
+            fun resource(name: String): ByteArray {
+                val entry = checkNotNull(jar.getEntry("it/skrape/scripted/$name")) { "Missing $name in $artifact" }
+                return jar.getInputStream(entry).use { it.readBytes() }
+            }
+
+            val manifest = resource("SHA256SUMS").decodeToString().lines()
+            for (target in listOf("linuxX64", "linuxArm64", "macosArm64")) {
+                val digest = MessageDigest.getInstance("SHA-256").digest(resource(target)).toHexString()
+                check("$digest  $target" in manifest) { "Incorrect renderer digest for $target" }
+            }
+            check(resource("native.sb").isNotEmpty())
+            check(resource("THIRD-PARTY-NOTICES.txt").contentEquals(notice))
+            val license = File("browser/scripted/worker/QUICKJS-LICENSE").readBytes()
+            check(resource("QUICKJS-LICENSE").contentEquals(license))
+        }
     }
 
     private fun verifyNotices(directory: File) {

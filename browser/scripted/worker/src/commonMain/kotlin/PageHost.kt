@@ -85,22 +85,13 @@ internal class PageHost(
     private var realm: JavaScriptRealm? = null
     private val failures = mutableListOf<String>()
     val errors: List<String> get() = failures
-    var scripts = 0
-        private set
-    var served = 0
-        private set
-    var blocked = 0
-        private set
-
     private fun record(error: String) {
         if (failures.size < 64) failures.add(error.take(1024))
     }
 
     private fun response(address: String): String? {
         budget.request()
-        val body = resources.get(address)
-        if (body == null) blocked++ else served++
-        return body
+        return resources.get(address)
     }
 
     fun execute(document: Document, element: Element): String {
@@ -114,7 +105,6 @@ internal class PageHost(
             val name = try {
                 resolver.resolve(url, element.attr("src"))
             } catch (_: IllegalArgumentException) {
-                blocked++
                 return ""
             }
             if (module && !entries.add(name)) return ""
@@ -140,7 +130,6 @@ internal class PageHost(
         if (realm == null) {
             val instance = engine.open(this)
             realm = instance
-            if (exchange != null) instance.evaluate(sessionSetup)
             instance.evaluate(bootstrap)
             budget.check()
         }
@@ -161,7 +150,6 @@ internal class PageHost(
     private fun runScript(job: Pending) {
         current = job.element.takeUnless { job.module }
         writes.clear()
-        scripts++
         try {
             evaluate(job.source, job.module)
         } finally {
@@ -198,7 +186,7 @@ internal class PageHost(
                 response(argument) ?: error("Module unavailable")
             }
             "net" -> response(argument)?.let { "200$it" }.orEmpty()
-            "blocked" -> { blocked++; "" }
+            "blocked" -> ""
             "error" -> { record(argument); "" }
             "write" -> {
                 check(phase == Phase.PARSING && current != null) { "No parser insertion point" }
@@ -260,7 +248,6 @@ internal class PageHost(
         val classicTypes = setOf("", "text/javascript", "application/javascript", "text/ecmascript", "application/ecmascript")
         val interactive = Script("document.readyState='interactive'", "interactive.js", ScriptKind.HOST)
         val events = Script("endOfPage()", "events.js", ScriptKind.HOST)
-        val sessionSetup = Script("globalThis.__pageSession=true", "session.js", ScriptKind.HOST)
         val sessionTimers = Script("drainTasks(250)", "timers.js", ScriptKind.HOST)
         val timers = Script("drainTasks(50)", "timers.js", ScriptKind.HOST)
     }

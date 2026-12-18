@@ -28,15 +28,19 @@ tasks.named<Test>("jvmTest") {
 }
 
 // Release builds cross-compile the three workers on Apple Silicon before publishing.
-val verifyWorkers by tasks.registering {
+val verifyWorkers = tasks.register("verifyWorkers") {
     val directory = layout.projectDirectory.dir("worker/build/bundle/it/skrape/scripted")
     inputs.dir(directory)
     doLast {
         listOf("linuxArm64", "linuxX64", "macosArm64", "SHA256SUMS", "QUICKJS-LICENSE", "THIRD-PARTY-NOTICES.txt")
-            .forEach { check(directory.file(it).asFile.length() > 0) { "Run bash browser/scripted/worker/build.sh before publishing" } }
+            .forEach { name ->
+                check(directory.file(name).asFile.length() > 0) {
+                    "Run bash browser/scripted/worker/build.sh before publishing"
+                }
+            }
     }
 }
 
-tasks.withType<org.gradle.api.publish.maven.tasks.AbstractPublishToMaven>().configureEach {
+tasks.withType<AbstractPublishToMaven>().configureEach {
     dependsOn(verifyWorkers)
 }

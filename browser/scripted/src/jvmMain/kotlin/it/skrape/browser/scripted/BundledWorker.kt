@@ -42,11 +42,14 @@ internal object BundledWorker {
     private val target by lazy { platform(System.getProperty("os.name"), System.getProperty("os.arch")) }
     private val binary by lazy { extract(target) }
 
-    fun platform(os: String, arch: String): String = when {
-        os == "Linux" && arch in setOf("amd64", "x86_64") -> "linuxX64"
-        os == "Linux" && arch in setOf("aarch64", "arm64") -> "linuxArm64"
-        os == "Mac OS X" && arch in setOf("aarch64", "arm64") -> "macosArm64"
-        else -> throw BrowserFailure("No bundled script renderer for $os ($arch)")
+    fun platform(os: String, arch: String): String {
+        val arm = arch == "aarch64" || arch == "arm64"
+        return when (os) {
+            "Linux" if arm -> "linuxArm64"
+            "Linux" if arch == "amd64" || arch == "x86_64" -> "linuxX64"
+            "Mac OS X" if arm -> "macosArm64"
+            else -> throw BrowserFailure("No bundled script renderer for $os ($arch)")
+        }
     }
 
     private fun resource(name: String): ByteArray = javaClass.getResourceAsStream(PREFIX + name)

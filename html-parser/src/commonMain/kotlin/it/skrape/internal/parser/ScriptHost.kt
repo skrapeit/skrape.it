@@ -5,7 +5,7 @@ import it.skrape.internal.parser.nodes.*
 /** A bounded synchronous insertion hook. The library never interprets script text itself. */
 internal class ScriptHost(
     private val handler: (Document, Element) -> String?,
-    val externalScripts: Boolean,
+    private val externalScripts: Boolean,
 ) {
     // The formatting list uses the original tokens even after the host mutates the DOM.
     val attributes = mutableMapOf<Element, Attributes>()
@@ -17,8 +17,9 @@ internal class ScriptHost(
     }
 
     fun run(document: Document, script: Element, reader: CharacterReader) {
+        if (!externalScripts && script.hasAttr("src")) return
         require(--callsLeft >= 0) { "Script callback limit exceeded" }
-        val markup = handler(document, script) ?: return
+        val markup = handler(document, script).orEmpty()
         if (markup.isEmpty()) return
         require(markup.length <= charsLeft) { "Script insertion limit exceeded" }
         charsLeft -= markup.length

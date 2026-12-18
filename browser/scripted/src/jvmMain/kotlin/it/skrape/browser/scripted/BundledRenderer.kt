@@ -7,6 +7,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -39,6 +40,10 @@ public class BundledRenderer(
                 val result = pipe.exchange(url, html, steps, services)
                 requireBrowser(process.waitFor() == 0, "Script renderer failed")
                 result
+            } catch (failure: IOException) {
+                // A cancelled read can surface as EOF after the guard terminates the child.
+                currentCoroutineContext().ensureActive()
+                throw BrowserFailure("Script renderer communication failed", failure)
             } finally {
                 guard.cancel()
                 if (process.isAlive) process.destroyForcibly()
@@ -63,12 +68,7 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
         steps: List<BrowserStep>,
         services: DocumentServices,
     ): RenderedDocument {
-        requireBrowser(steps.size <= MAX_ACTIONS, "Too many browser actions")
-        write(url, MAX_URL)
-        write(html, MAX_DOCUMENT)
-        sink.writeInt(steps.size)
-        steps.forEach { write(it.script(), MAX_SCRIPT) }
-        sink.flush()
+        begin(url, html, steps)
         repeat(MAX_MESSAGES) {
             currentCoroutineContext().ensureActive()
             when (val operation = read(32)) {
@@ -83,6 +83,15 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
         throw BrowserFailure("Session message limit exceeded")
     }
 
+    private fun begin(url: String, html: String, steps: List<BrowserStep>) {
+        requireBrowser(steps.size <= MAX_ACTIONS, "Too many browser actions")
+        write(url, MAX_URL)
+        write(html, MAX_DOCUMENT)
+        sink.writeInt(steps.size)
+        steps.forEach { write(it.script(), MAX_SCRIPT) }
+        sink.flush()
+    }
+
     private suspend fun respond(operation: String, services: DocumentServices) {
         val payload = read()
         val response = when (operation) {
@@ -94,6 +103,10 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
             }
             else -> throw BrowserFailure("Invalid worker reply")
         }
+        sendResponse(response)
+    }
+
+    private fun sendResponse(response: String) {
         remainingOutput -= write(response, minOf(remainingOutput, MAX_DOCUMENT + 1))
         sink.flush()
     }
@@ -106,8 +119,10 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
         val diagnostics = read(256 * 1024)
         requireBrowser(consumed in 0..count && (destination != null || consumed == count), "Invalid step count")
         requireBrowser(source.read() == -1, "Trailing worker output")
-        return RenderedDocument(html, url, destination?.let { ScriptNavigation(it, consumed) },
-            diagnostics.lines().filter(String::isNotBlank))
+        return RenderedDocument(
+            html, url, destination?.let { ScriptNavigation(it, consumed) },
+            diagnostics.lines().filter(String::isNotBlank),
+        )
     }
 
     private fun read(limit: Int = MAX_URL): String {

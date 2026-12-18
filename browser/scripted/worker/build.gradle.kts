@@ -5,32 +5,23 @@ repositories { mavenCentral() }
 kotlin {
     jvmToolchain(25)
     jvm()
-    macosArm64 {
-        compilations.getByName("main").cinterops.create("worker") {
+    val platforms = mapOf(macosArm64() to "mac", linuxArm64() to "linux", linuxX64() to "x64")
+    for ((platform, folder) in platforms) {
+        val objects = project.file("build/$folder")
+        platform.compilations.getByName("main").cinterops.create("worker") {
             definitionFile.set(project.file("worker.def"))
             includeDirs(project.file("c"))
-            extraOpts("-libraryPath", project.file("build/mac").absolutePath)
-            tasks.named(interopProcessingTaskName) { inputs.file(project.file("build/mac/libworker.a")) }
+            extraOpts("-libraryPath", objects.absolutePath)
+            tasks.named(interopProcessingTaskName) { inputs.file(objects.resolve("libworker.a")) }
         }
-        binaries.all { linkerOpts("-framework", "JavaScriptCore", "-framework", "CoreFoundation") }
-        binaries.executable {
+        if (folder == "mac") {
+            platform.binaries.all { linkerOpts("-framework", "JavaScriptCore", "-framework", "CoreFoundation") }
+        }
+        platform.binaries.executable {
             baseName = "renderer"
             entryPoint = "it.skrape.script.host.main"
         }
     }
-    listOf(linuxArm64(), linuxX64()).forEach { target -> with(target) {
-        val objects = if (name == "linuxX64") "build/x64" else "build/linux"
-        compilations.getByName("main").cinterops.create("worker") {
-            definitionFile.set(project.file("worker.def"))
-            includeDirs(project.file("c"))
-            extraOpts("-libraryPath", project.file("$objects").absolutePath)
-            tasks.named(interopProcessingTaskName) { inputs.file(project.file("$objects/libworker.a")) }
-        }
-        binaries.executable {
-            baseName = "renderer"
-            entryPoint = "it.skrape.script.host.main"
-        }
-    } }
     sourceSets {
         commonMain {
             // Share the parser implementation without copying sources or publishing its internals.

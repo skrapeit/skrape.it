@@ -33,10 +33,11 @@ internal class SessionCookies {
 
     private fun parse(url: Url, raw: String): Cookie? {
         if (raw.length > MAX_COOKIE_SIZE || raw.any { it !in ' '..'~' }) return null
-        return raw.toCookie(url.host)?.takeIf {
-            it.domain.domain.trimStart('.').equals(url.host, true) && NAME.matches(it.name)
-        }
+        return raw.toCookie(url.host)?.takeIf { it.isValidFor(url) }
     }
+
+    private fun Cookie.isValidFor(url: Url): Boolean =
+        domain.domain.trimStart('.').equals(url.host, true) && NAME.matches(name)
 
     private fun canWrite(url: Url, cookie: Cookie, existing: Entry?, script: Boolean): Boolean {
         val requiresTls = cookie.secure || existing?.secure == true
@@ -47,7 +48,7 @@ internal class SessionCookies {
     fun header(url: Url, script: Boolean = false): String {
         val path = url.encodedPath.ifEmpty { "/" }
         val now = Clock.System.now().toEpochMilliseconds()
-        return entries.asSequence().filter { (key, entry) ->
+        return entries.asSequence().filter { [key, entry] ->
             key.host.equals(url.host, true) && entry.expires > now &&
                 (!entry.secure || url.protocol == URLProtocol.HTTPS) && (!script || !entry.httpOnly) &&
                 (path == key.path || path.startsWith(key.path.removeSuffix("/") + "/"))

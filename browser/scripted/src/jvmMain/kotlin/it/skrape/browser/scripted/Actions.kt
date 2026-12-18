@@ -8,13 +8,13 @@ private fun literal(text: String): String = text.toCharArray().joinToString("", 
 
 internal fun BrowserStep.script(): String {
     val find = if (this is BrowserStep.Element) {
-        "const el=document.querySelector(" + literal(selector) + ");if(!el)throw Error('missing target');"
+        "const el=document.querySelector(${literal(selector)});if(!el)throw Error('missing target');"
     } else {
         ""
     }
     val action = when (this) {
         is BrowserStep.JavaScript -> source
-        is BrowserStep.WaitFor -> "drainTasks(250);" + find
+        is BrowserStep.WaitFor -> "drainTasks(250);$find"
         is BrowserStep.Fill -> find + """
             if(!el.matches('input,textarea') || el.disabled || el.readOnly ||
                 /^(checkbox|radio|hidden|file|button|submit)$/i.test(el.getAttribute('type')))throw Error('non-text target')
