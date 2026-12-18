@@ -14,6 +14,7 @@ import strikt.assertions.isEmpty
 import strikt.assertions.isEqualTo
 import java.net.InetSocketAddress
 import kotlin.io.encoding.Base64
+import kotlin.time.Duration.Companion.seconds
 
 @Tag("dom-runtime")
 internal class BinaryResourcesTest {
@@ -70,7 +71,8 @@ internal class BinaryResourcesTest {
             server.serve("/module", "application/wasm", module)
             server.serve("/bytes", "application/octet-stream", byteArrayOf(0, -1, -128, 42))
             server.start()
-            val request = BrowserRequest("http://127.0.0.1:${server.address.port}/")
+            // The first HTTP client and native worker can both start cold on a shared runner.
+            val request = BrowserRequest("http://127.0.0.1:${server.address.port}/", timeout = 15.seconds)
             val trace = domBrowser().renderWithTrace(request)
             expectThat(trace.scriptErrors).isEmpty()
             expectThat(trace.snapshot.html)
