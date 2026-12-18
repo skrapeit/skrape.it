@@ -44,9 +44,10 @@ internal object BundledWorker {
 
     fun platform(os: String, arch: String): String {
         val arm = arch == "aarch64" || arch == "arm64"
+        val x64 = arch == "amd64" || arch == "x86_64"
         return when (os) {
             "Linux" if arm -> "linuxArm64"
-            "Linux" if arch == "amd64" || arch == "x86_64" -> "linuxX64"
+            "Linux" if x64 -> "linuxX64"
             "Mac OS X" if arm -> "macosArm64"
             else -> throw BrowserFailure("No bundled script renderer for $os ($arch)")
         }
