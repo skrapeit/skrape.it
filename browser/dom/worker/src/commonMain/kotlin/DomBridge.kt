@@ -14,9 +14,11 @@ internal class DomBridge {
     private val nodes = mutableListOf<Node>()
     private val selectors = mutableMapOf<String, Evaluator>()
     private var ids: DocumentIds? = null
+    private var baseHref: String? = null
 
-    fun invalidateIds() {
+    fun invalidateTree() {
         ids = null
+        baseHref = null
     }
 
     fun attach(document: Document) {
@@ -28,8 +30,10 @@ internal class DomBridge {
         nodes.clear()
         handles.clear()
         selectors.clear()
-        invalidateIds()
+        invalidateTree()
     }
+
+    fun script(id: Int): Element = (nodes[id] as Element).also { require(it.normalName() == "script") }
 
     fun ref(node: Node?): String {
         if (node == null) return "-1"
@@ -97,7 +101,7 @@ internal class DomBridge {
             ancestor = ancestor.parent()
         }
         if (child === before) return
-        invalidateIds()
+        invalidateTree()
         if (before == null) parent.appendChild(child) else before.before(child)
     }
 
@@ -121,7 +125,7 @@ internal class DomBridge {
     private fun replaceHtml(element: Element, html: String) {
         val children = element.fragment(html)
         val target = element.insertionTarget()
-        invalidateIds()
+        invalidateTree()
         target.empty()
         for (node in children) target.appendChild(node)
     }
@@ -156,7 +160,7 @@ internal class DomBridge {
                 return ""
             }
             "remove" -> {
-                invalidateIds()
+                invalidateTree()
                 node.remove()
                 return ""
             }
@@ -166,6 +170,9 @@ internal class DomBridge {
 
     private fun elementOperation(el: Element, op: String, key: String, value: String): String {
         when (op) {
+            "base" -> return baseHref ?: (nodes.first() as Document).stream()
+                .firstOrNull { it.normalName() == "base" && it.hasAttr("href") }
+                ?.attr("href").orEmpty().also { baseHref = it }
             "root" -> return ref(el.firstElementChild())
             "last" -> return ref(el.lastElementChild())
             "children" -> return el.children.joinToString(",", transform = ::ref)
@@ -180,7 +187,10 @@ internal class DomBridge {
             "first" -> return select(el, key, true)
             "all" -> return select(el, key, false)
             "set", "delete" -> {
-                if (ParseSettings.normalName(key) == "id") invalidateIds()
+                when (ParseSettings.normalName(key)) {
+                    "id" -> ids = null
+                    "href" -> if (el.normalName() == "base") baseHref = null
+                }
                 if (op == "set") el.attr(key, value) else el.attributes?.removeForScript(key.lowercase())
             }
             "attribute" -> {
@@ -190,9 +200,9 @@ internal class DomBridge {
             "html" -> return el.html
             "adjacent" -> adjacent(el, key, value)
             "setHTML" -> replaceHtml(el, key)
-            "text" -> return if (el.normalName() == "script") el.data() else el.wholeText
+            "text" -> return if (el.normalName() == "script") el.data().ifEmpty { el.wholeText } else el.wholeText
             "setText" -> {
-                if (el.firstElementChild() != null) invalidateIds()
+                if (el.firstElementChild() != null) invalidateTree()
                 el.empty()
                 if (key.isNotEmpty()) el.appendChild(TextNode(key))
             }

@@ -157,6 +157,32 @@ class DomBackendTest {
     }
 
     @Test
+    fun tracesOnlyAcceptedHopsOfTheCurrentRender() = runTest {
+        val renderer = ScriptRenderer { url, html, _, services ->
+            assertNull(services.resource(OTHER))
+            assertEquals("response", services.resource("https://one.test/data"))
+            RenderedDocument(html, url, scriptErrors = listOf("message"))
+        }
+        val browser = DomBackend(renderer, { hop ->
+            when (hop.url) {
+                START -> reply(302, "/home")
+                "https://one.test/home" -> reply()
+                "https://one.test/data" -> reply(type = "application/json")
+                else -> error("Unexpected request")
+            }
+        })
+        repeat(2) {
+            val trace = browser.renderWithTrace(BrowserRequest(START))
+            assertEquals("https://one.test/home", trace.snapshot.url)
+            assertEquals(listOf(302, 200, 200), trace.responses.map(DomResponse::status))
+            assertEquals(listOf(true, true, false), trace.responses.map(DomResponse::isDocument))
+            assertEquals("application/json", trace.responses.last().contentType)
+            assertEquals(listOf("message"), trace.scriptErrors)
+            assertFalse(trace.responses.first().toString().contains("secret"))
+        }
+    }
+
+    @Test
     fun renderHtmlNeverFetchesAndHasAnIndependentCookieJar() = runTest {
         val renderer = ScriptRenderer { url, html, _, services ->
             assertNull(services.resource(url))

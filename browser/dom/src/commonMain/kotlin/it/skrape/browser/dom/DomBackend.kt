@@ -39,7 +39,16 @@ public class DomBackend(
         requestHeaders = true,
     )
 
-    override suspend fun render(request: BrowserRequest): BrowserSnapshot {
+    override suspend fun render(request: BrowserRequest): BrowserSnapshot = render(request, null)
+
+    /** Capture the bounded responses of this call in memory. Regular [render] does not retain them. */
+    public suspend fun renderWithTrace(request: BrowserRequest): DomTrace {
+        val trace = TraceRecorder()
+        val snapshot = render(request, trace)
+        return DomTrace(snapshot, trace.responses.toList(), trace.errors.toList())
+    }
+
+    private suspend fun render(request: BrowserRequest, trace: TraceRecorder?): BrowserSnapshot {
         val input = request.snapshot()
         input.validate()
         val mode = capabilities(input.steps)
@@ -57,7 +66,7 @@ public class DomBackend(
             cookies = options.cookies.toMap(), headers = headers,
         )
         return timed(input.timeout) {
-            val session = NavigationSession(initial, fetch, allowExternalResource, allowUrl)
+            val session = NavigationSession(initial, fetch, allowExternalResource, trace, allowUrl)
             session.browse(input.steps)
         }
     }
@@ -85,6 +94,7 @@ public class DomBackend(
                 return BrowserSnapshot(response.body, location, response.navigation(responseUrl))
             }
             val result = renderer.render(location, response.body, pending, services(url))
+            trace?.errors?.addAll(result.scriptErrors)
             val finalUrl = address(result.url)
             requireBrowser(url.sameOrigin(finalUrl), "Invalid history origin")
             val move = result.navigation
@@ -92,7 +102,7 @@ public class DomBackend(
                 val navigation = if (responseUrl == finalUrl.networkUrl) response.navigation(responseUrl) else null
                 return BrowserSnapshot(result.html, result.url, navigation)
             }
-            requireBrowser(move.completedSteps in 1..pending.size, "Invalid action continuation")
+            requireBrowser(move.completedSteps in 0..pending.size, "Invalid action continuation")
             val destination = address(move.destination)
             requireBrowser(url.sameOrigin(destination), "Cross-origin action navigation")
             pending = pending.drop(move.completedSteps)

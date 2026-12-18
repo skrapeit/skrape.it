@@ -23,6 +23,22 @@ public final class it/skrape/browser/dom/DomBackend : it/skrape/browser/BrowserB
 	public fun render (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun renderHtml-8Mi8wO0 (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun renderHtml-8Mi8wO0$default (Lit/skrape/browser/dom/DomBackend;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun renderWithTrace (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class it/skrape/browser/dom/DomResponse {
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getContentType ()Ljava/lang/String;
+	public final fun getMethod ()Lit/skrape/fetcher/Method;
+	public final fun getStatus ()I
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun isDocument ()Z
+}
+
+public final class it/skrape/browser/dom/DomTrace {
+	public final fun getResponses ()Ljava/util/List;
+	public final fun getScriptErrors ()Ljava/util/List;
+	public final fun getSnapshot ()Lit/skrape/browser/BrowserSnapshot;
 }
 
 public final class it/skrape/browser/dom/RenderedDocument {

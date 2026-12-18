@@ -20,7 +20,7 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val ORIGIN = "http://localhost:8100"
 
-private fun response(html: String, status: Int = 200, vararg headers: Pair<String, String>) = SkrapeResponse(
+internal fun response(html: String, status: Int = 200, vararg headers: Pair<String, String>) = SkrapeResponse(
     body = html,
     status = SkrapeResponse.Status(status, "test"),
     contentType = "text/html",

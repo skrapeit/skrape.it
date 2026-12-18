@@ -291,6 +291,8 @@ For script-driven extraction on Apple Silicon and Linux JVMs, the optional
 Add `it.skrape:skrapeit-browser-dom`, import `it.skrape.browser.dom.domBrowser`
 and call `skrape(domBrowser()) { … }`. Existing actions and extraction use the same
 DSL. Actions can reach open shadow roots. Extraction sees the light DOM snapshot.
+For per-request diagnostics, call [`renderWithTrace`](../../browser/dom/README.md#inspect-a-render)
+on the backend. Treat the captured response bodies and URLs as sensitive data.
 
 Replace `skrape(BrowserFetcher) { … }` with the [JVM HtmlUnit example](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserTest.kt).
 The browser DSL has its own `it.skrape.browser.skrapeBlocking` and `it.skrape.browser.htmlDocument` imports.

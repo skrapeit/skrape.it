@@ -56,16 +56,25 @@ a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.1
   as HTML. Without executable scripts or actions, the worker skips JavaScript initialization.
 * The parser suspends for scripts, applies DOM changes and resumes at the insertion
   point. This supports nested `document.write`, external scripts and, in QuickJS-NG,
-  URL-based module imports. JavaScriptCore runs classic `nomodule` fallbacks.
+  static and dynamic module imports. Inline import maps can resolve bare names and
+  directory prefixes in `imports`. Scoped maps are unsupported. JavaScriptCore runs
+  classic `nomodule` fallbacks.
+* Scripts created with `document.createElement("script")` run when attached to the
+  document. Inline classic scripts run synchronously. External scripts use the existing
+  resource policy and dispatch `load` or `error`. Scripts in `innerHTML` stay inert.
 * The host implements a subset of DOM queries, mutations, events, promises,
   virtual timers and GET requests. It supports template cloning, custom element
   upgrades, mutation observers, capture and bubbling through composed events.
+  Inline styles support simple inherited custom properties and single `var()` values
+  with literal fallbacks. CSS feature queries cover this limited subset.
+  `ResizeObserver` delivers initial zero-size boxes. The worker has no layout engine.
   `waitFor` advances virtual time by a bounded interval and checks the selector. Deferred
   and async scripts run in a deterministic queue. Page script errors can leave a
   partial DOM. Failed explicit actions fail the call.
 * Fill, click, press Enter and JavaScript use the existing actions DSL. Navigation
-  supports same-origin links and simple GET forms. Following a link to a fragment
-  in the same document keeps the DOM and avoids a second GET. Actions search the
+  supports same-origin links, simple GET forms and script-driven location changes.
+  Pending actions continue on the destination page. Fragment changes and same-document
+  history traversal keep the DOM and avoid a second GET. Actions search the
   document first, then open shadow roots. Page selectors stay scoped to their root.
   The returned HTML contains only the light DOM. To extract a shadow value, copy it
   into the light DOM in a `javascript` action. Navigation metadata is conditional on
@@ -73,6 +82,24 @@ a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.1
 * For layout, CSS visibility, full form semantics, browser security policies, service
   workers or complex web applications, use [Chromium](../playwright/README.md).
   Canvas rendering, WebGL and WebAssembly are outside the current feature set.
+
+## Inspect a render
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.dom.domBrowser
+
+suspend fun responseStatuses(url: String): List<Int> {
+    val trace = domBrowser().renderWithTrace(BrowserRequest(url))
+    return trace.responses.map { it.status }
+}
+```
+
+The trace contains the final `snapshot`, reported `scriptErrors` and decoded responses
+in transport order, including redirect hops. Use `isDocument` to distinguish navigations
+from script and data requests. Recording makes no extra requests. Normal renders retain
+no response history. Keep traces private. URLs, bodies, errors and snapshot navigation
+headers can contain sensitive data.
 
 ## Network and isolation
 

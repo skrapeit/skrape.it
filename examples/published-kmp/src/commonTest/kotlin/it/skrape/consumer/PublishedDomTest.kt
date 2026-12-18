@@ -1,5 +1,6 @@
 package it.skrape.consumer
 
+import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserStep
 import it.skrape.browser.extract
 import it.skrape.browser.dom.RenderedDocument
@@ -10,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PublishedDomTest {
     @Test
@@ -41,5 +43,10 @@ class PublishedDomTest {
             extract { titleText }
         }
         assertEquals("Hallo", title)
+
+        val trace = backend.renderWithTrace(BrowserRequest(page).apply { actions { waitFor("title") } })
+        assertTrue(trace.responses.single().isDocument)
+        assertEquals(200, trace.responses.single().status)
+        assertTrue(trace.scriptErrors.isEmpty())
     }
 }

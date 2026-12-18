@@ -117,7 +117,7 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
         val url = read()
         val html = read(MAX_DOCUMENT)
         val diagnostics = read(256 * 1024)
-        val validCount = if (destination == null) consumed == count else consumed in 1..count
+        val validCount = if (destination == null) consumed == count else consumed in 0..count
         requireBrowser(validCount, "Invalid step count")
         requireBrowser(source.read() == -1, "Trailing worker output")
         return RenderedDocument(

@@ -22,6 +22,31 @@ final class it.skrape.browser.dom/DomBackend : it.skrape.browser/BrowserBackend 
     final fun capabilities(kotlin.collections/List<it.skrape.browser/BrowserStep>): it.skrape.browser/BrowserCapabilities // it.skrape.browser.dom/DomBackend.capabilities|capabilities(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
     final suspend fun render(it.skrape.browser/BrowserRequest): it.skrape.browser/BrowserSnapshot // it.skrape.browser.dom/DomBackend.render|render(it.skrape.browser.BrowserRequest){}[0]
     final suspend fun renderHtml(kotlin/String, kotlin.time/Duration = ...): kotlin/String // it.skrape.browser.dom/DomBackend.renderHtml|renderHtml(kotlin.String;kotlin.time.Duration){}[0]
+    final suspend fun renderWithTrace(it.skrape.browser/BrowserRequest): it.skrape.browser.dom/DomTrace // it.skrape.browser.dom/DomBackend.renderWithTrace|renderWithTrace(it.skrape.browser.BrowserRequest){}[0]
+}
+
+final class it.skrape.browser.dom/DomResponse { // it.skrape.browser.dom/DomResponse|null[0]
+    final val body // it.skrape.browser.dom/DomResponse.body|{}body[0]
+        final fun <get-body>(): kotlin/String // it.skrape.browser.dom/DomResponse.body.<get-body>|<get-body>(){}[0]
+    final val contentType // it.skrape.browser.dom/DomResponse.contentType|{}contentType[0]
+        final fun <get-contentType>(): kotlin/String? // it.skrape.browser.dom/DomResponse.contentType.<get-contentType>|<get-contentType>(){}[0]
+    final val isDocument // it.skrape.browser.dom/DomResponse.isDocument|{}isDocument[0]
+        final fun <get-isDocument>(): kotlin/Boolean // it.skrape.browser.dom/DomResponse.isDocument.<get-isDocument>|<get-isDocument>(){}[0]
+    final val method // it.skrape.browser.dom/DomResponse.method|{}method[0]
+        final fun <get-method>(): it.skrape.fetcher/Method // it.skrape.browser.dom/DomResponse.method.<get-method>|<get-method>(){}[0]
+    final val status // it.skrape.browser.dom/DomResponse.status|{}status[0]
+        final fun <get-status>(): kotlin/Int // it.skrape.browser.dom/DomResponse.status.<get-status>|<get-status>(){}[0]
+    final val url // it.skrape.browser.dom/DomResponse.url|{}url[0]
+        final fun <get-url>(): kotlin/String // it.skrape.browser.dom/DomResponse.url.<get-url>|<get-url>(){}[0]
+}
+
+final class it.skrape.browser.dom/DomTrace { // it.skrape.browser.dom/DomTrace|null[0]
+    final val responses // it.skrape.browser.dom/DomTrace.responses|{}responses[0]
+        final fun <get-responses>(): kotlin.collections/List<it.skrape.browser.dom/DomResponse> // it.skrape.browser.dom/DomTrace.responses.<get-responses>|<get-responses>(){}[0]
+    final val scriptErrors // it.skrape.browser.dom/DomTrace.scriptErrors|{}scriptErrors[0]
+        final fun <get-scriptErrors>(): kotlin.collections/List<kotlin/String> // it.skrape.browser.dom/DomTrace.scriptErrors.<get-scriptErrors>|<get-scriptErrors>(){}[0]
+    final val snapshot // it.skrape.browser.dom/DomTrace.snapshot|{}snapshot[0]
+        final fun <get-snapshot>(): it.skrape.browser/BrowserSnapshot // it.skrape.browser.dom/DomTrace.snapshot.<get-snapshot>|<get-snapshot>(){}[0]
 }
 
 final class it.skrape.browser.dom/RenderedDocument { // it.skrape.browser.dom/RenderedDocument|null[0]

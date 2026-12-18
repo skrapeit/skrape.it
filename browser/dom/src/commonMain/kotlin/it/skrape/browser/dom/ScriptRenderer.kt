@@ -43,7 +43,7 @@ public class RenderedDocument(
     public val scriptErrors: List<String> = scriptErrors.toList()
 }
 
-/** Resume after the action that initiated a same-origin GET navigation. */
+/** Resume a same-origin GET after [completedSteps] actions. A page may navigate before the first action. */
 public class ScriptNavigation(public val destination: String, public val completedSteps: Int)
 
 internal fun requireBrowser(condition: Boolean, reason: String) {

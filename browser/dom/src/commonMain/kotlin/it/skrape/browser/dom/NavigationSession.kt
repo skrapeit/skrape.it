@@ -76,6 +76,7 @@ internal class NavigationSession(
     private val initial: Request,
     private val fetch: suspend (Request) -> SkrapeResponse,
     private val allowExternalResource: (String) -> Boolean = { false },
+    val trace: TraceRecorder? = null,
     private val allowUrl: (String) -> Boolean,
 ) {
     private val origin = address(initial.url)
@@ -123,6 +124,9 @@ internal class NavigationSession(
             val response = fetch(hop(url, method, body, trustedOwner && origin.sameOrigin(url)))
             accept(url, response)
             val status = response.status.code
+            trace?.responses?.add(
+                DomResponse(url.networkUrl, method, status, response.contentType, response.body, resourceOwner == null),
+            )
             val location = response.header("Location")
             if (!initial.followRedirects || status !in redirectCodes || location == null) {
                 return DocumentResponse(url, response)

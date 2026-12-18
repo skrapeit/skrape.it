@@ -52,7 +52,9 @@ class WorkerProtocolTest {
         fun result(count: String, destination: String) =
             frames("done", count, destination, "https://example.test/", "", "a\nb")
         expectThrows<BrowserFailure> { exchange(result("invalid", ""), actions) }
-        expectThrows<BrowserFailure> { exchange(result("0", "next"), actions) }
+        expectThrows<BrowserFailure> { exchange(result("-1", "next"), actions) }
+        val redirect = exchange(result("0", "https://example.test/next"), actions)
+        expectThat(redirect.navigation?.completedSteps).isEqualTo(0)
         expectThrows<BrowserFailure> { exchange(result("1", ""), actions) }
         expectThrows<BrowserFailure> { exchange(result("3", "next"), actions) }
         val reply = exchange(result("1", "next"), actions)
