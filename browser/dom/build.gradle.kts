@@ -87,12 +87,15 @@ val verifyWorkers = tasks.register("verifyWorkers") {
     val directory = layout.projectDirectory.dir("worker/build/bundle/it/skrape/dom")
     inputs.dir(directory)
     doLast {
-        listOf("linuxArm64", "linuxX64", "macosArm64", "SHA256SUMS", "QUICKJS-LICENSE", "POLYWASM-LICENSE", "THIRD-PARTY-NOTICES.txt")
-            .forEach { name ->
-                check(directory.file(name).asFile.length() > 0) {
-                    "Run bash browser/dom/worker/build.sh before publishing"
-                }
+        val required = listOf(
+            "linuxArm64", "linuxX64", "macosArm64", "SHA256SUMS",
+            "QUICKJS-LICENSE", "POLYWASM-LICENSE", "THIRD-PARTY-NOTICES.txt", "NATIVE-NOTICES.txt",
+        )
+        for (name in required) {
+            check(directory.file(name).asFile.length() > 0) {
+                "Missing $name. Run bash browser/dom/worker/build.sh before publishing"
             }
+        }
     }
 }
 

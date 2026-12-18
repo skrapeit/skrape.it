@@ -82,6 +82,16 @@ private class Repository(private val group: File, private val version: String) {
             }
             check(resource("native.sb").isNotEmpty())
             check(resource("THIRD-PARTY-NOTICES.txt").contentEquals(notice))
+            val nativeNotices = resource("NATIVE-NOTICES.txt").decodeToString()
+            val attributions = listOf(
+                "Marcin Kolny", "UNICODE LICENSE V3", "Unicode, Inc.",
+                "JetBrains", "Apache License", "END OF TERMS AND CONDITIONS",
+                "Apache Harmony", "Boost Software License", "Stephen Colebourne",
+                "libbacktrace_LICENSE.txt", "llvm_license.txt", "unicode_LICENSE.txt",
+            )
+            for (attribution in attributions) {
+                check(attribution in nativeNotices) { "Missing $attribution in $artifact" }
+            }
             for (name in listOf("QUICKJS-LICENSE", "POLYWASM-LICENSE")) {
                 check(resource(name).contentEquals(File("browser/dom/worker/$name").readBytes()))
             }

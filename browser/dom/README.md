@@ -279,4 +279,9 @@ The release script verifies the upstream archive digest and license before cross
 the workers. See the [QuickJS license](worker/QUICKJS-LICENSE),
 [polywasm license](worker/POLYWASM-LICENSE), [WPT license](worker/WPT-LICENSE.md)
 and [parser notices](../../html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt).
-When upgrading Kotlin/Native, check the toolchain and sysroot names in `worker/build.sh`.
+The JVM artifact also includes `it/skrape/dom/NATIVE-NOTICES.txt`. The [notice generator](worker/notices.py)
+reads the Unicode terms and additional copyright lines from the pinned QuickJS-NG
+sources and the runtime notices from the Kotlin/Native distribution used for linking.
+When upgrading Kotlin/Native, check the toolchain, sysroots and runtime licenses.
+When upgrading QuickJS-NG, update the tag and archive digest in `worker/build.sh`
+together, check the upstream license files and rebuild all workers and embedded bytecode.

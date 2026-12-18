@@ -84,5 +84,6 @@ for target in linuxX64 linuxArm64 macosArm64; do
     cp "build/bin/$target/releaseExecutable/renderer.kexe" "$out/$target"
 done
 cp QUICKJS-LICENSE POLYWASM-LICENSE "$out/"
+python3 -X utf8 notices.py > "$out/NATIVE-NOTICES.txt"
 cp "$root/html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt" "$out/"
 (cd "$out" && shasum -a 256 linuxX64 linuxArm64 macosArm64 > SHA256SUMS)
