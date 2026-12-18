@@ -65,9 +65,9 @@ a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.1
 * The host implements a subset of DOM queries, mutations, events, promises,
   virtual timers and GET requests. It supports template cloning, custom element
   upgrades, mutation observers, capture and bubbling through composed events.
-  Inline styles support simple inherited custom properties and single `var()` values
-  with literal fallbacks. CSS feature queries cover this limited subset.
-  `ResizeObserver` delivers initial zero-size boxes. The worker has no layout engine.
+  `XMLHttpRequest` and `fetch` support text-backed blobs, including `blob.text()` for
+  JSON search indexes. The resource transport decodes text before it reaches JavaScript.
+  Binary assets, streaming decoding and media playback are unsupported.
   `waitFor` advances virtual time by a bounded interval and checks the selector. Deferred
   and async scripts run in a deterministic queue. Page script errors can leave a
   partial DOM. Failed explicit actions fail the call.
@@ -79,9 +79,31 @@ a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.1
   The returned HTML contains only the light DOM. To extract a shadow value, copy it
   into the light DOM in a `javascript` action. Navigation metadata is conditional on
   a matching document response.
-* For layout, CSS visibility, full form semantics, browser security policies, service
-  workers or complex web applications, use [Chromium](../playwright/README.md).
+* For visual previews, precise geometry, full form semantics, browser security policies,
+  service workers or complex web applications, use [Chromium](../playwright/README.md).
   Canvas rendering, WebGL and WebAssembly are outside the current feature set.
+
+## Styles and geometry
+
+When a page reads styles or dimensions, the worker evaluates inline declarations,
+embedded `<style>` blocks and stylesheet links inserted with `document.createElement`.
+These links use the same resource policy as scripts. Links already present in the
+source HTML, CSS imports and fonts cause no extra requests.
+
+* `getComputedStyle` returns a live view. Supported rules include type, ID, class and
+  simple attribute selectors, combinators, specificity, source order and `!important`.
+  Common text properties and CSS variables inherit. A single `var()` can have a literal
+  fallback. Values such as color names may retain their original spelling.
+* The viewport is 1280 × 720 CSS pixels. The worker estimates vertical flow, explicit
+  sizes, margins, padding, borders and offsets. It handles pixels, percentages,
+  viewport units and `rem` at a fixed root size of 16 pixels. An ancestor with
+  `display: none` removes descendant boxes. Resize and intersection observers
+  report initial measurements.
+* The engine skips unsupported selectors and at-rules. It considers up to 524,288 UTF-16
+  code units of stylesheet text and 2,048 rules per document. It does not measure glyphs,
+  wrap lines, run flex or grid layout, or paint pixels. Automatic heights and
+  positions are approximations. Extraction still uses the light DOM, including
+  hidden nodes, unless your script filters them.
 
 ## Inspect a render
 

@@ -11,13 +11,14 @@ import org.junit.jupiter.api.condition.OS
 import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.contains
+import strikt.assertions.isEmpty
 import strikt.assertions.isEqualTo
 
 private const val SITE = "https://scripts.test"
 
-internal sealed class PageScriptContract(engine: ScriptEngine) {
+internal sealed class LocalPage(engine: ScriptEngine) {
     private val worker = BundledRenderer(engine)
-    private val requests = mutableListOf<String>()
+    protected val requests = mutableListOf<String>()
 
     protected suspend fun visit(
         html: String,
@@ -30,9 +31,13 @@ internal sealed class PageScriptContract(engine: ScriptEngine) {
             requests += path
             response(pages.getValue(path))
         })
-        return browser.render(BrowserRequest("$SITE/").apply(configure))
+        val trace = browser.renderWithTrace(BrowserRequest("$SITE/").apply(configure))
+        expectThat(trace.scriptErrors).isEmpty()
+        return trace.snapshot
     }
+}
 
+internal sealed class PageScriptContract(engine: ScriptEngine) : LocalPage(engine) {
     @Test
     fun loadsScriptsInOrderAndKeepsInnerHtmlInert() = runBlocking<Unit> {
         val page = visit(
@@ -114,7 +119,7 @@ internal sealed class PageScriptContract(engine: ScriptEngine) {
               observer.unobserve(button)
             </script>
         """.trimIndent())
-        expectThat(page.html).contains("<title>1:BODY:0</title>")
+        expectThat(page.html).contains("<title>1:BODY:1280</title>")
     }
 
     @Test

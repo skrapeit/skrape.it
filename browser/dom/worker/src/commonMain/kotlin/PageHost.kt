@@ -232,6 +232,10 @@ internal class PageHost(
         budget.charge(value.length)
         val result = when (operation) {
             "url" -> url
+            "encode" -> argument.encodeToByteArray().let { bytes ->
+                CharArray(bytes.size) { bytes[it].toUByte().toInt().toChar() }.concatToString()
+            }
+            "decode" -> ByteArray(argument.length) { argument[it].code.toByte() }.decodeToString()
             "randomUUID" -> Uuid.random().toString()
             "cookies", "setCookie" -> checkNotNull(exchange)(operation, argument)
             "navigate" -> {
@@ -262,6 +266,10 @@ internal class PageHost(
                 require(engine is ModuleEngine)
                 budget.script()
                 response(argument) ?: error("Module unavailable")
+            }
+            "stylesheet" -> {
+                val loaded = dom.stylesheet(node) { response(argument)?.also { budget.charge(it.length) } }
+                if (loaded) "1" else ""
             }
             "net" -> response(argument)?.let { "200$it" }.orEmpty()
             "blocked" -> ""

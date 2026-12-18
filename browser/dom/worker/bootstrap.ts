@@ -5,8 +5,8 @@ type DomOperation =
   | 'base' | 'data' | 'setData' | 'remove' | 'root' | 'last' | 'children' | 'attrs'
   | 'insert' | 'append' | 'tag' | 'id' | 'closest' | 'matches' | 'first' | 'all'
   | 'set' | 'delete' | 'attribute' | 'html' | 'adjacent' | 'setHTML' | 'text' | 'setText'
-  | 'current' | 'queueScript' | 'write' | 'flowTop'
-type PageOperation = 'inlineScript' | 'moduleSupport' | 'moduleMap' | 'randomUUID' | 'resolve' | 'url' | 'error' | 'net' | 'blocked' | 'cookies' | 'setCookie' | 'navigate'
+  | 'current' | 'queueScript' | 'write' | 'computed' | 'box' | 'stylesheet'
+type PageOperation = 'encode' | 'decode' | 'inlineScript' | 'moduleSupport' | 'moduleMap' | 'randomUUID' | 'resolve' | 'url' | 'error' | 'net' | 'blocked' | 'cookies' | 'setCookie' | 'navigate'
 declare function bridge(op: DomOperation | PageOperation, node: number, argument: string, value: string): string
 
 declare const window: typeof globalThis & {
@@ -369,7 +369,7 @@ declare function scrollTo(x: number, y: number): void
       } else {
         dom('insert', this._i, el._i, ref._i)
         if (definitions.size && el instanceof Element) visitCustom(el, this.isConnected)
-        if (pendingScripts.size) insertedScript(this, el)
+        if (pendingResources.size) insertedResource(this, el)
       }
       return el
     }
@@ -416,7 +416,7 @@ declare function scrollTo(x: number, y: number): void
     set textContent(v) {
       const removed = definitions.size ? this.children : null
       dom('setText', this._i, v ?? '')
-      if (pendingScripts.has(this)) startScript(this)
+      if (pendingResources.has(this)) startResource(this)
       if (removed) for (const el of removed) visitCustom(el, false)
     }
     get innerText() {
@@ -433,7 +433,8 @@ declare function scrollTo(x: number, y: number): void
       dom('set', this._i, k, v)
       attributes[this._i] = undefined
       if (change) change(String(v))
-      if (pendingScripts.has(this) && k.toLowerCase() === 'src') startScript(this)
+      if (dynamicLinks.has(this) && /^(rel|href)$/i.test(k)) pendingResources.add(this)
+      if (pendingResources.has(this) && /^(src|rel|href)$/i.test(k)) startResource(this)
     }
     hasAttribute(k: string) {
       return readAttribute(this, k) !== null
@@ -473,36 +474,57 @@ declare function scrollTo(x: number, y: number): void
       } else {
         dom('append', this._i, el._i)
         if (definitions.size && el instanceof Element) visitCustom(el, this.isConnected)
-        if (pendingScripts.size) insertedScript(this, el)
+        if (pendingResources.size) insertedResource(this, el)
       }
       return el
     }
   }
-  // Only explicitly created scripts are candidates. Parsed innerHTML stays inert.
-  const pendingScripts = new Set<Element>()
-  const scriptContainers = new WeakSet<Element>()
+  // Only explicitly created scripts and stylesheet links can start requests.
+  const dynamicLinks = new WeakSet<Element>()
+  const queuedLinks = new WeakSet<Element>()
+  const pendingResources = new Set<Element>()
+  const resourceContainers = new WeakSet<Element>()
   let inlineScript: Element | undefined
 
-  function insertedScript(parent: Element, child: Node) {
-    if (pendingScripts.has(parent)) startScript(parent)
+  function insertedResource(parent: Element, child: Node) {
+    if (pendingResources.has(parent)) startResource(parent)
     if (!(child instanceof Element)) return
     // A framework may keep detached scripts for feature detection. Don't walk them
     // on every unrelated DOM insertion. Only mark branches containing new scripts.
-    if (!pendingScripts.has(child) && !scriptContainers.has(child)) return
+    if (!pendingResources.has(child) && !resourceContainers.has(child)) return
     if (!parent.isConnected) {
-      for (let node: Element | null = parent; node && !scriptContainers.has(node); node = node.parentElement) {
-        scriptContainers.add(node)
+      for (let node: Element | null = parent; node && !resourceContainers.has(node); node = node.parentElement) {
+        resourceContainers.add(node)
       }
       return
     }
-    if (pendingScripts.has(child)) startScript(child)
-    if (scriptContainers.delete(child)) {
-      for (const script of child.querySelectorAll('script')) if (pendingScripts.has(script)) startScript(script)
+    if (pendingResources.has(child)) startResource(child)
+    if (resourceContainers.delete(child)) {
+      for (const el of child.querySelectorAll('script,link')) if (pendingResources.has(el)) startResource(el)
     }
   }
 
+  function startResource(element: Element) {
+    if (!element.isConnected) return
+    if (element.tagName !== 'LINK') return startScript(element)
+    startStylesheet(element)
+  }
+
+  function startStylesheet(link: Element) {
+    const active = () => link.isConnected && /(^|\s)stylesheet(\s|$)/i.test(link.getAttribute('rel') || '')
+    if (!active() || !link.getAttribute('href')) return
+    pendingResources.delete(link)
+    if (queuedLinks.has(link)) return
+    queuedLinks.add(link)
+    setTimeout(() => {
+      queuedLinks.delete(link)
+      if (!active() || !link.getAttribute('href')) return
+      const loaded = dom('stylesheet', link._i, link.href) === '1'
+      link.dispatchEvent(new Event(loaded ? 'load' : 'error'))
+    }, 0)
+  }
+
   function startScript(script: Element) {
-    if (!script.isConnected) return
     const type = script.type.toLowerCase().split(';', 1)[0].trim()
     const module = type === 'module'
     if (module || script.hasAttribute('nomodule')) {
@@ -512,7 +534,7 @@ declare function scrollTo(x: number, y: number): void
     const external = script.hasAttribute('src')
     const source = external ? script.src : script.textContent
     if (!source && !external) return
-    pendingScripts.delete(script)
+    pendingResources.delete(script)
     if (module && external && source) {
       import(source).then(
         () => script.dispatchEvent(new Event('load')),
@@ -606,7 +628,8 @@ declare function scrollTo(x: number, y: number): void
       const name = tag.toLowerCase()
       const ctor = definitions.size && definitions.get(name)
       const created = ctor ? new ctor() : element(dom('create', 0, tag))!
-      if (name === 'script') pendingScripts.add(created)
+      if (name === 'script' || name === 'link') pendingResources.add(created)
+      if (name === 'link') dynamicLinks.add(created)
       return created
     }
     write(...str: unknown[]) {
@@ -619,6 +642,11 @@ declare function scrollTo(x: number, y: number): void
   class SVGElement extends Element {
     static [Symbol.hasInstance](node: unknown) {
       return node instanceof Element && node.namespaceURI === 'http://www.w3.org/2000/svg'
+    }
+  }
+  class SVGAElement extends SVGElement {
+    static override [Symbol.hasInstance](node: unknown) {
+      return node instanceof SVGElement && node.localName === 'a'
     }
   }
   class MathMLElement extends Element {
@@ -889,6 +917,7 @@ declare function scrollTo(x: number, y: number): void
     registerImports,
     scriptEvent,
     SVGElement,
+    SVGAElement,
     MathMLElement,
     NodeList,
     HTMLCollection,
@@ -1050,23 +1079,32 @@ declare function scrollTo(x: number, y: number): void
     declare port: string
     declare origin: string
     declare pathname: string
+    declare _authority: string
     declare _hash: string
     declare _search: string
     constructor(value: string, base?: string) {
-      const href = call('resolve', value, base || '')
-      const m = /^(https?:)\/\/([^/?#]+)([^?#]*)(\?[^#]*)?(#.*)?$/i.exec(href)
+      const input = String(value)
+      const href = /^[a-z][\w+.-]*:/i.test(input) && !/^https?:/i.test(input)
+        ? input
+        : call('resolve', input, base || '')
+      const m = /^([a-z][\w+.-]*:)(?:\/\/([^/?#]*))?([^?#]*)(\?[^#]*)?(#.*)?$/i.exec(href)
       if (!m) throw TypeError('unsupported URL')
-      this.protocol = m[1]
-      this.host = m[2]
-      this.hostname = m[2].split(':')[0]
-      this.port = m[2].split(':')[1] || ''
-      this.origin = m[1] + '//' + m[2]
-      this.pathname = m[3] || '/'
+      this.protocol = m[1].toLowerCase()
+      const network = this.protocol === 'https:' || this.protocol === 'http:'
+      if (network && !m[2]) throw TypeError('missing host')
+      this.host = m[2] || ''
+      const split = this.host.lastIndexOf(':')
+      const port = split > this.host.lastIndexOf(']')
+      this.hostname = port ? this.host.slice(0, split) : this.host
+      this.port = port ? this.host.slice(split + 1) : ''
+      this._authority = m[2] === undefined ? '' : '//' + this.host
+      this.origin = network ? this.protocol + this._authority : 'null'
+      this.pathname = m[3] || (network ? '/' : '')
       this._search = m[4] || ''
       this._hash = m[5] || ''
     }
     get href() {
-      return this.origin + this.pathname + this.search + this.hash
+      return this.protocol + this._authority + this.pathname + this.search + this.hash
     }
     get search() {
       return this._search
@@ -1217,6 +1255,7 @@ declare function scrollTo(x: number, y: number): void
 
   function navigate(value: string, replace: boolean) {
     const next = new URL(value, location.href)
+    if (next.origin === 'null') throw TypeError('unsupported navigation')
     const previous = location.href
     if (!next.hash || next.href.split('#', 1)[0] !== previous.split('#', 1)[0]) {
       call('navigate', next.href)
@@ -1341,6 +1380,54 @@ declare function scrollTo(x: number, y: number): void
     }
     throw RangeError('timer execution budget exceeded')
   }
+  // The bridge uses strings. Encode each byte as one code unit for a lossless round trip.
+  class TextEncoder {
+    readonly encoding = 'utf-8'
+    encode(value = '') {
+      return Uint8Array.from(call('encode', String(value)), ch => ch.charCodeAt(0))
+    }
+  }
+  class TextDecoder {
+    readonly encoding = 'utf-8'
+    constructor(label = 'utf-8') {
+      if (!/^utf-?8$/i.test(label.trim())) throw RangeError('Only UTF-8 is supported')
+    }
+    decode(input: ArrayBuffer | ArrayBufferView = new Uint8Array(), options: { stream?: boolean } = {}) {
+      if (options.stream) throw TypeError('Streaming decode is unsupported')
+      const bytes = ArrayBuffer.isView(input)
+        ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
+        : new Uint8Array(input)
+      let data = ''
+      for (let i = 0; i < bytes.length; i += 1024) data += String.fromCharCode(...bytes.subarray(i, i + 1024))
+      return call('decode', data).replace(/^\uFEFF/, '')
+    }
+  }
+
+  // The resource port transports decoded text. Keep large responses as strings until
+  // a caller actually asks for the UTF-8 byte count.
+  class Blob {
+    #text: string
+    readonly type: string
+    constructor(parts: (string | Blob)[] = [], options: { type?: string } = {}) {
+      this.#text = parts.map(part => part instanceof Blob ? part.#text : String(part)).join('')
+      this.type = (options.type || '').toLowerCase()
+    }
+    get size() {
+      let bytes = 0
+      for (const char of this.#text) {
+        const code = char.codePointAt(0)!
+        bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4
+      }
+      return bytes
+    }
+    async text() {
+      return this.#text
+    }
+    get [Symbol.toStringTag]() {
+      return 'Blob'
+    }
+  }
+
   class Response {
     declare url: string
     declare status: number
@@ -1355,6 +1442,9 @@ declare function scrollTo(x: number, y: number): void
     async text() {
       return this.content
     }
+    async blob() {
+      return new Blob([this.content])
+    }
     async json() {
       return JSON.parse(this.content)
     }
@@ -1364,7 +1454,9 @@ declare function scrollTo(x: number, y: number): void
   }
   function request(url: string, method: string) {
     if (method.toUpperCase() !== 'GET') throw TypeError('Only GET is supported')
-    const u = new URL(String(url), document.baseURI).href
+    const target = new URL(String(url), document.baseURI)
+    if (target.origin === 'null') throw TypeError('unsupported resource')
+    const u = target.href
     const raw = call('net', u)
     if (!raw) throw TypeError('Resource unavailable')
     return new Response(u, raw)
@@ -1425,7 +1517,20 @@ declare function scrollTo(x: number, y: number): void
         this.statusText = 'OK'
         this.advance(2)
         this.responseText = result.content
-        this.response = this.responseType === 'json' ? JSON.parse(result.content) : result.content
+        switch (this.responseType) {
+          case 'blob':
+            this.response = new Blob([result.content])
+            break
+          case 'json':
+            try {
+              this.response = JSON.parse(result.content)
+            } catch {
+              this.response = null
+            }
+            break
+          default:
+            this.response = result.content
+        }
         this.advance(3)
         this.advance(4)
         this.dispatchEvent(new Event('load'))
@@ -1510,6 +1615,9 @@ declare function scrollTo(x: number, y: number): void
     drainTasks,
     Text,
     CustomEvent,
+    TextEncoder,
+    TextDecoder,
+    Blob,
     Response,
     XMLHttpRequest,
     URLSearchParams,
@@ -1920,7 +2028,50 @@ declare function scrollTo(x: number, y: number): void
     }
   }
 
-  // Zero-size boxes with approximate document flow for viewport-triggered code.
+  // Expose text track metadata for media controls without decoding audio or video.
+  const textTracks = new WeakMap<Element, { mode: string; cues: null; kind: string; language: string; label: string }>()
+  Object.defineProperties(Element.prototype, {
+    track: {
+      get(this: Element) {
+        if (this.tagName !== 'TRACK') return
+        let track = textTracks.get(this)
+        if (!track) {
+          track = {
+            mode: 'disabled', cues: null,
+            kind: this.getAttribute('kind') || 'subtitles',
+            language: this.getAttribute('srclang') || '',
+            label: this.getAttribute('label') || '',
+          }
+          textTracks.set(this, track)
+        }
+        return track
+      },
+    },
+    play: {
+      get(this: Element) {
+        if (this.tagName !== 'AUDIO' && this.tagName !== 'VIDEO') return
+        return () => Promise.reject(Object.assign(new Error('Media playback unavailable'), { name: 'NotSupportedError' }))
+      },
+    },
+    pause: {
+      get(this: Element) {
+        if (this.tagName === 'AUDIO' || this.tagName === 'VIDEO') return () => {}
+      },
+    },
+    paused: {
+      get(this: Element) {
+        if (this.tagName === 'AUDIO' || this.tagName === 'VIDEO') return true
+      },
+    },
+    textTracks: {
+      get(this: Element) {
+        if (this.tagName !== 'AUDIO' && this.tagName !== 'VIDEO') return
+        return this.children.filter(el => el.tagName === 'TRACK').map(el => Reflect.get(el, 'track'))
+      },
+    },
+  })
+
+  // The host computes boxes in document coordinates and invalidates them on DOM writes.
   class DOMRect {
     declare x: number
     declare y: number
@@ -1954,29 +2105,46 @@ declare function scrollTo(x: number, y: number): void
       },
     },
   })
-  for (const name of [
-    'clientWidth',
-    'clientHeight',
-    'offsetHeight',
-    'offsetWidth',
-    'offsetTop',
-    'offsetLeft',
-    'scrollWidth',
-    'scrollHeight',
-  ]) {
+  // The host returns one compact record for all related CSSOM measurements.
+  function box(el: Element) {
+    const raw = dom('box', el._i)
+    if (!raw) return null
+    const [x, y, width, height, clientWidth, clientHeight, contentWidth, contentHeight, left, top, fixed] =
+      raw.split(',').map(Number)
+    return {
+      x, y, width, height, clientWidth, clientHeight, contentWidth, contentHeight, left, top,
+      rect: new DOMRect(x - (fixed ? 0 : scrollX), y - (fixed ? 0 : scrollY), width, height),
+    }
+  }
+  const measurements = {
+    clientWidth: 'clientWidth', clientHeight: 'clientHeight',
+    offsetWidth: 'width', offsetHeight: 'height', offsetTop: 'y', offsetLeft: 'x',
+    scrollWidth: 'clientWidth', scrollHeight: 'clientHeight',
+  } as const
+  for (const [name, field] of Object.entries(measurements)) {
     Object.defineProperty(Element.prototype, name, {
-      get() {
-        return 0
+      get(this: Element) {
+        return Math.round(box(this)?.[field] ?? 0)
       },
     })
   }
   Object.assign(Element.prototype, {
     getClientRects(this: Element) {
-      return Object.assign([], { item: () => null })
+      const current = box(this)
+      const list = current ? [current.rect] : []
+      return Object.assign(list, { item: (i: number) => list[i] ?? null })
     },
     getBoundingClientRect(this: Element) {
-      const top = Number(bridge('flowTop', this._i, '', '')) - scrollY
-      return new DOMRect(0, top)
+      return box(this)?.rect ?? new DOMRect()
+    },
+    checkVisibility(this: Element, options: { visibilityProperty?: boolean; opacityProperty?: boolean } = {}) {
+      if (!box(this)) return false
+      if (options.visibilityProperty && dom('computed', this._i, 'visibility') !== 'visible') return false
+      if (options.opacityProperty) {
+        for (let node: Element | null = this; node; node = node.parentElement)
+          if (Number(dom('computed', node._i, 'opacity')) === 0) return false
+      }
+      return true
     },
     attachShadow(this: Element, { mode }: { mode: string }) {
       if (mode !== 'open' && mode !== 'closed') throw TypeError('Invalid shadow mode')
@@ -2053,18 +2221,23 @@ declare function scrollTo(x: number, y: number): void
       this.#callback(this.takeRecords(), this)
     }
     takeRecords() {
-      return Array.from(this.targets(), (target) => ({
-        target,
-        time: performance.now(),
-        intersectionRatio: 0,
-        isIntersecting: false,
-        boundingClientRect: target.getBoundingClientRect(),
-        intersectionRect: new DOMRect(),
-        rootBounds: this.root?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight),
-      }))
+      const rootBounds = this.root?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight)
+      return Array.from(this.targets(), target => {
+        const rect = target.getBoundingClientRect()
+        const left = Math.max(rootBounds.left, rect.left)
+        const top = Math.max(rootBounds.top, rect.top)
+        const width = Math.min(rootBounds.right, rect.right) - left
+        const height = Math.min(rootBounds.bottom, rect.bottom) - top
+        const isIntersecting = width > 0 && height > 0
+        return {
+          target, time: performance.now(), rootBounds, isIntersecting,
+          boundingClientRect: rect,
+          intersectionRatio: isIntersecting ? (width * height) / (rect.width * rect.height) : 0,
+          intersectionRect: isIntersecting ? new DOMRect(left, top, width, height) : new DOMRect(),
+        }
+      })
     }
   }
-  // Boxes have no layout size. Deliver the initial observation once per target.
   class ResizeObserver extends ElementObserver {
     #callback
     constructor(callback: (entries: ReturnType<ResizeObserver['entries']>, observer: ResizeObserver) => void) {
@@ -2074,10 +2247,15 @@ declare function scrollTo(x: number, y: number): void
     }
     private entries() {
       return Array.from(this.targets(), target => {
-        const size = [{ inlineSize: 0, blockSize: 0 }]
+        const current = box(target)
+        const contentRect = current
+          ? new DOMRect(current.left, current.top, current.contentWidth, current.contentHeight)
+          : new DOMRect()
+        const size = [{ inlineSize: contentRect.width, blockSize: contentRect.height }]
         return {
-          target, contentRect: new DOMRect(),
-          borderBoxSize: size, contentBoxSize: size, devicePixelContentBoxSize: size,
+          target, contentRect,
+          borderBoxSize: [{ inlineSize: current?.width ?? 0, blockSize: current?.height ?? 0 }],
+          contentBoxSize: size, devicePixelContentBoxSize: size,
         }
       })
     }
@@ -2109,7 +2287,7 @@ declare function scrollTo(x: number, y: number): void
       }
     }
   }
-  // Limited to inline declarations. No stylesheet cascade or layout.
+  // Feature detection covers the declaration forms the layout code understands.
   const variable = /^var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)$/
   function supports(property: string, value?: string): boolean {
     if (value === undefined) {
@@ -2120,7 +2298,14 @@ declare function scrollTo(x: number, y: number): void
     }
     const token = String(value).trim()
     if (/^--[\w-]+$/.test(property)) return !!token && !/[;{}]/.test(token)
-    return /^(color|background-color|visibility|position|opacity)$/i.test(property) && variable.test(token)
+    switch (property.toLowerCase()) {
+      case 'display': return /^(none|block|inline|inline-block)$/.test(token) || variable.test(token)
+      case 'position': return /^(static|relative|absolute|fixed)$/.test(token) || variable.test(token)
+      case 'box-sizing': return /^(content-box|border-box)$/.test(token) || variable.test(token)
+      case 'height':
+      case 'width': return /^(auto|0|\d*\.?\d+(px|%|rem|vw|vh))$/.test(token) || variable.test(token)
+      default: return /^(color|background-color|visibility|opacity)$/i.test(property) && variable.test(token)
+    }
   }
 
   function escapeIdentifier(value: string) {
@@ -2133,35 +2318,18 @@ declare function scrollTo(x: number, y: number): void
     })
   }
 
-  function customProperty(el: Element, name: string) {
-    for (let node: Element | null = el; node; node = node.parentElement) {
-      const value = node.style[name]
-      if (value) return value
-    }
-    return ''
-  }
-
   function getComputedStyle(el: Element) {
     if (!(el instanceof Element)) throw TypeError('Expected an element')
-    const defaults: Record<PropertyKey, string> = {
-      colorScheme: 'normal',
-      backgroundColor: 'rgba(0, 0, 0, 0)',
-      color: 'rgb(0, 0, 0)',
-      visibility: 'visible',
-      position: 'static',
-      opacity: '1',
-    }
-    const style = el.style
-    function read(key: PropertyKey) {
-      if (typeof key === 'string' && key.startsWith('--')) return customProperty(el, key)
-      const value = style[key]
-      const match = typeof value === 'string' && value.startsWith('var(') && variable.exec(value)
-      if (match) return customProperty(el, match[1]) || match[2]?.trim() || defaults[key] || ''
-      return value || defaults[key] || ''
-    }
-    const getPropertyValue = (key: string) =>
-      read(key.startsWith('--') ? key : key.replace(/-([a-z])/g, (_, c) => c.toUpperCase()))
-    return new Proxy(style, { get: (_, key) => key === 'getPropertyValue' ? getPropertyValue : read(key) })
+    const getPropertyValue = (key: string) => dom('computed', el._i, key.startsWith('--') ? key : key.toLowerCase())
+    const readOnly = () => { throw TypeError('Computed style is read-only') }
+    const methods = { getPropertyValue, setProperty: readOnly, removeProperty: readOnly }
+    return new Proxy(methods, {
+      get(target, key) {
+        if (typeof key !== 'string' || Object.hasOwn(target, key)) return Reflect.get(target, key)
+        return getPropertyValue(key.startsWith('--') ? key : key.replace(/[A-Z]/g, c => '-' + c.toLowerCase()))
+      },
+      set: readOnly,
+    })
   }
   Object.assign(window, { CSS: { supports, escape: escapeIdentifier }, IntersectionObserver, ResizeObserver, DOMRect, getComputedStyle })
 })()

@@ -15,10 +15,24 @@ internal class DomBridge {
     private val selectors = mutableMapOf<String, Evaluator>()
     private var ids: DocumentIds? = null
     private var baseHref: String? = null
+    private val sheets = mutableMapOf<Element, String>()
+    private var styles: DocumentStyles? = null
+
+    private fun styles() = styles ?: DocumentStyles(nodes.first() as Document, sheets).also { styles = it }
+
+    inline fun stylesheet(id: Int, load: () -> String?): Boolean {
+        val link = nodes[id] as Element
+        require(link.normalName() == "link")
+        styles?.invalidate()
+        sheets.remove(link)
+        sheets[link] = load() ?: return false
+        return true
+    }
 
     fun invalidateTree() {
         ids = null
         baseHref = null
+        styles?.invalidate()
     }
 
     fun attach(document: Document) {
@@ -30,6 +44,8 @@ internal class DomBridge {
         nodes.clear()
         handles.clear()
         selectors.clear()
+        sheets.clear()
+        styles = null
         invalidateTree()
     }
 
@@ -156,6 +172,7 @@ internal class DomBridge {
             "data" -> return node.nodeValue()
             "setData" -> {
                 require(node is TextNode || node is DataNode || node is Comment)
+                if (node.parentRef?.normalName() == "style") styles?.invalidate()
                 node.coreValue(key)
                 return ""
             }
@@ -187,7 +204,10 @@ internal class DomBridge {
             "first" -> return select(el, key, true)
             "all" -> return select(el, key, false)
             "set", "delete" -> {
-                when (ParseSettings.normalName(key)) {
+                val name = ParseSettings.normalName(key)
+                if ((name == "href" || name == "rel") && sheets.isNotEmpty()) sheets.remove(el)
+                if (styles != null && (op == "set" || el.hasAttr(name))) styles?.attributeChanged(el, name)
+                when (name) {
                     "id" -> ids = null
                     "href" -> if (el.normalName() == "base") baseHref = null
                 }
@@ -203,29 +223,17 @@ internal class DomBridge {
             "text" -> return if (el.normalName() == "script") el.data().ifEmpty { el.wholeText } else el.wholeText
             "setText" -> {
                 if (el.firstElementChild() != null) invalidateTree()
+                else if (el.normalName() == "style") styles?.invalidate()
                 el.empty()
                 if (key.isNotEmpty()) el.appendChild(TextNode(key))
             }
-            "flowTop" -> return estimatedTop(el).toString()
+            "computed" -> return styles().computed(el, key)
+            "box" -> return styles().box(el).let { if (it === BoxLayout.hidden) "" else it.serialize() }
             else -> throw IllegalArgumentException("Unknown DOM operation")
         }
         return ""
     }
 
-    // Estimate a document-flow offset for viewport-triggered scripts. No CSS box layout.
-    private fun estimatedTop(target: Element): Int {
-        val root = target.ownerDocument() ?: return 0
-        var rows = 0
-        for (el in root.stream()) {
-            if (el === target) break
-            if (el.normalName() in lineBreaks && !el.hasAttr("hidden")) rows++
-        }
-        return rows * 18
-    }
-
-    private companion object {
-        val lineBreaks = setOf("p", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "br", "dt", "dd")
-    }
 }
 
 /** Scan only as far as the first match. Later lookups reuse the prefix in document order. */
