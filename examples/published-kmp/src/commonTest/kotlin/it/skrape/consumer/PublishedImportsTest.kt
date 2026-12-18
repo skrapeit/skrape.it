@@ -6,9 +6,23 @@ import it.skrape.matchers.ContentType
 import it.skrape.matchers.toBe
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 
 class PublishedImportsTest {
+    @Test
+    fun binaryPayloadKeepsNonTextBytes() {
+        val bytes = byteArrayOf(0, -1, -128)
+        val response = SkrapeResponse(
+            binaryBody = bytes,
+            status = SkrapeResponse.Status(200, "OK"),
+            contentType = "application/octet-stream",
+            headers = emptyMap(),
+            cookies = emptyList(),
+        )
+        assertContentEquals(bytes, response.binaryBody)
+    }
+
     @Test
     fun acceptsBothWildcardImports() = runTest {
         assertEquals(1, skrape { 1 })

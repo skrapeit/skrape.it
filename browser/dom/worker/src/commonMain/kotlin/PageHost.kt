@@ -4,21 +4,19 @@ import it.skrape.internal.parser.nodes.*
 import it.skrape.script.port.HostBridge
 import it.skrape.script.port.JavaScriptEngine
 import it.skrape.script.port.JavaScriptRealm
-import it.skrape.script.port.ResourceLoader
+import it.skrape.script.port.Resource
 import it.skrape.script.port.Script
-import it.skrape.script.port.ModuleEngine
-import it.skrape.script.port.ModuleRealm
 import kotlin.io.encoding.Base64
 import kotlin.uuid.Uuid
 
-// The synchronous bridge transports strings. Map each byte to a single code unit.
+// TextEncoder and base64 use one code unit per byte.
 private fun ByteArray.binaryString() = CharArray(size) { this[it].toUByte().toInt().toChar() }.concatToString()
 
 private fun String.binaryBytes() = ByteArray(length) { this[it].code.toByte() }
 
-/** The embedding platform resolves URLs. Resolution alone never authorizes a request. */
-internal fun interface UrlResolver {
-    fun resolve(base: String, reference: String): String
+/** A missing entry is unavailable. The host never falls back to live network access. */
+internal fun interface ResourceLoader {
+    fun get(absoluteUrl: String): Resource?
 }
 
 internal class QuotaExceeded(reason: String) : IllegalStateException(reason)
@@ -68,13 +66,11 @@ internal class PageHost(
     private val url: String,
     private val engine: JavaScriptEngine,
     private val resources: ResourceLoader,
-    private val resolver: UrlResolver,
-    private val bootstrap: Script,
     private val strict: Boolean = false,
     private val budget: PageBudget = PageBudget(),
     private val exchange: ((String, String) -> String)? = null,
 ) : HostBridge, AutoCloseable {
-    private data class Pending(val element: Element, val source: Script?, val module: Boolean)
+    private class Pending(val element: Element, val script: Script?)
     private enum class Phase { PARSING, FINISHING, FINISHED, CLOSED }
 
     private val dom = DomBridge()
@@ -97,7 +93,9 @@ internal class PageHost(
         if (failures.size < 64) failures.add(error.take(1024))
     }
 
-    private fun response(address: String): String? {
+    private fun response(address: String): String? = (resource(address) as? Resource.Text)?.body
+
+    private fun resource(address: String): Resource? {
         budget.request()
         return resources.get(address)
     }
@@ -108,34 +106,30 @@ internal class PageHost(
         if (destination != null) return ""
         val type = element.attr("type").substringBefore(';').trim().lowercase()
         val module = type == "module"
-        if (type == "importmap" && engine is ModuleEngine && !element.hasAttr("src")) {
+        if (type == "importmap" && !element.hasAttr("src")) {
             prepare(document)
             budget.script()
-            runScript(Pending(element, registerImports, false))
+            runScript(Pending(element, registerImports))
             return ""
         }
-        when {
-            module && engine !is ModuleEngine -> return ""
-            !module && type !in classicTypes -> return ""
-            !module && engine is ModuleEngine && element.hasAttr("nomodule") -> return ""
-        }
+        if (!module && (type !in classicTypes || element.hasAttr("nomodule"))) return ""
         val external = element.hasAttr("src")
         val source = if (external) {
             val name = try {
-                resolver.resolve(document.baseUri, element.attr("src"))
+                resolveUrl(document.baseUri, element.attr("src"))
             } catch (_: IllegalArgumentException) {
                 return ""
             }
             if (module && !entries.add(name)) return ""
-            Script(response(name) ?: return "", name)
+            Script(response(name) ?: return "", name, module)
         } else {
-            Script(element.data(), if (module) document.baseUri else "inline.js")
+            Script(element.data(), if (module) document.baseUri else "inline.js", module)
         }
         if (source.source.isBlank()) return ""
         budget.script()
         budget.charge(source.source.length)
         prepare(document)
-        val pending = Pending(element, source, module)
+        val pending = Pending(element, source)
         if (module || (external && (element.hasAttr("defer") || element.hasAttr("async")))) {
             late.add(pending)
             return ""
@@ -151,14 +145,14 @@ internal class PageHost(
         if (realm == null) {
             val instance = engine.open(this)
             realm = instance
-            instance.evaluate(bootstrap)
+            instance.bootstrap()
             budget.check()
         }
     }
 
-    private fun evaluate(script: Script, module: Boolean = false): Boolean {
+    private fun evaluate(script: Script): Boolean {
         try {
-            if (module) (realm as ModuleRealm).evaluateModule(script) else checkNotNull(realm).evaluate(script)
+            checkNotNull(realm).evaluate(script)
         } catch (failure: Exception) {
             if (strict) throw failure
             record(failure.toString().substringBefore('\n'))
@@ -171,10 +165,10 @@ internal class PageHost(
     }
 
     private fun runScript(job: Pending): Boolean {
-        current = job.element.takeUnless { job.module }
+        current = job.element.takeUnless { job.script?.module == true }
         writes.clear()
         try {
-            return job.source?.let { evaluate(it, job.module) } ?: false
+            return job.script?.let(::evaluate) ?: false
         } finally {
             current = null
         }
@@ -194,10 +188,7 @@ internal class PageHost(
         budget.script()
         val element = dom.script(node)
         val source = when (kind) {
-            "module" -> {
-                require(engine is ModuleEngine)
-                Script(value, element.baseUri.ifEmpty { url })
-            }
+            "module" -> Script(value, element.baseUri.ifEmpty { url }, module = true)
             "src" -> value.takeIf(String::isNotEmpty)?.let { address ->
                 response(address)?.let { text ->
                     budget.charge(text.length)
@@ -206,21 +197,21 @@ internal class PageHost(
             }
             else -> error("Invalid script type")
         }
-        dynamic.addLast(Pending(element, source, kind == "module"))
+        dynamic.addLast(Pending(element, source))
         return ""
     }
 
     private fun moduleUrl(specifier: String, referrer: String): String {
-        require(engine is ModuleEngine && specifier.length <= 8192)
+        require(specifier.length <= 8192)
         val base = referrer.takeIf { it.isHttpUrl() } ?: url
         val path = when {
             specifier.isHttpUrl() || specifier.startsWith("/") || specifier.startsWith("./") ||
-                specifier.startsWith("../") -> resolver.resolve(base, specifier)
+                specifier.startsWith("../") -> resolveUrl(base, specifier)
             else -> {
                 val key = imports.keys.asSequence().filter { it == specifier || it.endsWith('/') && specifier.startsWith(it) }
                     .maxByOrNull(String::length) ?: error("Unknown module")
                 val target = imports.getValue(key)
-                if (specifier == key) target else resolver.resolve(target, specifier.removePrefix(key)).also {
+                if (specifier == key) target else resolveUrl(target, specifier.removePrefix(key)).also {
                     require(it.startsWith(target)) { "Module escaped prefix" }
                 }
             }
@@ -231,11 +222,25 @@ internal class PageHost(
 
     private fun String.isHttpUrl(): Boolean = startsWith("https://") || startsWith("http://")
 
-    override fun call(operation: String, node: Int, argument: String, value: String): String {
+    private fun beginCall(argument: String, value: String) {
         check(phase == Phase.PARSING || phase == Phase.FINISHING)
         budget.call()
         budget.charge(argument.length)
         budget.charge(value.length)
+    }
+
+    override fun fetch(url: String): Resource? {
+        beginCall(url, "")
+        val result = resource(url) ?: return null
+        when (result) {
+            is Resource.Text -> budget.charge(result.body.length + 1)
+            is Resource.Binary -> budget.charge(result.frame.size)
+        }
+        return result
+    }
+
+    override fun call(operation: String, node: Int, argument: String, value: String): String {
+        beginCall(argument, value)
         val result = when (operation) {
             "url" -> url
             "encode" -> argument.encodeToByteArray().binaryString()
@@ -246,18 +251,17 @@ internal class PageHost(
             "cookies", "setCookie" -> checkNotNull(exchange)(operation, argument)
             "navigate" -> {
                 check(exchange != null)
-                destination = resolver.resolve(url, argument)
+                destination = resolveUrl(url, argument)
                 ""
             }
             "snapshotURL" -> {
                 snapshotUrl = argument
                 ""
             }
-            "resolve" -> resolver.resolve(value.ifEmpty { url }, argument)
+            "resolve" -> resolveUrl(value.ifEmpty { url }, argument)
             "current" -> dom.ref(current)
-            "moduleSupport" -> if (engine is ModuleEngine) "1" else "0"
             "moduleMap" -> {
-                require(engine is ModuleEngine && argument.length in 1..8192 && value.length <= 8192)
+                require(argument.length in 1..8192 && value.length <= 8192)
                 require(value.isHttpUrl() && imports.size < 512)
                 if (argument !in imports) imports[argument] = value
                 ""
@@ -269,7 +273,6 @@ internal class PageHost(
                 ""
             }
             "moduleSource" -> {
-                require(engine is ModuleEngine)
                 budget.script()
                 response(argument) ?: error("Module unavailable")
             }
@@ -277,7 +280,6 @@ internal class PageHost(
                 val loaded = dom.stylesheet(node) { response(argument)?.also { budget.charge(it.length) } }
                 if (loaded) "1" else ""
             }
-            "net" -> response(argument)?.let { "200$it" }.orEmpty()
             "blocked" -> ""
             "error" -> {
                 record(argument)
@@ -326,7 +328,7 @@ internal class PageHost(
         phase = Phase.FINISHING
         try {
             val runtime = realm ?: return
-            if (destination == null && late.any { it.module }) evaluate(interactive)
+            if (destination == null && late.any { it.script?.module == true }) evaluate(interactive)
             for (script in late) {
                 if (destination != null) return
                 runScript(script)

@@ -1,0 +1,15 @@
+package it.skrape.browser.protocol
+
+/** Compiled into both ends of the private, length-prefixed worker protocol. */
+internal object WorkerWire {
+    const val DOCUMENT_BYTES = 4 * 1024 * 1024
+    const val RESOURCE_BYTES = 12 * 1024 * 1024
+    const val URL_BYTES = 8192
+    const val SCRIPT_BYTES = 16384
+    const val ACTIONS = 64
+    const val REQUESTS = 256
+
+    const val TEXT = '+'
+    const val WASM = 'W'
+    const val BINARY = 'B'
+}

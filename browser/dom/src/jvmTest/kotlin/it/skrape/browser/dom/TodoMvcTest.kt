@@ -7,8 +7,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.TestFactory
-import org.junit.jupiter.api.condition.EnabledOnOs
-import org.junit.jupiter.api.condition.OS
 import strikt.api.expectThat
 import strikt.assertions.contains
 import strikt.assertions.isEmpty
@@ -29,13 +27,7 @@ private val modules = listOf("angular", "lit", "svelte", "vue", "web-components"
 @Tag("dom-runtime")
 internal class TodoMvcTest {
     @TestFactory
-    fun quickJs() = scenarios(ScriptEngine.QUICK_JS, classic + modules)
-
-    @TestFactory
-    @EnabledOnOs(OS.MAC)
-    fun javaScriptCore() = scenarios(ScriptEngine.JAVA_SCRIPT_CORE, classic)
-
-    private fun scenarios(engine: ScriptEngine, apps: List<String>) = apps.map { app ->
+    fun scenarios() = (classic + modules).map { app ->
         dynamicTest("$app creates, completes and reopens a todo") {
             val path = when (app) {
                 "angular" -> "angular/dist/browser"
@@ -59,7 +51,7 @@ internal class TodoMvcTest {
                 val page = files.read(request.url + "index.html")
                 val result = runBlocking {
                     withTimeout(5.seconds) {
-                        BundledRenderer(engine).render(request.url, page, request.steps, files)
+                        BundledRenderer().render(request.url, page, request.steps, files)
                     }
                 }
                 expectThat(result.scriptErrors).isEmpty()

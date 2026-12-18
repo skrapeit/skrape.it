@@ -10,6 +10,7 @@ plugins {
 
 kotlin {
     sourceSets {
+        commonMain { kotlin.srcDir("protocol") }
         commonMain.dependencies {
             api(projects.browser)
             implementation(libs.ktor.http)
@@ -26,40 +27,56 @@ kotlin {
     }
 }
 
-// The native compatibility suite uses the original, prebuilt examples without running their build tools.
-val todoMvcRevision = "ff43b02e59dfa604386bb382034b2cd07c2bcd8a"
-val todoMvcArchive = layout.buildDirectory.file("todomvc/$todoMvcRevision.zip")
-val prepareTodoMvc = tasks.register("prepareTodoMvc") {
-    val digest = "84191ea0f12d060ee7d95414a06e3b4e54c28854cf9c9c3799b0c854593a9de8"
-    val url = "https://codeload.github.com/tastejs/todomvc/zip/$todoMvcRevision"
+// Use the original prebuilt applications and libraries only in the native compatibility suite.
+val domTests = providers.gradleProperty("domTests").orNull == "true"
+
+fun fixture(name: String, property: String, path: String, url: String, sha256: String) {
+    val target = layout.buildDirectory.file(path).get().asFile
     val offline = gradle.startParameter.isOffline
-    val archive = todoMvcArchive.get().asFile
-    inputs.property("sha256", digest)
-    outputs.file(archive)
-    doLast {
-        val file = if (archive.exists()) archive else {
-            check(!offline) { "Run prepareTodoMvc once online to cache $archive" }
-            val pending = temporaryDir.resolve("todomvc.zip")
-            URI(url).toURL().openConnection().apply {
-                connectTimeout = 15_000
-                readTimeout = 60_000
-            }.getInputStream().use { input -> pending.outputStream().use(input::copyTo) }
-            pending
+    val prepare = tasks.register("prepare$name") {
+        inputs.property("sha256", sha256)
+        outputs.file(target)
+        doLast {
+            val file = if (target.exists()) target else {
+                check(!offline) { "Run prepare$name once online to cache $target" }
+                val pending = temporaryDir.resolve(target.name)
+                URI(url).toURL().openConnection().apply {
+                    connectTimeout = 15_000
+                    readTimeout = 60_000
+                }.getInputStream().use { input -> pending.outputStream().use(input::copyTo) }
+                pending
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            DigestInputStream(file.inputStream(), digest).use { it.transferTo(OutputStream.nullOutputStream()) }
+            check(HexFormat.of().formatHex(digest.digest()) == sha256) { "Invalid $name fixture at $file" }
+            if (file != target) file.copyTo(target)
         }
-        val sha = MessageDigest.getInstance("SHA-256")
-        DigestInputStream(file.inputStream(), sha).use { it.transferTo(OutputStream.nullOutputStream()) }
-        check(HexFormat.of().formatHex(sha.digest()) == digest) { "Invalid TodoMVC archive at $file" }
-        if (file != archive) file.copyTo(archive)
+    }
+    if (domTests) tasks.named<Test>("jvmTest") {
+        dependsOn(prepare)
+        inputs.file(target)
+        systemProperty(property, target.absolutePath)
     }
 }
 
-val domTests = providers.gradleProperty("domTests").orNull == "true"
+val todoMvcRevision = "ff43b02e59dfa604386bb382034b2cd07c2bcd8a"
+fixture(
+    "TodoMvc", "todoMvc.archive", "todomvc/$todoMvcRevision.zip",
+    "https://codeload.github.com/tastejs/todomvc/zip/$todoMvcRevision",
+    "84191ea0f12d060ee7d95414a06e3b4e54c28854cf9c9c3799b0c854593a9de8",
+)
+fixture(
+    "ChartJs", "chartJs.script", "libraries/chart-4.5.1.js",
+    "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.js",
+    "ecc3cd1eeb8c34d2178e3f59fd63ec5a3d84358c11730af0b9958dc886d7652a",
+)
+fixture(
+    "XxHash", "xxHash.script", "libraries/xxhash-wasm-1.1.0.js",
+    "https://cdn.jsdelivr.net/npm/xxhash-wasm@1.1.0/umd/xxhash-wasm.js",
+    "299c8de3e0cdb288c96d8213e71529550a1e4cdb488445926fd75491a6d6d4b9",
+)
+
 tasks.named<Test>("jvmTest") {
-    if (domTests) {
-        dependsOn(prepareTodoMvc)
-        inputs.file(todoMvcArchive)
-        systemProperty("todoMvc.archive", todoMvcArchive.get().asFile.absolutePath)
-    }
     useJUnitPlatform {
         if (!domTests) excludeTags("dom-runtime")
     }

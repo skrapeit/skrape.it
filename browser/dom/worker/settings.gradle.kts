@@ -7,3 +7,5 @@ pluginManagement {
     }
 }
 rootProject.name = "dom-worker"
+
+include(":runtime")

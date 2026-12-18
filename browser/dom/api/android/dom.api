@@ -15,6 +15,7 @@ public final class it/skrape/browser/dom/DomBackend : it/skrape/browser/BrowserB
 }
 
 public final class it/skrape/browser/dom/DomResponse {
+	public final fun getBinaryBody ()[B
 	public final fun getBody ()Ljava/lang/String;
 	public final fun getContentType ()Ljava/lang/String;
 	public final fun getMethod ()Lit/skrape/fetcher/Method;

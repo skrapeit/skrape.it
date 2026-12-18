@@ -210,8 +210,9 @@ locally staged artifacts and use local HTTP fixtures.
 Staging **all** publications includes the [DOM browser](browser/dom/README.md).
 Build its native resources on Apple Silicon with Node.js and npm available. The normal library build
 and tests with injected renderers run without the executables. The native tests also run
-the [TodoMVC scenarios](browser/dom/README.md#adapters-and-testing). To cache their
-verified archive before going offline, run `./gradlew :browser:dom:prepareTodoMvc`.
+[TodoMVC, Chart.js and xxhash-wasm](browser/dom/README.md#adapters-and-testing).
+To cache their SHA-256-verified fixtures before going offline, run
+`./gradlew :browser:dom:prepareTodoMvc :browser:dom:prepareChartJs :browser:dom:prepareXxHash`.
 
 ```shell
 bash browser/dom/worker/build.sh

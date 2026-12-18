@@ -291,6 +291,16 @@ For script-driven extraction on Apple Silicon and Linux JVMs, the optional
 Add `it.skrape:skrapeit-browser-dom`, import `it.skrape.browser.dom.domBrowser`
 and call `skrape(domBrowser()) { … }`. Existing actions and extraction use the same
 DSL. Actions can reach open shadow roots. Extraction sees the light DOM snapshot.
+
+The bundled worker uses QuickJS-NG on all supported platforms. If you compiled against
+a development snapshot that exposed `ScriptEngine`, remove the `engine` argument from
+`domBrowser()` or `BundledRenderer()` and recompile. For example, use
+`domBrowser(parallelism = 4)`. The macOS worker uses the same WASM subset as Linux.
+
+For WebAssembly and opaque binary downloads, the HTTP fetcher preserves the original
+bytes of `application/wasm` and `application/octet-stream` responses in `SkrapeResponse.binaryBody`.
+Text responses still use `body` and return null for `binaryBody`. Custom transports can pass
+`binaryBody = bytes` to the response constructor. The DOM trace also exposes these bytes.
 For per-request diagnostics, call [`renderWithTrace`](../../browser/dom/README.md#inspect-a-render)
 on the backend. Treat the captured response bodies and URLs as sensitive data.
 

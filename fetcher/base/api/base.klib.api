@@ -322,10 +322,13 @@ final class it.skrape.fetcher/Request : it.skrape.fetcher/ProxyRequest { // it.s
 }
 
 final class it.skrape.fetcher/SkrapeResponse { // it.skrape.fetcher/SkrapeResponse|null[0]
+    constructor <init>(kotlin/ByteArray, it.skrape.fetcher/SkrapeResponse.Status, kotlin/String?, kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>>, kotlin/String = ..., kotlin.collections/List<it.skrape.fetcher/Cookie>) // it.skrape.fetcher/SkrapeResponse.<init>|<init>(kotlin.ByteArray;it.skrape.fetcher.SkrapeResponse.Status;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.String;kotlin.collections.List<it.skrape.fetcher.Cookie>){}[0]
     constructor <init>(kotlin/String, it.skrape.fetcher/SkrapeResponse.Status, kotlin/String?, kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>>, kotlin/String = ..., kotlin.collections/List<it.skrape.fetcher/Cookie>) // it.skrape.fetcher/SkrapeResponse.<init>|<init>(kotlin.String;it.skrape.fetcher.SkrapeResponse.Status;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.String;kotlin.collections.List<it.skrape.fetcher.Cookie>){}[0]
 
     final val baseUri // it.skrape.fetcher/SkrapeResponse.baseUri|{}baseUri[0]
         final fun <get-baseUri>(): kotlin/String // it.skrape.fetcher/SkrapeResponse.baseUri.<get-baseUri>|<get-baseUri>(){}[0]
+    final val binaryBody // it.skrape.fetcher/SkrapeResponse.binaryBody|{}binaryBody[0]
+        final fun <get-binaryBody>(): kotlin/ByteArray? // it.skrape.fetcher/SkrapeResponse.binaryBody.<get-binaryBody>|<get-binaryBody>(){}[0]
     final val body // it.skrape.fetcher/SkrapeResponse.body|{}body[0]
         final fun <get-body>(): kotlin/String // it.skrape.fetcher/SkrapeResponse.body.<get-body>|<get-body>(){}[0]
     final val contentType // it.skrape.fetcher/SkrapeResponse.contentType|{}contentType[0]

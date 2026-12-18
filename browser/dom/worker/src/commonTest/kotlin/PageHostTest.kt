@@ -6,7 +6,7 @@ import it.skrape.internal.parser.Parser
 import it.skrape.script.port.HostBridge
 import it.skrape.script.port.JavaScriptEngine
 import it.skrape.script.port.JavaScriptRealm
-import it.skrape.script.port.ResourceLoader
+import it.skrape.script.port.Resource
 import it.skrape.script.port.Script
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,6 +28,8 @@ private class Fixture(
         url = base,
         engine = JavaScriptEngine { host ->
             object : JavaScriptRealm {
+                override fun bootstrap() = evaluate(Script("bootstrap", "host.js"))
+
                 override fun evaluate(script: Script) {
                     evaluated += script.source
                     host.evaluate(script.source)
@@ -37,10 +39,8 @@ private class Fixture(
         },
         resources = ResourceLoader {
             requests += it
-            if (it == base + "known") "external" else null
+            if (it == base + "known") Resource.Text("external") else null
         },
-        resolver = UrlResolver { b, ref -> b + ref },
-        bootstrap = Script("bootstrap", "host.js"),
         budget = budget,
         strict = true,
     )

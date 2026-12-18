@@ -3,16 +3,44 @@ package it.skrape.browser.dom
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.condition.EnabledOnOs
-import org.junit.jupiter.api.condition.OS
 import strikt.api.expectThat
 import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
-internal sealed class CanvasAndWasmContract(engine: ScriptEngine) : LocalPage(engine) {
+@Tag("dom-runtime")
+internal class CanvasAndWasmTest {
+    private val site = LocalPage()
+
+    @Test
+    fun blendsOverlappingRectanglesOncePerPathAndHonorsWinding() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <canvas width="3" height="1"></canvas>
+            <script>
+              const ctx = document.querySelector('canvas').getContext('2d')
+              ctx.globalAlpha = 0.5
+              ctx.rect(0, 0, 2, 1)
+              ctx.rect(1, 0, 2, 1)
+              function sample(rule) {
+                ctx.clearRect(0, 0, 3, 1)
+                ctx.fill(rule)
+                return ctx.getImageData(0, 0, 3, 1).data.filter((_, i) => i % 4 === 3).join(',')
+              }
+              const first = sample('nonzero')
+              const second = sample('evenodd')
+              ctx.beginPath()
+              ctx.rect(0, 0, 2, 1)
+              ctx.rect(3, 0, -2, 1)
+              document.title = [first, second, sample('nonzero')].join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>128,128,128/128,0,128/128,0,128</title>")
+    }
+
     @Test
     fun keepsOneContextPerCanvasAndResetsItEvenWhenTheSizeStaysTheSame() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <canvas id="chart"></canvas>
             <script>
@@ -40,7 +68,7 @@ internal sealed class CanvasAndWasmContract(engine: ScriptEngine) : LocalPage(en
 
     @Test
     fun clipsFillsBlendsAlphaAndCopiesPixelsIndependently() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <script>
               const surface = document.createElement('canvas')
@@ -65,7 +93,7 @@ internal sealed class CanvasAndWasmContract(engine: ScriptEngine) : LocalPage(en
 
     @Test
     fun writesOnlyTheRequestedRegionAndRejectsAnEmptyRead() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <canvas width="2" height="1"></canvas>
             <script>
@@ -87,7 +115,7 @@ internal sealed class CanvasAndWasmContract(engine: ScriptEngine) : LocalPage(en
 
     @Test
     fun limitsAllocationsAndLeavesUnsupportedContextsUnavailable() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <canvas width="65536" height="65536"></canvas>
             <script>
@@ -113,7 +141,7 @@ internal sealed class CanvasAndWasmContract(engine: ScriptEngine) : LocalPage(en
 
     @Test
     fun callsAnEmbeddedWasmExportSynchronouslyAndAsynchronously() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <script>
               // (module (func (export "add") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add))
@@ -135,12 +163,12 @@ internal sealed class CanvasAndWasmContract(engine: ScriptEngine) : LocalPage(en
             """.trimIndent(),
         )
         expectThat(page.html).contains("<title>true/true/42/-3/123/8</title>")
-        expectThat(requests.toList()).isEqualTo(listOf("/"))
+        expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
 
     @Test
     fun readsCanvasPixelsWrittenFromWasmMemory() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <canvas width="2" height="1"></canvas>
             <script>
@@ -162,7 +190,7 @@ internal sealed class CanvasAndWasmContract(engine: ScriptEngine) : LocalPage(en
 
     @Test
     fun rejectsInvalidHeadersAndNonBinaryStrings() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <script>
               const bytes = new Uint8Array([0, 1, 2, 3])
@@ -178,10 +206,3 @@ internal sealed class CanvasAndWasmContract(engine: ScriptEngine) : LocalPage(en
             .contains("<title>false//w==/CompileError/InvalidCharacterError/InvalidCharacterError</title>")
     }
 }
-
-@Tag("dom-runtime")
-@EnabledOnOs(OS.MAC)
-internal class JavaScriptCoreCanvasAndWasmTest : CanvasAndWasmContract(ScriptEngine.JAVA_SCRIPT_CORE)
-
-@Tag("dom-runtime")
-internal class QuickJsCanvasAndWasmTest : CanvasAndWasmContract(ScriptEngine.QUICK_JS)

@@ -1,46 +1,21 @@
 package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserFailure
-import it.skrape.browser.BrowserRequest
-import it.skrape.browser.BrowserSnapshot
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.condition.EnabledOnOs
-import org.junit.jupiter.api.condition.OS
 import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.contains
-import strikt.assertions.isEmpty
 import strikt.assertions.isEqualTo
 
-private const val SITE = "https://scripts.test"
+@Tag("dom-runtime")
+internal class PageScriptsTest {
+    private val site = LocalPage()
 
-internal open class LocalPage protected constructor(engine: ScriptEngine) {
-    private val worker = BundledRenderer(engine)
-    protected val requests = mutableListOf<String>()
-
-    protected suspend fun visit(
-        html: String,
-        vararg resources: Pair<String, String>,
-        configure: BrowserRequest.() -> Unit = {},
-    ): BrowserSnapshot {
-        val pages = mapOf("/" to html, *resources)
-        val browser = DomBackend(worker, { request ->
-            val path = request.url.removePrefix(SITE)
-            requests += path
-            response(pages.getValue(path))
-        })
-        val trace = browser.renderWithTrace(BrowserRequest("$SITE/").apply(configure))
-        expectThat(trace.scriptErrors).isEmpty()
-        return trace.snapshot
-    }
-}
-
-internal sealed class PageScriptContract(engine: ScriptEngine) : LocalPage(engine) {
     @Test
     fun loadsScriptsInOrderAndKeepsInnerHtmlInert() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <base href="/assets/"><body><script>
               const inline = document.createElement('script')
@@ -64,12 +39,12 @@ internal sealed class PageScriptContract(engine: ScriptEngine) : LocalPage(engin
             "/assets/second.js" to "document.title += ':done'",
         )
         expectThat(page.html).contains("<title>inline:first.js:done</title>")
-        expectThat(requests.toList()).isEqualTo(listOf("/", "/assets/first.js", "/assets/second.js"))
+        expectThat(site.requests.toList()).isEqualTo(listOf("/", "/assets/first.js", "/assets/second.js"))
     }
 
     @Test
     fun supportsInlineCustomPropertiesBeforeDecidingWhetherToNavigate() = runBlocking<Unit> {
-        val page = visit("""
+        val page = site.visit("""
             <body style="--brand: red"><b style="color: var(--brand); opacity: var(--alpha, 0.5)"></b>
             <script>
               if (!window.CSS || !CSS.supports('color', 'var(--brand)') ||
@@ -81,12 +56,12 @@ internal sealed class PageScriptContract(engine: ScriptEngine) : LocalPage(engin
             </script>
         """.trimIndent())
         expectThat(page.html).contains("<title>red:0.5:a\\.b</title>")
-        expectThat(requests.toList()).isEqualTo(listOf("/"))
+        expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
 
     @Test
     fun resolvesLinksAgainstTheFirstBaseAcrossMutations() = runBlocking<Unit> {
-        val page = visit("""
+        val page = site.visit("""
             <base href="/one/"><base href="/two/"><a href="next"></a>
             <script>
               const link = document.querySelector('a')
@@ -106,7 +81,7 @@ internal sealed class PageScriptContract(engine: ScriptEngine) : LocalPage(engin
 
     @Test
     fun batchesInitialSizeObservationsAndHonorsUnobserve() = runBlocking<Unit> {
-        val page = visit("""
+        val page = site.visit("""
             <body><button></button><script>
               const observer = new ResizeObserver((entries, self) => {
                 document.title += entries.length + ':' + entries[0].target.tagName + ':' + entries[0].contentRect.width
@@ -124,7 +99,7 @@ internal sealed class PageScriptContract(engine: ScriptEngine) : LocalPage(engin
 
     @Test
     fun detachedScriptsDoNotConsumeTheBridgeBudgetOnUnrelatedInsertions() = runBlocking<Unit> {
-        val page = visit("""
+        val page = site.visit("""
             <body><script>
               for (let i = 0; i < 250; i++) document.createElement('script')
               for (let i = 0; i < 1000; i++) {
@@ -140,7 +115,7 @@ internal sealed class PageScriptContract(engine: ScriptEngine) : LocalPage(engin
 
     @Test
     fun deniesUnapprovedScriptsAndDeliversTheirErrorEvent() = runBlocking<Unit> {
-        val page = visit("<body>") {
+        val page = site.visit("<body>") {
             actions {
                 javascript("""
                     const script = document.createElement('script')
@@ -151,12 +126,12 @@ internal sealed class PageScriptContract(engine: ScriptEngine) : LocalPage(engin
             }
         }
         expectThat(page.html).contains("<title>denied</title>")
-        expectThat(requests.toList()).isEqualTo(listOf("/"))
+        expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
 
     @Test
     fun resumesActionsAfterPageAndActionNavigations() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """<script>location.replace('/one')</script><script src="/stale.js"></script>""",
             "/one" to "<body id=first>",
             "/two" to "<body id=last>",
@@ -167,19 +142,19 @@ internal sealed class PageScriptContract(engine: ScriptEngine) : LocalPage(engin
                 waitFor("#last")
             }
         }
-        expectThat(page.url).isEqualTo("$SITE/two")
-        expectThat(requests.toList()).isEqualTo(listOf("/", "/one", "/two"))
+        expectThat(page.url).isEqualTo("${site.origin}/two")
+        expectThat(site.requests.toList()).isEqualTo(listOf("/", "/one", "/two"))
     }
 
     @Test
     fun scriptNavigationCannotLeaveTheDocumentOrigin() = runBlocking<Unit> {
-        expectThrows<BrowserFailure> { visit("<script>location.assign('https://other.test/')</script>") }
-        expectThat(requests.toList()).isEqualTo(listOf("/"))
+        expectThrows<BrowserFailure> { site.visit("<script>location.assign('https://other.test/')</script>") }
+        expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
 
     @Test
     fun traversesSameDocumentHistoryWithoutFetching() = runBlocking<Unit> {
-        val page = visit("""
+        val page = site.visit("""
             <body><script>
               addEventListener('hashchange', e => document.title += 'hash')
               addEventListener('popstate', e => document.title += e.state.view)
@@ -192,21 +167,13 @@ internal sealed class PageScriptContract(engine: ScriptEngine) : LocalPage(engin
                 javascript("location.hash = 'last'")
             }
         }
-        expectThat(page.url).isEqualTo("$SITE/page#last")
+        expectThat(page.url).isEqualTo("${site.origin}/page#last")
         expectThat(page.html).contains("<title>starthashhash</title>")
-        expectThat(requests.toList()).isEqualTo(listOf("/"))
+        expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
-}
-
-@Tag("dom-runtime")
-@EnabledOnOs(OS.MAC)
-internal class JavaScriptCorePageScriptsTest : PageScriptContract(ScriptEngine.JAVA_SCRIPT_CORE)
-
-@Tag("dom-runtime")
-internal class QuickJsPageScriptsTest : PageScriptContract(ScriptEngine.QUICK_JS) {
     @Test
     fun dynamicModulesResolveBareNamesAndRelativeImportsAndShareTheirRegistry() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <base href="/assets/">
             <script type="importmap">{"imports":{"tools/":"./lib/","title":"./title.mjs"}}</script>

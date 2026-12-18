@@ -2,13 +2,12 @@ package it.skrape.browser.dom
 
 import io.ktor.http.*
 import it.skrape.browser.BrowserFailure
+import it.skrape.browser.protocol.WorkerWire
 import it.skrape.fetcher.Method
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
-
-private const val MAX_ADDRESS = 8192
 
 private fun resourceAddress(value: String): Url? = try {
     address(value)
@@ -29,7 +28,7 @@ private fun redirectAsGet(status: Int, method: Method): Boolean = when (status) 
 internal fun address(value: String): Url {
     val authority = value.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#')
     requireBrowser(
-        value.length <= MAX_ADDRESS && (value.startsWith("http://") || value.startsWith("https://")) &&
+        value.length <= WorkerWire.URL_BYTES && (value.startsWith("http://") || value.startsWith("https://")) &&
             value.none { it <= ' ' || it == '\\' } && authority.isNotEmpty() &&
             authority.none { it == '@' || it == '%' } && !authority.startsWith(':'),
         "Invalid HTTP address",
@@ -70,7 +69,14 @@ private fun Url.redirect(location: String): Url {
     return address(target.buildString())
 }
 
-internal class DocumentResponse(val url: Url, val response: SkrapeResponse)
+internal class DocumentResponse(val url: Url, val response: SkrapeResponse, val binaryBody: ByteArray?)
+
+/** The bundled worker also consumes binary resources. Text-only renderers keep their existing port. */
+internal interface ResourceServices : DocumentServices {
+    suspend fun loadResource(url: String): DocumentResponse?
+
+    override suspend fun resource(url: String): String? = loadResource(url)?.response?.body
+}
 
 internal class NavigationSession(
     private val initial: Request,
@@ -85,11 +91,10 @@ internal class NavigationSession(
     private var remainingRequests = MAX_REQUESTS
     private var remainingBytes = MAX_TOTAL_BYTES
 
-    fun services(document: Url): DocumentServices = object : DocumentServices {
-        override suspend fun resource(url: String): String? {
+    fun services(document: Url): DocumentServices = object : ResourceServices {
+        override suspend fun loadResource(url: String): DocumentResponse? {
             val target = resourceAddress(url)?.takeIf { allowed(it, document) } ?: return null
-            val response = load(target, resourceOwner = document).response
-            return response.body.takeIf { response.status.code in successful }
+            return load(target, resourceOwner = document).takeIf { it.response.status.code in successful }
         }
 
         override fun cookies(): String = jar.header(document, script = true)
@@ -122,14 +127,15 @@ internal class NavigationSession(
             requireBrowser(--remainingRequests >= 0, "Request limit exceeded")
             rejectProxyOrigin(url)
             val response = fetch(hop(url, method, body, trustedOwner && origin.sameOrigin(url)))
-            accept(url, response)
+            val binary = response.binaryBody
+            accept(url, response, binary?.size)
             val status = response.status.code
             trace?.responses?.add(
-                DomResponse(url.networkUrl, method, status, response.contentType, response.body, resourceOwner == null),
+                DomResponse(url.networkUrl, method, response, resourceOwner == null, binary),
             )
             val location = response.header("Location")
             if (!initial.followRedirects || status !in redirectCodes || location == null) {
-                return DocumentResponse(url, response)
+                return DocumentResponse(url, response, binary)
             }
             if (redirectAsGet(status, method)) {
                 method = Method.GET
@@ -143,11 +149,13 @@ internal class NavigationSession(
         throw BrowserFailure("Redirect limit exceeded")
     }
 
-    private fun accept(url: Url, response: SkrapeResponse) {
-        requireBrowser(response.body.length <= MAX_BODY_BYTES, "Response size limit exceeded")
-        val bytes = response.body.encodeToByteArray().size
+    private fun accept(url: Url, response: SkrapeResponse, binarySize: Int?) {
+        val bytes = binarySize ?: response.body.run {
+            requireBrowser(length <= WorkerWire.DOCUMENT_BYTES, "Response size limit exceeded")
+            encodeToByteArray().size
+        }
         remainingBytes -= bytes
-        requireBrowser(bytes <= MAX_BODY_BYTES && remainingBytes >= 0, "Response size limit exceeded")
+        requireBrowser(bytes <= WorkerWire.DOCUMENT_BYTES && remainingBytes >= 0, "Response size limit exceeded")
         response.headerValues("Set-Cookie").forEach { jar.store(url, it) }
     }
 
@@ -182,7 +190,6 @@ internal class NavigationSession(
     private companion object {
         const val MAX_HOPS = 10
         const val MAX_REQUESTS = 144
-        const val MAX_BODY_BYTES = 4 shl 20
         const val MAX_TOTAL_BYTES = 16 shl 20
         val successful = 200..299
         val redirectCodes = setOf(301, 302, 303, 307, 308)

@@ -3,6 +3,7 @@ package it.skrape.browser.dom
 import io.ktor.http.Url
 import it.skrape.SkrapeTimeoutException
 import it.skrape.browser.*
+import it.skrape.browser.protocol.WorkerWire
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
 import it.skrape.fetcher.request.buildHeaders
@@ -14,7 +15,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-internal const val MAX_ACTIONS = 64
+internal const val MAX_ACTIONS = WorkerWire.ACTIONS
 
 /**
  * One cookie jar and one deadline per render. Supply a [renderer] for the target platform and a

@@ -9,13 +9,40 @@ import it.skrape.SkrapeItDsl
 @Suppress("LongParameterList")
 @SkrapeItDsl
 public class SkrapeResponse(
-    public val body: String,
+    body: String,
     public val status: Status,
     public val contentType: String?,
     headers: Map<String, List<String>>,
     public val baseUri: String = "",
     cookies: List<Cookie>,
 ) {
+    private class BinaryPayload(source: ByteArray) {
+        val bytes = source.copyOf()
+        val text by lazy { bytes.decodeToString() }
+    }
+
+    private var binary: BinaryPayload? = null
+
+    /** Decoded text. The UTF-8 view of a binary payload is only created on first access. */
+    public val body: String = body
+        get() = binary?.text ?: field
+
+    /** Snapshot a binary payload. [body] remains available as a UTF-8 text view. */
+    @Suppress("LongParameterList")
+    public constructor(
+        binaryBody: ByteArray,
+        status: Status,
+        contentType: String?,
+        headers: Map<String, List<String>>,
+        baseUri: String = "",
+        cookies: List<Cookie>,
+    ) : this("", status, contentType, headers, baseUri, cookies) {
+        binary = BinaryPayload(binaryBody)
+    }
+
+    /** A fresh copy of the original binary payload, or null for a response supplied as text. */
+    public val binaryBody: ByteArray? get() = binary?.bytes?.copyOf()
+
     public val headers: Map<String, List<String>> = headers.mapValues { it.value.toList() }
     public val cookies: List<Cookie> = cookies.toList()
 

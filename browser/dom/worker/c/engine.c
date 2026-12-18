@@ -2,9 +2,6 @@
 #include <quickjs.h>
 #include "bootstrap.h"
 #include "wasm.h"
-#ifdef __APPLE__
-#include <JavaScriptCore/JavaScript.h>
-#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -16,9 +13,6 @@ static uint64_t monotonic_ns(void) {
 }
 
 struct ScriptEngine {
-#ifdef __APPLE__
-    JSGlobalContextRef apple;
-#endif
     JSRuntime *runtime;
     JSContext *ctx;
     void *owner;
@@ -33,26 +27,18 @@ struct ScriptCall {
     const uint16_t *args[3];
     size_t lengths[3];
     JSValue answer;
-#ifdef __APPLE__
-    JSContextRef apple;
-    JSValueRef appleAnswer;
-#endif
 };
 
 const uint16_t *skrape_arg(ScriptCall *call, int i) { return call->args[i]; }
 int skrape_length(ScriptCall *call, int i) { return (int)call->lengths[i]; }
 
 void skrape_answer(ScriptCall *call, const uint16_t *chars, int n) {
-#ifdef __APPLE__
-    if (call->apple) {
-        JSStringRef value = JSStringCreateWithCharacters(chars, n);
-        call->appleAnswer = JSValueMakeString(call->apple, value);
-        JSStringRelease(value);
-    } else
-#endif
-    {
-        call->answer = JS_NewStringUTF16(call->ctx, chars, n);
-    }
+    call->answer = JS_NewStringUTF16(call->ctx, chars, n);
+}
+
+// Copy the tagged frame while Kotlin's array is pinned. The engine owns its copy.
+void skrape_bytes(ScriptCall *call, const int8_t *bytes, int n) {
+    call->answer = JS_NewUint8ArrayCopy(call->ctx, (const uint8_t *)bytes, n);
 }
 
 // All conversions and JSValues are owned by this synchronous call.
@@ -101,9 +87,6 @@ static int interrupted(JSContext *ctx, void *owner) {
 }
 
 void skrape_close(ScriptEngine *e) {
-#ifdef __APPLE__
-    if (e->apple) JSGlobalContextRelease(e->apple);
-#endif
     if (e->ctx) {
         clear_pending(e);
         JS_FreeContext(e->ctx);
@@ -112,8 +95,7 @@ void skrape_close(ScriptEngine *e) {
     free(e);
 }
 
-// Only the embedded, build-time bytecode can reach this reader. JavaScriptCore
-// already provides WebAssembly. QuickJS loads its implementation on first use.
+// The bytecode is embedded at build time and evaluated only on first access.
 static JSValue load_wasm(JSContext *ctx, JSValueConst receiver, int argc, JSValueConst *argv) {
     JSValue code = JS_ReadObject(ctx, wasm_js, wasm_js_size, JS_READ_OBJ_BYTECODE);
     return JS_IsException(code) ? JS_EXCEPTION : JS_EvalFunction(ctx, code);
@@ -141,7 +123,7 @@ ScriptEngine *skrape_open(void *owner, Dispatch dispatch) {
     int status = JS_SetPropertyFunctionList(e->ctx, obj, globals, sizeof(globals) / sizeof(globals[0]));
     JS_FreeValue(e->ctx, obj);
     if (status < 0) goto fail;
-    JS_SetModuleLoaderFunc(e->runtime,normalize,load_module,e);
+    JS_SetModuleLoaderFunc(e->runtime, normalize, load_module, e);
     JS_SetHostPromiseRejectionTracker(e->runtime, rejection, e);
     JS_SetInterruptHandler(e->runtime, interrupted, e);
     return e;
@@ -158,14 +140,8 @@ static const char *failure(ScriptEngine *e, JSValue value) {
     return e->error;
 }
 
-#ifdef __APPLE__
-static const char *apple_eval(ScriptEngine *, const char *, int);
-#endif
 
 const char *skrape_eval(ScriptEngine *e, const char *code, int n, const char *name, int module) {
-#ifdef __APPLE__
-    if (e->apple) return apple_eval(e, code, n);
-#endif
     e->deadline = monotonic_ns() + 500000000;
     JSValue value;
     if (!code || module) {
@@ -190,79 +166,3 @@ const char *skrape_eval(ScriptEngine *e, const char *code, int n, const char *na
     }
     return NULL;
 }
-#ifdef __APPLE__
-#include <CoreFoundation/CoreFoundation.h>
-#include <JavaScriptCore/JSStringRefCF.h>
-#include <math.h>
-
-static JSValueRef apple_bridge(JSContextRef ctx, JSObjectRef function, JSObjectRef receiver,
-                               size_t count, const JSValueRef argv[], JSValueRef *error) {
-    ScriptEngine *e = JSObjectGetPrivate(JSContextGetGlobalObject(ctx));
-    ScriptCall call = {.apple = ctx};
-    JSStringRef strings[3] = {NULL};
-    if (count != 4 || !e) goto done;
-    double node = JSValueToNumber(ctx, argv[1], error);
-    if (*error || !isfinite(node) || node < 0 || node > INT32_MAX) goto done;
-    for (int i=0; i<3; i++) {
-        strings[i] = JSValueToStringCopy(ctx, argv[i ? i+1 : 0], error);
-        if (!strings[i] || *error) goto done;
-        call.args[i] = JSStringGetCharactersPtr(strings[i]);
-        call.lengths[i] = JSStringGetLength(strings[i]);
-    }
-    e->dispatch(e->owner, &call, (int)node);
-done:
-    for (int i=0; i<3; i++) if (strings[i]) JSStringRelease(strings[i]);
-    if (call.appleAnswer) return call.appleAnswer;
-    if (!*error) {
-        JSStringRef text = JSStringCreateWithUTF8CString("DOM bridge rejected operation");
-        JSValueRef message = JSValueMakeString(ctx, text);
-        *error = JSObjectMakeError(ctx, 1, &message, NULL);
-        JSStringRelease(text);
-    }
-    return JSValueMakeUndefined(ctx);
-}
-
-ScriptEngine *skrape_open_apple(void *owner, Dispatch dispatch) {
-    ScriptEngine *e = calloc(1, sizeof(*e));
-    if (!e) return NULL;
-    e->owner = owner;
-    e->dispatch = dispatch;
-    JSClassDefinition definition = kJSClassDefinitionEmpty;
-    JSClassRef type = JSClassCreate(&definition);
-    e->apple = JSGlobalContextCreate(type);
-    JSClassRelease(type);
-    if (!e->apple) goto fail;
-    JSObjectRef global = JSContextGetGlobalObject(e->apple);
-    if (!JSObjectSetPrivate(global, e)) goto fail;
-    JSStringRef key = JSStringCreateWithUTF8CString("bridge");
-    JSObjectRef fn = JSObjectMakeFunctionWithCallback(e->apple, key, apple_bridge);
-    JSValueRef error = NULL;
-    JSObjectSetProperty(e->apple, global, key, fn, kJSPropertyAttributeNone, &error);
-    JSStringRelease(key);
-    if (error) goto fail;
-    return e;
-fail:
-    skrape_close(e);
-    return NULL;
-}
-
-static const char *apple_eval(ScriptEngine *e, const char *code, int n) {
-    // Use the byte count even when an inline script contains a zero byte.
-    CFStringRef source = CFStringCreateWithBytes(NULL, (const UInt8 *)code, n, kCFStringEncodingUTF8, false);
-    if (!source) return "invalid script encoding";
-    JSStringRef text = JSStringCreateWithCFString(source);
-    CFRelease(source);
-    JSValueRef error = NULL;
-    JSEvaluateScript(e->apple, text, NULL, NULL, 1, &error);
-    JSStringRelease(text);
-    if (!error) return NULL;
-    JSStringRef message = JSValueToStringCopy(e->apple, error, NULL);
-    if (!message) return "JavaScript error";
-    size_t size = JSStringGetUTF8CString(message, e->error, sizeof(e->error));
-    JSStringRelease(message);
-    return size > 1 ? e->error : "JavaScript error";
-}
-
-#else
-ScriptEngine *skrape_open_apple(void *owner, Dispatch dispatch) { return NULL; }
-#endif

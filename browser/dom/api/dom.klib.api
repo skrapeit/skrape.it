@@ -26,6 +26,8 @@ final class it.skrape.browser.dom/DomBackend : it.skrape.browser/BrowserBackend 
 }
 
 final class it.skrape.browser.dom/DomResponse { // it.skrape.browser.dom/DomResponse|null[0]
+    final val binaryBody // it.skrape.browser.dom/DomResponse.binaryBody|{}binaryBody[0]
+        final fun <get-binaryBody>(): kotlin/ByteArray? // it.skrape.browser.dom/DomResponse.binaryBody.<get-binaryBody>|<get-binaryBody>(){}[0]
     final val body // it.skrape.browser.dom/DomResponse.body|{}body[0]
         final fun <get-body>(): kotlin/String // it.skrape.browser.dom/DomResponse.body.<get-body>|<get-body>(){}[0]
     final val contentType // it.skrape.browser.dom/DomResponse.contentType|{}contentType[0]

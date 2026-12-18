@@ -5,8 +5,6 @@ import it.skrape.fetcher.SkrapeResponse
 import kotlinx.coroutines.*
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.condition.EnabledOnOs
-import org.junit.jupiter.api.condition.OS
 import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.contains
@@ -28,8 +26,42 @@ internal fun response(html: String, status: Int = 200, vararg headers: Pair<Stri
     cookies = emptyList(),
 )
 
-internal sealed class SessionContract(private val engine: ScriptEngine) {
-    private val worker = BundledRenderer(engine, parallelism = 2)
+@Tag("dom-runtime")
+internal class SessionTest {
+    private val worker = BundledRenderer(parallelism = 2)
+
+    @Test
+    fun enterSubmitsSuccessfulGetControlsInDocumentOrder() = runBlocking<Unit> {
+        val page = """
+            <base href="/one/">
+            <form id="search" action="find?old=1">
+              <input id="text" name="q">
+              <input type="checkbox" name="skip" value="no">
+              <input type="checkbox" name="visible" checked>
+              <input type="radio" name="choice" value="a">
+              <input type="radio" name="choice" value="b" checked>
+              <textarea name="note">ok</textarea>
+              <select name="item" multiple>
+                <option value="aa" selected>A</option>
+                <option value="bb" selected disabled>B</option>
+                <option value="cc" selected>C</option>
+              </select>
+              <input name="skip" disabled>
+              <input type="submit" name="skip">
+            </form>
+            <input name="last" form="search" value="1">
+        """.trimIndent()
+        val browser = DomBackend(worker, { response(if (it.url == "$ORIGIN/") page else "<p>done") })
+        val result = browser.render(BrowserRequest("$ORIGIN/").apply {
+            actions {
+                fill("#text", "a & b")
+                press(Key.Enter)
+            }
+        })
+        expectThat(result.url).isEqualTo(
+            "$ORIGIN/one/find?q=a+%26+b&visible=on&choice=b&note=ok&item=aa&item=cc&last=1",
+        )
+    }
 
     @Test
     fun waitsForTimersScheduledByActions() = runBlocking<Unit> {
@@ -99,13 +131,12 @@ internal sealed class SessionContract(private val engine: ScriptEngine) {
     }
 
     @Test
-    fun usesTheClassicFallbackOnlyWithoutModuleSupport() = runBlocking<Unit> {
+    fun runsModulesAndSkipsTheClassicFallback() = runBlocking<Unit> {
         val html = DomBackend(worker, { error("Offline") }).renderHtml(
             """<script type="module">document.title = 'module'</script>
                <script nomodule>document.title = 'classic'</script>""",
         )
-        val expected = if (engine == ScriptEngine.QUICK_JS) "module" else "classic"
-        expectThat(html).contains("<title>$expected</title>")
+        expectThat(html).contains("<title>module</title>")
     }
 
     @Test
@@ -341,10 +372,3 @@ internal sealed class SessionContract(private val engine: ScriptEngine) {
         expectThat(backend.render(BrowserRequest("$ORIGIN/")).html).contains("ok")
     }
 }
-
-@Tag("dom-runtime")
-internal class QuickJsSessionTest : SessionContract(ScriptEngine.QUICK_JS)
-
-@Tag("dom-runtime")
-@EnabledOnOs(OS.MAC)
-internal class JavaScriptCoreSessionTest : SessionContract(ScriptEngine.JAVA_SCRIPT_CORE)

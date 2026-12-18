@@ -39,7 +39,7 @@ session. `renderHtml` disables network access. The ordinary parser never execute
 | Target | Available implementation |
 | --- | --- |
 | JVM 17+ on glibc Linux x64 and ARM64 | Bundled QuickJS-NG. Requires Linux seccomp with thread synchronization. |
-| JVM 17+ on macOS 14+ ARM64 | Bundled QuickJS-NG. Select `ScriptEngine.JAVA_SCRIPT_CORE` for the system engine. Requires `/usr/bin/sandbox-exec`. |
+| JVM 17+ on macOS 14+ ARM64 | Bundled QuickJS-NG. Requires `/usr/bin/sandbox-exec`. |
 | Other JVMs, Android, iOS ARM64 and simulator ARM64, Kotlin/JS | Shared session, policies and ports. Provide a renderer and single-hop transport. For on-device browser rendering see [WebView](../webview/README.md). |
 
 The factory extracts a checksum-verified executable into an owner-only directory
@@ -55,19 +55,20 @@ a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.1
   Assigning `textContent` through that handle updates the same tree that the DSL receives
   as HTML. Without executable scripts or actions, the worker skips JavaScript initialization.
 * The parser suspends for scripts, applies DOM changes and resumes at the insertion
-  point. This supports nested `document.write`, external scripts and, in QuickJS-NG,
+  point. This supports nested `document.write`, external scripts and
   static and dynamic module imports. Inline import maps can resolve bare names and
-  directory prefixes in `imports`. Scoped maps are unsupported. JavaScriptCore runs
-  classic `nomodule` fallbacks.
+  directory prefixes in `imports`. Scoped maps are unsupported. QuickJS skips
+  classic scripts marked `nomodule`.
 * Scripts created with `document.createElement("script")` run when attached to the
   document. Inline classic scripts run synchronously. External scripts use the existing
   resource policy and dispatch `load` or `error`. Scripts in `innerHTML` stay inert.
 * The host implements a subset of DOM queries, mutations, events, promises,
   virtual timers and GET requests. It supports template cloning, custom element
   upgrades, mutation observers, capture and bubbling through composed events.
-  `XMLHttpRequest` and `fetch` support text-backed blobs, including `blob.text()` for
-  JSON search indexes. The resource transport decodes text before it reaches JavaScript.
-  Binary assets, streaming decoding and media playback are unsupported.
+  `fetch` and `XMLHttpRequest` support text, JSON, blobs and array buffers.
+  The HTTP fetcher preserves bytes for `application/wasm` and `application/octet-stream`.
+  Other responses arrive as decoded text. Reading their bytes re-encodes the text as UTF-8.
+  Streaming decoding and media playback are unsupported.
   `waitFor` advances virtual time by a bounded interval and checks the selector. Deferred
   and async scripts run in a deterministic queue. Page script errors can leave a
   partial DOM. Failed explicit actions fail the call.
@@ -83,15 +84,17 @@ a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.1
   service workers or complex web applications, use [Chromium](../playwright/README.md).
   WebGL and video playback are unsupported.
 
-## Canvas pixels and embedded WebAssembly
+## Canvas pixels and WebAssembly
 
 A page can use `canvas.getContext("2d")` to fill and clear integer rectangles,
-save and restore fill state, and read or write RGBA pixels with `ImageData`.
-The adapter supports common named, hex and comma-separated RGB(A) colors and
+save and restore drawing state, and read or write RGBA pixels with `ImageData`.
+Scripts can build rectangle paths, clip to a single rectangle and set an axis-aligned
+scale and translation. The adapter rounds transformed edges to whole pixels.
+It supports common named, hex and comma-separated RGB(A) colors and
 source-over alpha blending. Each pixel buffer is limited to 4,194,304 pixels.
 An untouched canvas has no backing allocation. Changing its dimensions clears
-the bitmap and drawing state. Paths, text, transforms, image loading and bitmap
-export are unsupported.
+the bitmap and drawing state. Curves, strokes, text, rotation, image loading
+and bitmap export are unsupported.
 
 To extract a computed value, copy it into the document before reading the snapshot.
 For example, after a page has painted its first pixel, use this request action.
@@ -111,11 +114,14 @@ actions {
 Scripts can instantiate embedded WebAssembly bytes, including modules decoded
 with `atob`. QuickJS loads [polywasm 0.2.0](https://github.com/evanw/polywasm)
 on first access. It translates a subset of WebAssembly to JavaScript inside the
-worker. Its validation is incomplete. JavaScriptCore uses its native constructors
-and resolves `compile` and `instantiate` through the page's promise queue.
-The HTTP transport handles decoded text, so downloading binary `.wasm` files
-and streaming compilation are unsupported. Use Chromium for applications that
-require those capabilities.
+worker. Its validation is incomplete. For native WebAssembly or complex modules,
+use Chromium.
+
+A page can also use `WebAssembly.instantiateStreaming(fetch("/module.wasm"))`
+or `WebAssembly.compileStreaming` with an `application/wasm` response. Both wait
+for the whole response before compiling. The ordinary origin and size limits apply.
+For other binary responses, read `response.arrayBuffer()` explicitly. The encoder
+supports `encodeInto` for writing UTF-8 directly to a view of module memory.
 
 ## Styles and geometry
 
@@ -151,8 +157,10 @@ suspend fun responseStatuses(url: String): List<Int> {
 }
 ```
 
-The trace contains the final `snapshot`, reported `scriptErrors` and decoded responses
-in transport order, including redirect hops. Use `isDocument` to distinguish navigations
+The trace contains the final `snapshot`, reported `scriptErrors` and responses
+in transport order, including redirect hops. For binary responses, `binaryBody` returns
+a copy of the original bytes and `body` gives a UTF-8 view. For text responses,
+`binaryBody` is null. Use `isDocument` to distinguish navigations
 from script and data requests. Recording makes no extra requests. Normal renders retain
 no response history. Keep traces private. URLs, bodies, errors and snapshot navigation
 headers can contain sensitive data.
@@ -181,8 +189,8 @@ A fresh process handles each document. The parent limits concurrent processes
 cancellation. On Linux the worker installs a syscall filter before reading the
 document. macOS applies a sandbox profile at launch. Workers cannot open network
 connections. The session allows 64 actions, eight documents, ten hops per navigation
-and 144 requests. The parent checks decoded responses after transport buffering
-(4 MiB each and 16 MiB total in UTF-8). The serialized reply including diagnostics
+and 144 requests. The parent checks sizes after transport buffering
+(4 MiB each and 16 MiB total, counting raw binary or UTF-8 text bytes). The serialized reply including diagnostics
 must fit in 4 MiB. These limits do not bound the JVM heap or total process RSS.
 
 ## Adapters and testing
@@ -196,11 +204,24 @@ exhausted session budget aborts the render. A `ScriptNavigation`
 reports how many actions completed before a new GET. See [the portable tests](src/commonTest/kotlin/it/skrape/browser/dom/DomBackendTest.kt)
 for examples without a network or JavaScript runtime.
 
-Inside the worker a `JavaScriptEngine` opens a page-local `JavaScriptRealm`.
-The host owns the parser and DOM handles. Engine adapters only evaluate scripts,
-dispatch calls and release the realm. The JVM and native tests exercise host policy
-using a fake engine. The macOS test suite runs the six scripted WPT cases with both
-real engines. The JVM browser contracts also run against HtmlUnit.
+### Module boundaries
+
+Consumers need just `it.skrape:skrapeit-browser-dom`. Each document runs in a
+separate process. The Kotlin/Native worker is built independently and its
+private modules have no Maven coordinates.
+
+| Component | Responsibility |
+| --- | --- |
+| [Session](src/commonMain/kotlin/it/skrape/browser/dom) | The browser DSL, actions, cookies, redirect policy, limits and optional trace |
+| [JVM adapter](src/jvmMain/kotlin/it/skrape/browser/dom) | HTTP transport, process isolation, cancellation and pipe I/O |
+| [Protocol](protocol/it/skrape/browser/protocol/WorkerWire.kt) | Frame tags and limits compiled into both sides |
+| [Page host](worker/src/commonMain/kotlin) | Parsing, script order, URL resolution, styles, DOM handles and serialization |
+| [Runtime](worker/runtime) | A QuickJS realm per active page, native callbacks and process I/O |
+| [Web APIs](worker/web) | Page-facing TypeScript modules for events, controls, layout, networking, canvas and WebAssembly |
+
+The page host runs on the JVM with a fake realm for portable tests. The native
+suite runs the six scripted WPT tree-construction cases on QuickJS-NG. The JVM
+browser contracts also run against HtmlUnit.
 
 ```sh
 # Portable tests without native resources
@@ -222,13 +243,19 @@ update its remaining count from one to zero and back to one without script error
 
 | Runtime | TodoMVC distributions |
 | --- | --- |
-| QuickJS-NG and macOS JavaScriptCore | Backbone, Ember, JavaScript ES5, JavaScript ES6, jQuery, Preact, React, React Redux |
+| QuickJS-NG with classic scripts | Backbone, Ember, JavaScript ES5, JavaScript ES6, jQuery, Preact, React, React Redux |
 | QuickJS-NG with module imports | Angular, Lit, Svelte, Vue, Web Components |
 
+The same opt-in suite checks an unmodified Chart.js 4.5.1 bar chart without labels,
+axes or animation and the 32-bit and 64-bit hashes from xxhash-wasm 1.1.0.
+Run `:browser:dom:prepareChartJs` and `:browser:dom:prepareXxHash` to cache the
+SHA-256-verified scripts for offline testing. The tests serve them locally.
+A loopback HTTP test checks a binary WebAssembly module and opaque bytes over XHR.
+
 The release build uses the locked TypeScript compiler to check the adapter in strict
-mode against ES2022 without browser globals from `lib.dom`. QuickJS-NG uses bytecode
-compiled from this adapter at build time with the bundled engine version. JavaScriptCore
-uses the emitted source. Page scripts always enter the engine as source. Consumers
+mode against ES2022 without browser globals from `lib.dom`. At build time esbuild
+bundles the modules into one script and the pinned QuickJS-NG compiler turns that
+script into bytecode. Page scripts always enter the engine as source. Consumers
 need neither Node.js nor npm.
 
 The release script verifies the upstream archive digest and license before cross-compiling

@@ -3,16 +3,17 @@ package it.skrape.browser.dom
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.condition.EnabledOnOs
-import org.junit.jupiter.api.condition.OS
 import strikt.api.expectThat
 import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
-internal sealed class PageEnvironmentContract(engine: ScriptEngine) : LocalPage(engine) {
+@Tag("dom-runtime")
+internal class PageEnvironmentTest {
+    private val site = LocalPage()
+
     @Test
     fun readsSearchIndexAsUtf8BlobFromXhrAndFetch() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <script>
               const xhr = new XMLHttpRequest()
@@ -31,12 +32,12 @@ internal sealed class PageEnvironmentContract(engine: ScriptEngine) : LocalPage(
             "/extra" to "done",
         )
         expectThat(page.html).contains("<title>true/18/ä🦊/done</title>")
-        expectThat(requests.toList()).isEqualTo(listOf("/", "/search.json", "/extra"))
+        expectThat(site.requests.toList()).isEqualTo(listOf("/", "/search.json", "/extra"))
     }
 
     @Test
     fun appliesRulesInCascadeOrderAndReflectsMutationsInLiveComputedStyles() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <style>
               /* A weaker rule after the ID cannot win. */
@@ -67,7 +68,7 @@ internal sealed class PageEnvironmentContract(engine: ScriptEngine) : LocalPage(
 
     @Test
     fun measuresNestedBoxesAndRespectsScrollAndDisplayNone() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <style>
               body { margin: 0; height: 1600px }
@@ -96,7 +97,7 @@ internal sealed class PageEnvironmentContract(engine: ScriptEngine) : LocalPage(
 
     @Test
     fun computesInitialIntersectionAndContentSizes() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <div style="position:fixed; left:-50px; width:100px; height:40px"></div>
             <script>
@@ -113,7 +114,7 @@ internal sealed class PageEnvironmentContract(engine: ScriptEngine) : LocalPage(
 
     @Test
     fun loadsExplicitStylesheetLinksThroughTheResourcePolicy() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <main></main><script>
               const theme = document.createElement('link')
@@ -135,12 +136,12 @@ internal sealed class PageEnvironmentContract(engine: ScriptEngine) : LocalPage(
             "/theme.css" to "main { display: inline-block; width: 170px }",
         )
         expectThat(page.html).contains("<title>170/block</title>")
-        expectThat(requests.toList()).isEqualTo(listOf("/", "/theme.css"))
+        expectThat(site.requests.toList()).isEqualTo(listOf("/", "/theme.css"))
     }
 
     @Test
     fun decodesUtf8ViewsAndParsesCustomSchemesWithoutIssuingRequests() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <script>
               const data = new TextEncoder().encode('x🦊y')
@@ -152,12 +153,12 @@ internal sealed class PageEnvironmentContract(engine: ScriptEngine) : LocalPage(
             """.trimIndent(),
         )
         expectThat(page.html).contains("<title>6,🦊,app://,null,blocked</title>")
-        expectThat(requests.toList()).isEqualTo(listOf("/"))
+        expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
 
     @Test
     fun exposesTrackMetadataAndReportsUnsupportedMediaPlayback() = runBlocking<Unit> {
-        val page = visit(
+        val page = site.visit(
             """
             <video><track kind="captions" srclang="de"></video>
             <script>
@@ -174,10 +175,3 @@ internal sealed class PageEnvironmentContract(engine: ScriptEngine) : LocalPage(
         expectThat(page.html).contains("<title>de/captions/true/true/NotSupportedError/true</title>")
     }
 }
-
-@Tag("dom-runtime")
-@EnabledOnOs(OS.MAC)
-internal class JavaScriptCoreEnvironmentTest : PageEnvironmentContract(ScriptEngine.JAVA_SCRIPT_CORE)
-
-@Tag("dom-runtime")
-internal class QuickJsEnvironmentTest : PageEnvironmentContract(ScriptEngine.QUICK_JS)

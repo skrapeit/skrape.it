@@ -9,12 +9,6 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 
-/** QuickJS-NG is bundled on every supported desktop. JavaScriptCore requires macOS. */
-public enum class ScriptEngine(internal val argument: String) {
-    QUICK_JS("ng"),
-    JAVA_SCRIPT_CORE("jsc"),
-}
-
 /**
  * Use the bundled, single-document worker on macOS ARM64 or glibc Linux x64/ARM64.
  * A fresh process is used for each document. No browser download or external server is required.
@@ -22,13 +16,12 @@ public enum class ScriptEngine(internal val argument: String) {
  * explicitly with [allowExternalResource], which also permits reads of their response bodies.
  */
 public fun domBrowser(
-    engine: ScriptEngine = ScriptEngine.QUICK_JS,
     parallelism: Int = 8,
     allowUrl: (String) -> Boolean = { true },
     allowExternalResource: (String) -> Boolean = { false },
     configureNavigation: Request.() -> Unit = {},
 ): DomBackend = DomBackend(
-    renderer = BundledRenderer(engine, parallelism),
+    renderer = BundledRenderer(parallelism),
     fetch = HttpFetcher::fetch,
     allowUrl = allowUrl,
     allowExternalResource = allowExternalResource,
@@ -71,16 +64,14 @@ internal object BundledWorker {
         return Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r-x------"))
     }
 
-    fun start(engine: ScriptEngine): Process {
+    fun start(): Process {
         val mac = target == "macosArm64"
-        requireBrowser(mac || engine != ScriptEngine.JAVA_SCRIPT_CORE, "JavaScriptCore requires macOS")
         val args = buildList {
             if (mac) {
                 addAll(listOf("/usr/bin/sandbox-exec", "-D", "BINARY=$binary", "-p"))
                 add(sandboxProfile)
             }
             add(binary.toString())
-            add(engine.argument)
         }
         val builder = ProcessBuilder(args).directory(binary.parent.toFile())
         builder.environment().apply {

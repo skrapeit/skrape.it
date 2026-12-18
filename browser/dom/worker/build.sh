@@ -7,7 +7,7 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-$(xcode-select -p)}"
 sdk=$(xcrun --sdk macosx --show-sdk-path)
 deps="${KONAN_DATA_DIR:-$HOME/.konan}/dependencies"
 tools="$deps/llvm-21-aarch64-macos-essentials-97/bin"
-mkdir -p build/{ng,mac,linux,x64,host-source}
+mkdir -p build/{ng,mac,linux,x64}
 
 if [[ ! -s build/ng.tar.gz ]]; then
     curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' \
@@ -23,17 +23,16 @@ npm ci --prefix build/typescript --ignore-scripts --include=dev --no-audit --no-
 modules=build/typescript/node_modules
 tsc="$modules/typescript/bin/tsc"
 node "$tsc" --project tsconfig.json
+node "$modules/esbuild-wasm/bin/esbuild" bootstrap.ts --bundle --platform=neutral --target=es2022 \
+    --format=iife --outfile=build/bootstrap.js
 # Convert the pinned ES module to a synchronous script for QuickJS's lazy global.
 diff -b POLYWASM-LICENSE "$modules/polywasm/LICENSE.md"
 cp "$modules/polywasm/index.min.js" build/polywasm.js
 node "$tsc" --allowJs --target es2022 --module commonjs --outDir build/cjs build/polywasm.js
 python3 - <<'PY'
 from pathlib import Path
-import json
 wasm = Path('build/cjs/polywasm.js').read_text()
 Path('build/wasm.js').write_text('(() => { const exports = {};\n' + wasm + '\nreturn exports.WebAssembly })()')
-js = json.dumps(Path('build/bootstrap.js').read_text(), ensure_ascii=False).replace('$', '\\$')
-Path('build/host-source/Bootstrap.kt').write_text('package it.skrape.script.host\ninternal const val HOST_JS = '+js+'\n')
 PY
 
 # Use the very same sysroots as Kotlin/Native for cross compilation.
