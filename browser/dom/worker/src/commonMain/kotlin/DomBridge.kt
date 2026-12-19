@@ -20,9 +20,33 @@ internal class DomBridge {
 
     private fun styles() = styles ?: DocumentStyles(nodes.first() as Document, sheets).also { styles = it }
 
-    fun layout(document: Document): String {
+    fun layout(document: Document, preview: Preview?): String {
         attach(document)
-        return styles().layout(document)
+        return styles().layout(document, preview)
+    }
+
+    // Network previews only. Avoid loading dynamic sheets twice and skip non-screen styles.
+    fun loadStylesheets(document: Document, load: (String) -> String?) {
+        val whitespace = Regex("""\s+""")
+        val media = setOf("", "all", "screen")
+        val fetched = mutableMapOf<String, String?>()
+        for (link in document.stream()) {
+            if (link.normalName() != "link" || link in sheets || link.hasAttr("disabled")) continue
+            if (link.attr("media").trim().lowercase() !in media) continue
+            val rel = link.attr("rel").lowercase().split(whitespace)
+            if ("stylesheet" !in rel || "alternate" in rel) continue
+            val href = link.attr("href").trim()
+            if (href.isEmpty() || href.length > 8192) continue
+            val url = try {
+                resolveUrl(link.baseUri, href)
+            } catch (_: IllegalArgumentException) {
+                continue
+            }
+            if (url.length > 8192 || !url.startsWith("http://") && !url.startsWith("https://")) continue
+            if (url !in fetched && fetched.size < 16) fetched[url] = load(url)
+            sheets[link] = fetched[url] ?: continue
+        }
+        if (fetched.isNotEmpty()) styles?.invalidate()
     }
 
     inline fun stylesheet(id: Int, load: () -> String?): Boolean {

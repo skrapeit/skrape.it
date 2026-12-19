@@ -45,6 +45,21 @@ class GridTest {
     }
 
     @Test
+    fun responsiveColumnsCollapseOnlyEmptyAutoFitTracks() {
+        fun widths(mode: String): List<Double> {
+            val html = """<main style="width:620px;display:grid;gap:10px;
+                grid-template-columns:repeat($mode, minmax(180px, 1fr))">
+                <a>A</a><a hidden>B</a><a>C</a></main>"""
+            val document = Parser.parse(html, "")
+            val styles = DocumentStyles(document, emptyMap())
+            return document.select("a").map { styles.box(it).width }
+        }
+        assertEquals(listOf(305.0, 0.0, 305.0), widths("auto-fit"))
+        assertEquals(listOf(200.0, 0.0, 200.0), widths("auto-fill"))
+        assertEquals(listOf(180.0, 0.0, 180.0), widths("4"))
+    }
+
+    @Test
     fun fallsBackToBlockFlowForInvalidOrOversizedTracks() {
         for (tracks in listOf("repeat(999999999, 1fr)", "repeat(0, 1fr)", "1fr -2px", "NaNfr", "auto", "repeat(2, 1fr 2fr)")) {
             val document = Parser.parse(

@@ -43,6 +43,21 @@ public class DomPageSession(
         return capture.layout
     }
 
+    /**
+     * Apply [actions] and return computed styles, visible text and geometry for this frame.
+     * An optional trusted JavaScript expression [read] runs as the last action. Its synchronous
+     * string result is page-controlled and may contain sensitive data. It shares the action,
+     * script and output budgets. Omit it for a read-only measurement after [actions].
+     */
+    public suspend fun preview(read: String? = null, actions: BrowserActions.() -> Unit = {}): DomPreview {
+        val capture = LayoutCapture(preview = true, readResult = read != null)
+        run({
+            actions()
+            if (read != null) javascript("bridge('previewResult',0,String((\n$read\n)),'')")
+        }, capture)
+        return capture.preview()
+    }
+
     public companion object {
         /** Measure static HTML in an isolated worker. No scripts run and no resources are loaded. */
         public suspend fun measureHtml(html: String): DomLayout = DomPageSession(html).use { page ->

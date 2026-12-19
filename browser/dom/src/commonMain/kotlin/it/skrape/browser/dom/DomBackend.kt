@@ -32,6 +32,9 @@ public class DomBackend(
     private val proxy: ProxyCapabilities = ProxyCapabilities(),
     private val configureNavigation: Request.() -> Unit = {},
 ) : BrowserBackend {
+    internal fun withRenderer(wrap: (ScriptRenderer) -> ScriptRenderer): DomBackend =
+        DomBackend(wrap(renderer), fetch, allowUrl, allowExternalResource, proxy, configureNavigation)
+
     override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
         backend = "DOM",
         actions = BrowserAction.entries.toSet(),

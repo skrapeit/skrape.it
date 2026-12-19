@@ -32,7 +32,25 @@ public class DomBox internal constructor(
 
 internal class BoxBounds(val left: Double, val top: Double, val width: Double, val height: Double)
 
-internal class LayoutCapture(val inert: Boolean = false) {
+internal class LayoutCapture(
+    val inert: Boolean = false,
+    val preview: Boolean = false,
+    private val readResult: Boolean = false,
+) {
+    private var reader: PreviewReader? = null
+    private var result: String? = null
+
+    fun details(styles: String, data: String) {
+        reader = PreviewReader(styles)
+        result = data.takeIf { readResult && layout.document.navigation == null }
+    }
+
+    fun preview(trace: DomTrace? = null): DomPreview {
+        val fields = reader ?: throw BrowserFailure("Preview requires an HTML document")
+        requireBrowser(layout.document.navigation == null || trace == null, "Preview requires an HTML document")
+        return fields.decode(layout, result, trace)
+    }
+
     lateinit var layout: DomLayout
         private set
 

@@ -2,6 +2,7 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserStep
+import it.skrape.browser.protocol.PreviewWire
 import it.skrape.browser.protocol.WorkerWire
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -40,7 +41,7 @@ internal class WorkerProtocol(
         if (capture?.inert == true) {
             sink.writeInt(WorkerWire.INERT)
         } else {
-            if (capture != null) sink.writeInt(WorkerWire.INSPECT)
+            if (capture != null) sink.writeInt(if (capture.preview) WorkerWire.PREVIEW else WorkerWire.INSPECT)
             sink.writeInt(steps.size)
             steps.forEach { write(it.script(), WorkerWire.SCRIPT_BYTES) }
         }
@@ -117,6 +118,7 @@ internal class WorkerProtocol(
             diagnostics.lines().filter(String::isNotBlank),
         )
         capture?.accept(document, read(WorkerWire.LAYOUT_BYTES))
+        if (capture?.preview == true) capture.details(read(PreviewWire.BYTES), read(PreviewWire.RESULT_BYTES))
         if (final) requireBrowser(source.read() == -1, "Trailing worker output")
         else requireBrowser(destination == null, "Interactive page already navigated")
         return document

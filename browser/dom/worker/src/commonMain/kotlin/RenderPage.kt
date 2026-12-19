@@ -1,5 +1,6 @@
 package it.skrape.script.host
 
+import it.skrape.browser.protocol.WorkerWire
 import it.skrape.internal.parser.HtmlTreeBuilder
 import it.skrape.internal.parser.Parser
 import it.skrape.script.port.JavaScriptEngine
@@ -12,7 +13,7 @@ internal fun renderPage(
     engine: JavaScriptEngine,
     resources: ResourceLoader,
     exchange: (String, String) -> String,
-    inspect: () -> Boolean = { false },
+    inspection: () -> Int = { 0 },
     next: ((List<String>) -> List<String>)? = null,
 ): List<String> {
     PageHost(url, engine, resources, exchange = exchange).use { host ->
@@ -22,11 +23,20 @@ internal fun renderPage(
             scriptHandler = host::execute
         }
         val document = parser.parseInput(html, url)
-        fun frame(kind: String, finalUrl: String) = listOfNotNull(
-            kind, host.consumed.toString(), host.destination.orEmpty(),
-            validatedAddress(finalUrl), document.snapshotHtml(), host.errors.joinToString("\n"),
-            if (inspect()) host.layout(document) else null,
-        )
+        if (next == null && inspection() == WorkerWire.PREVIEW && host.destination == null) {
+            host.loadStylesheets(document)
+        }
+        fun frame(kind: String, finalUrl: String): List<String> {
+            val mode = inspection()
+            val preview = if (mode == WorkerWire.PREVIEW) Preview() else null
+            return listOfNotNull(
+                kind, host.consumed.toString(), host.destination.orEmpty(),
+                validatedAddress(finalUrl), document.snapshotHtml(), host.errors.joinToString("\n"),
+                if (mode != 0) host.layout(document, preview) else null,
+                preview?.finish(),
+                preview?.let { host.previewResult },
+            )
+        }
         val resume = next?.let { receive -> { address: String -> receive(frame("frame", address)) } }
         return frame("done", host.snapshot(document, steps, resume))
     }

@@ -297,7 +297,14 @@ For interactive previews of supplied HTML on a supported JVM, the optional
 document between calls. Wrap it in `use`. Each `snapshot { ... }` runs only the supplied
 actions. On JVM, `page.inspect()` includes a bounded layout for the current
 document. `DomPageSession.measureHtml(html)` measures a saved document with scripts
-disabled. Existing `domBrowser()` calls continue to create a fresh document for each render.
+disabled. JVM previews can opt into `page.preview()` or the
+`it.skrape.browser.dom.renderWithPreview` extension for computed styles and text
+runs indexed by the same frame's boxes. Check `truncated` before using them.
+The HTTP variant includes sensitive response data. Submit buttons now run
+the form's submit handler and can navigate via GET. Mark non-submitting
+buttons with `type="button"` or cancel the event with `preventDefault()`.
+
+Existing `domBrowser()` calls continue to create a fresh document for each render.
 
 The layout now uses an 8-pixel default body margin, heading and paragraph margins,
 and font-relative lengths. Set `body { margin: 0 }` in test documents that need the full

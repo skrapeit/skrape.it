@@ -104,6 +104,41 @@ suspend fun positions(html: String) = DomPageSession(html).use { page ->
 }
 ```
 
+For text and style inspection, opt into `preview()` on the JVM. Existing
+`snapshot()` and `inspect()` calls skip this work. The worker reads its own
+DOM and computed styles without inserting attributes or modifying the page.
+
+```kotlin
+import it.skrape.browser.dom.DomPageSession
+
+suspend fun lines(html: String) = DomPageSession(html).use { page ->
+    val frame = page.preview()
+    check(!frame.truncated)
+    frame.textRuns.map { run ->
+        val box = frame.layout.boxes[run.owner]
+        Triple(run.text, frame.styles[run.owner].color, box.left)
+    }
+}
+```
+
+Text runs preserve source whitespace in tree order. A `br` owns its newline.
+The worker exports at most 2,048 runs, 48 Ki UTF-16 code units of text and
+160 Ki code units of distinct style values, each at most 256 units. Check
+`truncated` before relying on completeness. Font shaping and line wrapping
+belong to the caller. A trusted expression such as
+`page.preview(read = "document.title")` runs as the last action. Its
+synchronous string result shares the worker limits and may contain private
+or page-controlled data. An expression can have side effects.
+
+For an HTTP page, import `it.skrape.browser.dom.renderWithPreview` and call
+`domBrowser().renderWithPreview(request)`. It captures the final HTML and its
+live styles in the same render. After parsing, the network preview requests
+up to 16 distinct regular screen stylesheet links through the normal resource
+broker. This does not block earlier inline scripts. Normal renders retain
+their existing resource behavior. The bundled
+renderer applies the normal URL policy and includes a sensitive network trace.
+Custom renderers and final non-HTML responses are unsupported.
+
 The first 1,024 elements matching `body, body *` appear in tree order. A parent
 index belongs to one frame only. A negative parent means no measured ancestor.
 Coordinates are document CSS pixels in the worker's 1280 × 720 viewport.
@@ -227,7 +262,9 @@ source HTML, CSS imports and fonts cause no extra requests.
   an explicit height.
 * Grid places visible, in-flow elements in document order. Use up to 64 columns
   with fixed lengths, percentages, fractional tracks or a single repeated track
-  such as `repeat(3, 1fr)`. Set `grid-auto-rows` to a fixed length to stretch items
+  such as `repeat(3, 1fr)`. Responsive grids can use
+  `repeat(auto-fit, minmax(160px, 1fr))` or `auto-fill` with a positive pixel or
+  percentage minimum. Set `grid-auto-rows` to a fixed length to stretch items
   and reserve space for following blocks. With auto rows the next row follows
   the tallest item. Give that container an explicit height. Unsupported templates
   fall back to block flow. Named lines, spanning and intrinsic track sizing are unsupported.

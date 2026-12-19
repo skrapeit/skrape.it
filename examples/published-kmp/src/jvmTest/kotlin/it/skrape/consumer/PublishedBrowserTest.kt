@@ -58,6 +58,10 @@ class PublishedBrowserTest {
             val layout = page.inspect()
             expectThat(layout.boxes.last().tag).isEqualTo("p")
             expectThat(layout.document.html).isEqualTo(next.html)
+            val preview = page.preview(read = "value")
+            expectThat(preview.scriptResult).isEqualTo("42")
+            expectThat(preview.styles.last().fontSize).isEqualTo("16px")
+            expectThat(preview.textRuns.single().text).isEqualTo("42")
         }
     }
 

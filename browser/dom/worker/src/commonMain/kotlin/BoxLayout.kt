@@ -131,7 +131,7 @@ internal class BoxLayout(
 
     private fun grid(el: Element, width: Double, height: Double): Flow {
         val gap = columnGap(el, width)
-        val columns = gridColumns(css(el, "grid-template-columns"), width, gap) ?: return Flow(el)
+        val columns = gridColumns(css(el, "grid-template-columns"), width, gap) { el.children.count(::inFlow) } ?: return Flow(el)
         return Flow(
             el, Direction.Row, gap = gap, lineGap = rowGap(el, height),
             columns = columns, rowHeight = pixels(css(el, "grid-auto-rows"), height)?.takeIf { it >= 0.0 },
@@ -279,9 +279,26 @@ internal class BoxLayout(
         private val positioned = setOf("fixed", "absolute")
         private val whitespace = Regex("""\s+""")
 
+        private val responsive = Regex(
+            """repeat\(\s*(auto-fit|auto-fill|[0-9]+)\s*,\s*minmax\(\s*([0-9.]+(?:px|%))\s*,\s*1fr\s*\)\s*\)""",
+        )
+
         // Bound both parsing and expansion. Unsupported templates use the ordinary block flow.
-        private fun gridColumns(template: String, width: Double, gap: Double): DoubleArray? {
+        private fun gridColumns(template: String, width: Double, gap: Double, items: () -> Int): DoubleArray? {
             if (template.length !in 1..1024) return null
+            responsive.matchEntire(template)?.let { match ->
+                val (mode, min) = match.destructured
+                val minimum = pixels(min, width)?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+                val capacity = ((width + gap) / (minimum + gap)).toInt().coerceAtLeast(1)
+                val count = when (mode) {
+                    "auto-fill" -> capacity
+                    "auto-fit" -> minOf(capacity, items().coerceAtLeast(1))
+                    else -> mode.toIntOrNull() ?: return null
+                }
+                if (count !in 1..64) return null
+                val size = maxOf(minimum, (width - gap * (count - 1)) / count)
+                return DoubleArray(count) { size }
+            }
             val tracks = if (template.startsWith("repeat(") && template.endsWith(')')) {
                 val args = template.substring(7, template.lastIndex)
                 val count = args.substringBefore(',').trim().toIntOrNull()?.takeIf { it in 1..64 } ?: return null

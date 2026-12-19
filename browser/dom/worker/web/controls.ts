@@ -16,6 +16,11 @@ Object.assign(Element.prototype, {
     if (success && this.tagName === 'A' && this.hasAttribute('href')) {
       location.assign(this.href)
     }
+    if (success && (this.tagName === 'BUTTON' || this.tagName === 'INPUT') && this.form?.tagName === 'FORM') {
+      const type = this.type.toLowerCase()
+      if (type === 'reset') this.form.reset()
+      else if (type === 'submit' || (!type && this.tagName === 'BUTTON')) submit(this.form, this)
+    }
     if (toggle && !success) checked.set(this, previous)
     if (toggle && success)
       for (const type of ['input', 'change']) this.dispatchEvent(new Event(type, { bubbles: true, composed: type === 'input' }))
@@ -152,16 +157,22 @@ Object.defineProperty(Element.prototype, 'form', {
   },
 })
 
-function submit(form: Element) {
-  if (!form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))) return
+function submit(form: Element, submitter?: Element) {
+  const event = new Event('submit', { bubbles: true, cancelable: true })
+  Object.assign(event, { submitter: submitter ?? null })
+  if (!form.dispatchEvent(event)) return
   if ((form.getAttribute('method') || 'get').toLowerCase() !== 'get') throw Error('unsupported form method')
 
   const target = new URL(form.getAttribute('action') || location.href, document.baseURI)
   const params = new URLSearchParams()
-  for (const field of document.querySelectorAll('input[name],select[name],textarea[name]')) {
+  for (const field of document.querySelectorAll('input[name],select[name],textarea[name],button[name]')) {
     const name = field.getAttribute('name')
     if (!name || field.disabled || field.form !== form) continue
-    if (field.tagName === 'SELECT') {
+    if (field === submitter) {
+      params.append(name, field.value)
+    } else if (field.tagName === 'BUTTON') {
+      continue
+    } else if (field.tagName === 'SELECT') {
       for (const option of field.querySelectorAll('option')) {
         if (option.selected && !option.disabled && !option.closest('optgroup[disabled]')) params.append(name, option.value)
       }

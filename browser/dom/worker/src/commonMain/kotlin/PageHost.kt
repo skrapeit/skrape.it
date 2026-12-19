@@ -1,5 +1,6 @@
 package it.skrape.script.host
 
+import it.skrape.browser.protocol.PreviewWire
 import it.skrape.internal.parser.nodes.*
 import it.skrape.script.port.HostBridge
 import it.skrape.script.port.JavaScriptEngine
@@ -254,6 +255,11 @@ internal class PageHost(
                 destination = resolveUrl(url, argument)
                 ""
             }
+            "previewResult" -> {
+                require(argument.length <= PreviewWire.RESULT_BYTES)
+                previewResult = argument
+                ""
+            }
             "snapshotURL" -> {
                 snapshotUrl = argument
                 ""
@@ -297,7 +303,14 @@ internal class PageHost(
         return result
     }
 
-    fun layout(document: Document): String = dom.layout(document)
+    var previewResult: String = ""
+        private set
+
+    fun loadStylesheets(document: Document) = dom.loadStylesheets(document) { address ->
+        response(address)?.also { budget.charge(it.length) }
+    }
+
+    fun layout(document: Document, preview: Preview?): String = dom.layout(document, preview)
 
     fun finish() = finish {}
 
@@ -311,6 +324,7 @@ internal class PageHost(
             var actions = steps
             while (true) {
                 consumed = 0
+                previewResult = ""
                 for (step in actions) {
                     if (destination != null) break
                     action(runtime, step)

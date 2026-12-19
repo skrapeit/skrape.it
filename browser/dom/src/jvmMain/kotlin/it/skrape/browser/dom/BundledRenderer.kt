@@ -13,12 +13,20 @@ public class BundledRenderer(
 ) : ScriptRenderer {
     private val permits = Semaphore(parallelism)
 
-    @Suppress("InjectDispatcher")
     override suspend fun render(
         url: String,
         html: String,
         steps: List<BrowserStep>,
         services: DocumentServices,
+    ): RenderedDocument = render(url, html, steps, services, null)
+
+    @Suppress("InjectDispatcher")
+    internal suspend fun render(
+        url: String,
+        html: String,
+        steps: List<BrowserStep>,
+        services: DocumentServices,
+        capture: LayoutCapture?,
     ): RenderedDocument = permits.withPermit {
         withContext(Dispatchers.IO) {
             val process = BundledWorker.start()
@@ -32,7 +40,7 @@ public class BundledRenderer(
             }
             try {
                 val pipe = WorkerProtocol(process.inputStream, process.outputStream)
-                val result = pipe.exchange(url, html, steps, services)
+                val result = pipe.exchange(url, html, steps, services, capture)
                 requireBrowser(process.waitFor() == 0, "Script renderer failed")
                 result
             } catch (failure: IOException) {

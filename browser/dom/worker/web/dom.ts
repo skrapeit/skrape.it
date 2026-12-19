@@ -238,6 +238,7 @@ class Element extends Node {
   declare style: Record<PropertyKey, string>
   declare type: string
   declare focus: () => void
+  declare reset: () => void
   declare checked: boolean
   declare selected: boolean
   declare form: Element | null

@@ -55,7 +55,7 @@ private class ParentSession : ResourceLoader {
 private fun render(): List<String> {
     val url = address()
     val html = field(WorkerWire.DOCUMENT_BYTES)
-    val mode = number(WorkerWire.INERT)
+    val mode = number(WorkerWire.PREVIEW)
     if (mode == WorkerWire.INERT) {
         val document = Parser.parse(html, url)
         val layout = DocumentStyles(document, emptyMap()).layout(document)
@@ -69,17 +69,19 @@ private fun render(): List<String> {
         return List(count) { field(WorkerWire.SCRIPT_BYTES) }
     }
     if (mode != WorkerWire.SESSION) {
-        return renderPage(url, html, actions(mode), QuickJs, session, session::exchange)
+        val preview = mode == WorkerWire.PREVIEW
+        val steps = actions(if (preview) number(remaining) else mode)
+        return renderPage(url, html, steps, QuickJs, session, session::exchange, { if (preview) mode else 0 })
     }
     // A client owns one document. Keep the same host, quotas and JS realm between frames.
     var frames = WorkerWire.FRAMES
-    var inspect = false
+    var inspection = 0
     fun batch(): List<String> {
-        val marker = number(WorkerWire.INSPECT)
-        inspect = marker == WorkerWire.INSPECT
-        return actions(if (inspect) number(remaining) else marker)
+        val marker = number(WorkerWire.PREVIEW)
+        inspection = if (marker == WorkerWire.INSPECT || marker == WorkerWire.PREVIEW) marker else 0
+        return actions(if (inspection != 0) number(remaining) else marker)
     }
-    return renderPage(url, html, batch(), QuickJs, session, session::exchange, { inspect }) { frame ->
+    return renderPage(url, html, batch(), QuickJs, session, session::exchange, { inspection }) { frame ->
         require(frames-- > 0)
         reply(frame)
         batch()
