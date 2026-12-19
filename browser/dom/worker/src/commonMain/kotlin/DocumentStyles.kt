@@ -1,6 +1,7 @@
 package it.skrape.script.host
 
 import it.skrape.internal.dom.SelectorParseException
+import it.skrape.internal.dom.classTokens
 import it.skrape.internal.parser.nodes.*
 import it.skrape.internal.parser.select.Evaluator
 import it.skrape.internal.parser.select.QueryParser
@@ -187,7 +188,11 @@ internal class DocumentStyles(
             if (priority) important.add(key) else if (key in important) return
             values[key] = value
         }
+        // Avoid rescanning the same class attribute for hundreds of unrelated selectors.
+        // Keep the evaluator authoritative for matching, ordering and non-ASCII case folding.
+        val classes = if (!usesClass || rules.size < 32) null else candidateClasses(element.attr("class"))
         for (rule in rules) {
+            if (classes != null && rule.requiredClass != null && rule.requiredClass !in classes) continue
             if (rule.selector.matches(document, element)) rule.declarations.forEach(::apply)
         }
         if (inline.isNotEmpty()) declarations(inline.take(64 * 1024)).forEach(::apply)
@@ -239,27 +244,50 @@ internal class DocumentStyles(
 }
 
 private data class Declaration(val key: String, val value: String, val important: Boolean)
-private class Rule(val selector: Evaluator, val specificity: Int, val declarations: List<Declaration>)
+private class Rule(
+    val selector: Evaluator,
+    val specificity: Int,
+    val requiredClass: String?,
+    val declarations: List<Declaration>,
+)
+
+private fun candidateClasses(value: String): Set<String>? = when {
+    value.isEmpty() -> emptySet()
+    value.length > 4096 || value.any { it.code > 127 } -> null
+    else -> classTokens(value.lowercase())
+}
+
 private const val MAX_RULES = 2048
 
 // Restrict this grammar to simple CSS selectors and combinators. In particular, never
 // interpret a page's CSS as a parser-specific regex or text query.
 private val selectorToken = Regex("""[.#]?[\w-]+|\[[\w-]+(?:=(?:[\w-]+|"[^"]*"|'[^']*'))?]|:(?:root|first-child|last-child)\b|[\s*>+~]""")
 
-private fun specificity(selector: String): Int? {
+private fun parseRule(selector: String, declarations: List<Declaration>): Rule? {
     if (selector.length !in 1..256) return null
     var index = 0
     var score = 0
+    var requiredClass: String? = null
     while (index < selector.length) {
         val token = selectorToken.matchAt(selector, index) ?: return null
-        score += when (selector[index]) {
+        // Only a class in the rightmost compound must be present on this element.
+        val first = selector[index]
+        when {
+            first == '.' -> requiredClass = token.value.takeIf { it.all { c -> c.code < 128 } }?.drop(1)?.lowercase()
+            first.isWhitespace() || first in ">+~" -> requiredClass = null
+        }
+        score += when (first) {
             '#' -> 1 shl 18
             '.', '[', ':' -> 1 shl 9
-            else -> if (selector[index].isLetter()) 1 else 0
+            else -> if (first.isLetter()) 1 else 0
         }
         index = token.range.last + 1
     }
-    return score
+    return try {
+        Rule(QueryParser.parse(selector), score, requiredClass, declarations)
+    } catch (_: SelectorParseException) {
+        null
+    }
 }
 
 private fun parseRules(source: String, rules: MutableList<Rule>) {
@@ -282,14 +310,7 @@ private fun parseRules(source: String, rules: MutableList<Rule>) {
                 if (declarations.isEmpty()) return@scanCss
                 for (part in selector.splitToSequence(',')) {
                     if (rules.size >= MAX_RULES) return
-                    val text = part.trim()
-                    val score = specificity(text) ?: continue
-                    val evaluator = try {
-                        QueryParser.parse(text)
-                    } catch (_: SelectorParseException) {
-                        continue
-                    }
-                    rules += Rule(evaluator, score, declarations)
+                    parseRule(part.trim(), declarations)?.let(rules::add)
                 }
             }
         }
