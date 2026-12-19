@@ -2,7 +2,7 @@ import { mutationObservers } from './mutations'
 import type { DOMRect } from './layout'
 import { call } from './bridge'
 import { CanvasRenderingContext2D } from './canvas'
-import { Event, EventTarget, extendPath, type EventPath } from './events'
+import { DOMException, Event, EventTarget, extendPath, type EventPath } from './events'
 import { URL } from './url'
 
 Object.defineProperty(globalThis, Symbol.toStringTag, { value: 'Window', configurable: true })
@@ -99,7 +99,10 @@ class Node extends EventTarget {
     let target: Node = this
     let current: Node | null = this
     while (current) {
-      if (current instanceof ShadowRoot && composed) target = current = current.host!
+      if (current instanceof ShadowRoot && composed) {
+        if (current.mode === 'closed') path[path.length - 1].closedRoot = true
+        target = current = current.host!
+      }
       else current = current.parentNode
       if (current) path.push({ current, target })
       if (current === document) path.push({ current: window, target })
@@ -109,6 +112,32 @@ class Node extends EventTarget {
   declare _i: number
   declare _fragment?: boolean
   declare host?: Element
+  isEqualNode(other: Node | null = null): boolean {
+    if (other === this) return true
+    if (other == null) return false
+    if (!(other instanceof Node)) throw TypeError('Expected a Node')
+    // Compare nodes, not markup. Attribute order is immaterial, child order is not.
+    const pending: Node[] = [this, other]
+    while (pending.length) {
+      const right = pending.pop()!, left = pending.pop()!
+      if (left.nodeType !== right.nodeType) return false
+      if (left instanceof CharacterData) {
+        if (left.data !== (right as CharacterData).data) return false
+        continue
+      }
+      if (!(left instanceof Element && right instanceof Element)) continue
+      if (left.nodeType === 1) {
+        if (left.localName !== right.localName || left.namespaceURI !== right.namespaceURI) return false
+        const attributes = left.getAttributeNames()
+        if (attributes.length !== right.getAttributeNames().length) return false
+        for (const name of attributes) if (left.getAttribute(name) !== right.getAttribute(name)) return false
+      }
+      const a = left.childNodes, b = right.childNodes
+      if (a.length !== b.length) return false
+      for (let i = a.length - 1; i >= 0; i--) pending.push(a[i], b[i])
+    }
+    return true
+  }
   get parentNode(): Element | null {
     return element(dom('parent', this._i))
   }
@@ -292,6 +321,13 @@ class Element extends Node {
     const raw = dom('attrs', this._i)
     return raw ? raw.split(' ') : []
   }
+  get open(): boolean | undefined {
+    return this.tagName === 'DIALOG' || this.tagName === 'DETAILS' ? this.hasAttribute('open') : undefined
+  }
+  set open(value: boolean) {
+    if (this.tagName === 'DIALOG' || this.tagName === 'DETAILS') this.toggleAttribute('open', value)
+    else Object.defineProperty(this, 'open', { value, writable: true, enumerable: true, configurable: true })
+  }
   get attributes() {
     const s = dom('attrs', this._i)
     const a = s ? s.split(' ').map((name) => ({ name, value: this.getAttribute(name), specified: true })) : []
@@ -409,6 +445,15 @@ class Element extends Node {
     if (change) change(String(v))
     if (dynamicLinks.has(this) && /^(rel|href)$/i.test(k)) pendingResources.add(this)
     if (pendingResources.has(this) && /^(src|rel|href)$/i.test(k)) startResource(this)
+  }
+  toggleAttribute(name: string, force?: boolean) {
+    const present = this.hasAttribute(name)
+    const next = force === undefined ? !present : !!force
+    if (present !== next) {
+      if (next) this.setAttribute(name, '')
+      else this.removeAttribute(name)
+    }
+    return next
   }
   hasAttribute(k: string) {
     return readAttribute(this, k) !== null
@@ -671,6 +716,18 @@ const definitions = new Map<string, CustomConstructor>()
 const customTags = new WeakMap<Function, string>()
 const connected = new WeakSet<Element>()
 const shadows = new WeakMap<Element, ShadowRoot>()
+const attached = new WeakSet<Element>()
+const internalsKey = Symbol()
+class ElementInternals {
+  readonly #host: Element
+  role: string | null = null
+  constructor(key: symbol, host: Element) {
+    if (key !== internalsKey) throw TypeError('Illegal constructor')
+    this.#host = host
+  }
+  get shadowRoot() { return shadows.get(this.#host) ?? null }
+}
+
 const whenDefined = new Map<string, ((ctor: CustomConstructor) => void)[]>()
 let upgrading: Element | undefined
 let hasOpenShadow = false
@@ -792,6 +849,13 @@ Object.assign(globalThis, {
   self: globalThis,
   document,
   DOMParser,
+  ElementInternals,
+  NodeFilter: Object.freeze({
+    SHOW_ALL: 0xffffffff, SHOW_ELEMENT: 1, SHOW_ATTRIBUTE: 2, SHOW_TEXT: 4, SHOW_CDATA_SECTION: 8,
+    SHOW_ENTITY_REFERENCE: 16, SHOW_ENTITY: 32, SHOW_PROCESSING_INSTRUCTION: 64, SHOW_COMMENT: 128,
+    SHOW_DOCUMENT: 256, SHOW_DOCUMENT_TYPE: 512, SHOW_DOCUMENT_FRAGMENT: 1024, SHOW_NOTATION: 2048,
+    FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3,
+  }),
   CSSStyleSheet,
   MutationObserver,
   Document,
@@ -860,6 +924,13 @@ Object.assign(Element.prototype, {
 })
 
 Object.assign(Element.prototype, {
+  attachInternals(this: Element) {
+    if (!definitions.has(this.localName) || attached.has(this)) {
+      throw new DOMException('Expected a custom element without internals', 'NotSupportedError')
+    }
+    attached.add(this)
+    return new ElementInternals(internalsKey, this)
+  },
   attachShadow(this: Element, { mode }: { mode: string }) {
     if (mode !== 'open' && mode !== 'closed') throw TypeError('Invalid shadow mode')
     if (shadows.has(this)) throw Error('Shadow root already attached')

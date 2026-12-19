@@ -5,25 +5,31 @@ import { URL, URLSearchParams, location, installHistory } from './url'
 
 withEvents(window)
 installHistory()
-const storage = () => {
-  const m = new Map<string, string>()
-  return {
-    getItem: (k: string) => m.get(String(k)) ?? null,
-    setItem(k: string, v: string) {
-      m.set(String(k), String(v))
-    },
-    removeItem(k: string) {
-      m.delete(String(k))
-    },
-    clear() {
-      m.clear()
-    },
-    get length() {
-      return m.size
-    },
-    key(i: number) {
-      return [...m.keys()][i] ?? null
-    },
+const storageKey = Symbol()
+class Storage {
+  readonly #items = new Map<string, string>()
+  constructor(key: symbol) {
+    if (key !== storageKey) throw TypeError('Illegal constructor')
+  }
+  getItem(key: string) {
+    return this.#items.get(String(key)) ?? null
+  }
+  setItem(key: string, value: string) {
+    this.#items.set(String(key), String(value))
+  }
+  removeItem(key: string) {
+    this.#items.delete(String(key))
+  }
+  clear() {
+    this.#items.clear()
+  }
+  get length() {
+    return this.#items.size
+  }
+  key(index: number) {
+    let remaining = index >>> 0
+    if (remaining < this.length) for (const name of this.#items.keys()) if (remaining-- === 0) return name
+    return null
   }
 }
 const console = Object.fromEntries(['log', 'info', 'debug', 'warn', 'error', 'trace'].map((k) => [k, () => {}]))
@@ -35,8 +41,10 @@ Object.assign(window, {
   URL,
   location,
   console,
-  localStorage: storage(),
-  sessionStorage: storage(),
+  name: '',
+  Storage,
+  localStorage: new Storage(storageKey),
+  sessionStorage: new Storage(storageKey),
   navigator: {
     userAgent: 'Mozilla/5.0',
     language: 'en-US',

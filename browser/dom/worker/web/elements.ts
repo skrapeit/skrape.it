@@ -156,6 +156,10 @@ const types = {
   Image: ['IMG'],
   Script: ['SCRIPT'],
   Div: ['DIV'],
+  Template: ['TEMPLATE'],
+  Dialog: ['DIALOG'],
+  Details: ['DETAILS'],
+  Media: ['AUDIO', 'VIDEO'],
   Span: ['SPAN'],
 }
 for (const [name, tags] of Object.entries(types)) {

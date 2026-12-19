@@ -1,4 +1,5 @@
 import type { Node } from './dom'
+import { queueMicrotask } from './timers'
 
 type MutationType = 'attributes' | 'childList' | 'characterData'
 interface ObserverOptions {
@@ -55,10 +56,10 @@ export function mutationObservers(
     }
     enqueue(record: MutationRecord) {
       if (this.#records.push(record) === 1) {
-        Promise.resolve().then(() => {
+        queueMicrotask(() => {
           const records = this.takeRecords()
           if (records.length) this.callback(records, this)
-        }).catch(reportError)
+        })
       }
     }
   }

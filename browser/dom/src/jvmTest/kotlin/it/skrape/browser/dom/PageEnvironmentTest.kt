@@ -52,7 +52,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun formatsDecimalLabelsWithoutSilentlyDroppingCurrency() = runBlocking<Unit> {
+    fun formatsSupportedCurrencySymbolsAndRejectsUnsupportedFormats() = runBlocking<Unit> {
         val page = site.visit(
             """
             <script>
@@ -60,15 +60,20 @@ internal class PageEnvironmentTest {
               const german = new Intl.NumberFormat('de-DE')
               const scientific = new Intl.NumberFormat(undefined, { notation: 'scientific' })
               try {
-                new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+                new Intl.NumberFormat('en-US', { style: 'currency', currency: 'XYZ' })
               } catch (error) {
                 const values = [format(-1234.5), german.format(1234.5), scientific.format(0.00002)]
+                const dollars = new Intl.NumberFormat('en-US', {
+                  style: 'currency', currency: 'USD', maximumFractionDigits: 0
+                })
+                const euros = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
+                values.push(dollars.format(-2.5), euros.format(1234.5).replace('\u00a0', '_'))
                 document.title = [...values, error.name].join('/')
               }
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>-1,234.50/1.234,5/2E-5/RangeError</title>")
+        expectThat(page.html).contains("<title>-1,234.50/1.234,5/2E-5/-$3/1.234,50_€/RangeError</title>")
     }
 
     @Test

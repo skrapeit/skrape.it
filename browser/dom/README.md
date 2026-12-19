@@ -197,11 +197,20 @@ count against the session output limits.
   resource policy and dispatch `load` or `error`. Scripts in `innerHTML` stay inert.
 * The host implements a subset of DOM queries, mutations, events, promises,
   virtual timers and GET requests. It supports template cloning, custom element
-  upgrades, mutation observers, capture and bubbling through composed events.
+  upgrades, structural node equality, mutation observers, capture and bubbling
+  through composed events. `composedPath()` hides closed shadow trees from
+  outside listeners. Storage areas are isolated per page.
   `fetch` and `XMLHttpRequest` support text, JSON, blobs and array buffers.
+  These script APIs expose a successful GET as status 200 at the requested
+  URL. They do not expose intermediate redirects, the final response URL
+  or the actual successful status code. Use the transport trace for those details.
   The HTTP fetcher preserves bytes for `application/wasm` and `application/octet-stream`.
   Other responses arrive as decoded text. Reading their bytes re-encodes the text as UTF-8.
-  Streaming decoding and media playback are unsupported.
+  Inline scripts can push chunks through a default `ReadableStream` reader,
+  `TextEncoderStream` and `TransformStream`. Each stream bounds its queue and
+  pending reads to 512 entries. `TextDecoder` can carry incomplete UTF-8 across
+  chunks. Network responses remain buffered. Pull sources, BYOB readers, general
+  writable streams and media playback are unsupported.
   `AbortController` can remove event listeners registered with `{ signal }`.
   `AbortSignal.abort()`, `any()` and `timeout()` are available. Timeouts use the same
   bounded virtual clock as page timers. An already aborted signal or a same-turn
@@ -242,8 +251,9 @@ segments. Solid lines use bevel joins. Non-uniform scaling approximates pen widt
 alignment and baselines. Latin letters use capital glyphs. Digits and a few
 punctuation marks are available. Other characters render as question marks.
 The embedded number formatter covers decimal and scientific axis labels in
-English (US or UK) and German (Germany). Other locales and styles such as
-currency are unsupported.
+English (US or UK) and German (Germany). The same locales support USD,
+EUR and GBP with standard currency symbols. Other currencies, accounting
+formats and compact notation are unsupported.
 For browser fonts, antialiasing, image loading or bitmap export, use Chromium.
 
 Each pixel buffer is limited to 4,194,304 pixels. An untouched canvas has no

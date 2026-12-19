@@ -80,13 +80,24 @@ class URLSearchParams {
     this.sync()
   }
   set(k: string, v: string) {
-    this.delete(k)
-    this.append(k, v)
+    const key = String(k), value = String(v)
+    const first = this.entriesList.findIndex(pair => pair[0] === key)
+    if (first < 0) return this.append(key, value)
+    this.entriesList[first][1] = value
+    this.entriesList = this.entriesList.filter(([name], i) => i === first || name !== key)
+    this.sync()
   }
   toString() {
     return this.entriesList
       .map((p) => p.map((t) => encodeURIComponent(t).replace(/%20/g, '+')).join('='))
       .join('&')
+  }
+  get size() {
+    return this.entriesList.length
+  }
+  getAll(k: string) {
+    const key = String(k)
+    return this.entriesList.filter(pair => pair[0] === key).map(pair => pair[1])
   }
   get(k: string) {
     return this.entriesList.find((p) => p[0] === k)?.[1] ?? null
@@ -95,10 +106,22 @@ class URLSearchParams {
     return this.entriesList.some((p) => p[0] === k)
   }
   forEach(fn: (value: string, key: string, params: URLSearchParams) => void) {
-    for (const [k, v] of this.entriesList) fn(v, k, this)
+    for (let i = 0; i < this.size; i++) {
+      const [k, v] = this.entriesList[i]
+      fn(v, k, this)
+    }
+  }
+  *keys() {
+    for (let i = 0; i < this.size; i++) yield this.entriesList[i][0]
+  }
+  *values() {
+    for (let i = 0; i < this.size; i++) yield this.entriesList[i][1]
+  }
+  *entries(): IterableIterator<[string, string]> {
+    for (let i = 0; i < this.size; i++) yield [...this.entriesList[i]]
   }
   [Symbol.iterator]() {
-    return this.entriesList[Symbol.iterator]()
+    return this.entries()
   }
 }
 Object.defineProperty(URL.prototype, 'searchParams', {

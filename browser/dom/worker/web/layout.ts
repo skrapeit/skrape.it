@@ -1,28 +1,41 @@
 import { Element, dom } from './dom'
 
+// Expose the link relations the host actually loads. An unsupported hint
+// (prefetch, preload, etc.) must leave a page's own loader in control.
+function tokenList(element: Element, attribute: 'class' | 'rel') {
+  const tokens = () => new Set((element.getAttribute(attribute) ?? '').split(/\s+/).filter(Boolean))
+  const save = (items: Set<string>) => {
+    if (items.size || element.hasAttribute(attribute)) element.setAttribute(attribute, [...items].join(' '))
+  }
+  const api = {
+    contains: (value: string) => tokens().has(value),
+    add: (...values: string[]) => save(new Set([...tokens(), ...values])),
+    remove: (...values: string[]) => save(new Set([...tokens()].filter(t => !values.includes(t)))),
+    toggle(value: string, on: boolean = !api.contains(value)): boolean {
+      if (on !== api.contains(value)) on ? api.add(value) : api.remove(value)
+      return on
+    },
+    replace(from: string, to: string) {
+      if (!api.contains(from)) return false
+      save(new Set([...tokens()].map(t => t === from ? to : t)))
+      return true
+    },
+    supports(value: string) {
+      if (attribute === 'class') throw TypeError('Class names have no supported tokens')
+      return element.tagName === 'LINK' && value.toLowerCase() === 'stylesheet'
+    },
+    [Symbol.iterator]: () => tokens()[Symbol.iterator](),
+  }
+  return api
+}
+
 Object.defineProperties(Element.prototype, {
   classList: {
+    get() { return tokenList(this, 'class') },
+  },
+  relList: {
     get() {
-      const classes = () => new Set<string>(this.className.split(/\s+/).filter(Boolean))
-      const save = (s: Set<string>) => {
-        if (s.size || this.hasAttribute('class')) this.className = [...s].join(' ')
-      }
-      const api = {
-        contains: (c: string) => classes().has(c),
-        add: (...cs: string[]) => save(new Set([...classes(), ...cs])),
-        remove: (...cs: string[]) => save(new Set([...classes()].filter((c) => !cs.includes(c)))),
-        toggle: (c: string, on = !classes().has(c)) => {
-          on ? api.add(c) : api.remove(c)
-          return on
-        },
-        replace: (a: string, b: string) => {
-          if (!api.contains(a)) return false
-          save(new Set([...classes()].map((c) => (c === a ? b : c))))
-          return true
-        },
-        [Symbol.iterator]: () => classes()[Symbol.iterator](),
-      }
-      return api
+      if (this.tagName === 'LINK' || this.tagName === 'A' || this.tagName === 'AREA') return tokenList(this, 'rel')
     },
   },
   dataset: {

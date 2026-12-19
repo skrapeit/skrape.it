@@ -1,6 +1,7 @@
 // Only DOM nodes extend the event path. Other targets dispatch to their own listeners.
 export const extendPath = Symbol()
-export type EventPath = { current: object; target: object }[]
+export type EventPath = { current: object; target: object; closedRoot?: boolean }[]
+const dispatchPath = Symbol()
 
 class EventTarget {}
 interface EventTarget {
@@ -34,6 +35,16 @@ class Event {
     this.composed = !!options.composed
     this.bubbles = !!options.bubbles
     this.cancelable = !!options.cancelable
+  }
+  declare [dispatchPath]?: EventPath
+  composedPath() {
+    const path = this[dispatchPath]
+    if (!path) return []
+    let first = 0
+    for (let i = 0; i < path.length && path[i].current !== this.currentTarget; i++) {
+      if (path[i].closedRoot) first = i + 1
+    }
+    return path.slice(first).map(entry => entry.current)
   }
   stopPropagation() {
     this.cancelBubble = true
@@ -122,6 +133,7 @@ const listeners = {
     const source: object = this ?? window
     const path: EventPath = [{ current: source, target: source }]
     if (source instanceof EventTarget) source[extendPath]?.(path, ev.composed)
+    ev[dispatchPath] = path
     ev.cancelBubble = ev.immediate = false
     for (let i = path.length - 1; i >= 0; i--) {
       ev.target = path[i].target
@@ -136,6 +148,7 @@ const listeners = {
     }
     ev.eventPhase = 0
     ev.currentTarget = null
+    ev[dispatchPath] = undefined
     return !ev.defaultPrevented
   },
 }
@@ -251,4 +264,4 @@ class AbortController {
 
 Object.assign(globalThis, { AbortController, AbortSignal, DOMException })
 
-export { listeners, type Listener, Event, CustomEvent, KeyboardEvent, EventTarget, withEvents, AbortSignal, signalState }
+export { DOMException, listeners, type Listener, Event, CustomEvent, KeyboardEvent, EventTarget, withEvents, AbortSignal, signalState }

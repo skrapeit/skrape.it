@@ -1,6 +1,21 @@
 import { report } from './bridge'
 
 type Timer = { fn: ((...args: unknown[]) => void) | string; at: number; args: unknown[]; period: number }
+// Polyfills can replace Promise and implement their own queue in terms of
+// queueMicrotask. Capture the host scheduling primitive before page scripts run.
+const ready = Promise.resolve()
+const dispatch = ready.then.bind(ready)
+export function queueMicrotask(fn: () => void) {
+  if (typeof fn !== 'function') throw TypeError('Expected a callback')
+  dispatch(() => {
+    try {
+      fn()
+    } catch (error) {
+      report(error)
+    }
+  })
+}
+
 const jobs = new Map<number, Timer>()
 let now = 0,
   id = 0
@@ -88,6 +103,6 @@ Object.assign(globalThis, {
     jobs.delete(key)
   },
   performance: { now: () => now },
-  queueMicrotask: (fn: () => void) => Promise.resolve().then(fn),
+  queueMicrotask,
   drainTasks,
 })
