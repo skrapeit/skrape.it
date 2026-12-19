@@ -198,7 +198,31 @@ internal class BoxLayout(
         return (pixels(height, font) ?: font * (scale ?: 1.125)).coerceAtLeast(0.0)
     }
 
-    private fun measure(el: Element, parent: Box, flow: Flow): Box {
+    // Bound the extra work of a single auto-sized subtree, including nested wrappers.
+    private class BlockLookahead(var remaining: Int = 1024, var depth: Int = 0)
+
+    private fun fitBlock(el: Element, box: Box, flow: Flow, lookahead: BlockLookahead?): Box {
+        if (el.normalName() == "html" || el.normalName() == "body" || el.childNodeSize() == 0) return box
+        val budget = lookahead ?: BlockLookahead()
+        if (budget.depth >= 32 || el.childNodeSize() > budget.remaining || el.firstElementChild() == null) return box
+        budget.remaining -= el.childNodeSize()
+        budget.depth++
+        // Use the ordinary flow so positions, collapsed margins and out-of-flow children
+        // agree with later geometry reads. The parent's content origin is already final.
+        val children = Flow(el)
+        flows[el] = children
+        for (child in children.siblings) boxes[child] = measure(child, box, children, budget)
+        budget.depth--
+        val extra = children.cursor - box.contentHeight
+        if (extra <= 0.0) return box
+        flow.cursor += extra
+        return Box(box.x, box.y, box.width, box.height + extra, box.padding, box.border, box.fixed)
+    }
+
+    private fun automatic(el: Element, key: String) =
+        !el.hasAttr(key) && css(el, key).let { it.isEmpty() || it == "auto" }
+
+    private fun measure(el: Element, parent: Box, flow: Flow, lookahead: BlockLookahead? = null): Box {
         val display = css(el, "display")
         if (display == "none") return hidden
         val autoHeight = when (el.normalName()) {
@@ -211,7 +235,8 @@ internal class BoxLayout(
             !hasDeclarations(el) && !el.hasAttr("width") && !el.hasAttr("height")
         ) {
             val width = if (display == "block") parent.contentWidth else 0.0
-            val margin = if (flow.direction == Direction.Block && display == "block") {
+            val block = flow.direction == Direction.Block && display == "block"
+            val margin = if (block) {
                 blockStart(el, 0.0, flow.previousBottom, width)
             } else {
                 0.0
@@ -219,7 +244,8 @@ internal class BoxLayout(
             flow.previousBottom = 0.0
             val top = parent.contentTop + flow.cursor + margin
             flow.cursor += autoHeight + margin
-            return Box(parent.contentLeft, top, width, autoHeight, fixed = parent.fixed)
+            val box = Box(parent.contentLeft, top, width, autoHeight, fixed = parent.fixed)
+            return if (block) fitBlock(el, box, flow, lookahead) else box
         }
         val position = css(el, "position")
         val fixed = position == "fixed"
@@ -270,8 +296,7 @@ internal class BoxLayout(
         val height = if (display == "grid") {
             val grid = grid(el, width - horizontal, initial - vertical)
             flows[el] = grid
-            val automatic = track == null && !el.hasAttr("height") && css(el, "height").let { it.isEmpty() || it == "auto" }
-            if (automatic && grid.rowHeight != null && grid.columns != null) {
+            if (track == null && automatic(el, "height") && grid.rowHeight != null && grid.columns != null) {
                 val rows = (el.children.count(::inFlow) + grid.columns.size - 1) / grid.columns.size
                 vertical + rows * grid.rowHeight + maxOf(0, rows - 1) * grid.lineGap
             } else initial
@@ -280,8 +305,7 @@ internal class BoxLayout(
         val top = if (position == "static") 0.0 else length("top", container.contentHeight) ?: 0.0
         if (flow.flex != null && !floating) {
             val key = if (flow.horizontal) "height" else "width"
-            val automatic = !canvas && !el.hasAttr(key) && css(el, key).let { it.isEmpty() || it == "auto" }
-            flow.flex.add(el, css(el, "flex-grow"), css(el, "align-self"), margin, automatic)
+            flow.flex.add(el, css(el, "flex-grow"), css(el, "align-self"), margin, !canvas && automatic(el, key))
         }
         val outerWidth = track ?: (width + margin.horizontal)
         val collapse = !floating && flow.direction == Direction.Block && block
@@ -296,7 +320,10 @@ internal class BoxLayout(
             else -> flow.cursor
         }
         if (!floating) flow.cursor += (if (flow.horizontal) outerWidth else outerHeight) + flow.gap
-        return Box(x, y, width, height, padding, border, fixed || parent.fixed)
+        val box = Box(x, y, width, height, padding, border, fixed || parent.fixed)
+        return if (collapse && display == "block" && !canvas && el.childNodeSize() > 0 && automatic(el, "height")) {
+            fitBlock(el, box, flow, lookahead)
+        } else box
     }
 
     companion object {
