@@ -215,7 +215,11 @@ source HTML, CSS imports and fonts cause no extra requests.
   fallback. Values such as color names may retain their original spelling.
 * The viewport is 1280 × 720 CSS pixels. The worker estimates vertical flow, explicit
   sizes, margins, padding, borders and offsets. It handles pixels, percentages,
-  viewport units and `rem` at a fixed root size of 16 pixels. An ancestor with
+  viewport units, `em` and `rem`. Headings, paragraphs and the body get default margins
+  unless overridden. The worker combines adjoining vertical margins of sibling blocks
+  and first children in simple horizontal writing mode. It keeps flex item margins
+  separate. Text starts at 16 pixels (13 for the generic monospace default).
+  Unitless line heights scale with each descendant's font size. An ancestor with
   `display: none` removes descendant boxes. Resize and intersection observers
   report initial measurements. Flex rows use explicit widths, margins and
   column gaps. With `flex-wrap: wrap` a new row starts after the tallest item
@@ -342,13 +346,17 @@ bundles the modules into one script and the pinned QuickJS-NG compiler turns tha
 script into bytecode. Page scripts always enter the engine as source. Consumers
 need neither Node.js nor npm.
 
-The release script verifies the upstream archive digest and license before cross-compiling
-the workers. See the [QuickJS license](worker/QUICKJS-LICENSE),
-[polywasm license](worker/POLYWASM-LICENSE), [WPT license](worker/WPT-LICENSE.md)
-and [parser notices](../../html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt).
-The JVM artifact also includes `it/skrape/dom/NATIVE-NOTICES.txt`. The [notice generator](worker/notices.py)
-reads the Unicode terms and additional copyright lines from the pinned QuickJS-NG
-sources and the runtime notices from the Kotlin/Native distribution used for linking.
-When upgrading Kotlin/Native, check the toolchain, sysroots and runtime licenses.
-When upgrading QuickJS-NG, update the tag and archive digest in `worker/build.sh`
-together, check the upstream license files and rebuild all workers and embedded bytecode.
+Gradle resolves the three native SDK classifiers of `it.skrape:quickjs-ng-kt:0.18.0-1-SNAPSHOT`
+from Sonatype's snapshot repository. Only the worker build needs that repository.
+Each archive is checked against its SHA-256 pin before extraction. A local staging repository
+can be selected with `ORG_GRADLE_PROJECT_quickJsRepository`. Build the workers with the
+same SDK version on every architecture so the embedded bytecode matches the runtime.
+[Sonatype removes snapshots](https://central.sonatype.org/publish/publish-portal-snapshots/)
+after a retention period. Use an immutable release and Maven Central before shipping a stable version.
+
+See the [QuickJS license](worker/QUICKJS-LICENSE), [polywasm license](worker/POLYWASM-LICENSE),
+[WPT license](worker/WPT-LICENSE.md) and [parser notices](../../html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt).
+The JVM artifact combines the SDK's engine and Unicode notices with the Kotlin/Native
+runtime licenses in `it/skrape/dom/NATIVE-NOTICES.txt`. When upgrading, check the license
+files, toolchain and sysroots, update the version and hashes in `worker/build.gradle.kts`,
+and rebuild all workers and embedded bytecode.

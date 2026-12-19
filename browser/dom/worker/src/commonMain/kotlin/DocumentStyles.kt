@@ -17,6 +17,7 @@ internal class DocumentStyles(
     private var rules = emptyList<Rule>()
     private var sheetsDirty = true
     private val cascade = mutableMapOf<Element, Map<String, String>>()
+    private val fontSizes = mutableMapOf<Element, FontSize>()
     private val layout = BoxLayout(::get, ::hasDeclarations)
 
     // A framework may update focus and ARIA attributes between every measurement.
@@ -39,6 +40,7 @@ internal class DocumentStyles(
         if (sheetsChanged) sheetsDirty = true
         if (cascade.isEmpty()) return
         cascade.clear()
+        fontSizes.clear()
         rules.forEach { it.selector.reset() }
         layout.clear()
     }
@@ -47,6 +49,10 @@ internal class DocumentStyles(
 
     fun computed(element: Element, property: String): String {
         val value = get(element, property)
+        if (property == "line-height") {
+            val ratio = value.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+            if (ratio != null) return cssPixels(fontSize(element) * ratio)
+        }
         if ((property != "width" && property != "height") || value.endsWith("px")) return value
         val box = box(element)
         if (box === BoxLayout.hidden) return value
@@ -55,26 +61,98 @@ internal class DocumentStyles(
             "width" -> if (borderBox) box.width else box.contentWidth
             else -> if (borderBox) box.height else box.contentHeight
         }
-        return pixels.toString().removeSuffix(".0") + "px"
+        return cssPixels(pixels)
     }
 
-    operator fun get(element: Element, property: String): String = resolve(element, property, 0)
+    private fun cssPixels(value: Double): String = value.toString().removeSuffix(".0") + "px"
+
+    operator fun get(element: Element, property: String): String {
+        if (property == "font-size") return cssPixels(fontSize(element))
+        val value = resolve(element, property, 0)
+        if (property.startsWith("--") || !value.endsWith("em")) return value
+        return fontLength(value, fontSize(element))?.let(::cssPixels) ?: value
+    }
+
+    private fun fontLength(value: String, em: Double): Double? {
+        fun amount(length: Int, scale: Double) =
+            value.dropLast(length).toDoubleOrNull()?.times(scale)?.takeIf(Double::isFinite)
+        return when {
+            value.endsWith("rem") -> amount(3, fontSizes[document.children.firstOrNull()]?.px ?: DEFAULT_FONT)
+            value.endsWith("em") -> amount(2, em)
+            value.endsWith('%') -> amount(1, em / 100)
+            value.endsWith("px") -> amount(2, 1.0)
+            value == "0" -> 0.0
+            else -> null
+        }
+    }
+
+    // Resolve each relative size once, at the element that declares it. Walk deep trees iteratively.
+    private fun fontSize(element: Element): Double {
+        fontSizes[element]?.let { return it.px }
+        val path = ArrayDeque<Element>()
+        var node = element
+        while (node !is Document && node !in fontSizes) {
+            path.addFirst(node)
+            node = node.parentRef ?: break
+        }
+        var size = fontSizes[node] ?: FontSize(DEFAULT_FONT, DEFAULT_FONT)
+        for (child in path) {
+            val declarations = declarationsOf(child)
+            val raw = declarations["font-size"]
+            val value = if (raw?.startsWith("var(") == true) resolve(child, "font-size", 0) else raw
+            val family = declarations["font-family"]
+            size = deriveFont(size, value, family)
+            fontSizes[child] = size
+        }
+        return size.px
+    }
+
+    // Only sizes derived from the browser default scale when switching to a fixed-width family.
+    private class FontSize(val px: Double, val basis: Double?)
+
+    private fun deriveFont(parent: FontSize, value: String?, family: String?): FontSize {
+        val basis = when (family?.substringBefore(',')?.trim()) {
+            null, "inherit", "unset" -> parent.basis
+            "monospace" -> 13.0
+            else -> DEFAULT_FONT
+        }
+        val em = if (parent.basis == null || basis == null) parent.px else parent.px * basis / parent.basis
+        val relative = if (parent.basis == null) null else basis
+        return when (value) {
+            null, "inherit", "unset" -> if (em == parent.px) parent else FontSize(em, relative)
+            "initial", "medium" -> FontSize(basis ?: DEFAULT_FONT, basis ?: DEFAULT_FONT)
+            else -> {
+                val pixels = fontLength(value, em)?.takeIf { it >= 0.0 } ?: return parent
+                val fixed = value.endsWith("px") || value.endsWith("rem") || value == "0"
+                FontSize(pixels.coerceAtMost(1_000_000.0), if (fixed) null else relative)
+            }
+        }
+    }
+
+    private fun declarationsOf(element: Element) = cascade.getOrPut(element) { declarationsFor(element) }
 
     private fun hasDeclarations(element: Element): Boolean =
-        cascade.getOrPut(element) { declarationsFor(element) }.isNotEmpty()
+        declarationsOf(element).isNotEmpty()
 
     private fun resolve(element: Element, property: String, depth: Int): String {
         if (depth > 16) return ""
         val inherited = property.startsWith("--") || property in inheritedProperties
         var node = element
         while (true) {
-            val value = cascade.getOrPut(node) { declarationsFor(node) }[property]
+            val value = declarationsOf(node)[property]
             if (value == "initial") break
             if (value != null && value != "inherit" && value != "unset") {
-                if (!value.startsWith("var(")) return value
-                val variable = variableReference.matchEntire(value) ?: return ""
-                val (name, fallback) = variable.destructured
-                return resolve(node, name, depth + 1).ifEmpty { fallback.trim() }
+                val resolved = if (value.startsWith("var(")) {
+                    val variable = variableReference.matchEntire(value) ?: return ""
+                    val (name, fallback) = variable.destructured
+                    resolve(node, name, depth + 1).ifEmpty { fallback.trim() }
+                } else {
+                    value
+                }
+                if (property == "line-height") {
+                    return fontLength(resolved, fontSize(node))?.let(::cssPixels) ?: resolved
+                }
+                return resolved
             }
             if (!inherited && value != "inherit") break
             node = node.parentRef?.takeUnless { it is Document } ?: break
@@ -100,8 +178,9 @@ internal class DocumentStyles(
     private fun declarationsFor(element: Element): Map<String, String> {
         if (sheetsDirty) refreshRules()
         val inline = element.attr("style")
-        if (rules.isEmpty() && inline.isEmpty()) return emptyMap()
-        val values = mutableMapOf<String, String>()
+        val defaults = defaultStyles[element.normalName()].orEmpty()
+        if (rules.isEmpty() && inline.isEmpty()) return defaults
+        val values = defaults.toMutableMap()
         val important = mutableSetOf<String>()
         fun apply(declaration: Declaration) {
             val (key, value, priority) = declaration
@@ -145,7 +224,10 @@ internal class DocumentStyles(
     }
 
     private companion object {
-        val inheritedProperties = setOf("color", "visibility", "font-size", "font-weight", "font-family", "line-height", "text-align")
+        const val DEFAULT_FONT = 16.0
+        val inheritedProperties = setOf(
+            "color", "visibility", "font-size", "font-weight", "font-family", "font-style", "line-height", "text-align",
+        )
         val hiddenTags = setOf("head", "style", "script", "template", "link", "meta", "title", "base")
         val blocks = setOf(
             "html", "body", "main", "div", "p", "article", "aside", "section", "header", "footer", "nav", "form",
@@ -243,13 +325,27 @@ private fun declarations(css: String): List<Declaration> = buildList {
         start = end + 1
         val colon = part.indexOf(':')
         if (colon < 1) return@scanCss
-        val key = part.take(colon).trim().let { if (it.startsWith("--")) it else it.lowercase() }
+        val property = part.take(colon).trim()
+        val key = when (val name = if (property.startsWith("--")) property else property.lowercase()) {
+            "margin-block-start" -> "margin-top"
+            "margin-block-end" -> "margin-bottom"
+            "padding-block-start" -> "padding-top"
+            "padding-block-end" -> "padding-bottom"
+            else -> name
+        }
         val raw = part.substring(colon + 1).trim()
         val important = raw.endsWith("!important", ignoreCase = true)
         val value = if (important) raw.dropLast("!important".length).trimEnd() else raw
         if (value.isEmpty()) return@scanCss
         if (size >= 2048) return@buildList
         add(Declaration(key, value, important))
+        if (key == "margin-block" || key == "padding-block") {
+            val prefix = key.substringBefore('-')
+            val parts = value.split(spaces, limit = 3)
+            if (parts.size > 2) return@scanCss
+            add(Declaration("$prefix-top", parts.first(), important))
+            add(Declaration("$prefix-bottom", parts.last(), important))
+        }
         if (key == "margin" || key == "padding" || key == "border-width" || key == "border") {
             val parts = value.split(spaces, limit = 5)
             if (parts.size > 4) return@scanCss

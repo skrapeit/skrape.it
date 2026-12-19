@@ -43,6 +43,29 @@ internal class DomPageSessionTest {
     }
 
     @Test
+    fun scriptAndStaticGeometryUseTheSameFontAndMarginRules() = runBlocking<Unit> {
+        val markup = """
+            <style>body{margin:32px} h1{height:48px;font-size:2em} p{line-height:1.5}</style>
+            <h1>Title</h1><p>Text</p>
+        """.trimIndent()
+        val saved = DomPageSession.measureHtml(markup).boxes.last()
+        expectThat(saved.top.toInt()).isEqualTo(101)
+        expectThat(saved.height).isEqualTo(24.0)
+        DomPageSession(markup).use { session ->
+            val live = session.inspect {
+                javascript(
+                    """
+                    const p = document.querySelector('p')
+                    document.title = [Math.round(p.getBoundingClientRect().top), getComputedStyle(p).lineHeight].join('/')
+                    """.trimIndent(),
+                )
+            }
+            expectThat(live.document.html).contains("<title>101/24px</title>")
+            expectThat(live.boxes.last().top).isEqualTo(saved.top)
+        }
+    }
+
+    @Test
     fun staticMeasurementsSkipScriptsAndMarkTruncation() = runBlocking<Unit> {
         val markup = "<p style='width:32px'>one</p><script>document.body.innerHTML = ''</script>"
         val layout = DomPageSession.measureHtml(markup)

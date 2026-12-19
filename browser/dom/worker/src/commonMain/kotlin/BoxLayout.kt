@@ -46,9 +46,11 @@ internal class BoxLayout(
     private val viewport = Box(0.0, 0.0, 1280.0, 720.0)
     private val boxes = mutableMapOf<Element, Box>()
     private val flows = mutableMapOf<Element, Flow>()
+    private val joined = mutableSetOf<Element>()
 
     private class Flow(
         element: Element,
+        val flex: Boolean = false,
         val horizontal: Boolean = false,
         val gap: Double = 0.0,
         val lineGap: Double = 0.0,
@@ -57,6 +59,7 @@ internal class BoxLayout(
         val siblings = element.children.iterator()
         var cursor = 0.0
         var line = 0.0
+        var previousBottom = 0.0
         private var tallest = 0.0
         private var occupied = false
 
@@ -74,6 +77,7 @@ internal class BoxLayout(
     fun clear() {
         boxes.clear()
         flows.clear()
+        joined.clear()
     }
 
     fun box(target: Element): Box {
@@ -107,10 +111,54 @@ internal class BoxLayout(
         val rowGap = spacing("row-gap", gap.substringBefore(' '), box.contentHeight)
         val wrap = css(element, "flex-wrap")
         val direction = css(element, "flex-direction")
-        if (direction == "column") return Flow(element, gap = rowGap)
+        if (direction == "column") return Flow(element, flex = true, gap = rowGap)
         if ((direction.isNotEmpty() && direction != "row") || wrap == "wrap-reverse") return Flow(element)
         val columnGap = spacing("column-gap", gap.substringAfterLast(' '), box.contentWidth)
-        return Flow(element, horizontal = true, gap = columnGap, lineGap = rowGap, wrap = wrap == "wrap")
+        return Flow(element, flex = true, horizontal = true, gap = columnGap, lineGap = rowGap, wrap = wrap == "wrap")
+    }
+
+    private fun firstInFlow(parent: Element): Element? {
+        for (index in 0 until parent.childNodeSize()) {
+            when (val child = parent.childNode(index)) {
+                is TextNode -> if (!child.isBlank()) return null
+                is Element -> {
+                    if (css(child, "display") == "none") continue
+                    val position = css(child, "position")
+                    if (position != "fixed" && position != "absolute") return child
+                }
+            }
+        }
+        return null
+    }
+
+    // Adjoining block margins share the largest positive and most negative contributions.
+    // Charge a first child's margin to its parent once, even through nested wrappers.
+    private fun blockStart(el: Element, top: Double, previous: Double, reference: Double): Double {
+        if (el in joined) return 0.0
+        var positive = maxOf(0.0, previous, top)
+        var negative = minOf(0.0, previous, top)
+        var node = el
+        while (node.normalName() != "html" && css(node, "display") == "block" && node.childNodeSize() > 0) {
+            if ((pixels(css(node, "padding-top"), reference) ?: 0.0) > 0.0 ||
+                (pixels(css(node, "border-top-width"), reference) ?: 0.0) > 0.0 ||
+                css(node, "overflow").let { it.isNotEmpty() && it != "visible" }
+            ) break
+            val child = firstInFlow(node) ?: break
+            if (css(child, "display") != "block") break
+            joined.add(child)
+            val margin = pixels(css(child, "margin-top"), reference) ?: 0.0
+            positive = maxOf(positive, margin)
+            negative = minOf(negative, margin)
+            node = child
+        }
+        return positive + negative - previous
+    }
+
+    private fun lineHeight(el: Element): Double {
+        val font = pixels(css(el, "font-size"), 16.0) ?: 16.0
+        val height = css(el, "line-height")
+        val scale = height.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+        return (pixels(height, font) ?: font * (scale ?: 1.125)).coerceAtLeast(0.0)
     }
 
     private fun measure(el: Element, parent: Box, flow: Flow): Box {
@@ -118,14 +166,20 @@ internal class BoxLayout(
         if (display == "none") return hidden
         val autoHeight = when (el.normalName()) {
             "html", "body" -> viewport.height
-            "p", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "br", "dt", "dd" -> 18.0
+            "p", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "br", "dt", "dd" -> lineHeight(el)
             else -> 0.0
         }
         val canvas = el.elementIs("canvas", Parser.NAMESPACE_HTML)
         if (!flow.horizontal && flow.gap == 0.0 && !canvas && !hasDeclarations(el) && !el.hasAttr("width") && !el.hasAttr("height")) {
             val width = if (display == "block") parent.contentWidth else 0.0
-            val top = parent.contentTop + flow.cursor
-            flow.cursor += autoHeight
+            val margin = if (!flow.flex && display == "block") {
+                blockStart(el, 0.0, flow.previousBottom, width)
+            } else {
+                0.0
+            }
+            flow.previousBottom = 0.0
+            val top = parent.contentTop + flow.cursor + margin
+            flow.cursor += autoHeight + margin
             return Box(parent.contentLeft, top, width, autoHeight, fixed = parent.fixed)
         }
         val position = css(el, "position")
@@ -162,15 +216,19 @@ internal class BoxLayout(
             else -> 0.0
         }
         val width = size("width", available, horizontal, autoWidth)
-        val height = size("height", container.contentHeight, vertical, if (canvas) 150.0 + vertical else autoHeight)
+        val height = size("height", container.contentHeight, vertical, (if (canvas) 150.0 else autoHeight) + vertical)
         val floating = fixed || position == "absolute"
         val left = if (position == "static") 0.0 else length("left") ?: 0.0
         val top = if (position == "static") 0.0 else length("top", container.contentHeight) ?: 0.0
         val outerWidth = width + margin.horizontal
-        val outerHeight = height + margin.vertical
+        val block = display == "block" || display == "flex"
+        val collapse = !floating && !flow.flex && block
+        val start = if (collapse) blockStart(el, margin.top, flow.previousBottom, width - horizontal) else margin.top
+        if (!floating) flow.previousBottom = if (collapse) margin.bottom else 0.0
+        val outerHeight = height + start + margin.bottom
         if (!floating && flow.wrap) flow.place(outerWidth, outerHeight, available)
         val x = container.contentLeft + margin.left + left + if (!floating && flow.horizontal) flow.cursor else 0.0
-        val y = container.contentTop + margin.top + top + when {
+        val y = container.contentTop + start + top + when {
             floating -> 0.0
             flow.horizontal -> flow.line
             else -> flow.cursor
@@ -188,7 +246,6 @@ internal class BoxLayout(
                 value == "0" -> 0.0
                 value.endsWith("px") -> amount("px")
                 value.endsWith("%") -> amount("%")?.times(reference / 100)
-                value.endsWith("rem") -> amount("rem")?.times(16)
                 value.endsWith("vw") -> amount("vw")?.times(12.8)
                 value.endsWith("vh") -> amount("vh")?.times(7.2)
                 else -> null

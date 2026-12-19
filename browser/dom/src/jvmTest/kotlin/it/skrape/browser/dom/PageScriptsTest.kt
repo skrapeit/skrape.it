@@ -94,7 +94,7 @@ internal class PageScriptsTest {
               observer.unobserve(button)
             </script>
         """.trimIndent())
-        expectThat(page.html).contains("<title>1:BODY:1280</title>")
+        expectThat(page.html).contains("<title>1:BODY:1264</title>")
     }
 
     @Test

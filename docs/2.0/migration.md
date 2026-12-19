@@ -299,6 +299,11 @@ actions. On JVM, `page.inspect()` includes a bounded layout for the current
 document. `DomPageSession.measureHtml(html)` measures a saved document with scripts
 disabled. Existing `domBrowser()` calls continue to create a fresh document for each render.
 
+The layout now uses an 8-pixel default body margin, heading and paragraph margins,
+and font-relative lengths. Set `body { margin: 0 }` in test documents that need the full
+viewport width. Adjacent vertical block margins may collapse. Check exact coordinate
+assertions when upgrading from an earlier development snapshot.
+
 The bundled worker uses QuickJS-NG on all supported platforms. If you compiled against
 a development snapshot that exposed `ScriptEngine`, remove the `engine` argument from
 `domBrowser()` or `BundledRenderer()` and recompile. For example, use

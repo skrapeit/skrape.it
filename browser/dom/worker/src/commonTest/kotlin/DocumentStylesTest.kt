@@ -19,15 +19,15 @@ class DocumentStylesTest {
         val styles = DocumentStyles(document, emptyMap())
         val cells = document.select("p")
         val second = styles.box(cells.last())
-        assertEquals(122.0, second.x)
+        assertEquals(130.0, second.x)
         assertEquals(styles.box(cells.first()).y, second.y)
-        assertEquals(8.0, styles.box(document.select("a").first()).x)
+        assertEquals(16.0, styles.box(document.select("a").first()).x)
     }
 
     @Test
     fun wrapsAfterTheTallestItemAndSpacesColumns() {
         val document = Parser.parse(
-            """<style>p {width:50px;height:20px}</style>
+            """<style>body, p {margin:0} p {width:50px;height:20px}</style>
                 <main style="width:104px;display:flex;flex-wrap:wrap;gap:8px 4px;height:80px">
                   <p></p><p style="height:25px"></p><p></p>
                 </main>
@@ -40,6 +40,96 @@ class DocumentStylesTest {
         assertEquals(0.0, cells[2].x)
         assertEquals(33.0, cells[2].y)
         assertEquals(27.0, cells[4].y - cells[3].y)
+    }
+
+    @Test
+    fun restoresTheFullViewportAfterRemovingTheBodyMargin() {
+        val document = Parser.parse("<body><p>Text</p></body>", "")
+        val styles = DocumentStyles(document, emptyMap())
+        val body = document.select("body").first()
+        assertEquals(1264.0, styles.box(body).width)
+        body.attr("style", "margin:0")
+        styles.attributeChanged(body, "style")
+        assertEquals(1280.0, styles.box(body).width)
+    }
+
+    @Test
+    fun collapsesHeadingMarginsThroughWrappersAndBetweenSiblings() {
+        val document = Parser.parse(
+            """<style>body{margin:12px} h1{height:48px} p{height:36px}</style>
+                <main><i hidden></i><h1>Title</h1><p>Lead</p><p>Next</p></main>""",
+            "",
+        )
+        val styles = DocumentStyles(document, emptyMap())
+        val paragraphs = document.select("p")
+        val heading = document.select("h1").first()
+        assertEquals(142.88, styles.box(paragraphs.last()).y, 0.001)
+        assertEquals(21.44, styles.box(heading).y, 0.001)
+        assertEquals(90.88, styles.box(paragraphs.first()).y, 0.001)
+        assertEquals("32px", styles.computed(heading, "font-size"))
+        assertEquals(12.0, styles.box(heading).x)
+    }
+
+    @Test
+    fun respectsBarriersNegativeMarginsAndAuthorResets() {
+        val document = Parser.parse(
+            """<style>
+                body {margin:0} section {padding-top:3px} p{height:20px;margin-block:10px 12px}
+                #negative {margin-block-start:-5px;margin-bottom:-10px}
+                #last {margin-top:-3px}
+                </style><section><p>A</p><p id=negative>B</p><p id=last>C</p></section>""",
+            "",
+        )
+        val styles = DocumentStyles(document, emptyMap())
+        assertEquals(listOf(13.0, 40.0, 50.0), document.select("p").map { styles.box(it).y })
+    }
+
+    @Test
+    fun resolvesFontRelativeUnitsAndInvalidatesThemAfterStyleChanges() {
+        val document = Parser.parse(
+            """<style>html {font-size:20px} body{font-size:125%;line-height:1.5}
+                p {width:5em;margin:0;font-size:80%;padding-left:2rem}</style>
+                <p><span>Example</span></p>""",
+            "",
+        )
+        val styles = DocumentStyles(document, emptyMap())
+        val p = document.select("p").first()
+        val span = document.select("span").first()
+        assertEquals("20px", styles.computed(span, "font-size"))
+        assertEquals("30px", styles.computed(span, "line-height"))
+        assertEquals(140.0, styles.box(p).width)
+        assertEquals(30.0, styles.box(p).height)
+        val body = document.select("body").first()
+        body.attr("style", "font-size:2rem;line-height:2em")
+        styles.attributeChanged(body, "style")
+        assertEquals("32px", styles.computed(span, "font-size"))
+        assertEquals("80px", styles.computed(span, "line-height"))
+        assertEquals(200.0, styles.box(p).width)
+    }
+
+    @Test
+    fun scalesDefaultMonospaceAndAddsPaddingToAutomaticHeight() {
+        val document = Parser.parse(
+            """<style>p {font-family:monospace;font-size:75%;line-height:2;padding:4px}</style>
+                <p>Default</p><article style="font-size:20px"><p>Explicit</p></article>""",
+            "",
+        )
+        val styles = DocumentStyles(document, emptyMap())
+        val cells = document.select("p")
+        assertEquals("9.75px", styles.computed(cells.first(), "font-size"))
+        assertEquals(27.5, styles.box(cells.first()).height)
+        assertEquals(38.0, styles.box(cells.last()).height)
+    }
+
+    @Test
+    fun keepsMarginsSeparateBetweenFlexItems() {
+        val document = Parser.parse(
+            """<style>body{margin:0} main{display:flex;flex-direction:column} p{height:8px}</style>
+                <main><p>First</p><p>Second</p></main>""",
+            "",
+        )
+        val styles = DocumentStyles(document, emptyMap())
+        assertEquals(listOf(16.0, 56.0), document.select("p").map { styles.box(it).y })
     }
 
     @Test
