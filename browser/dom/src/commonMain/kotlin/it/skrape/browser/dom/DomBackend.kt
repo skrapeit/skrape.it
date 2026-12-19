@@ -140,6 +140,6 @@ public class DomBackend(
 private fun SkrapeResponse.navigation(location: String): Navigation = Navigation(
     status.code,
     status.message,
-    headers.flatMap { (name, values) -> values.map { name to it } },
+    headers.flatMap { (val key, val value) -> value.map { key to it } },
     responseUrl = location,
 )
