@@ -16,6 +16,11 @@ public abstract interface class it/skrape/browser/dom/DocumentServices {
 	public abstract fun setCookie (Ljava/lang/String;)V
 }
 
+public final class it/skrape/browser/dom/DomAnimationFrame {
+	public final fun getPending ()Z
+	public final fun getResult ()Ljava/lang/String;
+}
+
 public final class it/skrape/browser/dom/DomBackend : it/skrape/browser/BrowserBackend {
 	public fun <init> (Lit/skrape/browser/dom/ScriptRenderer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lit/skrape/browser/ProxyCapabilities;Lkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Lit/skrape/browser/dom/ScriptRenderer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lit/skrape/browser/ProxyCapabilities;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -46,6 +51,7 @@ public final class it/skrape/browser/dom/DomPageSession : java/lang/AutoCloseabl
 	public static final field Companion Lit/skrape/browser/dom/DomPageSession$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun animationFrame (ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun close ()V
 	public final fun inspect (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun inspect$default (Lit/skrape/browser/dom/DomPageSession;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -56,6 +62,8 @@ public final class it/skrape/browser/dom/DomPageSession : java/lang/AutoCloseabl
 }
 
 public final class it/skrape/browser/dom/DomPageSession$Companion {
+	public final fun animated (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lit/skrape/browser/dom/DomPageSession;
+	public static synthetic fun animated$default (Lit/skrape/browser/dom/DomPageSession$Companion;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/browser/dom/DomPageSession;
 	public final fun measureHtml (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

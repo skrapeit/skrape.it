@@ -51,6 +51,12 @@ class PublishedBrowserTest {
 
     @Test
     fun keepsAnOfflineDocumentBetweenActions() = runBlocking<Unit> {
+        DomPageSession.animated("<script>requestAnimationFrame(t => window.at = t)</script>", read = "window.at").use {
+            it.snapshot()
+            val frame = it.animationFrame(elapsedMillis = 16)
+            expectThat(frame.result).isEqualTo("16")
+            expectThat(frame.pending).isEqualTo(false)
+        }
         DomPageSession("<p>one</p>").use { page ->
             page.snapshot { javascript("window.value = 41") }
             val next = page.snapshot { javascript("document.querySelector('p').textContent = String(++value)") }

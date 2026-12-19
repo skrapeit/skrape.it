@@ -339,6 +339,23 @@ private fun declarations(css: String): List<Declaration> = buildList {
         if (value.isEmpty()) return@scanCss
         if (size >= 2048) return@buildList
         add(Declaration(key, value, important))
+        if (key == "flex") {
+            val parts = value.split(spaces, limit = 4)
+            val grow = when (value) {
+                "auto" -> "1"
+                "none", "initial" -> "0"
+                else -> parts.first().takeIf { it.toDoubleOrNull()?.let { n -> n.isFinite() && n >= 0 } == true }
+                    ?: return@scanCss
+            }
+            val basis = when {
+                value == "auto" || value == "none" || value == "initial" -> "auto"
+                parts.size == 3 || parts.size == 2 && parts.last().toDoubleOrNull() == null -> parts.last()
+                parts.size <= 2 -> "0%"
+                else -> return@scanCss
+            }
+            add(Declaration("flex-grow", grow, important))
+            add(Declaration("flex-basis", basis, important))
+        }
         if (key == "margin-block" || key == "padding-block") {
             val prefix = key.substringBefore('-')
             val parts = value.split(spaces, limit = 3)

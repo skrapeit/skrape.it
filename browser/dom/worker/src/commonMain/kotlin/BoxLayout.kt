@@ -58,6 +58,7 @@ internal class BoxLayout(
         val wrap: Boolean = false,
         val columns: DoubleArray? = null,
         val rowHeight: Double? = null,
+        val flex: FlexLine? = null,
     ) {
         val horizontal get() = direction == Direction.Row
         val siblings = element.children.iterator()
@@ -113,12 +114,29 @@ internal class BoxLayout(
         if (element is Document || css(element, "display") != "flex") return Flow(element)
         val wrap = css(element, "flex-wrap")
         val direction = css(element, "flex-direction")
-        if (direction == "column") return Flow(element, Direction.Column, gap = rowGap(element, box.contentHeight))
-        if (direction !in rowDirections || wrap == "wrap-reverse") return Flow(element)
-        return Flow(
-            element, Direction.Row, gap = columnGap(element, box.contentWidth),
-            lineGap = rowGap(element, box.contentHeight), wrap = wrap == "wrap",
+        val row = direction != "column"
+        if (row && (direction !in rowDirections || wrap == "wrap-reverse")) return Flow(element)
+        val justify = css(element, "justify-content")
+        val align = css(element, "align-items")
+        // Keep ordinary and wrapping rows lazy. Limit sibling lookahead on very wide trees.
+        val arrange = wrap != "wrap" && element.childNodeSize() <= 1024 && (
+            justify.isNotEmpty() || align.isNotEmpty() || element.children.any {
+                css(it, "flex-grow").isNotEmpty() || css(it, "flex-basis").isNotEmpty() || css(it, "align-self").isNotEmpty()
+            }
         )
+        val flex = if (arrange) FlexLine(row, justify, align) else null
+        val flow = Flow(
+            element, if (row) Direction.Row else Direction.Column,
+            gap = if (row) columnGap(element, box.contentWidth) else rowGap(element, box.contentHeight),
+            lineGap = rowGap(element, box.contentHeight), wrap = row && wrap == "wrap", flex = flex,
+        )
+        if (flex != null) {
+            for (child in flow.siblings) boxes[child] = measure(child, box, flow)
+            flex.place(box, flow.cursor - flow.gap, boxes) { child, placed ->
+                if (child in flows) flows[child] = grid(child, placed.contentWidth, placed.contentHeight)
+            }
+        }
+        return flow
     }
 
     private fun rowGap(el: Element, height: Double) =
@@ -189,7 +207,9 @@ internal class BoxLayout(
             else -> 0.0
         }
         val canvas = el.elementIs("canvas", Parser.NAMESPACE_HTML)
-        if (!flow.horizontal && flow.gap == 0.0 && !canvas && !hasDeclarations(el) && !el.hasAttr("width") && !el.hasAttr("height")) {
+        if (flow.flex == null && !flow.horizontal && flow.gap == 0.0 && !canvas &&
+            !hasDeclarations(el) && !el.hasAttr("width") && !el.hasAttr("height")
+        ) {
             val width = if (display == "block") parent.contentWidth else 0.0
             val margin = if (flow.direction == Direction.Block && display == "block") {
                 blockStart(el, 0.0, flow.previousBottom, width)
@@ -224,7 +244,9 @@ internal class BoxLayout(
         val vertical = padding.vertical + border.vertical
         val borderBox = css(el, "box-sizing") == "border-box"
         fun size(key: String, reference: Double, edges: Double, auto: Double): Double {
-            val value = length(key, reference) ?: if (canvas) {
+            val main = flow.flex != null && !floating && (key == "width") == flow.horizontal
+            val basis = if (main) length("flex-basis", reference) else null
+            val value = basis ?: length(key, reference) ?: if (canvas) {
                 el.attr(key).trimStart().removePrefix("+").takeWhile { it in '0'..'9' }.toIntOrNull()?.toDouble()
             } else {
                 el.attr(key).toDoubleOrNull()?.takeIf(Double::isFinite)
@@ -256,6 +278,11 @@ internal class BoxLayout(
         } else initial
         val left = if (position == "static") 0.0 else length("left") ?: 0.0
         val top = if (position == "static") 0.0 else length("top", container.contentHeight) ?: 0.0
+        if (flow.flex != null && !floating) {
+            val key = if (flow.horizontal) "height" else "width"
+            val automatic = !canvas && !el.hasAttr(key) && css(el, key).let { it.isEmpty() || it == "auto" }
+            flow.flex.add(el, css(el, "flex-grow"), css(el, "align-self"), margin, automatic)
+        }
         val outerWidth = track ?: (width + margin.horizontal)
         val collapse = !floating && flow.direction == Direction.Block && block
         val start = if (collapse) blockStart(el, margin.top, flow.previousBottom, width - horizontal) else margin.top

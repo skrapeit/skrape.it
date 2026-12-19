@@ -40,7 +40,41 @@ function drainTasks(duration: number) {
   throw RangeError('timer execution budget exceeded')
 }
 
+// Snapshot handles so an earlier callback can cancel a later one in the same frame.
+function useFrameClock() {
+  const origin = wallTime()
+  Date.now = () => origin + now
+  const pending = new Map<number, (time: number) => void>()
+  Object.assign(globalThis, {
+    requestAnimationFrame(fn: (time: number) => void) {
+      if (typeof fn !== 'function') throw TypeError('Expected animation callback')
+      if (pending.size >= 256) throw RangeError('animation callback budget exceeded')
+      pending.set(++id, fn)
+      return id
+    },
+    cancelAnimationFrame(key: number) {
+      pending.delete(key)
+    },
+    advanceFrame(elapsed: number) {
+      drainTasks(elapsed)
+      const timestamp = now
+      for (const key of Array.from(pending.keys())) {
+        const callback = pending.get(key)
+        if (!callback) continue
+        pending.delete(key)
+        try {
+          callback.call(globalThis, timestamp)
+        } catch (e) {
+          report(e)
+        }
+      }
+    },
+    hasFrameWork: () => pending.size > 0 || jobs.size > 0,
+  })
+}
+
 Object.assign(globalThis, {
+  useFrameClock,
   setTimeout: (fn: Timer['fn'], delay: number, ...args: unknown[]) => schedule(fn, delay, args),
   clearTimeout: (key: number) => {
     jobs.delete(key)

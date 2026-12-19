@@ -304,6 +304,11 @@ The HTTP variant includes sensitive response data. Submit buttons now run
 the form's submit handler and can navigate via GET. Mark non-submitting
 buttons with `type="button"` or cancel the event with `preventDefault()`.
 
+For a caller-driven clock, opt into
+[`DomPageSession.animated(html, read)`](../../browser/dom/README.md#drive-an-animation-from-a-display-clock).
+Start with a snapshot or preview and pass elapsed milliseconds to `animationFrame`.
+The supplied expression executes after each tick. Use trusted code and treat
+the returned string as untrusted. Ordinary sessions still advance timers automatically.
 Existing `domBrowser()` calls continue to create a fresh document for each render.
 
 The layout now uses an 8-pixel default body margin, heading and paragraph margins,
@@ -312,6 +317,8 @@ viewport width. Adjacent vertical block margins may collapse. Check exact coordi
 assertions when upgrading from an earlier development snapshot. Simple grids now use
 row-major placement for fixed, percentage and fractional columns. For example,
 `grid-template-columns: repeat(2, 1fr); grid-auto-rows: 40px` places two cells per row.
+Single-line flex containers now distribute positive free space and can center
+or align items. Check measurements of nested grids inside growing flex items.
 See the [layout limits](../../browser/dom/README.md) for the supported subset.
 
 The bundled worker uses QuickJS-NG on all supported platforms. If you compiled against

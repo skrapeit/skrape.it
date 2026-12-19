@@ -16,6 +16,7 @@ internal class WorkerProtocol(
     input: InputStream,
     output: OutputStream,
     private val session: Boolean = false,
+    private val animationRead: String? = null,
 ) {
     private val source = DataInputStream(input.buffered())
     private val sink = DataOutputStream(output.buffered())
@@ -35,7 +36,10 @@ internal class WorkerProtocol(
         if (!started) {
             write(url, WorkerWire.URL_BYTES)
             write(html, WorkerWire.DOCUMENT_BYTES)
-            if (interactive) sink.writeInt(WorkerWire.SESSION)
+            if (interactive) {
+                sink.writeInt(if (animationRead == null) WorkerWire.SESSION else WorkerWire.ANIMATED)
+                if (animationRead != null) write(animationRead, WorkerWire.SCRIPT_BYTES)
+            }
             started = true
         }
         if (capture?.inert == true) {
@@ -45,15 +49,32 @@ internal class WorkerProtocol(
             sink.writeInt(steps.size)
             steps.forEach { write(it.script(), WorkerWire.SCRIPT_BYTES) }
         }
+        return when (receive(services)) {
+            "done" -> result(steps.size, capture, final = true)
+            "frame" -> {
+                requireBrowser(interactive, "Unexpected interactive frame")
+                result(steps.size, capture, final = false)
+            }
+            else -> throw BrowserFailure("Unexpected animation tick")
+        }
+    }
+
+    suspend fun animationFrame(elapsed: Int, services: DocumentServices): DomAnimationFrame {
+        sink.writeInt(WorkerWire.TICK)
+        sink.writeInt(elapsed)
+        requireBrowser(receive(services) == "tick", "Expected animation tick")
+        val payload = read(WorkerWire.TICK_BYTES)
+        val flag = payload.firstOrNull()
+        requireBrowser(flag == '0' || flag == '1', "Invalid animation tick")
+        return DomAnimationFrame(payload.substring(1), flag == '1')
+    }
+
+    private suspend fun receive(services: DocumentServices): String {
         sink.flush()
         repeat(WorkerWire.REQUESTS + 1) {
             currentCoroutineContext().ensureActive()
             when (val operation = read(32)) {
-                "done" -> return result(steps.size, capture, final = true)
-                "frame" -> {
-                    requireBrowser(interactive, "Unexpected interactive frame")
-                    return result(steps.size, capture, final = false)
-                }
+                "done", "frame", "tick" -> return operation
                 "failure" -> {
                     val detail = read()
                     throw BrowserFailure("Script failed: $detail", IllegalStateException(detail))

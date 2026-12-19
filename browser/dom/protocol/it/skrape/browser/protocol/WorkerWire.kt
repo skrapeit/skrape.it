@@ -11,6 +11,11 @@ internal object WorkerWire {
     const val INSPECT = SESSION + 1
     const val INERT = INSPECT + 1
     const val PREVIEW = INERT + 1
+    const val ANIMATED = PREVIEW + 1
+    const val TICK = ANIMATED + 1
+    const val TICKS = 7200
+    const val ELAPSED_MS = 1000
+    const val TICK_BYTES = 16 * 1024
     const val BOXES = 1024
     const val LAYOUT_BYTES = 256 * 1024
     const val FRAMES = 64

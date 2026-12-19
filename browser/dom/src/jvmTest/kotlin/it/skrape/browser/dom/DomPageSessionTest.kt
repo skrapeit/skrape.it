@@ -22,6 +22,74 @@ internal class DomPageSessionTest {
     """.trimIndent()
 
     @Test
+    fun advancesOneCallbackBatchAndKeepsTheSameRealm() = runBlocking<Unit> {
+        val page = """
+            <p>start</p><script>
+            window.seen = []
+            const note = t => seen.push(t)
+            requestAnimationFrame(t => {
+              note(t)
+              cancelAnimationFrame(cancel)
+              requestAnimationFrame(note)
+              Promise.resolve().then(() => document.querySelector('p').textContent = 'ready')
+            })
+            const cancel = requestAnimationFrame(() => note(-1))
+            requestAnimationFrame(note)
+            setTimeout(() => note(performance.now()), 20)
+            </script>
+        """.trimIndent()
+        DomPageSession.animated(page, "seen.join(',')").use { session ->
+            expectThrows<IllegalStateException> { session.animationFrame(10) }
+            expectThat(session.preview(read = "seen.length").scriptResult).isEqualTo("0")
+            expectThrows<IllegalArgumentException> { session.animationFrame(-1) }
+            expectThrows<IllegalArgumentException> { session.animationFrame(1001) }
+            val first = session.animationFrame(16)
+            expectThat(first.result).isEqualTo("16,16")
+            expectThat(first.pending).isEqualTo(true)
+            expectThat(session.snapshot().html).contains("<p>ready</p>")
+            val second = session.animationFrame(24)
+            expectThat(second.result).isEqualTo("16,16,20,40")
+            expectThat(second.pending).isEqualTo(false)
+            repeat(80) { session.animationFrame(10) }
+            expectThat(session.preview(read = "performance.now()").scriptResult).isEqualTo("840")
+        }
+    }
+
+    @Test
+    fun keepsTheAnimationClockBoundedAndReportsCallbackFailures() = runBlocking<Unit> {
+        val html = """
+            <script>
+            window.start = Date.now()
+            requestAnimationFrame(() => { throw Error('failed callback') })
+            requestAnimationFrame(() => window.recorded = Date.now() - start)
+            </script>
+        """.trimIndent()
+        DomPageSession.animated(html, "recorded").use { session ->
+            session.snapshot()
+            expectThat(session.animationFrame(29).result).isEqualTo("29")
+            expectThat(session.snapshot().scriptErrors.first()).contains("failed callback")
+        }
+        DomPageSession.animated("", "'x'.repeat(16384)").use { session ->
+            session.snapshot()
+            expectThrows<BrowserFailure> { session.animationFrame(0) }
+            expectThrows<IllegalStateException> { session.snapshot() }
+        }
+    }
+
+    @Test
+    fun rejectsOrdinarySessionsAndStopsOnAnimatedNavigation() = runBlocking<Unit> {
+        DomPageSession("").use { session ->
+            session.snapshot()
+            expectThrows<IllegalStateException> { session.animationFrame(16) }
+        }
+        DomPageSession.animated("<script>requestAnimationFrame(() => location.href = '/next')</script>", "1").use {
+            it.snapshot()
+            expectThrows<BrowserFailure> { it.animationFrame(16) }
+            expectThrows<IllegalStateException> { it.snapshot() }
+        }
+    }
+
+    @Test
     fun measuresLiveFramesWithoutModifyingTheDocument() = runBlocking<Unit> {
         val page = """
             <style>body{margin:8px} main{display:flex;gap:7px} p{width:50px;height:24px}</style>

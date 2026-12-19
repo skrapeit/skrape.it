@@ -14,9 +14,10 @@ internal fun renderPage(
     resources: ResourceLoader,
     exchange: (String, String) -> String,
     inspection: () -> Int = { 0 },
-    next: ((List<String>) -> List<String>)? = null,
+    animationRead: String? = null,
+    next: ((List<String>, (Int) -> String) -> List<String>)? = null,
 ): List<String> {
-    PageHost(url, engine, resources, exchange = exchange).use { host ->
+    PageHost(url, engine, resources, exchange = exchange, animationRead = animationRead).use { host ->
         val parser = Parser(HtmlTreeBuilder()).apply {
             scriptingEnabled = true
             externalScripts = true
@@ -37,7 +38,7 @@ internal fun renderPage(
                 preview?.let { host.previewResult },
             )
         }
-        val resume = next?.let { receive -> { address: String -> receive(frame("frame", address)) } }
+        val resume = next?.let { receive -> { address: String -> receive(frame("frame", address), host::animationFrame) } }
         return frame("done", host.snapshot(document, steps, resume))
     }
 }

@@ -3,7 +3,6 @@ package it.skrape.browser.dom
 import it.skrape.browser.BrowserActions
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
-import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.protocol.WorkerWire
 import kotlinx.coroutines.*
@@ -19,7 +18,7 @@ import kotlin.time.Duration.Companion.seconds
  * Close with `use` to release the process even if the page is idle.
  *
  * At most 64 snapshots and 64 actions share the document's resource limits. Each exchange
- * has a five-second deadline. Timers advance during actions, never while waiting for input.
+ * has a five-second deadline. Ordinary sessions advance timers during actions. See [animated] for caller-driven time.
  */
 public class DomPageSession(
     private val html: String,
@@ -30,6 +29,8 @@ public class DomPageSession(
     private var worker: Process? = null
     private var closed = false
     private var protocol: WorkerProtocol? = null
+    private var animationRead: String? = null
+    private var ticksLeft = WorkerWire.TICKS
     private var actionsLeft = WorkerWire.ACTIONS
     private var framesLeft = WorkerWire.FRAMES
 
@@ -58,7 +59,36 @@ public class DomPageSession(
         return capture.preview()
     }
 
+    /**
+     * Advance an [animated] session by 0 to 1,000 ms and run one batch of animation callbacks.
+     * Start with [snapshot], [inspect] or [preview]. A tick returns only the read expression
+     * and whether timers or callbacks remain. Navigation during a tick closes the session.
+     */
+    public suspend fun animationFrame(elapsedMillis: Int): DomAnimationFrame = exchanges.withLock {
+        checkOpen()
+        check(animationRead != null && protocol != null) { "Start an animated page before advancing its clock" }
+        require(elapsedMillis in 0..WorkerWire.ELAPSED_MS) { "Invalid elapsed time" }
+        check(ticksLeft > 0) { "Animation tick limit reached" }
+        ticksLeft--
+        withWorker { animationFrame(elapsedMillis, Offline) }
+    }
+
     public companion object {
+        /**
+         * Create an offline session with a caller-driven clock. Only [animationFrame] advances time.
+         * The trusted synchronous [read] expression runs after each tick and can have side effects.
+         * Its result is untrusted. At most 7,200 ticks share the document's CPU, bridge and output
+         * limits. A tick does not consume an action or a snapshot.
+         */
+        public fun animated(
+            html: String,
+            read: String,
+            url: String = "https://inline.invalid/",
+        ): DomPageSession {
+            require(read.isNotBlank() && read.encodeToByteArray().size <= WorkerWire.SCRIPT_BYTES)
+            return DomPageSession(html, url).apply { animationRead = read }
+        }
+
         /** Measure static HTML in an isolated worker. No scripts run and no resources are loaded. */
         public suspend fun measureHtml(html: String): DomLayout = DomPageSession(html).use { page ->
             val capture = LayoutCapture(inert = true)
@@ -67,30 +97,38 @@ public class DomPageSession(
         }
     }
 
-    @Suppress("InjectDispatcher")
     private suspend fun run(actions: BrowserActions.() -> Unit, capture: LayoutCapture?): RenderedDocument {
         return exchanges.withLock {
             checkOpen()
             val steps = BrowserRequest().also { it.actions(actions) }.steps
             require(steps.size <= actionsLeft) { "Too many page actions" }
             actionsLeft -= steps.size
-            var keepOpen = false
-            try {
-                val result = withTimeoutOrNull(5.seconds) {
-                    withContext(Dispatchers.IO) { exchange(steps, capture) }
-                } ?: throw BrowserTimeout("Page exchange timed out")
+            withWorker {
+                val result = exchange(origin.pageUrl(), html, steps, Offline, capture)
                 requireBrowser(origin.sameOrigin(address(result.url)), "Invalid history origin")
                 framesLeft--
-                keepOpen = result.navigation == null && framesLeft > 0
+                if (result.navigation != null || framesLeft == 0) close()
                 result
-            } finally {
-                if (!keepOpen) close()
             }
         }
     }
 
     @Suppress("InjectDispatcher")
-    private suspend fun exchange(steps: List<BrowserStep>, capture: LayoutCapture?): RenderedDocument = coroutineScope {
+    private suspend fun <T : Any> withWorker(block: suspend WorkerProtocol.() -> T): T {
+        var completed = false
+        try {
+            val result = withTimeoutOrNull(5.seconds) {
+                withContext(Dispatchers.IO) { guardedExchange(block) }
+            } ?: throw BrowserTimeout("Page exchange timed out")
+            completed = true
+            return result
+        } finally {
+            if (!completed) close()
+        }
+    }
+
+    @Suppress("InjectDispatcher")
+    private suspend fun <T : Any> guardedExchange(block: suspend WorkerProtocol.() -> T): T = coroutineScope {
         val pipe = connection()
         val request = coroutineContext
         // A pipe read blocks the IO thread. Kill the writer if the caller cancels or times out.
@@ -102,7 +140,7 @@ public class DomPageSession(
             }
         }
         try {
-            pipe.exchange(origin.pageUrl(), html, steps, Offline, capture)
+            pipe.block()
         } catch (failure: IOException) {
             currentCoroutineContext().ensureActive()
             throw BrowserFailure("Page worker communication failed", failure)
@@ -120,7 +158,9 @@ public class DomPageSession(
         protocol?.let { return it }
         val process = BundledWorker.start()
         worker = process
-        return WorkerProtocol(process.inputStream, process.outputStream, session = true).also { protocol = it }
+        return WorkerProtocol(
+            process.inputStream, process.outputStream, session = true, animationRead = animationRead,
+        ).also { protocol = it }
     }
 
     @Synchronized
@@ -137,3 +177,6 @@ public class DomPageSession(
         override fun setCookie(value: String) = Unit
     }
 }
+
+/** A bounded, page-controlled string and the state of the frame and timer queues. */
+public class DomAnimationFrame internal constructor(public val result: String, public val pending: Boolean)

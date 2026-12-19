@@ -70,10 +70,15 @@ internal class PageHost(
     private val strict: Boolean = false,
     private val budget: PageBudget = PageBudget(),
     private val exchange: ((String, String) -> String)? = null,
+    animationRead: String? = null,
 ) : HostBridge, AutoCloseable {
     private class Pending(val element: Element, val script: Script?)
     private enum class Phase { PARSING, FINISHING, FINISHED, CLOSED }
 
+    private val readFrame = animationRead?.let {
+        Script("bridge('previewResult',0,(hasFrameWork()?'1':'0')+String((\n$it\n)),'')", "frame-read.js")
+    }
+    private val afterAction = if (readFrame == null) sessionTimers else Script("drainTasks(0)", "timers.js")
     private val dom = DomBridge()
     private val entries = mutableSetOf<String>()
     private val imports = mutableMapOf<String, String>()
@@ -147,6 +152,7 @@ internal class PageHost(
             val instance = engine.open(this)
             realm = instance
             instance.bootstrap()
+            if (readFrame != null) instance.evaluate(Script("useFrameClock()", "frame-clock.js"))
             budget.check()
         }
     }
@@ -338,6 +344,21 @@ internal class PageHost(
         return snapshotUrl
     }
 
+    // A tick accepts only a duration. The read expression is fixed before the page loads.
+    fun animationFrame(elapsed: Int): String {
+        val read = checkNotNull(readFrame)
+        val runtime = checkNotNull(realm)
+        previewResult = ""
+        runtime.evaluate(Script("advanceFrame($elapsed)", "frame.js"))
+        drainScripts()
+        budget.check()
+        check(destination == null) { "Navigation during animation" }
+        runtime.evaluate(read)
+        budget.check()
+        check(destination == null) { "Navigation during frame read" }
+        return previewResult
+    }
+
     private fun action(runtime: JavaScriptRealm, step: String) {
         budget.script()
         budget.charge(step.length)
@@ -346,7 +367,7 @@ internal class PageHost(
         consumed++
         drainScripts()
         if (destination == null) {
-            evaluate(sessionTimers)
+            evaluate(afterAction)
             drainScripts()
         }
     }
@@ -364,7 +385,7 @@ internal class PageHost(
             drainScripts()
             if (destination == null) evaluate(events)
             drainScripts()
-            if (destination == null) evaluate(if (exchange == null) timers else sessionTimers)
+            if (destination == null) evaluate(if (exchange == null) timers else afterAction)
             drainScripts()
             if (destination == null) actions(runtime)
         } finally {

@@ -86,6 +86,34 @@ five-second exchange deadline. Up to 64 snapshots and 64 actions share a single
 document's quotas, including 7 MiB total worker output. Timers advance on actions.
 A snapshot contains the entire serialized light DOM.
 
+### Drive an animation from a display clock
+
+Use `DomPageSession.animated` for offline JVM previews. Start with a snapshot,
+inspection or preview. Then pass elapsed milliseconds from a monotonic clock.
+The worker advances timers and dispatches a single batch of animation callbacks
+with a shared timestamp. Callbacks scheduled inside that batch await the next
+tick. Each tick returns a small string instead of serializing the document.
+
+```kotlin
+suspend fun firstFrame(): String {
+    val html = "<script>requestAnimationFrame(t => window.at = t)</script>"
+    return DomPageSession.animated(html, read = "window.at").use { page ->
+        page.snapshot()
+        val frame = page.animationFrame(elapsedMillis = 16)
+        check(!frame.pending)
+        frame.result // "16"
+    }
+}
+```
+
+Only pass trusted code as `read`. It runs after every tick, can have side effects
+and returns untrusted data. Pause when `pending` is false and check again after
+an interaction. Use a later snapshot for HTML or diagnostics. Navigation during
+a tick ends the session with a failure. The clock accepts 0 to 1,000 ms per tick
+and at most 7,200 ticks per session. A result plus its one-byte pending flag
+must fit in 16 KiB of UTF-8. CPU, bridge and output quotas still apply and may
+end playback sooner. Ordinary sessions retain automatic timer advancement.
+
 ### Measure an offline document
 
 On JVM, call `page.inspect { click("#add") }` to run the next actions and read
@@ -259,7 +287,11 @@ source HTML, CSS imports and fonts cause no extra requests.
   report initial measurements. Flex rows use explicit widths, margins and
   column gaps. With `flex-wrap: wrap` a new row starts after the tallest item
   and the row gap. Vertical flex columns support row gaps. Give the container
-  an explicit height.
+  an explicit height. Single lines with at most 1,024 child nodes can also
+  distribute positive free space using `flex-grow`, `flex-basis` or simple
+  numeric `flex` values. They support `justify-content` spacing, centering,
+  end alignment and explicit cross-axis alignment with `align-items` and
+  `align-self`. Intrinsic flex sizing and shrinking are unsupported.
 * Grid places visible, in-flow elements in document order. Use up to 64 columns
   with fixed lengths, percentages, fractional tracks or a single repeated track
   such as `repeat(3, 1fr)`. Responsive grids can use
@@ -270,7 +302,7 @@ source HTML, CSS imports and fonts cause no extra requests.
   fall back to block flow. Named lines, spanning and intrinsic track sizing are unsupported.
 * The engine skips unsupported selectors and at-rules. It considers up to 524,288 UTF-16
   code units of stylesheet text and 2,048 rules per document. It does not measure glyphs,
-  wrap text, grow or shrink flex items, or paint a full page. Automatic heights and
+  wrap text, shrink flex items, or paint a full page. Automatic heights and
   positions are approximations. Extraction still uses the light DOM, including
   hidden nodes, unless your script filters them.
 

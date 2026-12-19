@@ -55,7 +55,7 @@ private class ParentSession : ResourceLoader {
 private fun render(): List<String> {
     val url = address()
     val html = field(WorkerWire.DOCUMENT_BYTES)
-    val mode = number(WorkerWire.PREVIEW)
+    val mode = number(WorkerWire.ANIMATED)
     if (mode == WorkerWire.INERT) {
         val document = Parser.parse(html, url)
         val layout = DocumentStyles(document, emptyMap()).layout(document)
@@ -68,23 +68,32 @@ private fun render(): List<String> {
         require(remaining >= 0)
         return List(count) { field(WorkerWire.SCRIPT_BYTES) }
     }
-    if (mode != WorkerWire.SESSION) {
+    if (mode != WorkerWire.SESSION && mode != WorkerWire.ANIMATED) {
         val preview = mode == WorkerWire.PREVIEW
         val steps = actions(if (preview) number(remaining) else mode)
         return renderPage(url, html, steps, QuickJs, session, session::exchange, { if (preview) mode else 0 })
     }
     // A client owns one document. Keep the same host, quotas and JS realm between frames.
     var frames = WorkerWire.FRAMES
+    val read = if (mode == WorkerWire.ANIMATED) field(WorkerWire.SCRIPT_BYTES) else null
+    var ticks = WorkerWire.TICKS
     var inspection = 0
-    fun batch(): List<String> {
-        val marker = number(WorkerWire.PREVIEW)
+    fun batch(tick: ((Int) -> String)? = null): List<String> {
+        var marker = number(WorkerWire.TICK)
+        while (marker == WorkerWire.TICK) {
+            require(tick != null && read != null && ticks-- > 0)
+            val result = tick(number(WorkerWire.ELAPSED_MS))
+            require(result.encodeToByteArray().size <= WorkerWire.TICK_BYTES)
+            reply(listOf("tick", result))
+            marker = number(WorkerWire.TICK)
+        }
         inspection = if (marker == WorkerWire.INSPECT || marker == WorkerWire.PREVIEW) marker else 0
         return actions(if (inspection != 0) number(remaining) else marker)
     }
-    return renderPage(url, html, batch(), QuickJs, session, session::exchange, { inspection }) { frame ->
+    return renderPage(url, html, batch(), QuickJs, session, session::exchange, { inspection }, read) { frame, tick ->
         require(frames-- > 0)
         reply(frame)
-        batch()
+        batch(tick)
     }
 }
 
