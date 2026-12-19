@@ -11,12 +11,12 @@ internal fun Document.snapshotHtml(): String = buildString {
 
 private class SnapshotPrinter(document: Document, output: Appendable) :
     Printer(document, output, Document.OutputSettings.HTML) {
-    private val hosts = mutableSetOf<Element>()
+    private val declarations = ShadowDeclarations()
     private var hiddenDepth: Int? = null
 
     override fun head(node: Node, depth: Int) {
         if (hiddenDepth != null) return
-        if (node is TemplateElement && node.declaresShadowRoot()) {
+        if (node is TemplateElement && declarations.claim(node)) {
             hiddenDepth = depth
         } else {
             super.head(node, depth)
@@ -35,14 +35,19 @@ private class SnapshotPrinter(document: Document, output: Appendable) :
             super.addText(node, textOptions, depth)
         }
     }
+}
 
-    // Ordinary templates, invalid hosts and subsequent declarations remain in the light DOM.
-    private fun TemplateElement.declaresShadowRoot(): Boolean {
-        val host = parentRef ?: return false
+// Use one traversal-local registry in both serialization and live box indexing.
+// Ordinary templates, invalid hosts and later declarations remain in the light DOM.
+internal class ShadowDeclarations {
+    private val hosts = mutableSetOf<Element>()
+
+    fun claim(template: TemplateElement): Boolean {
+        val host = template.parentRef ?: return false
         if (host.tag.namespace != Parser.NAMESPACE_HTML) return false
         val name = host.normalName()
         if (name !in shadowHosts && '-' !in name) return false
-        val mode = attr("shadowrootmode")
+        val mode = template.attr("shadowrootmode")
         return (mode.equals("open", true) || mode.equals("closed", true)) && hosts.add(host)
     }
 }

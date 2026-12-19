@@ -34,7 +34,7 @@ internal class WorkerProtocol(
         services: DocumentServices,
         capture: LayoutCapture? = null,
     ): RenderedDocument {
-        requireBrowser(steps.size <= MAX_ACTIONS, "Too many browser actions")
+        requireBrowser(steps.size <= WorkerWire.ACTIONS, "Too many browser actions")
         val interactive = session && capture?.inert != true
         sendRequest(url, html, steps, capture, interactive)
         return when (receive(services)) {

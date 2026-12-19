@@ -39,7 +39,7 @@ private fun dispatch(owner: COpaquePointer?, call: CPointer<ScriptCall>?, node: 
     }
 }
 
-object QuickJs : JavaScriptEngine {
+public object QuickJs : JavaScriptEngine {
     override fun open(host: HostBridge): JavaScriptRealm = NativeRealm(host)
 }
 

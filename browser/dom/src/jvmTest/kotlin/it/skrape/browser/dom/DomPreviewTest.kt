@@ -13,6 +13,21 @@ import strikt.assertions.isEqualTo
 @Tag("dom-runtime")
 internal class DomPreviewTest {
     @Test
+    fun keepsBoxOwnersAlignedWithTheSerializedLightDom() = runBlocking<Unit> {
+        val html = """
+            <div><template></template><template shadowrootmode=open>inside</template><template
+            shadowrootmode=closed></template><a href="/ok">OK</a></div>
+        """.trimIndent()
+        DomPageSession(html).use { page ->
+            val preview = page.preview()
+            expectThat(preview.layout.boxes.map { it.tag })
+                .isEqualTo(listOf("body", "div", "template", "template", "a"))
+            expectThat(preview.layout.boxes.last().parent).isEqualTo(1)
+            expectThat(preview.textRuns.map { it.owner to it.text }).isEqualTo(listOf(4 to "OK"))
+        }
+    }
+
+    @Test
     fun keepsRunsInTreeOrderWithoutChangingThePage() = runBlocking<Unit> {
         val html = """
             <style>p {font-size:20px;line-height:1.5} b {color:#135}</style>

@@ -9,6 +9,8 @@ internal object PreviewWire {
     const val RUNS = 2048
     const val RESULT_BYTES = 1024 * 1024
 
+    fun read(expression: String): String = "bridge('previewResult',0,String((\n$expression\n)),'')"
+
     val properties = listOf(
         "display", "position", "color", "background-color",
         "opacity", "font-size", "font-family", "font-weight",

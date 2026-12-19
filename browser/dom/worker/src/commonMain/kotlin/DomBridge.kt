@@ -22,7 +22,7 @@ internal class DomBridge {
 
     fun layout(document: Document, preview: Preview?): String {
         attach(document)
-        return styles().layout(document, preview)
+        return styles().layout(document, preview, ShadowDeclarations())
     }
 
     // Network previews only. Avoid loading dynamic sheets twice and skip non-screen styles.

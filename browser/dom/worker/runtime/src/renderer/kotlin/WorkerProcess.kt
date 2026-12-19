@@ -7,14 +7,14 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlin.system.exitProcess
 
-fun isolate() {
+public fun isolate() {
     if (skrape_lockdown() != 1) exitProcess(71)
 }
 
-fun readBytes(length: Int): ByteArray = ByteArray(length).also { bytes ->
+public fun readBytes(length: Int): ByteArray = ByteArray(length).also { bytes ->
     if (length > 0) bytes.usePinned { require(skrape_read(it.addressOf(0), length) == length) }
 }
 
-fun sendBytes(bytes: ByteArray) {
+public fun sendBytes(bytes: ByteArray) {
     if (bytes.isNotEmpty()) bytes.usePinned { check(skrape_send(it.addressOf(0), bytes.size) == 1) }
 }

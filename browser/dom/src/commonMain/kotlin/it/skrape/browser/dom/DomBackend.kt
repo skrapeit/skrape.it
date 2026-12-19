@@ -15,8 +15,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-internal const val MAX_ACTIONS = WorkerWire.ACTIONS
-
 /**
  * One cookie jar and one deadline per render. Supply a [renderer] for the target platform and a
  * single-hop [fetch] that respects the request proxy, timeout and followRedirects=false.
@@ -57,7 +55,7 @@ public class DomBackend(
         input.validate()
         val mode = capabilities(input.steps)
         mode.validate(input)
-        require(input.steps.size <= MAX_ACTIONS) { "Too many browser actions" }
+        require(input.steps.size <= WorkerWire.ACTIONS) { "Too many browser actions" }
         val options = Request().apply(configureNavigation)
         require(options.proxyConfig == null) { "Select the proxy on BrowserRequest" }
         val headers = buildHeaders(emptyMap()) {

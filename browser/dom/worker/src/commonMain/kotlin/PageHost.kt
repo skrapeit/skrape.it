@@ -76,7 +76,7 @@ internal class PageHost(
     private enum class Phase { PARSING, FINISHING, FINISHED, CLOSED }
 
     private val readFrame = animationRead?.let {
-        Script("bridge('previewResult',0,String((\n$it\n)),'')", "frame-read.js")
+        Script(PreviewWire.read(it), "frame-read.js")
     }
     private val afterAction = if (readFrame == null) sessionTimers else Script("drainTasks(0)", "timers.js")
     private val dom = DomBridge()

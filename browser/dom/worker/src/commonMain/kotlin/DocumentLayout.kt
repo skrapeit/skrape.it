@@ -3,12 +3,18 @@ package it.skrape.script.host
 import it.skrape.browser.protocol.WorkerWire
 import it.skrape.internal.parser.nodes.Document
 import it.skrape.internal.parser.nodes.Element
+import it.skrape.internal.parser.nodes.TemplateElement
 import it.skrape.internal.parser.nodes.selectDescendants
 
 // Keep the frame independent of page scripts and attributes. A parent always precedes its children.
-internal fun DocumentStyles.layout(document: Document, preview: Preview? = null): String = buildString {
+internal fun DocumentStyles.layout(
+    document: Document,
+    preview: Preview? = null,
+    declarations: ShadowDeclarations? = null,
+): String = buildString {
     val indices = mutableMapOf<Element, Int>()
     for (element in document.selectDescendants("body, body *")) {
+        if (element is TemplateElement && declarations?.claim(element) == true) continue
         if (indices.size == WorkerWire.BOXES) {
             append('+')
             break

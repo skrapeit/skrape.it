@@ -4,6 +4,7 @@ import it.skrape.browser.BrowserActions
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.protocol.PreviewWire
 import it.skrape.browser.protocol.WorkerWire
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -54,7 +55,7 @@ public class DomPageSession(
         val capture = LayoutCapture(preview = true, readResult = read != null)
         run({
             actions()
-            if (read != null) javascript("bridge('previewResult',0,String((\n$read\n)),'')")
+            if (read != null) javascript(PreviewWire.read(read))
         }, capture)
         return capture.preview()
     }
