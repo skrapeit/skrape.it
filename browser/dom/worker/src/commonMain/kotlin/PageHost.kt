@@ -76,7 +76,7 @@ internal class PageHost(
     private enum class Phase { PARSING, FINISHING, FINISHED, CLOSED }
 
     private val readFrame = animationRead?.let {
-        Script("bridge('previewResult',0,(hasFrameWork()?'1':'0')+String((\n$it\n)),'')", "frame-read.js")
+        Script("bridge('previewResult',0,String((\n$it\n)),'')", "frame-read.js")
     }
     private val afterAction = if (readFrame == null) sessionTimers else Script("drainTasks(0)", "timers.js")
     private val dom = DomBridge()
@@ -354,9 +354,14 @@ internal class PageHost(
         budget.check()
         check(destination == null) { "Navigation during animation" }
         runtime.evaluate(read)
+        val result = previewResult
+        // Reads and their microtasks can enqueue scripts, timers or another frame.
+        drainScripts()
+        budget.check()
+        if (destination == null) runtime.evaluate(frameStatus)
         budget.check()
         check(destination == null) { "Navigation during frame read" }
-        return previewResult
+        return previewResult + result
     }
 
     private fun action(runtime: JavaScriptRealm, step: String) {
@@ -411,6 +416,7 @@ internal class PageHost(
         val interactive = Script("document.readyState='interactive'", "interactive.js")
         val captureUrl = Script("bridge('snapshotURL',0,String(location.href),'')", "snapshot.js")
         val events = Script("endOfPage()", "events.js")
+        val frameStatus = Script("bridge('previewResult',0,hasFrameWork()?'1':'0','')", "frame-status.js")
         val sessionTimers = Script("drainTasks(250)", "timers.js")
         val timers = Script("drainTasks(50)", "timers.js")
     }

@@ -11,10 +11,10 @@ private fun String.jsLiteral(): String = buildString {
 private fun BrowserStep.Element.findElement(): String =
     "const el=actionTarget(${selector.jsLiteral()});if(!el)throw Error('missing target');"
 
-internal fun BrowserStep.script(): String {
+internal fun BrowserStep.script(advanceTimers: Boolean): String {
     val action = when (this) {
         is BrowserStep.JavaScript -> source
-        is BrowserStep.WaitFor -> "drainTasks(250);${findElement()}"
+        is BrowserStep.WaitFor -> if (advanceTimers) "drainTasks(250);${findElement()}" else findElement()
         is BrowserStep.Click -> findElement() + "el.focus();el.click()"
         is BrowserStep.Fill -> findElement() + "fillControl(el,${value.jsLiteral()})"
         is BrowserStep.Press -> "pressEnter()"

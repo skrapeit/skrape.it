@@ -61,6 +61,26 @@ class DomBackendTest {
     }
 
     @Test
+    fun redirectsResolveParentSegmentsBeforeCheckingTheDestination() = runTest {
+        val destination = "https://one.test/products/42?page=2"
+        val checked = mutableListOf<String>()
+        val browser = DomBackend(passthrough, { hop ->
+            if (hop.url == START) reply(302, "../products/./42?page=2") else reply()
+        }, allowUrl = { checked.add(it) })
+        val result = browser.render(BrowserRequest("$START#details"))
+        assertEquals(listOf(START, destination), checked)
+        assertEquals("$destination#details", result.url)
+    }
+
+    @Test
+    fun dotSegmentsStayWithinTheRootAndPreserveEncodedPathData() {
+        val root = "https://one.test/"
+        assertEquals(root, address("${root}../../a/..").networkUrl)
+        assertEquals("${root}a%2Fb//", address("${root}a%2Fb//dir/%2e%2E").networkUrl)
+        assertEquals("${root}.well-known?next=/../", address("${root}.well-known?next=/../").networkUrl)
+    }
+
+    @Test
     fun redirectsPreserveRepeatedParametersAndFlagsInOrder() = runTest {
         val query = "sort=price&flag&dir=desc&sort=name&flag"
         val start = "https://one.test/search?$query"

@@ -11,7 +11,10 @@ import java.io.DataOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 
-/** Length-prefixed frames. Resource replies carry one type byte followed by UTF-8 or raw bytes. */
+/**
+ * Blocking, length-prefixed pipe. The process owner runs the entire exchange on Dispatchers.IO
+ * and terminates the worker on cancellation to unblock reads. Each send flushes one full message.
+ */
 internal class WorkerProtocol(
     input: InputStream,
     output: OutputStream,
@@ -33,22 +36,7 @@ internal class WorkerProtocol(
     ): RenderedDocument {
         requireBrowser(steps.size <= MAX_ACTIONS, "Too many browser actions")
         val interactive = session && capture?.inert != true
-        if (!started) {
-            write(url, WorkerWire.URL_BYTES)
-            write(html, WorkerWire.DOCUMENT_BYTES)
-            if (interactive) {
-                sink.writeInt(if (animationRead == null) WorkerWire.SESSION else WorkerWire.ANIMATED)
-                if (animationRead != null) write(animationRead, WorkerWire.SCRIPT_BYTES)
-            }
-            started = true
-        }
-        if (capture?.inert == true) {
-            sink.writeInt(WorkerWire.INERT)
-        } else {
-            if (capture != null) sink.writeInt(if (capture.preview) WorkerWire.PREVIEW else WorkerWire.INSPECT)
-            sink.writeInt(steps.size)
-            steps.forEach { write(it.script(), WorkerWire.SCRIPT_BYTES) }
-        }
+        sendRequest(url, html, steps, capture, interactive)
         return when (receive(services)) {
             "done" -> result(steps.size, capture, final = true)
             "frame" -> {
@@ -60,8 +48,7 @@ internal class WorkerProtocol(
     }
 
     suspend fun animationFrame(elapsed: Int, services: DocumentServices): DomAnimationFrame {
-        sink.writeInt(WorkerWire.TICK)
-        sink.writeInt(elapsed)
+        sink.sendTick(elapsed)
         requireBrowser(receive(services) == "tick", "Expected animation tick")
         val payload = read(WorkerWire.TICK_BYTES)
         val flag = payload.firstOrNull()
@@ -69,8 +56,33 @@ internal class WorkerProtocol(
         return DomAnimationFrame(payload.substring(1), flag == '1')
     }
 
-    private suspend fun receive(services: DocumentServices): String {
+    private fun sendRequest(
+        url: String,
+        html: String,
+        steps: List<BrowserStep>,
+        capture: LayoutCapture?,
+        interactive: Boolean,
+    ) {
+        if (!started) {
+            sink.writeText(url, WorkerWire.URL_BYTES)
+            sink.writeText(html, WorkerWire.DOCUMENT_BYTES)
+            if (interactive) {
+                sink.writeInt(if (animationRead == null) WorkerWire.SESSION else WorkerWire.ANIMATED)
+                if (animationRead != null) sink.writeText(animationRead, WorkerWire.SCRIPT_BYTES)
+            }
+            started = true
+        }
+        if (capture?.inert == true) {
+            sink.writeInt(WorkerWire.INERT)
+        } else {
+            if (capture != null) sink.writeInt(if (capture.preview) WorkerWire.PREVIEW else WorkerWire.INSPECT)
+            sink.writeInt(steps.size)
+            steps.forEach { sink.writeText(it.script(advanceTimers = animationRead == null), WorkerWire.SCRIPT_BYTES) }
+        }
         sink.flush()
+    }
+
+    private suspend fun receive(services: DocumentServices): String {
         repeat(WorkerWire.REQUESTS + 1) {
             currentCoroutineContext().ensureActive()
             when (val operation = read(32)) {
@@ -96,7 +108,6 @@ internal class WorkerProtocol(
             }
             else -> throw BrowserFailure("Invalid worker reply")
         }
-        sink.flush()
     }
 
     private suspend fun sendResource(services: DocumentServices, url: String) {
@@ -120,10 +131,12 @@ internal class WorkerProtocol(
         sink.writeByte(kind.code)
         sink.write(bytes)
         remainingOutput -= size
+        sink.flush()
     }
 
     private fun sendResponse(response: String) {
-        remainingOutput -= write(response, minOf(remainingOutput, WorkerWire.DOCUMENT_BYTES + 1))
+        remainingOutput -= sink.writeText(response, minOf(remainingOutput, WorkerWire.DOCUMENT_BYTES + 1))
+        sink.flush()
     }
 
     private fun result(count: Int, capture: LayoutCapture?, final: Boolean): RenderedDocument {
@@ -151,13 +164,19 @@ internal class WorkerProtocol(
         remainingInput -= size
         return ByteArray(size).also(source::readFully).decodeToString(throwOnInvalidSequence = true)
     }
+}
 
-    private fun write(text: String, limit: Int): Int {
-        requireBrowser(text.length <= limit, "Worker input exceeds limit")
-        val bytes = text.encodeToByteArray()
-        requireBrowser(bytes.size <= limit, "Worker input exceeds limit")
-        sink.writeInt(bytes.size)
-        sink.write(bytes)
-        return bytes.size
-    }
+private fun DataOutputStream.sendTick(elapsed: Int) {
+    writeInt(WorkerWire.TICK)
+    writeInt(elapsed)
+    flush()
+}
+
+private fun DataOutputStream.writeText(text: String, limit: Int): Int {
+    requireBrowser(text.length <= limit, "Worker input exceeds limit")
+    val bytes = text.encodeToByteArray()
+    requireBrowser(bytes.size <= limit, "Worker input exceeds limit")
+    writeInt(bytes.size)
+    write(bytes)
+    return bytes.size
 }

@@ -38,7 +38,7 @@ internal class DomBridge {
             val href = link.attr("href").trim()
             if (href.isEmpty() || href.length > 8192) continue
             val url = try {
-                resolveUrl(link.baseUri, href)
+                resolveUrl(link.baseUri, href).substringBefore('#')
             } catch (_: IllegalArgumentException) {
                 continue
             }

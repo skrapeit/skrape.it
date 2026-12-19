@@ -33,7 +33,27 @@ internal fun address(value: String): Url {
             authority.none { it == '@' || it == '%' } && !authority.startsWith(':'),
         "Invalid HTTP address",
     )
-    return URLBuilder(value).apply { preserveQueryOrder(value) }.build()
+    return URLBuilder(value).apply {
+        if ("/." in value || "/%" in value) resolveDotSegments()
+        preserveQueryOrder(value)
+    }.build()
+}
+
+// Ktor joins relative redirects without removing dot segments. Apply the URL policy to
+// the resolved path, preserving encoded slashes, empty segments and trailing slashes.
+private fun URLBuilder.resolveDotSegments() {
+    val decoded = pathSegments
+    val encoded = encodedPathSegments
+    encodedPathSegments = buildList {
+        decoded.forEachIndexed { index, segment ->
+            when (segment) {
+                "." -> Unit
+                ".." -> if (size > 1) removeLast()
+                else -> add(encoded[index])
+            }
+        }
+        if (decoded.lastOrNull() == "." || decoded.lastOrNull() == "..") add("")
+    }
 }
 
 // Ktor groups values by key and drops repeated flags. Keep the encoded query intact as HttpFetcher does.
@@ -171,8 +191,8 @@ internal class NavigationSession(
     private fun hop(url: Url, method: Method, body: String?, trusted: Boolean): Request {
         val template = if (trusted) initial else Request(proxyConfig = initial.proxyConfig)
         val headers = buildMap {
-            for ((name, value) in template.headers) {
-                if (body != null || !name.equals("Content-Type", ignoreCase = true)) put(name, value)
+            for ((val key, val value) in template.headers) {
+                if (body != null || !key.equals("Content-Type", ignoreCase = true)) put(key, value)
             }
             val cookies = jar.header(url)
             if (cookies.isNotEmpty()) put("Cookie", cookies)

@@ -102,7 +102,9 @@ internal class DomPreviewTest {
         val html = buildString {
             append("<link rel=stylesheet href=/a.css media=print>")
             append("<link rel=stylesheet href=/b.css disabled>")
-            repeat(20) { repeat(2) { _ -> append("<link rel=stylesheet href=/$it.css>") } }
+            repeat(20) { index ->
+                repeat(2) { append("<link rel=stylesheet href=/$index.css#$it>") }
+            }
             append("<p>Test</p>")
         }
         val browser = DomBackend(BundledRenderer(), { response(if (it.url == root) html else "p{color:red}") })

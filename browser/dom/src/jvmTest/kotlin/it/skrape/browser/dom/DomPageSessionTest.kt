@@ -56,6 +56,41 @@ internal class DomPageSessionTest {
     }
 
     @Test
+    fun waitForPreservesTheCallerClock() = runBlocking<Unit> {
+        val page = """
+            <p id="ready"></p>
+            <script>window.fired = false; setTimeout(() => window.fired = true, 10)</script>
+        """.trimIndent()
+        DomPageSession.animated(page, "[performance.now(), fired].join('/')").use { session ->
+            session.snapshot { waitFor("#ready") }
+            expectThat(session.animationFrame(9).result).isEqualTo("9/false")
+            expectThat(session.animationFrame(1).result).isEqualTo("10/true")
+        }
+    }
+
+    @Test
+    fun reportsCallbacksScheduledDuringFrameRead() = runBlocking<Unit> {
+        val page = """
+            <script>
+            window.ready = false
+            window.read = () => {
+              if (!ready) Promise.resolve().then(() => requestAnimationFrame(() => { ready = true }))
+              return ready
+            }
+            </script>
+        """.trimIndent()
+        DomPageSession.animated(page, "read()").use { session ->
+            session.snapshot()
+            val first = session.animationFrame(0)
+            expectThat(first.result).isEqualTo("false")
+            expectThat(first.pending).isEqualTo(true)
+            val second = session.animationFrame(16)
+            expectThat(second.result).isEqualTo("true")
+            expectThat(second.pending).isEqualTo(false)
+        }
+    }
+
+    @Test
     fun keepsTheAnimationClockBoundedAndReportsCallbackFailures() = runBlocking<Unit> {
         val html = """
             <script>

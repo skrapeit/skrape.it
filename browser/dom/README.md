@@ -1,8 +1,13 @@
 # DOM browser
 
-Extract a page after JavaScript runs with the skrape{it} browser DSL. The JVM artifact
-includes QuickJS-NG and a small native renderer built around the skrape{it} HTML parser.
-There is no browser installation, driver, runtime download or background server.
+Use `domBrowser` when the data you need appears after JavaScript runs. It executes
+page scripts and browser actions, then passes the resulting HTML to the usual
+skrape{it} selectors and extraction DSL. For static HTML, use the parser directly.
+
+The JVM artifact bundles QuickJS-NG and the skrape{it} HTML parser in an isolated
+native worker. It needs no separate browser installation or runtime download.
+Optional previews expose text, styles and estimated geometry. Applications handle
+painting, font rendering and screenshots.
 
 ## Get started
 
@@ -107,9 +112,10 @@ suspend fun firstFrame(): String {
 ```
 
 Only pass trusted code as `read`. It runs after every tick, can have side effects
-and returns untrusted data. Pause when `pending` is false and check again after
-an interaction. Use a later snapshot for HTML or diagnostics. Navigation during
-a tick ends the session with a failure. The clock accepts 0 to 1,000 ms per tick
+and returns untrusted data. The `pending` flag includes work scheduled by `read`
+and its microtasks. Pause when it is false and check again after an interaction.
+Use a later snapshot for HTML or diagnostics. Navigation during a tick ends the
+session with a failure. The clock accepts 0 to 1,000 ms per tick
 and at most 7,200 ticks per session. A result plus its one-byte pending flag
 must fit in 16 KiB of UTF-8. CPU, bridge and output quotas still apply and may
 end playback sooner. Ordinary sessions retain automatic timer advancement.
@@ -202,9 +208,11 @@ count against the session output limits.
   `abort()` rejects `fetch` with its reason before the GET starts. Aborting also
   rejects reads of an unread response body. Page scripts cannot interrupt the
   synchronous host request once it has started. Host request limits still apply.
-  `waitFor` advances virtual time by a bounded interval and checks the selector. Deferred
-  and async scripts run in a deterministic queue. A requested animation frame
-  runs after 16 ms of virtual time. A render returns one snapshot and does
+  `waitFor` advances virtual time by a bounded interval and checks the selector.
+  In animated sessions it checks at the current time. Only `animationFrame`
+  advances the clock in these sessions. Deferred and async scripts run in a
+  deterministic queue. In ordinary sessions, a requested animation frame runs
+  after 16 ms of virtual time. A render returns one snapshot and does
   not wait for an animation loop to stop. Page script errors can leave a
   partial DOM. Failed explicit actions fail the call.
 * Fill, click, press Enter and JavaScript use the existing actions DSL. Navigation
