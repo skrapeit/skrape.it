@@ -302,7 +302,10 @@ disabled. Existing `domBrowser()` calls continue to create a fresh document for 
 The layout now uses an 8-pixel default body margin, heading and paragraph margins,
 and font-relative lengths. Set `body { margin: 0 }` in test documents that need the full
 viewport width. Adjacent vertical block margins may collapse. Check exact coordinate
-assertions when upgrading from an earlier development snapshot.
+assertions when upgrading from an earlier development snapshot. Simple grids now use
+row-major placement for fixed, percentage and fractional columns. For example,
+`grid-template-columns: repeat(2, 1fr); grid-auto-rows: 40px` places two cells per row.
+See the [layout limits](../../browser/dom/README.md) for the supported subset.
 
 The bundled worker uses QuickJS-NG on all supported platforms. If you compiled against
 a development snapshot that exposed `ScriptEngine`, remove the `engine` argument from

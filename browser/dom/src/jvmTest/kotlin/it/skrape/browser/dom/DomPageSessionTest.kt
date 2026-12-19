@@ -66,6 +66,28 @@ internal class DomPageSessionTest {
     }
 
     @Test
+    fun gridChangesReachBothCssomAndTheNextInspection() = runBlocking<Unit> {
+        val html = """
+            <main style="display:grid; width:420px; gap:12px; grid-auto-rows:40px; grid-template-columns:repeat(2,1fr)">
+                <a>A</a><a>B</a><a>C</a>
+            </main>
+        """.trimIndent()
+        expectThat(DomPageSession.measureHtml(html).boxes.last().top).isEqualTo(60.0)
+        DomPageSession(html).use { session ->
+            val layout = session.inspect {
+                javascript(
+                    """
+                    document.querySelector("main").style.gridTemplateColumns = "repeat(3, 1fr)"
+                    document.title = document.querySelectorAll("a")[2].getBoundingClientRect().left
+                    """.trimIndent(),
+                )
+            }
+            expectThat(layout.boxes.last().left).isEqualTo(296.0)
+            expectThat(layout.document.html).contains("<title>296</title>")
+        }
+    }
+
+    @Test
     fun staticMeasurementsSkipScriptsAndMarkTruncation() = runBlocking<Unit> {
         val markup = "<p style='width:32px'>one</p><script>document.body.innerHTML = ''</script>"
         val layout = DomPageSession.measureHtml(markup)

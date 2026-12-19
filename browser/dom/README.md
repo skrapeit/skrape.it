@@ -225,9 +225,15 @@ source HTML, CSS imports and fonts cause no extra requests.
   column gaps. With `flex-wrap: wrap` a new row starts after the tallest item
   and the row gap. Vertical flex columns support row gaps. Give the container
   an explicit height.
+* Grid places visible, in-flow elements in document order. Use up to 64 columns
+  with fixed lengths, percentages, fractional tracks or a single repeated track
+  such as `repeat(3, 1fr)`. Set `grid-auto-rows` to a fixed length to stretch items
+  and reserve space for following blocks. With auto rows the next row follows
+  the tallest item. Give that container an explicit height. Unsupported templates
+  fall back to block flow. Named lines, spanning and intrinsic track sizing are unsupported.
 * The engine skips unsupported selectors and at-rules. It considers up to 524,288 UTF-16
   code units of stylesheet text and 2,048 rules per document. It does not measure glyphs,
-  wrap text, grow or shrink flex items, run grid layout, or paint a full page. Automatic heights and
+  wrap text, grow or shrink flex items, or paint a full page. Automatic heights and
   positions are approximations. Extraction still uses the light DOM, including
   hidden nodes, unless your script filters them.
 
@@ -348,7 +354,9 @@ need neither Node.js nor npm.
 
 Gradle resolves the three native SDK classifiers of `it.skrape:quickjs-ng-kt:0.18.0-1-SNAPSHOT`
 from Sonatype's snapshot repository. Only the worker build needs that repository.
-Each archive is checked against its SHA-256 pin before extraction. A local staging repository
+Each archive is checked against its SHA-256 pin before extraction. Kotlin/Native
+compiles the worker bridge during C interop and links the SDK's static library.
+There is no separate C toolchain setup for this project. A local staging repository
 can be selected with `ORG_GRADLE_PROJECT_quickJsRepository`. Build the workers with the
 same SDK version on every architecture so the embedded bytecode matches the runtime.
 [Sonatype removes snapshots](https://central.sonatype.org/publish/publish-portal-snapshots/)

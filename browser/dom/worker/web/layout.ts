@@ -268,7 +268,7 @@ function supports(property: string, value?: string): boolean {
   const token = String(value).trim()
   if (/^--[\w-]+$/.test(property)) return !!token && !/[;{}]/.test(token)
   switch (property.toLowerCase()) {
-    case 'display': return /^(none|block|inline|inline-block)$/.test(token) || variable.test(token)
+    case 'display': return /^(none|block|inline|inline-block|flex|grid)$/.test(token) || variable.test(token)
     case 'position': return /^(static|relative|absolute|fixed)$/.test(token) || variable.test(token)
     case 'box-sizing': return /^(content-box|border-box)$/.test(token) || variable.test(token)
     case 'height':
