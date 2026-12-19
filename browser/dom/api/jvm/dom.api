@@ -1,0 +1,94 @@
+public final class it/skrape/browser/dom/BundledRenderer : it/skrape/browser/dom/ScriptRenderer {
+	public fun <init> ()V
+	public fun <init> (I)V
+	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun render (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lit/skrape/browser/dom/DocumentServices;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class it/skrape/browser/dom/BundledWorkerKt {
+	public static final fun domBrowser (ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lit/skrape/browser/dom/DomBackend;
+	public static synthetic fun domBrowser$default (ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lit/skrape/browser/dom/DomBackend;
+}
+
+public abstract interface class it/skrape/browser/dom/DocumentServices {
+	public abstract fun cookies ()Ljava/lang/String;
+	public abstract fun resource (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun setCookie (Ljava/lang/String;)V
+}
+
+public final class it/skrape/browser/dom/DomBackend : it/skrape/browser/BrowserBackend {
+	public fun <init> (Lit/skrape/browser/dom/ScriptRenderer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lit/skrape/browser/ProxyCapabilities;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lit/skrape/browser/dom/ScriptRenderer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lit/skrape/browser/ProxyCapabilities;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun capabilities (Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
+	public fun render (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun renderHtml-8Mi8wO0 (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun renderHtml-8Mi8wO0$default (Lit/skrape/browser/dom/DomBackend;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun renderWithTrace (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class it/skrape/browser/dom/DomBox {
+	public final fun getHeight ()D
+	public final fun getHidden ()Z
+	public final fun getLeft ()D
+	public final fun getParent ()I
+	public final fun getTag ()Ljava/lang/String;
+	public final fun getTop ()D
+	public final fun getWidth ()D
+}
+
+public final class it/skrape/browser/dom/DomLayout {
+	public final fun getBoxes ()Ljava/util/List;
+	public final fun getDocument ()Lit/skrape/browser/dom/RenderedDocument;
+	public final fun getTruncated ()Z
+}
+
+public final class it/skrape/browser/dom/DomPageSession : java/lang/AutoCloseable {
+	public static final field Companion Lit/skrape/browser/dom/DomPageSession$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun close ()V
+	public final fun inspect (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun inspect$default (Lit/skrape/browser/dom/DomPageSession;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun snapshot (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun snapshot$default (Lit/skrape/browser/dom/DomPageSession;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class it/skrape/browser/dom/DomPageSession$Companion {
+	public final fun measureHtml (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class it/skrape/browser/dom/DomResponse {
+	public final fun getBinaryBody ()[B
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getContentType ()Ljava/lang/String;
+	public final fun getMethod ()Lit/skrape/fetcher/Method;
+	public final fun getStatus ()I
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun isDocument ()Z
+}
+
+public final class it/skrape/browser/dom/DomTrace {
+	public final fun getResponses ()Ljava/util/List;
+	public final fun getScriptErrors ()Ljava/util/List;
+	public final fun getSnapshot ()Lit/skrape/browser/BrowserSnapshot;
+}
+
+public final class it/skrape/browser/dom/RenderedDocument {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lit/skrape/browser/dom/ScriptNavigation;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lit/skrape/browser/dom/ScriptNavigation;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getHtml ()Ljava/lang/String;
+	public final fun getNavigation ()Lit/skrape/browser/dom/ScriptNavigation;
+	public final fun getScriptErrors ()Ljava/util/List;
+	public final fun getUrl ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/dom/ScriptNavigation {
+	public fun <init> (Ljava/lang/String;I)V
+	public final fun getCompletedSteps ()I
+	public final fun getDestination ()Ljava/lang/String;
+}
+
+public abstract interface class it/skrape/browser/dom/ScriptRenderer {
+	public abstract fun render (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lit/skrape/browser/dom/DocumentServices;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

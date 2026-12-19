@@ -16,6 +16,9 @@ internal class Parser(private val treeBuilder: TreeBuilder) {
     /** Optional synchronous host for trusted fixtures. A returned string resumes parsing at the insertion point. */
     var scriptHandler: ((Document, Element) -> String?)? = null
 
+    /** Allow an explicit host to supply external script bodies. Never enables I/O in the parser. */
+    var externalScripts: Boolean = false
+
     /** Upper bound per parse for HTML diagnostics. Zero disables collection. */
     var errorLimit: Int = 0
         set(value) {

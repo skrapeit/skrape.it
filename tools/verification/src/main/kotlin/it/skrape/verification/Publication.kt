@@ -2,6 +2,7 @@ package it.skrape.verification
 
 import kotlinx.serialization.json.*
 import java.io.File
+import java.security.MessageDigest
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
@@ -14,7 +15,7 @@ private const val NOTICE = "META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.tx
 internal val core = setOf(
     "skrapeit", "skrapeit-assertions", DSL, "skrapeit-fetcher-base", "skrapeit-fetcher-async", PARSER,
 )
-private val multiplatform = core + setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview")
+private val multiplatform = core + setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview", "$BROWSER-dom")
 private val backends = listOf("htmlunit", "playwright", "cdp", "lightpanda", "moli")
 private val jvmOnly = backends.map { "$BROWSER-$it" } + listOf("skrapeit-extension-ktor", "skrapeit-extension-mock-mvc")
 private val standard = setOf("jvm", "android", "iosarm64", "iossimulatorarm64", "js")
@@ -58,12 +59,43 @@ private class Repository(private val group: File, private val version: String) {
         val pom = published(".pom").readPom(Coordinates(GROUP, artifact, version))
         Dependencies(module, target, version).verify(pom, variants)
         if (module == PARSER) verifyNotices(directory)
+        if (module == "$BROWSER-dom" && target == "jvm") verifyRenderers(published(".jar"))
     }
 
     private fun extension(target: String) = when (target) {
         "android" -> ".aar"
         "", "jvm" -> ".jar"
         else -> ".klib"
+    }
+
+    private fun verifyRenderers(artifact: File) {
+        ZipFile(artifact).use { jar ->
+            fun resource(name: String): ByteArray {
+                val entry = checkNotNull(jar.getEntry("it/skrape/dom/$name")) { "Missing $name in $artifact" }
+                return jar.getInputStream(entry).use { it.readBytes() }
+            }
+
+            val manifest = resource("SHA256SUMS").decodeToString().lines()
+            for (target in listOf("linuxX64", "linuxArm64", "macosArm64")) {
+                val digest = MessageDigest.getInstance("SHA-256").digest(resource(target)).toHexString()
+                check("$digest  $target" in manifest) { "Incorrect renderer digest for $target" }
+            }
+            check(resource("native.sb").isNotEmpty())
+            check(resource("THIRD-PARTY-NOTICES.txt").contentEquals(notice))
+            val nativeNotices = resource("NATIVE-NOTICES.txt").decodeToString()
+            val attributions = listOf(
+                "Marcin Kolny", "UNICODE LICENSE V3", "Unicode, Inc.",
+                "JetBrains", "Apache License", "END OF TERMS AND CONDITIONS",
+                "Apache Harmony", "Boost Software License", "Stephen Colebourne",
+                "libbacktrace_LICENSE.txt", "llvm_license.txt", "unicode_LICENSE.txt",
+            )
+            for (attribution in attributions) {
+                check(attribution in nativeNotices) { "Missing $attribution in $artifact" }
+            }
+            for (name in listOf("QUICKJS-LICENSE", "POLYWASM-LICENSE")) {
+                check(resource(name).contentEquals(File("browser/dom/worker/$name").readBytes()))
+            }
+        }
     }
 
     private fun verifyNotices(directory: File) {

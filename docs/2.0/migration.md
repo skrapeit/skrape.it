@@ -286,6 +286,39 @@ Use `page.links.associate { it.text to it.url }` only when the last URL for each
 
 ## Browser rendering
 
+For script-driven extraction on Apple Silicon and Linux JVMs, the optional
+[DOM backend](../../browser/dom/README.md) bundles its own JavaScript engine.
+Add `it.skrape:skrapeit-browser-dom`, import `it.skrape.browser.dom.domBrowser`
+and call `skrape(domBrowser()) { … }`. Existing actions and extraction use the same
+DSL. Actions can reach open shadow roots. Extraction sees the light DOM snapshot.
+
+For interactive previews of supplied HTML on a supported JVM, the optional
+[DomPageSession](../../browser/dom/README.md#interact-with-an-offline-page) retains one offline
+document between calls. Wrap it in `use`. Each `snapshot { ... }` runs only the supplied
+actions. On JVM, `page.inspect()` includes a bounded layout for the current
+document. `DomPageSession.measureHtml(html)` measures a saved document with scripts
+disabled. Existing `domBrowser()` calls continue to create a fresh document for each render.
+
+The layout now uses an 8-pixel default body margin, heading and paragraph margins,
+and font-relative lengths. Set `body { margin: 0 }` in test documents that need the full
+viewport width. Adjacent vertical block margins may collapse. Check exact coordinate
+assertions when upgrading from an earlier development snapshot. Simple grids now use
+row-major placement for fixed, percentage and fractional columns. For example,
+`grid-template-columns: repeat(2, 1fr); grid-auto-rows: 40px` places two cells per row.
+See the [layout limits](../../browser/dom/README.md) for the supported subset.
+
+The bundled worker uses QuickJS-NG on all supported platforms. If you compiled against
+a development snapshot that exposed `ScriptEngine`, remove the `engine` argument from
+`domBrowser()` or `BundledRenderer()` and recompile. For example, use
+`domBrowser(parallelism = 4)`. The macOS worker uses the same WASM subset as Linux.
+
+For WebAssembly and opaque binary downloads, the HTTP fetcher preserves the original
+bytes of `application/wasm` and `application/octet-stream` responses in `SkrapeResponse.binaryBody`.
+Text responses still use `body` and return null for `binaryBody`. Custom transports can pass
+`binaryBody = bytes` to the response constructor. The DOM trace also exposes these bytes.
+For per-request diagnostics, call [`renderWithTrace`](../../browser/dom/README.md#inspect-a-render)
+on the backend. Treat the captured response bodies and URLs as sensitive data.
+
 Replace `skrape(BrowserFetcher) { … }` with the [JVM HtmlUnit example](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserTest.kt).
 The browser DSL has its own `it.skrape.browser.skrapeBlocking` and `it.skrape.browser.htmlDocument` imports.
 

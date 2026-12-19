@@ -174,6 +174,7 @@ rejected before execution. Site headers in the browser DSL are scoped to the ini
 | `HttpFetcher` on JVM and Android (OkHttp) | Yes | Basic | Yes | HTTPS destinations | HTTP request headers |
 | `HttpFetcher` on iOS (Darwin) and JS (Fetch) | — | — | — | — | Platform rules |
 | [Playwright Chromium](../../browser/playwright/README.md) | Yes | Yes | Yes | — | Yes |
+| [DOM on JVM](../../browser/dom/README.md) | Yes | Yes | — | — | Yes |
 | [HtmlUnit](../../browser/htmlunit/README.md) | Yes | Yes | — | — | Yes |
 | [Chromium CDP](../../browser/cdp/README.md) | Yes | Yes | Yes | — | Yes |
 | [Lightpanda](../../browser/lightpanda/README.md), fetch and run | Yes | — | — | — | — |

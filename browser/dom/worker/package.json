@@ -1,0 +1,9 @@
+{
+  "name": "skrapeit-dom-worker",
+  "private": true,
+  "devDependencies": {
+    "esbuild-wasm": "0.28.2",
+    "polywasm": "0.2.0",
+    "typescript": "5.9.2"
+  }
+}

@@ -1,0 +1,103 @@
+package it.skrape.script.host
+
+import it.skrape.browser.protocol.WorkerWire
+import it.skrape.internal.parser.Parser
+import it.skrape.script.port.Resource
+import it.skrape.script.runtime.*
+import kotlin.system.exitProcess
+
+private fun number(limit: Int): Int {
+    val n = readBytes(4).fold(0) { sum, byte -> (sum shl 8) or (byte.toInt() and 255) }
+    require(n in 0..limit)
+    return n
+}
+
+private fun field(limit: Int) = readBytes(number(limit)).decodeToString(throwOnInvalidSequence = true)
+
+private fun address() = validatedAddress(field(WorkerWire.URL_BYTES))
+
+private fun reply(fields: List<String>) {
+    val data = fields.map { it.encodeToByteArray() }
+    require(data.sumOf { it.size + 4 } <= WorkerWire.DOCUMENT_BYTES)
+    for (bytes in data) {
+        sendBytes(ByteArray(4) { (bytes.size ushr (24 - it * 8)).toByte() })
+        sendBytes(bytes)
+    }
+}
+
+// Parent owns all I/O. Only bounded requests can cross the pipe, never a socket.
+private class ParentSession : ResourceLoader {
+    private var bytesLeft = WorkerWire.RESOURCE_BYTES
+    private var messages = WorkerWire.REQUESTS
+
+    fun exchange(kind: String, payload: String): String =
+        receive(kind, payload).decodeToString(throwOnInvalidSequence = true)
+
+    private fun receive(kind: String, payload: String): ByteArray {
+        require(--messages >= 0 && payload.length <= WorkerWire.URL_BYTES)
+        reply(listOf(kind, payload))
+        val size = number(minOf(bytesLeft, WorkerWire.DOCUMENT_BYTES + 1))
+        bytesLeft -= size
+        return readBytes(size)
+    }
+
+    override fun get(absoluteUrl: String): Resource? {
+        val frame = receive("get", absoluteUrl)
+        return when (frame.firstOrNull()?.toInt()?.toChar()) {
+            null -> null
+            WorkerWire.TEXT -> Resource.Text(frame.decodeToString(startIndex = 1, throwOnInvalidSequence = true))
+            WorkerWire.WASM, WorkerWire.BINARY -> Resource.Binary(frame)
+            else -> error("Unknown resource type")
+        }
+    }
+}
+
+private fun render(): List<String> {
+    val url = address()
+    val html = field(WorkerWire.DOCUMENT_BYTES)
+    val mode = number(WorkerWire.INERT)
+    if (mode == WorkerWire.INERT) {
+        val document = Parser.parse(html, url)
+        val layout = DocumentStyles(document, emptyMap()).layout(document)
+        return listOf("done", "0", "", url, html, "", layout)
+    }
+    val session = ParentSession()
+    var remaining = WorkerWire.ACTIONS
+    fun actions(count: Int): List<String> {
+        remaining -= count
+        require(remaining >= 0)
+        return List(count) { field(WorkerWire.SCRIPT_BYTES) }
+    }
+    if (mode != WorkerWire.SESSION) {
+        return renderPage(url, html, actions(mode), QuickJs, session, session::exchange)
+    }
+    // A client owns one document. Keep the same host, quotas and JS realm between frames.
+    var frames = WorkerWire.FRAMES
+    var inspect = false
+    fun batch(): List<String> {
+        val marker = number(WorkerWire.INSPECT)
+        inspect = marker == WorkerWire.INSPECT
+        return actions(if (inspect) number(remaining) else marker)
+    }
+    return renderPage(url, html, batch(), QuickJs, session, session::exchange, { inspect }) { frame ->
+        require(frames-- > 0)
+        reply(frame)
+        batch()
+    }
+}
+
+fun main() {
+    isolate()
+    try {
+        val fields = try {
+            render()
+        } catch (_: QuotaExceeded) {
+            exitProcess(42)
+        } catch (failure: Exception) {
+            listOf("failure", failure.message.orEmpty().take(1024))
+        }
+        reply(fields)
+    } catch (_: Exception) {
+        exitProcess(43)
+    }
+}

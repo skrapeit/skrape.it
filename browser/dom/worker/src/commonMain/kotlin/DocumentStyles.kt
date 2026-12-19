@@ -1,0 +1,383 @@
+package it.skrape.script.host
+
+import it.skrape.internal.dom.SelectorParseException
+import it.skrape.internal.parser.nodes.*
+import it.skrape.internal.parser.select.Evaluator
+import it.skrape.internal.parser.select.QueryParser
+
+/** Created on the first style or geometry read. Reuse compiled rules while their sources stay unchanged. */
+internal class DocumentStyles(
+    private val document: Document,
+    private val sheets: Map<Element, String>,
+) {
+    private var sources = emptyList<String>()
+    private var usesId = false
+    private var usesClass = false
+    private var usesAttributes = false
+    private var rules = emptyList<Rule>()
+    private var sheetsDirty = true
+    private val cascade = mutableMapOf<Element, Map<String, String>>()
+    private val fontSizes = mutableMapOf<Element, FontSize>()
+    private val layout = BoxLayout(::get, ::hasDeclarations)
+
+    // A framework may update focus and ARIA attributes between every measurement.
+    // Only invalidate geometry when the attribute can affect a box or a selector.
+    fun attributeChanged(element: Element, name: String) {
+        if (element.normalName() == "style" || element.normalName() == "link") {
+            invalidate()
+            return
+        }
+        val affectsLayout = when (name) {
+            "style", "hidden", "width", "height" -> true
+            "id" -> usesId
+            "class" -> usesClass
+            else -> false
+        }
+        if (affectsLayout || usesAttributes) invalidate(sheetsChanged = false)
+    }
+
+    fun invalidate(sheetsChanged: Boolean = true) {
+        if (sheetsChanged) sheetsDirty = true
+        if (cascade.isEmpty()) return
+        cascade.clear()
+        fontSizes.clear()
+        rules.forEach { it.selector.reset() }
+        layout.clear()
+    }
+
+    fun box(element: Element): Box = layout.box(element)
+
+    fun computed(element: Element, property: String): String {
+        val value = get(element, property)
+        if (property == "line-height") {
+            val ratio = value.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+            if (ratio != null) return cssPixels(fontSize(element) * ratio)
+        }
+        if ((property != "width" && property != "height") || value.endsWith("px")) return value
+        val box = box(element)
+        if (box === BoxLayout.hidden) return value
+        val borderBox = get(element, "box-sizing") == "border-box"
+        val pixels = when (property) {
+            "width" -> if (borderBox) box.width else box.contentWidth
+            else -> if (borderBox) box.height else box.contentHeight
+        }
+        return cssPixels(pixels)
+    }
+
+    private fun cssPixels(value: Double): String = value.toString().removeSuffix(".0") + "px"
+
+    operator fun get(element: Element, property: String): String {
+        if (property == "font-size") return cssPixels(fontSize(element))
+        val value = resolve(element, property, 0)
+        if (property.startsWith("--") || !value.endsWith("em")) return value
+        return fontLength(value, fontSize(element))?.let(::cssPixels) ?: value
+    }
+
+    private fun fontLength(value: String, em: Double): Double? {
+        fun amount(length: Int, scale: Double) =
+            value.dropLast(length).toDoubleOrNull()?.times(scale)?.takeIf(Double::isFinite)
+        return when {
+            value.endsWith("rem") -> amount(3, fontSizes[document.children.firstOrNull()]?.px ?: DEFAULT_FONT)
+            value.endsWith("em") -> amount(2, em)
+            value.endsWith('%') -> amount(1, em / 100)
+            value.endsWith("px") -> amount(2, 1.0)
+            value == "0" -> 0.0
+            else -> null
+        }
+    }
+
+    // Resolve each relative size once, at the element that declares it. Walk deep trees iteratively.
+    private fun fontSize(element: Element): Double {
+        fontSizes[element]?.let { return it.px }
+        val path = ArrayDeque<Element>()
+        var node = element
+        while (node !is Document && node !in fontSizes) {
+            path.addFirst(node)
+            node = node.parentRef ?: break
+        }
+        var size = fontSizes[node] ?: FontSize(DEFAULT_FONT, DEFAULT_FONT)
+        for (child in path) {
+            val declarations = declarationsOf(child)
+            val raw = declarations["font-size"]
+            val value = if (raw?.startsWith("var(") == true) resolve(child, "font-size", 0) else raw
+            val family = declarations["font-family"]
+            size = deriveFont(size, value, family)
+            fontSizes[child] = size
+        }
+        return size.px
+    }
+
+    // Only sizes derived from the browser default scale when switching to a fixed-width family.
+    private class FontSize(val px: Double, val basis: Double?)
+
+    private fun deriveFont(parent: FontSize, value: String?, family: String?): FontSize {
+        val basis = when (family?.substringBefore(',')?.trim()) {
+            null, "inherit", "unset" -> parent.basis
+            "monospace" -> 13.0
+            else -> DEFAULT_FONT
+        }
+        val em = if (parent.basis == null || basis == null) parent.px else parent.px * basis / parent.basis
+        val relative = if (parent.basis == null) null else basis
+        return when (value) {
+            null, "inherit", "unset" -> if (em == parent.px) parent else FontSize(em, relative)
+            "initial", "medium" -> FontSize(basis ?: DEFAULT_FONT, basis ?: DEFAULT_FONT)
+            else -> {
+                val pixels = fontLength(value, em)?.takeIf { it >= 0.0 } ?: return parent
+                val fixed = value.endsWith("px") || value.endsWith("rem") || value == "0"
+                FontSize(pixels.coerceAtMost(1_000_000.0), if (fixed) null else relative)
+            }
+        }
+    }
+
+    private fun declarationsOf(element: Element) = cascade.getOrPut(element) { declarationsFor(element) }
+
+    private fun hasDeclarations(element: Element): Boolean =
+        declarationsOf(element).isNotEmpty()
+
+    private fun resolve(element: Element, property: String, depth: Int): String {
+        if (depth > 16) return ""
+        val inherited = property.startsWith("--") || property in inheritedProperties
+        var node = element
+        while (true) {
+            val value = declarationsOf(node)[property]
+            if (value == "initial") break
+            if (value != null && value != "inherit" && value != "unset") {
+                val resolved = if (value.startsWith("var(")) {
+                    val variable = variableReference.matchEntire(value) ?: return ""
+                    val (name, fallback) = variable.destructured
+                    resolve(node, name, depth + 1).ifEmpty { fallback.trim() }
+                } else {
+                    value
+                }
+                if (property == "line-height") {
+                    return fontLength(resolved, fontSize(node))?.let(::cssPixels) ?: resolved
+                }
+                return resolved
+            }
+            if (!inherited && value != "inherit") break
+            node = node.parentRef?.takeUnless { it is Document } ?: break
+        }
+        return when (property) {
+            "display" -> when {
+                element.hasAttr("hidden") || element.normalName() in hiddenTags -> "none"
+                element.normalName() in blocks -> "block"
+                else -> "inline"
+            }
+            "visibility" -> "visible"
+            "position" -> "static"
+            "box-sizing" -> "content-box"
+            "opacity" -> "1"
+            "font-size" -> "16px"
+            "color-scheme" -> "normal"
+            "background-color" -> "rgba(0, 0, 0, 0)"
+            "color" -> "rgb(0, 0, 0)"
+            else -> ""
+        }
+    }
+
+    private fun declarationsFor(element: Element): Map<String, String> {
+        if (sheetsDirty) refreshRules()
+        val inline = element.attr("style")
+        val defaults = defaultStyles[element.normalName()].orEmpty()
+        if (rules.isEmpty() && inline.isEmpty()) return defaults
+        val values = defaults.toMutableMap()
+        val important = mutableSetOf<String>()
+        fun apply(declaration: Declaration) {
+            val (key, value, priority) = declaration
+            if (priority) important.add(key) else if (key in important) return
+            values[key] = value
+        }
+        for (rule in rules) {
+            if (rule.selector.matches(document, element)) rule.declarations.forEach(::apply)
+        }
+        if (inline.isNotEmpty()) declarations(inline.take(64 * 1024)).forEach(::apply)
+        return values
+    }
+
+    private fun refreshRules() {
+        val current = mutableListOf<String>()
+        var remaining = 512 * 1024
+        for (element in document.stream()) {
+            val css = when (element.normalName()) {
+                "style" -> element.data().ifEmpty { element.wholeText }
+                "link" -> sheets[element] ?: continue
+                else -> continue
+            }
+            if (element.hasAttr("disabled") || element.attr("media").trim().lowercase() !in screenMedia) continue
+            if (element.attr("type").ifBlank { "text/css" }.lowercase() != "text/css") continue
+            remaining -= css.length
+            if (remaining < 0) break
+            if (css.isNotBlank()) current.add(css)
+        }
+        sheetsDirty = false
+        if (sources == current) return
+        sources = current
+        usesId = current.any { '#' in it }
+        usesClass = current.any { '.' in it }
+        usesAttributes = current.any { '[' in it }
+        rules = buildList {
+            for (css in current) {
+                if (size >= MAX_RULES) break
+                parseRules(css, this)
+            }
+        }.sortedBy(Rule::specificity)
+    }
+
+    private companion object {
+        const val DEFAULT_FONT = 16.0
+        val inheritedProperties = setOf(
+            "color", "visibility", "font-size", "font-weight", "font-family", "font-style", "line-height", "text-align",
+        )
+        val hiddenTags = setOf("head", "style", "script", "template", "link", "meta", "title", "base")
+        val blocks = setOf(
+            "html", "body", "main", "div", "p", "article", "aside", "section", "header", "footer", "nav", "form",
+            "h1", "h2", "h3", "h4", "h5", "h6", "pre", "blockquote", "ul", "ol", "li", "hr", "figure",
+        )
+        val screenMedia = setOf("", "all", "screen")
+        val variableReference = Regex("""var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)""")
+    }
+}
+
+private data class Declaration(val key: String, val value: String, val important: Boolean)
+private class Rule(val selector: Evaluator, val specificity: Int, val declarations: List<Declaration>)
+private const val MAX_RULES = 2048
+
+// Restrict this grammar to simple CSS selectors and combinators. In particular, never
+// interpret a page's CSS as a parser-specific regex or text query.
+private val selectorToken = Regex("""[.#]?[\w-]+|\[[\w-]+(?:=(?:[\w-]+|"[^"]*"|'[^']*'))?]|:(?:root|first-child|last-child)\b|[\s*>+~]""")
+
+private fun specificity(selector: String): Int? {
+    if (selector.length !in 1..256) return null
+    var index = 0
+    var score = 0
+    while (index < selector.length) {
+        val token = selectorToken.matchAt(selector, index) ?: return null
+        score += when (selector[index]) {
+            '#' -> 1 shl 18
+            '.', '[', ':' -> 1 shl 9
+            else -> if (selector[index].isLetter()) 1 else 0
+        }
+        index = token.range.last + 1
+    }
+    return score
+}
+
+private fun parseRules(source: String, rules: MutableList<Rule>) {
+    val css = stripComments(source)
+    var start = 0
+    var selector = ""
+    var depth = 0
+    scanCss(css) { index, char ->
+        when (char) {
+            ';' -> if (depth == 0) start = index + 1
+            '{' -> if (depth++ == 0) {
+                selector = css.substring(start, index).trim()
+                start = index + 1
+            }
+            '}' -> if (depth > 0 && --depth == 0) {
+                val body = css.substring(start, index)
+                start = index + 1
+                if (selector.startsWith('@') || '{' in body || selector.length > 4096) return@scanCss
+                val declarations = declarations(body)
+                if (declarations.isEmpty()) return@scanCss
+                for (part in selector.splitToSequence(',')) {
+                    if (rules.size >= MAX_RULES) return
+                    val text = part.trim()
+                    val score = specificity(text) ?: continue
+                    val evaluator = try {
+                        QueryParser.parse(text)
+                    } catch (_: SelectorParseException) {
+                        continue
+                    }
+                    rules += Rule(evaluator, score, declarations)
+                }
+            }
+        }
+    }
+}
+
+private fun stripComments(source: String): String {
+    if ("/*" !in source) return source
+    return buildString {
+        var start = 0
+        while (true) {
+            val opening = source.indexOf("/*", start)
+            if (opening < 0) {
+                append(source, start, source.length)
+                return@buildString
+            }
+            append(source, start, opening)
+            val closing = source.indexOf("*/", opening + 2)
+            if (closing < 0) return@buildString
+            start = closing + 2
+        }
+    }
+}
+
+private val spaces = Regex("""\s+""")
+private val sides = listOf("top", "right", "bottom", "left")
+
+private fun declarations(css: String): List<Declaration> = buildList {
+    var start = 0
+    scanCss(css) { end, char ->
+        if (char != ';') return@scanCss
+        val part = css.substring(start, end)
+        start = end + 1
+        val colon = part.indexOf(':')
+        if (colon < 1) return@scanCss
+        val property = part.take(colon).trim()
+        val key = when (val name = if (property.startsWith("--")) property else property.lowercase()) {
+            "margin-block-start" -> "margin-top"
+            "margin-block-end" -> "margin-bottom"
+            "padding-block-start" -> "padding-top"
+            "padding-block-end" -> "padding-bottom"
+            else -> name
+        }
+        val raw = part.substring(colon + 1).trim()
+        val important = raw.endsWith("!important", ignoreCase = true)
+        val value = if (important) raw.dropLast("!important".length).trimEnd() else raw
+        if (value.isEmpty()) return@scanCss
+        if (size >= 2048) return@buildList
+        add(Declaration(key, value, important))
+        if (key == "margin-block" || key == "padding-block") {
+            val prefix = key.substringBefore('-')
+            val parts = value.split(spaces, limit = 3)
+            if (parts.size > 2) return@scanCss
+            add(Declaration("$prefix-top", parts.first(), important))
+            add(Declaration("$prefix-bottom", parts.last(), important))
+        }
+        if (key == "margin" || key == "padding" || key == "border-width" || key == "border") {
+            val parts = value.split(spaces, limit = 5)
+            if (parts.size > 4) return@scanCss
+            val border = key.startsWith("border")
+            val widths = if (key == "border") listOf(parts.first()) else parts
+            val top = widths[0]
+            val right = widths.getOrElse(1) { top }
+            val bottom = widths.getOrElse(2) { top }
+            val left = widths.getOrElse(3) { right }
+            listOf(top, right, bottom, left).forEachIndexed { index, size ->
+                val side = sides[index]
+                add(Declaration(if (border) "border-$side-width" else "$key-$side", size, important))
+            }
+        }
+    }
+}
+
+// Ignore delimiters in quoted strings and functions, e.g. a data URL with semicolons.
+private inline fun scanCss(css: String, visit: (Int, Char) -> Unit) {
+    var quote: Char? = null
+    var escaped = false
+    var parentheses = 0
+    css.forEachIndexed { index, char ->
+        when {
+            escaped -> escaped = false
+            char == '\\' -> escaped = true
+            quote != null -> if (char == quote) quote = null
+            char == '"' || char == '\'' -> quote = char
+            char == '(' -> parentheses++
+            char == ')' && parentheses > 0 -> parentheses--
+            parentheses == 0 -> visit(index, char)
+        }
+    }
+    visit(css.length, ';')
+}

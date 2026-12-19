@@ -37,7 +37,7 @@ internal sealed interface Evaluator {
         override fun matches(root: Element, element: Element): Boolean = element.normalName().endsWith(tagName)
     }
 
-    class Id(private val id: String) : Evaluator {
+    class Id(val id: String) : Evaluator {
         override fun matches(root: Element, element: Element): Boolean = id == element.id()
 
         override fun cost(): Int = 2

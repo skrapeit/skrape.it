@@ -136,6 +136,26 @@ class HttpFetcherContractTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = ["application/wasm", "Application/Octet-Stream; name=file.bin"])
+    fun `preserves binary responses independently of the file extension`(type: String) = runBlocking<Unit> {
+        val bytes = byteArrayOf(0, -1, -128, 42)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.responseHeaders.add("Content-Type", type)
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val result = HttpFetcher.fetch(Request(url = "http://127.0.0.1:${server.address.port}/"))
+            expectThat(result.binaryBody?.toList()).isEqualTo(bytes.toList())
+            expectThat(result.body).isEqualTo(bytes.decodeToString())
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @ParameterizedTest
     @ValueSource(ints = [200, 503])
     fun `reads a complete streamed UTF-8 response`(status: Int) = runBlocking<Unit> {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -162,6 +182,7 @@ class HttpFetcherContractTest {
             }
             expectThat(result.status.code).isEqualTo(status)
             expectThat(result.body).isEqualTo(chunk.repeat(32))
+            expectThat(result.binaryBody).isEqualTo(null)
             expectThat(result.contentType).isEqualTo("text/html;charset=UTF-8")
             expectThat(result.headerValues("x-trace")).isEqualTo(listOf("first", "second"))
             expectThat(result.headerValues("SET-cookie"))
