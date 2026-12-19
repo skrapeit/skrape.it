@@ -17,7 +17,7 @@ private fun String.binaryBytes() = ByteArray(length) { this[it].code.toByte() }
 
 /** A missing entry is unavailable. The host never falls back to live network access. */
 internal fun interface ResourceLoader {
-    fun get(absoluteUrl: String): Resource?
+    fun get(absoluteUrl: String, forFetch: Boolean): Resource?
 }
 
 internal class QuotaExceeded(reason: String) : IllegalStateException(reason)
@@ -101,9 +101,9 @@ internal class PageHost(
 
     private fun response(address: String): String? = (resource(address) as? Resource.Text)?.body
 
-    private fun resource(address: String): Resource? {
+    private fun resource(address: String, forFetch: Boolean = false): Resource? {
         budget.request()
-        return resources.get(address)
+        return resources.get(address, forFetch)
     }
 
     fun execute(document: Document, element: Element): String {
@@ -238,7 +238,7 @@ internal class PageHost(
 
     override fun fetch(url: String): Resource? {
         beginCall(url, "")
-        val result = resource(url) ?: return null
+        val result = resource(url, forFetch = true) ?: return null
         when (result) {
             is Resource.Text -> budget.charge(result.body.length + 1)
             is Resource.Binary -> budget.charge(result.frame.size)

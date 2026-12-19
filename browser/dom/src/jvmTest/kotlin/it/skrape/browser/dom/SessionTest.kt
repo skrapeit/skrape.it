@@ -31,6 +31,44 @@ internal class SessionTest {
     private val worker = BundledRenderer(parallelism = 2)
 
     @Test
+    fun scriptGetsExposeTheApprovedFinalResponseWithoutRepeatingRequests() = runBlocking<Unit> {
+        val page = """
+            <script>
+              const xhr = path => new Promise(resolve => {
+                const req = new XMLHttpRequest()
+                req.open('GET', path)
+                req.onload = () => resolve([req.status, req.responseURL, req.responseText].join('|'))
+                req.send()
+              })
+              async function readResponses() {
+                const empty = await fetch('/empty')
+                const copy = (await fetch('/start')).clone()
+                const results = await Promise.all([xhr('/empty'), xhr('/start')])
+                document.title = [empty.status, empty.redirected, empty.url, await empty.text(),
+                  copy.status, copy.redirected, copy.url, await copy.text(),
+                  ...results].join('|')
+              }
+              readResponses()
+            </script>
+        """.trimIndent()
+        val trace = DomBackend(worker, { request ->
+            when (request.url) {
+                "$ORIGIN/" -> response(page)
+                "$ORIGIN/empty" -> response("", 204)
+                "$ORIGIN/start" -> response("", 302, "Location" to "/final?item=1#fragment")
+                "$ORIGIN/final?item=1" -> response("ok", 206)
+                else -> error("Unexpected URL")
+            }
+        }).renderWithTrace(BrowserRequest("$ORIGIN/"))
+        expectThat(trace.scriptErrors).isEmpty()
+        expectThat(trace.responses.map { it.status }).isEqualTo(listOf(200, 204, 302, 206, 204, 302, 206))
+        expectThat(trace.snapshot.html).contains(
+            "<title>204|false|$ORIGIN/empty||206|true|$ORIGIN/final?item=1|ok|" +
+                "204|$ORIGIN/empty||206|$ORIGIN/final?item=1|ok</title>",
+        )
+    }
+
+    @Test
     fun enterSubmitsSuccessfulGetControlsInDocumentOrder() = runBlocking<Unit> {
         val page = """
             <base href="/one/">

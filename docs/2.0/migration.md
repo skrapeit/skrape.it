@@ -331,6 +331,11 @@ bytes of `application/wasm` and `application/octet-stream` responses in `SkrapeR
 Text responses still use `body` and return null for `binaryBody`. Custom transports can use
 `SkrapeResponse.binary(binaryBody = bytes, …)`. The original text constructor remains
 unambiguous for `::SkrapeResponse` references. The DOM trace also exposes these bytes.
+Earlier snapshots of the bundled DOM backend reported every successful script GET
+as 200 at the requested URL. Scripts using `fetch` or `XMLHttpRequest` now see the
+final 2xx status and URL. Check branches that test for 200 or depend on a redirect.
+The same resource policy applies at each hop.
+
 For per-request diagnostics, call [`renderWithTrace`](../../browser/dom/README.md#inspect-a-render)
 on the backend. Treat the captured response bodies and URLs as sensitive data.
 
