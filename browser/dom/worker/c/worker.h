@@ -1,3 +1,4 @@
+#pragma once
 #include <stdint.h>
 int skrape_lockdown(void);
 typedef struct ScriptEngine ScriptEngine;

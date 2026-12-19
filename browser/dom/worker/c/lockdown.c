@@ -1,5 +1,4 @@
 // Linux ARM64 and x86-64. Install a process-wide allowlist before receiving a document.
-#define _GNU_SOURCE
 #include "worker.h"
 #include <errno.h>
 #include <linux/audit.h>

@@ -2,8 +2,6 @@
 
 package it.skrape.script.runtime
 
-import cnames.structs.ScriptCall
-import cnames.structs.ScriptEngine
 import kotlinx.cinterop.*
 import it.skrape.script.nativeapi.*
 import it.skrape.script.port.*

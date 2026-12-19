@@ -5,16 +5,17 @@ repositories { mavenCentral() }
 kotlin {
     jvmToolchain(25)
     jvm()
-    val platforms = mapOf(macosArm64() to "mac", linuxArm64() to "linux", linuxX64() to "x64")
-    for ((platform, folder) in platforms) {
-        val objects = rootProject.file("build/$folder")
+    for (platform in listOf(macosArm64(), linuxArm64(), linuxX64())) {
+        val sdk = rootProject.file("build/sdk/${platform.name}")
         val main = platform.compilations.getByName("main")
         main.defaultSourceSet.kotlin.srcDir("src/renderer/kotlin")
         main.cinterops.create("worker") {
             definitionFile.set(rootProject.file("worker.def"))
-            includeDirs(rootProject.file("c"))
-            extraOpts("-libraryPath", objects.absolutePath)
-            tasks.named(interopProcessingTaskName) { inputs.file(objects.resolve("libworker.a")) }
+            val sources = rootProject.file("c")
+            val headers = rootProject.file("build/headers")
+            includeDirs(sources, headers, sdk)
+            extraOpts("-libraryPath", sdk.absolutePath)
+            tasks.named(interopProcessingTaskName) { inputs.files(sources, headers, sdk) }
         }
     }
 }
