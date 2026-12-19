@@ -11,6 +11,21 @@ import java.io.DataOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 
+private const val OK_STATUS = 200
+
+// No redirect, unchanged URL. Reuse this prefix on the common path.
+private val ordinaryFetch = "${OK_STATUS}0\n".encodeToByteArray()
+
+private fun DocumentResponse.fetchHeader(requested: String): ByteArray {
+    val destination = url.networkUrl.takeUnless { it == requested }.orEmpty()
+    val status = response.status.code
+    if (status == OK_STATUS && !redirected && destination.isEmpty()) return ordinaryFetch
+    val flag = if (redirected) '1' else '0'
+    val header = "$status$flag$destination\n".encodeToByteArray()
+    requireBrowser(header.size <= WorkerWire.FETCH_HEADER_BYTES && '\n' !in destination, "Invalid response URL")
+    return header
+}
+
 /**
  * Blocking, length-prefixed pipe. The process owner runs the entire exchange on Dispatchers.IO
  * and terminates the worker on cancellation to unblock reads. Each send flushes one full message.
@@ -100,7 +115,7 @@ internal class WorkerProtocol(
     private suspend fun respond(operation: String, services: DocumentServices) {
         val payload = read()
         when (operation) {
-            "get" -> sendResource(services, payload)
+            "get", WorkerWire.FETCH -> sendResource(services, payload, forFetch = operation == WorkerWire.FETCH)
             "cookies" -> sendResponse(services.cookies())
             "setCookie" -> {
                 services.setCookie(payload)
@@ -110,25 +125,33 @@ internal class WorkerProtocol(
         }
     }
 
-    private suspend fun sendResource(services: DocumentServices, url: String) {
-        if (services !is ResourceServices) return sendTextResource(services.resource(url))
-        val resource = services.loadResource(url)
-        val bytes = resource?.binaryBody ?: return sendTextResource(resource?.response?.body)
-        val wasm = resource.response.contentType.equals("application/wasm", ignoreCase = true)
-        sendFrame(if (wasm) WorkerWire.WASM else WorkerWire.BINARY, bytes)
+    private suspend fun sendResource(services: DocumentServices, url: String, forFetch: Boolean) {
+        if (services !is ResourceServices) {
+            return sendTextResource(services.resource(url), if (forFetch) ordinaryFetch else null)
+        }
+        val resource = services.loadResource(url) ?: return sendResponse("")
+        val header = if (forFetch) resource.fetchHeader(url) else null
+        val bytes = resource.binaryBody
+        if (bytes == null) {
+            sendTextResource(resource.response.body, header)
+        } else {
+            val wasm = resource.response.contentType.equals("application/wasm", ignoreCase = true)
+            sendFrame(if (wasm) WorkerWire.WASM else WorkerWire.BINARY, bytes, header)
+        }
     }
 
-    private fun sendTextResource(text: String?) {
+    private fun sendTextResource(text: String?, header: ByteArray?) {
         if (text == null) return sendResponse("")
         requireBrowser(text.length <= WorkerWire.DOCUMENT_BYTES, "Worker input exceeds limit")
-        sendFrame(WorkerWire.TEXT, text.encodeToByteArray())
+        sendFrame(WorkerWire.TEXT, text.encodeToByteArray(), header)
     }
 
-    private fun sendFrame(kind: Char, bytes: ByteArray) {
-        val size = bytes.size + 1
-        requireBrowser(size <= minOf(remainingOutput, WorkerWire.DOCUMENT_BYTES + 1), "Worker input exceeds limit")
+    private fun sendFrame(kind: Char, bytes: ByteArray, header: ByteArray?) {
+        val size = bytes.size + 1 + (header?.size ?: 0)
+        requireBrowser(bytes.size <= WorkerWire.DOCUMENT_BYTES && size <= remainingOutput, "Worker input exceeds limit")
         sink.writeInt(size)
         sink.writeByte(kind.code)
+        if (header != null) sink.write(header)
         sink.write(bytes)
         remainingOutput -= size
         sink.flush()

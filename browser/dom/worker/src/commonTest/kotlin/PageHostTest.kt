@@ -37,9 +37,9 @@ private class Fixture(
                 override fun close() { closed++ }
             }
         },
-        resources = ResourceLoader {
-            requests += it
-            if (it == base + "known") Resource.Text("external") else null
+        resources = ResourceLoader { url, _ ->
+            requests += url
+            if (url == base + "known") Resource.Text("external") else null
         },
         budget = budget,
         strict = true,

@@ -30,11 +30,11 @@ class Blob {
     }
     this.#data = data
   }
-  static fromResource(raw: string | Uint8Array) {
-    if (typeof raw === 'string') return new Blob([raw.slice(1)])
+  static fromResource(raw: string | Uint8Array, offset: number) {
+    if (typeof raw === 'string') return new Blob([raw.slice(offset)])
     const type = String.fromCharCode(raw[0]) === 'W' ? 'application/wasm' : 'application/octet-stream'
     const blob = new Blob([], { type })
-    blob.#data = raw.subarray(1)
+    blob.#data = raw.subarray(offset)
     return blob
   }
   #bytes() {
@@ -56,14 +56,15 @@ class Blob {
 }
 
 class Response {
-  readonly status = 200
   readonly ok = true
-  readonly url: string
-  readonly payload: Blob
   #signal?: AbortSignal
-  constructor(url: string, payload: Blob, signal?: AbortSignal) {
-    this.url = url
-    this.payload = payload
+  constructor(
+    readonly url: string,
+    readonly payload: Blob,
+    readonly status: number,
+    readonly redirected: boolean,
+    signal?: AbortSignal,
+  ) {
     this.#signal = signal
   }
   get headers() {
@@ -77,7 +78,7 @@ class Response {
   async blob() { return this.#body() }
   async arrayBuffer() { return this.#body().buffer() }
   async json() { return JSON.parse(this.#body().content) }
-  clone() { return new Response(this.url, this.payload, this.#signal) }
+  clone() { return new Response(this.url, this.payload, this.status, this.redirected, this.#signal) }
 }
 function request(url: string, method: string, signal?: AbortSignal) {
   if (method.toUpperCase() !== 'GET') throw TypeError('Only GET is supported')
@@ -86,7 +87,13 @@ function request(url: string, method: string, signal?: AbortSignal) {
   const u = target.href
   const raw = bridge('net', 0, u, '')
   if (!raw) throw TypeError('Resource unavailable')
-  return new Response(u, Blob.fromResource(raw), signal)
+  // WorkerWire.FETCH. Decode only the header, even for a multi-megabyte binary body.
+  const end = typeof raw === 'string' ? raw.indexOf('\n') : raw.indexOf(10)
+  if (end < 5) throw TypeError('Invalid response header')
+  const header = typeof raw === 'string' ? raw.slice(1, end) : new TextDecoder().decode(raw.subarray(1, end))
+  const status = Number(header.slice(0, 3))
+  const redirected = header[3] === '1'
+  return new Response(header.slice(4) || u, Blob.fromResource(raw, end + 1), status, redirected, signal)
 }
 interface XMLHttpRequest extends EventTarget {}
 class XMLHttpRequest extends EventTarget {
@@ -141,7 +148,7 @@ class XMLHttpRequest extends EventTarget {
       }
       this.status = result.status
       this.responseURL = result.url
-      this.statusText = 'OK'
+      this.statusText = result.status === 200 ? 'OK' : ''
       this.advance(2)
       switch (this.responseType) {
         case 'arraybuffer':

@@ -36,13 +36,14 @@ private class ParentSession : ResourceLoader {
     private fun receive(kind: String, payload: String): ByteArray {
         require(--messages >= 0 && payload.length <= WorkerWire.URL_BYTES)
         reply(listOf(kind, payload))
-        val size = number(minOf(bytesLeft, WorkerWire.DOCUMENT_BYTES + 1))
+        val header = if (kind == WorkerWire.FETCH) WorkerWire.FETCH_HEADER_BYTES else 0
+        val size = number(minOf(bytesLeft, WorkerWire.DOCUMENT_BYTES + 1 + header))
         bytesLeft -= size
         return readBytes(size)
     }
 
-    override fun get(absoluteUrl: String): Resource? {
-        val frame = receive("get", absoluteUrl)
+    override fun get(absoluteUrl: String, forFetch: Boolean): Resource? {
+        val frame = receive(if (forFetch) WorkerWire.FETCH else "get", absoluteUrl)
         return when (frame.firstOrNull()?.toInt()?.toChar()) {
             null -> null
             WorkerWire.TEXT -> Resource.Text(frame.decodeToString(startIndex = 1, throwOnInvalidSequence = true))

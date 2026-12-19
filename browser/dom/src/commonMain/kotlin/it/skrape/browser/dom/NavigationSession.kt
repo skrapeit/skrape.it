@@ -89,7 +89,12 @@ private fun Url.redirect(location: String): Url {
     return address(target.buildString())
 }
 
-internal class DocumentResponse(val url: Url, val response: SkrapeResponse, val binaryBody: ByteArray?)
+internal class DocumentResponse(
+    val url: Url,
+    val response: SkrapeResponse,
+    val binaryBody: ByteArray?,
+    val redirected: Boolean,
+)
 
 /** The bundled worker also consumes binary resources. Text-only renderers keep their existing port. */
 internal interface ResourceServices : DocumentServices {
@@ -143,7 +148,7 @@ internal class NavigationSession(
         var method = initialMethod
         var body = initialBody
         val trustedOwner = resourceOwner == null || origin.sameOrigin(resourceOwner)
-        repeat(MAX_HOPS) {
+        repeat(MAX_HOPS) { index ->
             requireBrowser(--remainingRequests >= 0, "Request limit exceeded")
             rejectProxyOrigin(url)
             val response = fetch(hop(url, method, body, trustedOwner && origin.sameOrigin(url)))
@@ -155,7 +160,7 @@ internal class NavigationSession(
             )
             val location = response.header("Location")
             if (!initial.followRedirects || status !in redirectCodes || location == null) {
-                return DocumentResponse(url, response, binary)
+                return DocumentResponse(url, response, binary, redirected = index > 0)
             }
             if (redirectAsGet(status, method)) {
                 method = Method.GET

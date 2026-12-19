@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 internal fun checkTree(id: String, input: String, expected: String) {
     val url = "https://example.test/"
     PageHost(
-        url, QuickJs, ResourceLoader { null },
+        url, QuickJs, ResourceLoader { _, _ -> null },
         strict = true,
     ).use { host ->
         val parser = Parser(HtmlTreeBuilder()).apply {

@@ -97,7 +97,8 @@ internal class BinaryResourcesTest {
                 const bytes = new Uint8Array(await response.arrayBuffer())
                 bytes.fill(0)
                 const copy = new Uint8Array(await blob.arrayBuffer())
-                document.title = [blob.type, blob.size, bytes.length, copy[128], copy[copy.length - 1]].join('|')
+                document.title = [response.url, response.redirected, response.status,
+                  blob.type, blob.size, bytes.length, copy[128], copy[copy.length - 1]].join('|')
               })
             </script>
             """.trimIndent(),
@@ -105,7 +106,8 @@ internal class BinaryResourcesTest {
         suspend fun load(size: Int) = DomBackend(BundledRenderer(), { request ->
             when (request.url) {
                 url -> page
-                "${url}data" -> SkrapeResponse.binary(
+                "${url}data" -> response("", 307, "Location" to "/payload")
+                "${url}payload" -> SkrapeResponse.binary(
                     binaryBody = ByteArray(size) { it.toByte() },
                     status = SkrapeResponse.Status(200, "OK"),
                     contentType = "application/octet-stream",
@@ -117,7 +119,8 @@ internal class BinaryResourcesTest {
         }).render(BrowserRequest(url))
 
         val limit = 4 * 1024 * 1024
-        expectThat(load(limit).html).contains("<title>application/octet-stream|$limit|$limit|128|255</title>")
+        expectThat(load(limit).html)
+            .contains("<title>${url}payload|true|200|application/octet-stream|$limit|$limit|128|255</title>")
         expectThrows<BrowserFailure> { load(limit + 1) }
     }
 

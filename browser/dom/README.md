@@ -201,9 +201,13 @@ count against the session output limits.
   through composed events. `composedPath()` hides closed shadow trees from
   outside listeners. Storage areas are isolated per page.
   `fetch` and `XMLHttpRequest` support text, JSON, blobs and array buffers.
-  These script APIs expose a successful GET as status 200 at the requested
-  URL. They do not expose intermediate redirects, the final response URL
-  or the actual successful status code. Use the transport trace for those details.
+  Successful GETs expose the final HTTP status and URL through `Response.status`,
+  `Response.url`, `XMLHttpRequest.status` and `XMLHttpRequest.responseURL`.
+  `Response.redirected` records whether the transport followed a redirect.
+  Clones keep these values without another request. A custom text-only
+  `DocumentServices` implementation can only report 200 and the requested URL.
+  Non-2xx resources remain unavailable to scripts. Use the transport trace for
+  intermediate hops and unsuccessful responses.
   The HTTP fetcher preserves bytes for `application/wasm` and `application/octet-stream`.
   Other responses arrive as decoded text. Reading their bytes re-encodes the text as UTF-8.
   Inline scripts can push chunks through a default `ReadableStream` reader,
