@@ -196,6 +196,12 @@ count against the session output limits.
   The HTTP fetcher preserves bytes for `application/wasm` and `application/octet-stream`.
   Other responses arrive as decoded text. Reading their bytes re-encodes the text as UTF-8.
   Streaming decoding and media playback are unsupported.
+  `AbortController` can remove event listeners registered with `{ signal }`.
+  `AbortSignal.abort()`, `any()` and `timeout()` are available. Timeouts use the same
+  bounded virtual clock as page timers. An already aborted signal or a same-turn
+  `abort()` rejects `fetch` with its reason before the GET starts. Aborting also
+  rejects reads of an unread response body. Page scripts cannot interrupt the
+  synchronous host request once it has started. Host request limits still apply.
   `waitFor` advances virtual time by a bounded interval and checks the selector. Deferred
   and async scripts run in a deterministic queue. A requested animation frame
   runs after 16 ms of virtual time. A render returns one snapshot and does

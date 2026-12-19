@@ -8,10 +8,13 @@ interface EventTarget {
   dispatchEvent(event: Event): boolean
 }
 type Listener = ((event: Event) => void) | { handleEvent(event: Event): void }
-type ListenerOptions = boolean | { once?: boolean; capture?: boolean }
+type ListenerOptions = boolean | { once?: boolean; capture?: boolean; signal?: AbortSignal }
 type EventOptions = { bubbles?: boolean; cancelable?: boolean; composed?: boolean }
-const events = new WeakMap<object, Map<string, Map<Listener, boolean>>>()
-const capture = new WeakMap<object, Map<string, Map<Listener, boolean>>>()
+// Keep the ordinary listener path allocation-free beyond its existing map entry.
+type Registration = boolean | { once: boolean; detach(): void }
+type Callbacks = Map<Listener, Registration>
+const events = new WeakMap<object, Map<string, Callbacks>>()
+const capture = new WeakMap<object, Map<string, Callbacks>>()
 const registry = (options?: ListenerOptions) =>
   (typeof options === 'boolean' ? options : options?.capture) ? capture : events
 class Event {
@@ -56,14 +59,20 @@ class KeyboardEvent extends Event {
     this.which = this.keyCode = options.keyCode ?? 0
   }
 }
+function remove(callbacks: Callbacks, fn: Listener) {
+  const registration = callbacks.get(fn)
+  if (typeof registration === 'object') registration.detach()
+  callbacks.delete(fn)
+}
+
 function invoke(target: object, ev: Event, capturing: boolean) {
   ev.currentTarget = target
   ev.eventPhase = target === ev.target ? 2 : capturing ? 1 : 3
   const callbacks = registry(capturing).get(target)?.get(ev.type)
   if (callbacks) {
-    for (const [fn, once] of [...callbacks]) {
-      if (!callbacks.has(fn)) continue
-      if (once) callbacks.delete(fn)
+    for (const [fn, registration] of [...callbacks]) {
+      if (callbacks.get(fn) !== registration) continue
+      if (typeof registration === 'boolean' ? registration : registration.once) remove(callbacks, fn)
       try {
         if (typeof fn === 'function') fn.call(target, ev)
         else fn.handleEvent(ev)
@@ -87,14 +96,27 @@ const listeners = {
     if (fn == null) return
     const target = this ?? window
     const store = registry(options)
+    const once = typeof options === 'object' && !!options?.once
+    const signal = typeof options === 'object' ? options?.signal : undefined
+    const state = signal === undefined ? undefined : signalState(signal)
+    if (state?.reason !== undefined) return
     if (!store.has(target)) store.set(target, new Map())
     const types = store.get(target)!
     if (!types.has(name)) types.set(name, new Map())
     const callbacks = types.get(name)!
-    if (!callbacks.has(fn)) callbacks.set(fn, typeof options === 'object' && !!options?.once)
+    if (callbacks.has(fn)) return
+    if (!state) {
+      callbacks.set(fn, once)
+      return
+    }
+    const cancel = () => callbacks.delete(fn)
+    const actions = state.actions ??= new Set()
+    actions.add(cancel)
+    callbacks.set(fn, { once, detach: () => actions.delete(cancel) })
   },
   removeEventListener(name: string, fn: Listener, options?: ListenerOptions) {
-    registry(options).get(this ?? window)?.get(name)?.delete(fn)
+    const callbacks = registry(options).get(this ?? window)?.get(name)
+    if (callbacks) remove(callbacks, fn)
   },
   dispatchEvent(ev: Event) {
     const source: object = this ?? window
@@ -127,4 +149,106 @@ class CustomEvent extends Event {
 }
 const withEvents = <T extends object>(target: T) => Object.assign(target, listeners)
 
-export { listeners, type Listener, Event, CustomEvent, KeyboardEvent, EventTarget, withEvents }
+// Abort algorithms run before the public event. A synthetic event must never cancel work.
+type SignalState = {
+  reason?: unknown
+  actions?: Set<() => void>
+  sources?: Set<SignalState>
+  dependents?: Set<AbortSignal>
+}
+const signals = new WeakMap<AbortSignal, SignalState>()
+const token = Symbol()
+function signalState(signal: AbortSignal): SignalState {
+  const state = signals.get(signal)
+  if (!state) throw TypeError('Expected an AbortSignal')
+  return state
+}
+
+class DOMException extends Error {
+  constructor(message = '', name = 'Error') {
+    super(message)
+    this.name = name
+  }
+  get code() { return this.name === 'AbortError' ? 20 : this.name === 'TimeoutError' ? 23 : 0 }
+  get [Symbol.toStringTag]() { return 'DOMException' }
+}
+
+function abortReason(reason: unknown) {
+  return reason === undefined ? new DOMException('The operation was aborted.', 'AbortError') : reason
+}
+
+function cancel(signal: AbortSignal, reason: unknown) {
+  const state = signalState(signal)
+  if (state.reason !== undefined) return
+  state.reason = abortReason(reason)
+  // Mark the whole group before any user callback can synchronously abort another source.
+  const pending = [signal]
+  for (const dependent of state.dependents ?? []) {
+    const child = signalState(dependent)
+    if (child.reason !== undefined) continue
+    child.reason = state.reason
+    pending.push(dependent)
+  }
+  for (const current of pending) {
+    const entry = signalState(current)
+    entry.sources?.forEach(source => source.dependents?.delete(current))
+    entry.sources?.clear()
+    entry.actions?.forEach(action => action())
+    entry.actions?.clear()
+    current.dispatchEvent(new Event('abort'))
+  }
+}
+
+class AbortSignal extends EventTarget {
+  onabort: Listener | null = null
+  constructor(key: symbol) {
+    super()
+    if (key !== token) throw TypeError('Illegal constructor')
+    signals.set(this, {})
+  }
+  get aborted() { return signalState(this).reason !== undefined }
+  get reason() { return signalState(this).reason }
+  get [Symbol.toStringTag]() { return 'AbortSignal' }
+  throwIfAborted() {
+    const { reason } = signalState(this)
+    if (reason !== undefined) throw reason
+  }
+  static abort(reason?: unknown) {
+    const signal = new AbortSignal(token)
+    signalState(signal).reason = abortReason(reason)
+    return signal
+  }
+  static timeout(ms: number) {
+    const delay = Math.trunc(+ms)
+    if (!Number.isSafeInteger(delay) || delay < 0) throw TypeError('Invalid timeout')
+    const signal = new AbortSignal(token)
+    setTimeout(() => cancel(signal, new DOMException('The operation timed out.', 'TimeoutError')), delay)
+    return signal
+  }
+  static any(inputs: Iterable<AbortSignal>) {
+    const states = [...inputs].map(signalState)
+    const aborted = states.find(state => state.reason !== undefined)
+    if (aborted) return AbortSignal.abort(aborted.reason)
+    const signal = new AbortSignal(token)
+    const sources = new Set<SignalState>()
+    // Flatten composed signals to avoid recursion and duplicate abort events.
+    for (const state of states) {
+      if (state.sources) state.sources.forEach(source => sources.add(source))
+      else sources.add(state)
+    }
+    signalState(signal).sources = sources
+    for (const source of sources) (source.dependents ??= new Set()).add(signal)
+    return signal
+  }
+}
+
+class AbortController {
+  #signal = new AbortSignal(token)
+  get signal() { return this.#signal }
+  get [Symbol.toStringTag]() { return 'AbortController' }
+  abort(reason?: unknown) { cancel(this.#signal, reason) }
+}
+
+Object.assign(globalThis, { AbortController, AbortSignal, DOMException })
+
+export { listeners, type Listener, Event, CustomEvent, KeyboardEvent, EventTarget, withEvents, AbortSignal, signalState }

@@ -1,6 +1,6 @@
 import { document } from './dom'
 import { TextDecoder, TextEncoder, utf8Width } from './encoding'
-import { Event, EventTarget } from './events'
+import { type AbortSignal, Event, EventTarget, signalState } from './events'
 import { URL } from './url'
 
 type BlobPart = string | Blob | ArrayBuffer | ArrayBufferView
@@ -60,27 +60,33 @@ class Response {
   readonly ok = true
   readonly url: string
   readonly payload: Blob
-  constructor(url: string, payload: Blob) {
+  #signal?: AbortSignal
+  constructor(url: string, payload: Blob, signal?: AbortSignal) {
     this.url = url
     this.payload = payload
+    this.#signal = signal
   }
   get headers() {
     return { get: (name: string) => name.toLowerCase() === 'content-type' ? this.payload.type || null : null }
   }
-  async text() { return this.payload.content }
-  async blob() { return this.payload }
-  async arrayBuffer() { return this.payload.buffer() }
-  async json() { return JSON.parse(this.payload.content) }
-  clone() { return new Response(this.url, this.payload) }
+  #body() {
+    this.#signal?.throwIfAborted()
+    return this.payload
+  }
+  async text() { return this.#body().content }
+  async blob() { return this.#body() }
+  async arrayBuffer() { return this.#body().buffer() }
+  async json() { return JSON.parse(this.#body().content) }
+  clone() { return new Response(this.url, this.payload, this.#signal) }
 }
-function request(url: string, method: string) {
+function request(url: string, method: string, signal?: AbortSignal) {
   if (method.toUpperCase() !== 'GET') throw TypeError('Only GET is supported')
   const target = new URL(String(url), document.baseURI)
   if (target.origin === 'null') throw TypeError('unsupported resource')
   const u = target.href
   const raw = bridge('net', 0, u, '')
   if (!raw) throw TypeError('Resource unavailable')
-  return new Response(u, Blob.fromResource(raw))
+  return new Response(u, Blob.fromResource(raw), signal)
 }
 interface XMLHttpRequest extends EventTarget {}
 class XMLHttpRequest extends EventTarget {
@@ -167,7 +173,17 @@ Object.assign(globalThis, {
   Blob,
   Response,
   XMLHttpRequest,
-  fetch: async (url: string, options: { method?: string } = {}) => request(url, options.method || 'GET'),
+  async fetch(url: string, options: { method?: string; signal?: AbortSignal | null } = {}) {
+    const method = options.method || 'GET'
+    const signal = options.signal
+    if (signal == null) return request(url, method)
+    const state = signalState(signal)
+    const target = String(url)
+    // Let same-turn cancellation win before crossing the synchronous host bridge.
+    if (state.reason === undefined) await Promise.resolve()
+    if (state.reason !== undefined) throw state.reason
+    return request(target, method, signal)
+  },
 })
 
 export { Response }
