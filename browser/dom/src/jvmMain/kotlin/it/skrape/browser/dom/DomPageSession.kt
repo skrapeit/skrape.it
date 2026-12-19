@@ -34,8 +34,26 @@ public class DomPageSession(
     private var framesLeft = WorkerWire.FRAMES
 
     /** Evaluate only the newly supplied actions, in order. Script diagnostics accumulate per document. */
+    public suspend fun snapshot(actions: BrowserActions.() -> Unit = {}): RenderedDocument = run(actions, null)
+
+    /** Apply new actions and measure the resulting live document without injecting a script or attributes. */
+    public suspend fun inspect(actions: BrowserActions.() -> Unit = {}): DomLayout {
+        val capture = LayoutCapture()
+        run(actions, capture)
+        return capture.layout
+    }
+
+    public companion object {
+        /** Measure static HTML in an isolated worker. No scripts run and no resources are loaded. */
+        public suspend fun measureHtml(html: String): DomLayout = DomPageSession(html).use { page ->
+            val capture = LayoutCapture(inert = true)
+            page.run({}, capture)
+            capture.layout
+        }
+    }
+
     @Suppress("InjectDispatcher")
-    public suspend fun snapshot(actions: BrowserActions.() -> Unit = {}): RenderedDocument {
+    private suspend fun run(actions: BrowserActions.() -> Unit, capture: LayoutCapture?): RenderedDocument {
         return exchanges.withLock {
             checkOpen()
             val steps = BrowserRequest().also { it.actions(actions) }.steps
@@ -44,7 +62,7 @@ public class DomPageSession(
             var keepOpen = false
             try {
                 val result = withTimeoutOrNull(5.seconds) {
-                    withContext(Dispatchers.IO) { exchange(steps) }
+                    withContext(Dispatchers.IO) { exchange(steps, capture) }
                 } ?: throw BrowserTimeout("Page exchange timed out")
                 requireBrowser(origin.sameOrigin(address(result.url)), "Invalid history origin")
                 framesLeft--
@@ -57,7 +75,7 @@ public class DomPageSession(
     }
 
     @Suppress("InjectDispatcher")
-    private suspend fun exchange(steps: List<BrowserStep>): RenderedDocument = coroutineScope {
+    private suspend fun exchange(steps: List<BrowserStep>, capture: LayoutCapture?): RenderedDocument = coroutineScope {
         val pipe = connection()
         val request = coroutineContext
         // A pipe read blocks the IO thread. Kill the writer if the caller cancels or times out.
@@ -69,7 +87,7 @@ public class DomPageSession(
             }
         }
         try {
-            pipe.exchange(origin.pageUrl(), html, steps, Offline, interactive = true)
+            pipe.exchange(origin.pageUrl(), html, steps, Offline, capture)
         } catch (failure: IOException) {
             currentCoroutineContext().ensureActive()
             throw BrowserFailure("Page worker communication failed", failure)
@@ -87,7 +105,7 @@ public class DomPageSession(
         protocol?.let { return it }
         val process = BundledWorker.start()
         worker = process
-        return WorkerProtocol(process.inputStream, process.outputStream).also { protocol = it }
+        return WorkerProtocol(process.inputStream, process.outputStream, session = true).also { protocol = it }
     }
 
     @Synchronized

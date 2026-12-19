@@ -55,6 +55,9 @@ class PublishedBrowserTest {
             page.snapshot { javascript("window.value = 41") }
             val next = page.snapshot { javascript("document.querySelector('p').textContent = String(++value)") }
             expectThat(next.html).contains("<p>42</p>")
+            val layout = page.inspect()
+            expectThat(layout.boxes.last().tag).isEqualTo("p")
+            expectThat(layout.document.html).isEqualTo(next.html)
         }
     }
 

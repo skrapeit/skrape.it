@@ -26,12 +26,35 @@ public final class it/skrape/browser/dom/DomBackend : it/skrape/browser/BrowserB
 	public final fun renderWithTrace (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class it/skrape/browser/dom/DomBox {
+	public final fun getHeight ()D
+	public final fun getHidden ()Z
+	public final fun getLeft ()D
+	public final fun getParent ()I
+	public final fun getTag ()Ljava/lang/String;
+	public final fun getTop ()D
+	public final fun getWidth ()D
+}
+
+public final class it/skrape/browser/dom/DomLayout {
+	public final fun getBoxes ()Ljava/util/List;
+	public final fun getDocument ()Lit/skrape/browser/dom/RenderedDocument;
+	public final fun getTruncated ()Z
+}
+
 public final class it/skrape/browser/dom/DomPageSession : java/lang/AutoCloseable {
+	public static final field Companion Lit/skrape/browser/dom/DomPageSession$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun close ()V
+	public final fun inspect (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun inspect$default (Lit/skrape/browser/dom/DomPageSession;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun snapshot (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun snapshot$default (Lit/skrape/browser/dom/DomPageSession;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class it/skrape/browser/dom/DomPageSession$Companion {
+	public final fun measureHtml (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class it/skrape/browser/dom/DomResponse {

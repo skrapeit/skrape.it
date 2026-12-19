@@ -297,6 +297,8 @@ internal class PageHost(
         return result
     }
 
+    fun layout(document: Document): String = dom.layout(document)
+
     fun finish() = finish {}
 
     fun snapshot(

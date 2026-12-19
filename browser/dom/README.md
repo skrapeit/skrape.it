@@ -86,6 +86,32 @@ five-second exchange deadline. Up to 64 snapshots and 64 actions share a single
 document's quotas, including 7 MiB total worker output. Timers advance on actions.
 A snapshot contains the entire serialized light DOM.
 
+### Measure an offline document
+
+On JVM, call `page.inspect { click("#add") }` to run the next actions and read
+the document and its boxes together. For a saved HTML string use
+`DomPageSession.measureHtml(html)`. This static mode keeps the input string
+and parses with scripting disabled in a separate worker. Neither option inserts
+measurement attributes or loads resources.
+
+```kotlin
+import it.skrape.browser.dom.DomPageSession
+
+suspend fun positions(html: String) = DomPageSession(html).use { page ->
+    val frame = page.inspect()
+    check(!frame.truncated)
+    frame.boxes.filter { it.tag == "button" && !it.hidden }.map { it.left to it.top }
+}
+```
+
+The first 1,024 elements matching `body, body *` appear in tree order. A parent
+index belongs to one frame only. A negative parent means no measured ancestor.
+Coordinates are document CSS pixels in the worker's 1280 × 720 viewport.
+These estimates share the layout used by page scripts. Inline content can have
+zero size, visibility ignores overlap and font metrics are approximate.
+Hidden elements remain in the index. Inspect only when needed as measurements
+count against the session output limits.
+
 ## What runs
 
 * Sites see a small browser environment installed by [bootstrap.ts](worker/bootstrap.ts).
@@ -191,11 +217,13 @@ source HTML, CSS imports and fonts cause no extra requests.
   sizes, margins, padding, borders and offsets. It handles pixels, percentages,
   viewport units and `rem` at a fixed root size of 16 pixels. An ancestor with
   `display: none` removes descendant boxes. Resize and intersection observers
-  report initial measurements. A single horizontal flex row uses explicit item
-  widths, margins and column gaps. Give the container an explicit height.
+  report initial measurements. Flex rows use explicit widths, margins and
+  column gaps. With `flex-wrap: wrap` a new row starts after the tallest item
+  and the row gap. Vertical flex columns support row gaps. Give the container
+  an explicit height.
 * The engine skips unsupported selectors and at-rules. It considers up to 524,288 UTF-16
   code units of stylesheet text and 2,048 rules per document. It does not measure glyphs,
-  wrap lines, grow or shrink flex items, run grid layout, or paint a full page. Automatic heights and
+  wrap text, grow or shrink flex items, run grid layout, or paint a full page. Automatic heights and
   positions are approximations. Extraction still uses the light DOM, including
   hidden nodes, unless your script filters them.
 

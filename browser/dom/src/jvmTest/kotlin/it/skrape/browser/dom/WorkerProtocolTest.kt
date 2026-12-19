@@ -64,6 +64,15 @@ class WorkerProtocolTest {
     }
 
     @Test
+    fun rejectsMalformedLayoutRecords() = runTest {
+        val page = RenderedDocument("", "https://example.test/")
+        val capture = LayoutCapture()
+        for (invalid in listOf("0 p 0 0 0 5 5", "-1 body 0 0 NaN 0 0", "-1 a 1 1 1 -1 4", "-1")) {
+            expectThrows<BrowserFailure> { capture.accept(page, invalid) }
+        }
+    }
+
+    @Test
     fun refusesUnsupportedTargets() {
         expectThat(BundledWorker.platform("Linux", "amd64")).isEqualTo("linuxX64")
         expectThat(BundledWorker.platform("Linux", "aarch64")).isEqualTo("linuxArm64")

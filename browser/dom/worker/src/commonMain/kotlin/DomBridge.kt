@@ -20,6 +20,11 @@ internal class DomBridge {
 
     private fun styles() = styles ?: DocumentStyles(nodes.first() as Document, sheets).also { styles = it }
 
+    fun layout(document: Document): String {
+        attach(document)
+        return styles().layout(document)
+    }
+
     inline fun stylesheet(id: Int, load: () -> String?): Boolean {
         val link = nodes[id] as Element
         require(link.normalName() == "link")

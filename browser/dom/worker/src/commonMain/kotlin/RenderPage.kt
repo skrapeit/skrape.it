@@ -12,6 +12,7 @@ internal fun renderPage(
     engine: JavaScriptEngine,
     resources: ResourceLoader,
     exchange: (String, String) -> String,
+    inspect: () -> Boolean = { false },
     next: ((List<String>) -> List<String>)? = null,
 ): List<String> {
     PageHost(url, engine, resources, exchange = exchange).use { host ->
@@ -21,9 +22,10 @@ internal fun renderPage(
             scriptHandler = host::execute
         }
         val document = parser.parseInput(html, url)
-        fun frame(kind: String, finalUrl: String) = listOf(
+        fun frame(kind: String, finalUrl: String) = listOfNotNull(
             kind, host.consumed.toString(), host.destination.orEmpty(),
             validatedAddress(finalUrl), document.snapshotHtml(), host.errors.joinToString("\n"),
+            if (inspect()) host.layout(document) else null,
         )
         val resume = next?.let { receive -> { address: String -> receive(frame("frame", address)) } }
         return frame("done", host.snapshot(document, steps, resume))

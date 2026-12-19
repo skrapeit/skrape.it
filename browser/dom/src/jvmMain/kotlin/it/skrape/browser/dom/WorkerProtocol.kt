@@ -11,7 +11,11 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /** Length-prefixed frames. Resource replies carry one type byte followed by UTF-8 or raw bytes. */
-internal class WorkerProtocol(input: InputStream, output: OutputStream) {
+internal class WorkerProtocol(
+    input: InputStream,
+    output: OutputStream,
+    private val session: Boolean = false,
+) {
     private val source = DataInputStream(input.buffered())
     private val sink = DataOutputStream(output.buffered())
     private var remainingInput = 7 * 1024 * 1024
@@ -23,25 +27,31 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
         html: String,
         steps: List<BrowserStep>,
         services: DocumentServices,
-        interactive: Boolean = false,
+        capture: LayoutCapture? = null,
     ): RenderedDocument {
         requireBrowser(steps.size <= MAX_ACTIONS, "Too many browser actions")
+        val interactive = session && capture?.inert != true
         if (!started) {
             write(url, WorkerWire.URL_BYTES)
             write(html, WorkerWire.DOCUMENT_BYTES)
             if (interactive) sink.writeInt(WorkerWire.SESSION)
             started = true
         }
-        sink.writeInt(steps.size)
-        steps.forEach { write(it.script(), WorkerWire.SCRIPT_BYTES) }
+        if (capture?.inert == true) {
+            sink.writeInt(WorkerWire.INERT)
+        } else {
+            if (capture != null) sink.writeInt(WorkerWire.INSPECT)
+            sink.writeInt(steps.size)
+            steps.forEach { write(it.script(), WorkerWire.SCRIPT_BYTES) }
+        }
         sink.flush()
         repeat(WorkerWire.REQUESTS + 1) {
             currentCoroutineContext().ensureActive()
             when (val operation = read(32)) {
-                "done" -> return result(steps.size, final = true)
+                "done" -> return result(steps.size, capture, final = true)
                 "frame" -> {
                     requireBrowser(interactive, "Unexpected interactive frame")
-                    return result(steps.size, final = false)
+                    return result(steps.size, capture, final = false)
                 }
                 "failure" -> {
                     val detail = read()
@@ -94,7 +104,7 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
         remainingOutput -= write(response, minOf(remainingOutput, WorkerWire.DOCUMENT_BYTES + 1))
     }
 
-    private fun result(count: Int, final: Boolean): RenderedDocument {
+    private fun result(count: Int, capture: LayoutCapture?, final: Boolean): RenderedDocument {
         val consumed = read().toIntOrNull() ?: throw BrowserFailure("Invalid step count")
         val destination = read().ifEmpty { null }
         val url = read()
@@ -102,12 +112,14 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
         val diagnostics = read(256 * 1024)
         val validCount = if (destination == null) consumed == count else consumed in 0..count
         requireBrowser(validCount, "Invalid step count")
-        if (final) requireBrowser(source.read() == -1, "Trailing worker output")
-        else requireBrowser(destination == null, "Interactive page already navigated")
-        return RenderedDocument(
+        val document = RenderedDocument(
             html, url, destination?.let { ScriptNavigation(it, consumed) },
             diagnostics.lines().filter(String::isNotBlank),
         )
+        capture?.accept(document, read(WorkerWire.LAYOUT_BYTES))
+        if (final) requireBrowser(source.read() == -1, "Trailing worker output")
+        else requireBrowser(destination == null, "Interactive page already navigated")
+        return document
     }
 
     private fun read(limit: Int = WorkerWire.URL_BYTES): String {

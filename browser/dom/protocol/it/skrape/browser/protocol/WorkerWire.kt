@@ -8,6 +8,10 @@ internal object WorkerWire {
     const val SCRIPT_BYTES = 16384
     const val ACTIONS = 64
     const val SESSION = ACTIONS + 1
+    const val INSPECT = SESSION + 1
+    const val INERT = INSPECT + 1
+    const val BOXES = 1024
+    const val LAYOUT_BYTES = 256 * 1024
     const val FRAMES = 64
     const val REQUESTS = 256
 

@@ -295,7 +295,9 @@ DSL. Actions can reach open shadow roots. Extraction sees the light DOM snapshot
 For interactive previews of supplied HTML on a supported JVM, the optional
 [DomPageSession](../../browser/dom/README.md#interact-with-an-offline-page) retains one offline
 document between calls. Wrap it in `use`. Each `snapshot { ... }` runs only the supplied
-actions. Existing `domBrowser()` calls continue to create a fresh document for each render.
+actions. On JVM, `page.inspect()` includes a bounded layout for the current
+document. `DomPageSession.measureHtml(html)` measures a saved document with scripts
+disabled. Existing `domBrowser()` calls continue to create a fresh document for each render.
 
 The bundled worker uses QuickJS-NG on all supported platforms. If you compiled against
 a development snapshot that exposed `ScriptEngine`, remove the `engine` argument from

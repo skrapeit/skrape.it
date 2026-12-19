@@ -25,6 +25,24 @@ class DocumentStylesTest {
     }
 
     @Test
+    fun wrapsAfterTheTallestItemAndSpacesColumns() {
+        val document = Parser.parse(
+            """<style>p {width:50px;height:20px}</style>
+                <main style="width:104px;display:flex;flex-wrap:wrap;gap:8px 4px;height:80px">
+                  <p></p><p style="height:25px"></p><p></p>
+                </main>
+                <section style="display:flex;flex-direction:column;gap:7px"><p></p><p></p></section>""",
+            "",
+        )
+        val styles = DocumentStyles(document, emptyMap())
+        val cells = document.select("p").map(styles::box)
+        assertEquals(54.0, cells[1].x)
+        assertEquals(0.0, cells[2].x)
+        assertEquals(33.0, cells[2].y)
+        assertEquals(27.0, cells[4].y - cells[3].y)
+    }
+
+    @Test
     fun keepsScreenRulesAndSkipsUnsupportedBlocksAndSelectors() {
         val document = Parser.parse(
             """

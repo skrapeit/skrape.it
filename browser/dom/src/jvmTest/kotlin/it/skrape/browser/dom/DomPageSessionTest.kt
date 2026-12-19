@@ -22,6 +22,39 @@ internal class DomPageSessionTest {
     """.trimIndent()
 
     @Test
+    fun measuresLiveFramesWithoutModifyingTheDocument() = runBlocking<Unit> {
+        val page = """
+            <style>body{margin:8px} main{display:flex;gap:7px} p{width:50px;height:24px}</style>
+            <main><p>First</p><p>Second</p></main>
+            <script>Element.prototype.getBoundingClientRect = () => { throw Error('unexpected probe') }</script>
+        """.trimIndent()
+        DomPageSession(page).use { session ->
+            val start = session.snapshot()
+            val layout = session.inspect()
+            expectThat(layout.document.html).isEqualTo(start.html)
+            expectThat(layout.boxes.map { it.tag }).isEqualTo(listOf("body", "main", "p", "p", "script"))
+            expectThat(layout.boxes[3].parent).isEqualTo(1)
+            expectThat(layout.boxes[3].left).isEqualTo(65.0)
+            session.snapshot { javascript("document.querySelector('p').style.width = '67px'") }
+            expectThat(session.inspect().boxes[3].left).isEqualTo(82.0)
+            val hidden = session.inspect { javascript("document.querySelector('main').style.display = 'none'") }
+            expectThat(hidden.boxes[2].hidden).isEqualTo(true)
+        }
+    }
+
+    @Test
+    fun staticMeasurementsSkipScriptsAndMarkTruncation() = runBlocking<Unit> {
+        val markup = "<p style='width:32px'>one</p><script>document.body.innerHTML = ''</script>"
+        val layout = DomPageSession.measureHtml(markup)
+        expectThat(layout.boxes[1].width).isEqualTo(32.0)
+        expectThat(layout.document.html).isEqualTo(markup)
+        expectThat(layout.truncated).isEqualTo(false)
+        val large = DomPageSession.measureHtml("<p></p>".repeat(1024))
+        expectThat(large.truncated).isEqualTo(true)
+        expectThat(large.boxes.size).isEqualTo(1024)
+    }
+
+    @Test
     fun keepsClosuresAndRunsLoadEventsOnce() = runBlocking<Unit> {
         DomPageSession(html).use { page ->
             expectThat(page.snapshot().html).contains(">0</button>")

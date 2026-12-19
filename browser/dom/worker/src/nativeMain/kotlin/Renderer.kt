@@ -1,6 +1,7 @@
 package it.skrape.script.host
 
 import it.skrape.browser.protocol.WorkerWire
+import it.skrape.internal.parser.Parser
 import it.skrape.script.port.Resource
 import it.skrape.script.runtime.*
 import kotlin.system.exitProcess
@@ -54,7 +55,12 @@ private class ParentSession : ResourceLoader {
 private fun render(): List<String> {
     val url = address()
     val html = field(WorkerWire.DOCUMENT_BYTES)
-    val mode = number(WorkerWire.SESSION)
+    val mode = number(WorkerWire.INERT)
+    if (mode == WorkerWire.INERT) {
+        val document = Parser.parse(html, url)
+        val layout = DocumentStyles(document, emptyMap()).layout(document)
+        return listOf("done", "0", "", url, html, "", layout)
+    }
     val session = ParentSession()
     var remaining = WorkerWire.ACTIONS
     fun actions(count: Int): List<String> {
@@ -67,11 +73,16 @@ private fun render(): List<String> {
     }
     // A client owns one document. Keep the same host, quotas and JS realm between frames.
     var frames = WorkerWire.FRAMES
-    val first = actions(number(remaining))
-    return renderPage(url, html, first, QuickJs, session, session::exchange) { frame ->
+    var inspect = false
+    fun batch(): List<String> {
+        val marker = number(WorkerWire.INSPECT)
+        inspect = marker == WorkerWire.INSPECT
+        return actions(if (inspect) number(remaining) else marker)
+    }
+    return renderPage(url, html, batch(), QuickJs, session, session::exchange, { inspect }) { frame ->
         require(frames-- > 0)
         reply(frame)
-        actions(number(remaining))
+        batch()
     }
 }
 
