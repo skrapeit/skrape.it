@@ -151,6 +151,8 @@ jobs:
             os: macos-26
           - target: portable
             os: ubuntu-latest
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -171,6 +173,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Set up Android compile SDK
+        if: matrix.target != 'linux-arm64'
         uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-37.0"
@@ -180,8 +183,14 @@ jobs:
           name: staged-maven-repository
           path: build/maven-smoke-test
 
+      - name: Start the published DOM worker on Linux ARM64
+        if: matrix.target == 'linux-arm64'
+        run: |
+          ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" :jvmTest \
+            --tests '*PublishedBrowserTest.keepsAnOfflineDocumentBetweenActions*' --stacktrace
+
       - name: Run the browser contracts with the staged Linux worker
-        if: runner.os == 'Linux'
+        if: matrix.target == 'portable'
         run: |
           jar=$(find build/maven-smoke-test -name 'skrapeit-browser-dom-jvm-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -1)
           bundle=browser/dom/worker/build/bundle
@@ -190,6 +199,7 @@ jobs:
           ./gradlew :browser:dom:jvmTest -PdomTests=true -PtestJavaVersion=17
 
       - name: Test the independent published library consumer
+        if: matrix.target != 'linux-arm64'
         run: |
           ./gradlew :verification:installDist
           tools/verification/build/install/verification/bin/verification &
@@ -216,6 +226,7 @@ jobs:
           fi
 
       - name: Check the test count on each selected runtime
+        if: matrix.target != 'linux-arm64'
         run: ./gradlew :verification:verifyConsumerResults "-PconsumerTarget=$TARGET"
 
       # The hosted Ubuntu runner cannot launch the downloaded Headless Shell with
