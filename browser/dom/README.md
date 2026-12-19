@@ -245,11 +245,14 @@ count against the session output limits.
 ## Canvas pixels and WebAssembly
 
 Use `canvas.getContext("2d")` for script-driven pixel operations. The context
-supports `ImageData`, drawing state, affine transforms, a rectangular clip,
+supports `ImageData`, drawing state, affine transforms, clipping paths,
 rectangle and polygon fills, solid and dashed strokes, arcs and Bézier curves.
-It supports common named, hex and comma-separated RGB(A) colors and source-over
-blending. The rasterizer samples whole pixels and approximates curves with line
-segments. Solid lines use bevel joins. Non-uniform scaling approximates pen width.
+Use `Path2D` with SVG path data to reuse shapes for fill, stroke and clip.
+Paints include common named, hex and comma-separated RGB(A) colors and linear
+gradients. `drawImage` can composite an unscaled region of another 2D canvas
+or the same canvas using integer pixel coordinates and translation only.
+All drawing uses source-over blending. The rasterizer samples whole pixels and
+approximates curves with line segments. Solid lines use bevel joins. Non-uniform scaling approximates pen width.
 
 `measureText` and `fillText` share a small fixed-width bitmap font with pixel sizes,
 alignment and baselines. Latin letters use capital glyphs. Digits and a few
@@ -262,7 +265,9 @@ For browser fonts, antialiasing, image loading or bitmap export, use Chromium.
 
 Each pixel buffer is limited to 4,194,304 pixels. An untouched canvas has no
 backing allocation. Changing its dimensions clears the bitmap and drawing state.
-A path can contain up to 8,192 points including curve subdivisions. A stroke can
+SVG input is limited to 65,536 UTF-16 code units. A clip mask holds up to 65,536
+spans. Linear gradients support up to 256 stops. A path can contain up to
+8,192 points including curve subdivisions. A stroke can
 produce up to 16,384 segments. A single rasterization allows up to 65,536 edges
 and 4,194,304 scan line crossings. A text draw accepts up to 4,096 UTF-16 code units.
 
