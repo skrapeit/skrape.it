@@ -8,6 +8,23 @@ import kotlin.test.assertSame
 
 class DocumentStylesTest {
     @Test
+    fun measuresExplicitSingleLineFlexItemsInDocumentOrder() {
+        val document = Parser.parse(
+            """<main style="display:flex;gap:4px 12px;width:430px">
+                <p style="width:100px;margin-left:10px"></p><i hidden></i>
+                <a style="position:absolute;left:8px;width:40px"></a><p style="width:120px"></p>
+            </main>""",
+            "",
+        )
+        val styles = DocumentStyles(document, emptyMap())
+        val cells = document.select("p")
+        val second = styles.box(cells.last())
+        assertEquals(122.0, second.x)
+        assertEquals(styles.box(cells.first()).y, second.y)
+        assertEquals(8.0, styles.box(document.select("a").first()).x)
+    }
+
+    @Test
     fun keepsScreenRulesAndSkipsUnsupportedBlocksAndSelectors() {
         val document = Parser.parse(
             """

@@ -299,28 +299,40 @@ internal class PageHost(
 
     fun finish() = finish {}
 
-    fun snapshot(document: Document, steps: List<String>): String {
-        if (steps.isNotEmpty()) prepare(document)
+    fun snapshot(
+        document: Document,
+        steps: List<String>,
+        next: ((String) -> List<String>)? = null,
+    ): String {
+        if (steps.isNotEmpty() || next != null) prepare(document)
         finish { runtime ->
-            for (step in steps) {
-                if (destination != null) break
-                budget.script()
-                budget.charge(step.length)
-                runtime.evaluate(Script(step, "action.js"))
-                budget.check()
-                consumed++
-                drainScripts()
-                if (destination == null) {
-                    evaluate(sessionTimers)
-                    drainScripts()
+            var actions = steps
+            while (true) {
+                consumed = 0
+                for (step in actions) {
+                    if (destination != null) break
+                    action(runtime, step)
                 }
-            }
-            if (destination == null) {
+                if (destination != null) break
                 runtime.evaluate(captureUrl)
                 budget.check()
+                actions = next?.invoke(snapshotUrl) ?: break
             }
         }
         return snapshotUrl
+    }
+
+    private fun action(runtime: JavaScriptRealm, step: String) {
+        budget.script()
+        budget.charge(step.length)
+        runtime.evaluate(Script(step, "action.js"))
+        budget.check()
+        consumed++
+        drainScripts()
+        if (destination == null) {
+            evaluate(sessionTimers)
+            drainScripts()
+        }
     }
 
     private inline fun finish(actions: (JavaScriptRealm) -> Unit) {

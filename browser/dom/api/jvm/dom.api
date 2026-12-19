@@ -26,6 +26,14 @@ public final class it/skrape/browser/dom/DomBackend : it/skrape/browser/BrowserB
 	public final fun renderWithTrace (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class it/skrape/browser/dom/DomPageSession : java/lang/AutoCloseable {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun close ()V
+	public final fun snapshot (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun snapshot$default (Lit/skrape/browser/dom/DomPageSession;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
 public final class it/skrape/browser/dom/DomResponse {
 	public final fun getBinaryBody ()[B
 	public final fun getBody ()Ljava/lang/String;

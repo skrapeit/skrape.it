@@ -12,6 +12,7 @@ internal fun renderPage(
     engine: JavaScriptEngine,
     resources: ResourceLoader,
     exchange: (String, String) -> String,
+    next: ((List<String>) -> List<String>)? = null,
 ): List<String> {
     PageHost(url, engine, resources, exchange = exchange).use { host ->
         val parser = Parser(HtmlTreeBuilder()).apply {
@@ -20,10 +21,11 @@ internal fun renderPage(
             scriptHandler = host::execute
         }
         val document = parser.parseInput(html, url)
-        val finalUrl = host.snapshot(document, steps)
-        return listOf(
-            "done", host.consumed.toString(), host.destination.orEmpty(),
+        fun frame(kind: String, finalUrl: String) = listOf(
+            kind, host.consumed.toString(), host.destination.orEmpty(),
             validatedAddress(finalUrl), document.snapshotHtml(), host.errors.joinToString("\n"),
         )
+        val resume = next?.let { receive -> { address: String -> receive(frame("frame", address)) } }
+        return frame("done", host.snapshot(document, steps, resume))
     }
 }

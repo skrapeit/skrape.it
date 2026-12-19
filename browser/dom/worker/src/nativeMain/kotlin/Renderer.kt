@@ -54,9 +54,25 @@ private class ParentSession : ResourceLoader {
 private fun render(): List<String> {
     val url = address()
     val html = field(WorkerWire.DOCUMENT_BYTES)
-    val steps = List(number(WorkerWire.ACTIONS)) { field(WorkerWire.SCRIPT_BYTES) }
+    val mode = number(WorkerWire.SESSION)
     val session = ParentSession()
-    return renderPage(url, html, steps, QuickJs, session, session::exchange)
+    var remaining = WorkerWire.ACTIONS
+    fun actions(count: Int): List<String> {
+        remaining -= count
+        require(remaining >= 0)
+        return List(count) { field(WorkerWire.SCRIPT_BYTES) }
+    }
+    if (mode != WorkerWire.SESSION) {
+        return renderPage(url, html, actions(mode), QuickJs, session, session::exchange)
+    }
+    // A client owns one document. Keep the same host, quotas and JS realm between frames.
+    var frames = WorkerWire.FRAMES
+    val first = actions(number(remaining))
+    return renderPage(url, html, first, QuickJs, session, session::exchange) { frame ->
+        require(frames-- > 0)
+        reply(frame)
+        actions(number(remaining))
+    }
 }
 
 fun main() {

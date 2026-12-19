@@ -41,6 +41,7 @@ class WorkerProtocolTest {
     @Test
     fun rejectsUnknownOperationsAndTrailingMessages() = runTest {
         expectThrows<BrowserFailure> { exchange(frames("unknown", "value")) }
+        expectThrows<BrowserFailure> { exchange(frames("frame", "0", "", "https://example.test/", "", "")) }
         val completed = frames("done", "0", "", "https://example.test/", "🦊", "")
         expectThat(exchange(completed).html).isEqualTo("🦊")
         expectThrows<BrowserFailure> { exchange(completed + frames("get", "late")) }

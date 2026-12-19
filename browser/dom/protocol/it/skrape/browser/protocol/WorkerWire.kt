@@ -7,6 +7,8 @@ internal object WorkerWire {
     const val URL_BYTES = 8192
     const val SCRIPT_BYTES = 16384
     const val ACTIONS = 64
+    const val SESSION = ACTIONS + 1
+    const val FRAMES = 64
     const val REQUESTS = 256
 
     const val TEXT = '+'

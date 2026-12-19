@@ -15,6 +15,7 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
     private val source = DataInputStream(input.buffered())
     private val sink = DataOutputStream(output.buffered())
     private var remainingInput = 7 * 1024 * 1024
+    private var started = false
     private var remainingOutput = WorkerWire.RESOURCE_BYTES
 
     suspend fun exchange(
@@ -22,12 +23,26 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
         html: String,
         steps: List<BrowserStep>,
         services: DocumentServices,
+        interactive: Boolean = false,
     ): RenderedDocument {
-        begin(url, html, steps)
+        requireBrowser(steps.size <= MAX_ACTIONS, "Too many browser actions")
+        if (!started) {
+            write(url, WorkerWire.URL_BYTES)
+            write(html, WorkerWire.DOCUMENT_BYTES)
+            if (interactive) sink.writeInt(WorkerWire.SESSION)
+            started = true
+        }
+        sink.writeInt(steps.size)
+        steps.forEach { write(it.script(), WorkerWire.SCRIPT_BYTES) }
+        sink.flush()
         repeat(WorkerWire.REQUESTS + 1) {
             currentCoroutineContext().ensureActive()
             when (val operation = read(32)) {
-                "done" -> return result(steps.size)
+                "done" -> return result(steps.size, final = true)
+                "frame" -> {
+                    requireBrowser(interactive, "Unexpected interactive frame")
+                    return result(steps.size, final = false)
+                }
                 "failure" -> {
                     val detail = read()
                     throw BrowserFailure("Script failed: $detail", IllegalStateException(detail))
@@ -36,15 +51,6 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
             }
         }
         throw BrowserFailure("Session message limit exceeded")
-    }
-
-    private fun begin(url: String, html: String, steps: List<BrowserStep>) {
-        requireBrowser(steps.size <= MAX_ACTIONS, "Too many browser actions")
-        write(url, WorkerWire.URL_BYTES)
-        write(html, WorkerWire.DOCUMENT_BYTES)
-        sink.writeInt(steps.size)
-        steps.forEach { write(it.script(), WorkerWire.SCRIPT_BYTES) }
-        sink.flush()
     }
 
     private suspend fun respond(operation: String, services: DocumentServices) {
@@ -88,7 +94,7 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
         remainingOutput -= write(response, minOf(remainingOutput, WorkerWire.DOCUMENT_BYTES + 1))
     }
 
-    private fun result(count: Int): RenderedDocument {
+    private fun result(count: Int, final: Boolean): RenderedDocument {
         val consumed = read().toIntOrNull() ?: throw BrowserFailure("Invalid step count")
         val destination = read().ifEmpty { null }
         val url = read()
@@ -96,7 +102,8 @@ internal class WorkerProtocol(input: InputStream, output: OutputStream) {
         val diagnostics = read(256 * 1024)
         val validCount = if (destination == null) consumed == count else consumed in 0..count
         requireBrowser(validCount, "Invalid step count")
-        requireBrowser(source.read() == -1, "Trailing worker output")
+        if (final) requireBrowser(source.read() == -1, "Trailing worker output")
+        else requireBrowser(destination == null, "Interactive page already navigated")
         return RenderedDocument(
             html, url, destination?.let { ScriptNavigation(it, consumed) },
             diagnostics.lines().filter(String::isNotBlank),

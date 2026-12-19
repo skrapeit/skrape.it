@@ -48,6 +48,44 @@ or failed isolation aborts rendering. There is no fallback to unsandboxed evalua
 The JVM uses the existing HTTP fetcher and coroutines. The worker contains Kotlin/Native,
 a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.18.0.
 
+## Interact with an offline page
+
+For a JVM preview of supplied HTML, keep one document open with `DomPageSession`.
+The worker parses the document once and runs load events once. Later snapshots
+share JavaScript closures, DOM nodes and canvas state. Only new actions run.
+
+```kotlin
+import it.skrape.browser.dom.DomPageSession
+
+suspend fun preview(): String {
+    val html = """
+        <button id="add">Add</button><output></output>
+        <script>
+          let count = 0
+          document.querySelector('#add').onclick = () => {
+            document.querySelector('output').textContent = String(++count)
+          }
+        </script>
+    """.trimIndent()
+    return DomPageSession(html).use { page ->
+        page.snapshot { click("#add") }
+        page.snapshot { click("#add") }.html // <output>2</output>
+    }
+}
+```
+
+The optional base URL determines the document origin. External resources and
+cookies are unavailable. A full navigation returns a destination and ends the
+session without fetching it. Validate that destination against your own policy.
+An explicit action failure, a timeout or cancellation during an exchange closes
+the worker. Earlier page script errors remain in `scriptErrors`.
+
+Always close the session. Each session owns a separate process, so limit the
+number of open sessions in your application. Calls are serialized and have a
+five-second exchange deadline. Up to 64 snapshots and 64 actions share a single
+document's quotas, including 7 MiB total worker output. Timers advance on actions.
+A snapshot contains the entire serialized light DOM.
+
 ## What runs
 
 * Sites see a small browser environment installed by [bootstrap.ts](worker/bootstrap.ts).
@@ -153,10 +191,11 @@ source HTML, CSS imports and fonts cause no extra requests.
   sizes, margins, padding, borders and offsets. It handles pixels, percentages,
   viewport units and `rem` at a fixed root size of 16 pixels. An ancestor with
   `display: none` removes descendant boxes. Resize and intersection observers
-  report initial measurements.
+  report initial measurements. A single horizontal flex row uses explicit item
+  widths, margins and column gaps. Give the container an explicit height.
 * The engine skips unsupported selectors and at-rules. It considers up to 524,288 UTF-16
   code units of stylesheet text and 2,048 rules per document. It does not measure glyphs,
-  wrap lines, run flex or grid layout, or paint pixels. Automatic heights and
+  wrap lines, grow or shrink flex items, run grid layout, or paint a full page. Automatic heights and
   positions are approximations. Extraction still uses the light DOM, including
   hidden nodes, unless your script filters them.
 

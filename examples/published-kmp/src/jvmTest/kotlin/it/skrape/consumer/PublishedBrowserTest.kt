@@ -1,7 +1,9 @@
 package it.skrape.consumer
 
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.dom.DomPageSession
 import it.skrape.browser.dom.domBrowser
+import kotlinx.coroutines.runBlocking
 import it.skrape.browser.extract
 import it.skrape.browser.htmlunit.HtmlUnitBackend
 import it.skrape.browser.skrapeBlocking
@@ -12,6 +14,7 @@ import it.skrape.fetcher.skrapeBlocking
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
 import strikt.api.expectThat
+import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
 class PublishedBrowserTest {
@@ -44,6 +47,15 @@ class PublishedBrowserTest {
     fun rendersWithTheBundledWorker() {
         val title = renderTitle("http://127.0.0.1:18765/page", backend = domBrowser())
         expectThat(title).isEqualTo("Published library rendered")
+    }
+
+    @Test
+    fun keepsAnOfflineDocumentBetweenActions() = runBlocking<Unit> {
+        DomPageSession("<p>one</p>").use { page ->
+            page.snapshot { javascript("window.value = 41") }
+            val next = page.snapshot { javascript("document.querySelector('p').textContent = String(++value)") }
+            expectThat(next.html).contains("<p>42</p>")
+        }
     }
 
     private fun renderTitle(
