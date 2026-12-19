@@ -328,8 +328,9 @@ a development snapshot that exposed `ScriptEngine`, remove the `engine` argument
 
 For WebAssembly and opaque binary downloads, the HTTP fetcher preserves the original
 bytes of `application/wasm` and `application/octet-stream` responses in `SkrapeResponse.binaryBody`.
-Text responses still use `body` and return null for `binaryBody`. Custom transports can pass
-`binaryBody = bytes` to the response constructor. The DOM trace also exposes these bytes.
+Text responses still use `body` and return null for `binaryBody`. Custom transports can use
+`SkrapeResponse.binary(binaryBody = bytes, …)`. The original text constructor remains
+unambiguous for `::SkrapeResponse` references. The DOM trace also exposes these bytes.
 For per-request diagnostics, call [`renderWithTrace`](../../browser/dom/README.md#inspect-a-render)
 on the backend. Treat the captured response bodies and URLs as sensitive data.
 

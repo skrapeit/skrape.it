@@ -322,7 +322,6 @@ final class it.skrape.fetcher/Request : it.skrape.fetcher/ProxyRequest { // it.s
 }
 
 final class it.skrape.fetcher/SkrapeResponse { // it.skrape.fetcher/SkrapeResponse|null[0]
-    constructor <init>(kotlin/ByteArray, it.skrape.fetcher/SkrapeResponse.Status, kotlin/String?, kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>>, kotlin/String = ..., kotlin.collections/List<it.skrape.fetcher/Cookie>) // it.skrape.fetcher/SkrapeResponse.<init>|<init>(kotlin.ByteArray;it.skrape.fetcher.SkrapeResponse.Status;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.String;kotlin.collections.List<it.skrape.fetcher.Cookie>){}[0]
     constructor <init>(kotlin/String, it.skrape.fetcher/SkrapeResponse.Status, kotlin/String?, kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>>, kotlin/String = ..., kotlin.collections/List<it.skrape.fetcher/Cookie>) // it.skrape.fetcher/SkrapeResponse.<init>|<init>(kotlin.String;it.skrape.fetcher.SkrapeResponse.Status;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.String;kotlin.collections.List<it.skrape.fetcher.Cookie>){}[0]
 
     final val baseUri // it.skrape.fetcher/SkrapeResponse.baseUri|{}baseUri[0]
@@ -358,6 +357,10 @@ final class it.skrape.fetcher/SkrapeResponse { // it.skrape.fetcher/SkrapeRespon
         final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.fetcher/SkrapeResponse.Status.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // it.skrape.fetcher/SkrapeResponse.Status.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // it.skrape.fetcher/SkrapeResponse.Status.toString|toString(){}[0]
+    }
+
+    final object Companion { // it.skrape.fetcher/SkrapeResponse.Companion|null[0]
+        final fun binary(kotlin/ByteArray, it.skrape.fetcher/SkrapeResponse.Status, kotlin/String?, kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>>, kotlin/String = ..., kotlin.collections/List<it.skrape.fetcher/Cookie>): it.skrape.fetcher/SkrapeResponse // it.skrape.fetcher/SkrapeResponse.Companion.binary|binary(kotlin.ByteArray;it.skrape.fetcher.SkrapeResponse.Status;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.String;kotlin.collections.List<it.skrape.fetcher.Cookie>){}[0]
     }
 }
 

@@ -11,9 +11,16 @@ import kotlin.test.assertEquals
 
 class PublishedImportsTest {
     @Test
+    fun textConstructorStillHasAnUnambiguousReference() {
+        val create = ::SkrapeResponse
+        val response = create("ok", SkrapeResponse.Status(200, "OK"), null, emptyMap(), "", emptyList())
+        assertEquals("ok", response.body)
+    }
+
+    @Test
     fun binaryPayloadKeepsNonTextBytes() {
         val bytes = byteArrayOf(0, -1, -128)
-        val response = SkrapeResponse(
+        val response = SkrapeResponse.binary(
             binaryBody = bytes,
             status = SkrapeResponse.Status(200, "OK"),
             contentType = "application/octet-stream",

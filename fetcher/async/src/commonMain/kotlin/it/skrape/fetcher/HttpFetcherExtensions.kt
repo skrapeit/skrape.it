@@ -53,7 +53,7 @@ internal suspend fun HttpResponse.toSkrapeResponse(responseUrl: Url = request.ur
     val url = responseUrl.toString()
     return when (type?.substringBefore(';')?.lowercase()) {
         "application/wasm", "application/octet-stream" ->
-            SkrapeResponse(body<ByteArray>(), result, type, fields, url, cookies)
+            SkrapeResponse.binary(body<ByteArray>(), result, type, fields, url, cookies)
         else -> SkrapeResponse(bodyAsText(), result, type, fields, url, cookies)
     }
 }

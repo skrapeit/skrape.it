@@ -10,7 +10,7 @@ class SkrapeResponseSnapshotTest {
     fun keepsBinaryPayloadIndependentOfInputAndOutputBuffers() {
         val bytes = byteArrayOf(0, -1, 42)
         val status = SkrapeResponse.Status(200, "OK")
-        val response = SkrapeResponse(bytes, status, "application/wasm", emptyMap(), cookies = emptyList())
+        val response = SkrapeResponse.binary(bytes, status, "application/wasm", emptyMap(), cookies = emptyList())
         bytes.fill(0)
         checkNotNull(response.binaryBody).fill(1)
         assertContentEquals(byteArrayOf(0, -1, 42), response.binaryBody)

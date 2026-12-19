@@ -6,8 +6,8 @@ private val consumer = File("examples/published-kmp")
 private val apple = listOf("iosSimulatorArm64Test", "macosArm64Test", "wasmJsNodeTest", "wasmWasiWasmtimeTest")
 private val portable = listOf("jvmTest", "jsNodeTest", "linuxX64Test")
 private const val ANDROID_MINIMUM = 4
-private const val IOS_MINIMUM = 16
-private val minimum = mapOf("jvmTest" to 20, "testAndroidHostTest" to 16, "jsNodeTest" to 18, "jsBrowserTest" to 18)
+private const val IOS_MINIMUM = 17
+private val minimum = mapOf("jvmTest" to 21, "testAndroidHostTest" to 17, "jsNodeTest" to 19, "jsBrowserTest" to 19)
 
 internal fun main(args: Array<String>) {
     when (val target = args.single()) {

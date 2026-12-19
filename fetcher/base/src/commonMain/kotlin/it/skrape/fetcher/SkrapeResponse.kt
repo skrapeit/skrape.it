@@ -27,17 +27,19 @@ public class SkrapeResponse(
     public val body: String = body
         get() = binary?.text ?: field
 
-    /** Snapshot a binary payload. [body] remains available as a UTF-8 text view. */
-    @Suppress("LongParameterList")
-    public constructor(
-        binaryBody: ByteArray,
-        status: Status,
-        contentType: String?,
-        headers: Map<String, List<String>>,
-        baseUri: String = "",
-        cookies: List<Cookie>,
-    ) : this("", status, contentType, headers, baseUri, cookies) {
-        binary = BinaryPayload(binaryBody)
+    public companion object {
+        /** Snapshot a binary payload. [body] remains available as a UTF-8 text view. */
+        @Suppress("LongParameterList")
+        public fun binary(
+            binaryBody: ByteArray,
+            status: Status,
+            contentType: String?,
+            headers: Map<String, List<String>>,
+            baseUri: String = "",
+            cookies: List<Cookie>,
+        ): SkrapeResponse = SkrapeResponse("", status, contentType, headers, baseUri, cookies).apply {
+            binary = BinaryPayload(binaryBody)
+        }
     }
 
     /** A fresh copy of the original binary payload, or null for a response supplied as text. */

@@ -105,7 +105,7 @@ internal class BinaryResourcesTest {
         suspend fun load(size: Int) = DomBackend(BundledRenderer(), { request ->
             when (request.url) {
                 url -> page
-                "${url}data" -> SkrapeResponse(
+                "${url}data" -> SkrapeResponse.binary(
                     binaryBody = ByteArray(size) { it.toByte() },
                     status = SkrapeResponse.Status(200, "OK"),
                     contentType = "application/octet-stream",
