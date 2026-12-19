@@ -53,6 +53,7 @@ kotlin {
             implementation("it.skrape:skrapeit-browser-htmlunit:$version")
         }
         commonTest.dependencies {
+            implementation("it.skrape:skrapeit-browser-dom:$version")
             implementation("it.skrape:skrapeit-assertions-kotlinx-html:$version")
             implementation("it.skrape:skrapeit-browser-remote:$version")
             implementation(kotlin("test"))

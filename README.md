@@ -594,6 +594,7 @@ Use the shared browser Actions DSL with these optional backends.
 | Direct CDP | `it.skrape:skrapeit-browser-cdp` | Supplied Chromium with direct keyboard and mouse input. [Setup and selector support](browser/cdp/README.md) |
 | Lightpanda | `it.skrape:skrapeit-browser-lightpanda` | Automatically prepares Lightpanda for JavaScript and common DOM workflows. [Setup and capabilities](browser/lightpanda/README.md) |
 | Moli Fetch | `it.skrape:skrapeit-browser-moli` | Automatically prepares Moli on Linux, macOS and Windows for HTML rendering and a selector wait. [Setup](browser/moli/README.md) |
+| [DOM](browser/dom/README.md) | `it.skrape:skrapeit-browser-dom` | Bundled QuickJS-NG on Linux x64 and ARM64 or Apple Silicon. Runs scripts in a fresh process per document. |
 | HtmlUnit | `it.skrape:skrapeit-browser-htmlunit` | In-process JavaScript rendering and form interaction on Java 17 or newer. |
 
 ### Choose a browser before rendering
@@ -622,7 +623,7 @@ fun keyboardBackend(engines: List<BrowserBackend>): BrowserBackend? {
 | Moli Fetch | No action or one CSS wait | Guaranteed |
 | Lightpanda with no action or one CSS wait | Render or wait | Guaranteed |
 | Lightpanda with other actions | All five actions | Unsupported |
-| HtmlUnit, Playwright, direct CDP | Wait, fill, click, press and JavaScript | Conditional on a matching document response |
+| DOM, HtmlUnit, Playwright, direct CDP | Wait, fill, click, press and JavaScript | Conditional on a matching document response |
 | Android WebView | All except press | Conditional on a main-document HTTP error |
 | WKWebView | All except press | Conditional on a matching WebKit response |
 | Remote or custom backend without a declaration | Unknown | Unknown |

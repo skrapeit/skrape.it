@@ -4,7 +4,7 @@ import kotlinx.serialization.json.*
 
 private const val KTOR = "io.ktor"
 private const val KOTLIN = "org.jetbrains.kotlin"
-private val independent = setOf("$BROWSER-cdp", "$BROWSER-lightpanda", "$BROWSER-moli")
+private val independent = setOf("$BROWSER-cdp", "$BROWSER-lightpanda", "$BROWSER-moli", "$BROWSER-dom")
 
 internal class Dependencies(private val module: String, private val target: String, private val version: String) {
     private val suffix = if (target.isEmpty()) "" else "-$target"
@@ -16,7 +16,7 @@ internal class Dependencies(private val module: String, private val target: Stri
     }
     private val implementation = when (module) {
         "skrapeit-fetcher-async" -> setOf("ktor-client-engine-defaults")
-        "skrapeit-fetcher-base", BROWSER -> setOf("ktor-http")
+        "skrapeit-fetcher-base", BROWSER, "$BROWSER-dom" -> setOf("ktor-http")
         else -> emptySet()
     }
 

@@ -1,0 +1,189 @@
+package it.skrape.browser.dom
+
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import strikt.api.expectThat
+import strikt.assertions.contains
+import strikt.assertions.isEqualTo
+
+@Tag("dom-runtime")
+internal class HydrationTest {
+    private val site = LocalPage()
+
+    @Test
+    fun keepsServerContentWhenTheClientTreeMatches() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <main><h1 lang="en" id="name">Book <b>shop</b><!--end--></h1></main>
+            <script>
+              const heading = document.querySelector('h1')
+              const expected = document.createElement('main')
+              expected.innerHTML = '<h1 id="name" lang="en">Book <b>shop</b><!--end--></h1>'
+              const copy = expected.firstElementChild
+              if (!heading.isEqualNode(copy)) heading.remove()
+              const same = () => heading.isEqualNode(copy)
+              const values = [heading.isEqualNode(null), same()]
+              copy.setAttribute('lang', 'fr')
+              values.push(same())
+              copy.setAttribute('lang', 'en')
+              copy.lastChild.data = 'changed'
+              values.push(same())
+              copy.lastChild.data = 'end'
+              copy.firstElementChild.textContent = 'sale'
+              values.push(same())
+              document.title = values.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>false/true/false/false/false</title>")
+        expectThat(page.html).contains("Book <b>shop</b>")
+    }
+
+    @Test
+    fun preservesDuplicateParametersWithoutLeakingMutableEntries() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <script>
+              const url = new URL('https://scripts.test/?q=red&sort=asc&q=blue')
+              const params = url.searchParams
+              const values = [params.size, [...params.keys()], params.getAll('q')]
+              params.entries().next().value[1] = 'ignored'
+              values.push([...params.values()])
+              params.set('q', 'green')
+              document.title = [...values, url.search].join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>3/q,sort,q/red,blue/red,asc,blue/?q=green&amp;sort=asc</title>")
+    }
+
+    @Test
+    fun reflectsDialogStateAndExposesIndependentStorageAreas() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <dialog open="initial"></dialog><video></video><template></template>
+            <script>
+              const dialog = document.querySelector('dialog')
+              const values = [window.name, dialog instanceof HTMLDialogElement,
+                document.querySelector('video') instanceof HTMLMediaElement,
+                document.querySelector('template') instanceof HTMLTemplateElement]
+              dialog.toggleAttribute('open', true)
+              values.push(dialog.getAttribute('open'), dialog.open, dialog.toggleAttribute('open'), dialog.open)
+              dialog.open = true
+              Storage.prototype.setItem.call(localStorage, 'count', 42)
+              values.push(dialog.hasAttribute('open'), localStorage instanceof Storage,
+                localStorage.getItem('count'), sessionStorage.length)
+              document.title = values.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>/true/true/true/initial/true/false/false/true/true/42/0</title>")
+    }
+
+    @Test
+    fun hidesClosedShadowInternalsOutsideTheEventAndDiscardsThePath() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <div></div>
+            <script>
+              const host = document.querySelector('div')
+              const root = host.attachShadow({ mode: 'closed' })
+              const child = root.appendChild(document.createElement('button'))
+              const event = new Event('select', { bubbles: true, composed: true })
+              const values = []
+              child.addEventListener('select', e => values.push(e.composedPath()[0] === child))
+              host.addEventListener('select', e => values.push(e.composedPath()[0] === host))
+              child.dispatchEvent(event)
+              document.title = [...values, event.composedPath().length].join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>true/true/0</title>")
+    }
+
+    @Test
+    fun loadsRoutesLocallyWhenTheBrowserDoesNotSupportPrefetch() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <h1>Overview</h1>
+            <script>
+              const link = document.createElement('link')
+              const rel = link.relList
+              link.rel = 'alternate'
+              rel.add('stylesheet')
+              const supported = rel.supports('stylesheet') && !rel.supports('prefetch')
+              if (!supported || !rel.contains('alternate')) document.querySelector('h1').remove()
+              document.title = link.rel
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>alternate stylesheet</title>")
+        expectThat(page.html).contains("<h1>Overview</h1>")
+    }
+
+    @Test
+    fun upgradesCustomElementsWithPrivateRolesAndCommentMarkers() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <menu-panel><span><!--route--></span></menu-panel>
+            <script>
+              customElements.define('menu-panel', class extends HTMLElement {
+                constructor() {
+                  super()
+                  const state = this.attachInternals()
+                  state.role = 'menu'
+                  const root = this.attachShadow({mode: 'closed'})
+                  const walker = document.createTreeWalker(this, NodeFilter.SHOW_COMMENT)
+                  const result = [walker.nextNode().data, state.role, state.shadowRoot === root]
+                  try { this.attachInternals() } catch (e) { result.push(e.name) }
+                  document.title = result.join('/')
+                }
+              })
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>route/menu/true/NotSupportedError</title>")
+    }
+
+    @Test
+    fun keepsNativeSchedulingWhenAPageInstallsItsOwnPromise() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <main></main>
+            <script>
+              const list = document.querySelector('main')
+              new MutationObserver(() => { document.title = list.textContent }).observe(list, { childList: true })
+              window.Promise = { resolve() { throw Error('replaced') } }
+              queueMicrotask(() => list.appendChild(document.createTextNode('ready')))
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>ready</title>")
+    }
+
+    @Test
+    fun appendsRowsFromScriptAndFetchInSourceOrder() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <main></main>
+            <script>
+              const list = document.querySelector('main')
+              const add = name => {
+                const link = document.createElement('a')
+                link.setAttribute('href', './' + name)
+                link.textContent = name
+                list.appendChild(link)
+              }
+              add('first')
+              fetch('/rows').then(response => response.json()).then(rows => rows.forEach(add))
+            </script>
+            """.trimIndent(),
+            "/rows" to """["second","first"]""",
+        )
+        expectThat(site.requests.toList()).isEqualTo(listOf("/", "/rows"))
+        expectThat(page.html).contains(
+            """<main><a href="./first">first</a><a href="./second">second</a><a href="./first">first</a></main>""",
+        )
+    }
+}

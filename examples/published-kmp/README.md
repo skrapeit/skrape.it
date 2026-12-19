@@ -2,12 +2,13 @@
 
 The `parser` subproject resolves only `skrapeit-html-parser`. It compiles against all 17 publications independently of the HTTP stack. Run `:parser:assemble :parser:macosArm64Test :parser:wasmJsNodeTest :parser:wasmWasiWasmtimeTest` on Apple Silicon using the same staged version as below.
 
-[Follow the 1.x to 2.0 migration guide](../../docs/2.0/migration.md). The JVM tests also use the optional
-`skrapeit-browser-htmlunit` artifact to execute a script against the local fixture.
+[Follow the 1.x to 2.0 migration guide](../../docs/2.0/migration.md). The JVM tests execute a script against the local fixture with HtmlUnit and the bundled DOM renderer.
 
 This standalone project uses `it.skrape:skrapeit` in `commonMain` for parsing and HTTP calls.
 The main artifact pulls in `skrapeit-fetcher-base` and `skrapeit-fetcher-async`.
-Only `commonTest` adds `it.skrape:skrapeit-assertions-kotlinx-html` for the HTML matchers
+[PublishedDomTest](src/commonTest/kotlin/it/skrape/consumer/PublishedDomTest.kt) uses
+the optional DOM backend with an injected renderer and transport on all targets.
+The common tests also add `it.skrape:skrapeit-assertions-kotlinx-html` for the HTML matchers
 and `it.skrape:skrapeit-browser-remote` for the remote browser tests. The tests use a local HTTP server.
 
 The fixture doubles as an authenticated HTTP proxy for `http://origin.test/page`.
@@ -45,6 +46,7 @@ assertions and presence checks must stay free of unused-result warnings.
 On an Apple Silicon Mac with JDK 17, JDK 25, Xcode with an iOS simulator runtime, Android SDK 37 and Chrome, run these commands from the repository root:
 
 ```sh
+bash browser/dom/worker/build.sh
 ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test"
 ./gradlew :verification:verifyPublication :verification:verifyReturnValues
 ./gradlew :verification:run

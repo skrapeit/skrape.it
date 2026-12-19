@@ -12,7 +12,7 @@ internal fun HtmlTreeBuilder.adjustedCurrentElement(): Element =
 
 internal fun HtmlTreeBuilder.runScript(script: Element) {
     val active = host ?: return
-    if (isFragmentParsing || templateModes.isNotEmpty() || script.hasAttr("src")) return
+    if (isFragmentParsing || templateModes.isNotEmpty()) return
     active.run(doc, script, reader)
 }
 

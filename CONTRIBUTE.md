@@ -51,8 +51,8 @@ Keep portable tests in `commonTest` so they also run on iOS and JavaScript.
 
 ### Reviewing public API changes
 
-All 17 published modules enable [Kotlin ABI validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
-through the two library conventions. The ten multiplatform modules each track separate JVM
+All 18 published modules enable [Kotlin ABI validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
+through the two library conventions. The eleven multiplatform modules each track separate JVM
 and Android signatures plus a KLIB dump covering JS and Native. The standalone parser and DSL also include Wasm.
 The seven JVM adapters and integrations each track JVM signatures. The aggregate artifact
 has a baseline of its own. Examples, test utilities and integration test projects have none.
@@ -206,6 +206,18 @@ locally staged artifacts and use local HTTP fixtures.
 ```
 
 ### install project into local maven repository
+
+Staging **all** publications includes the [DOM browser](browser/dom/README.md).
+Build its native resources on Apple Silicon with Node.js and npm available. The normal library build
+and tests with injected renderers run without the executables. The native tests also run
+[TodoMVC, Chart.js and xxhash-wasm](browser/dom/README.md#adapters-and-testing).
+To cache their SHA-256-verified fixtures before going offline, run
+`./gradlew :browser:dom:prepareTodoMvc :browser:dom:prepareChartJs :browser:dom:prepareXxHash`.
+
+```shell
+bash browser/dom/worker/build.sh
+./gradlew :browser:dom:jvmTest -PdomTests=true
+```
 
 ```shell
 ./gradlew clean publishToMavenLocal

@@ -1,0 +1,16 @@
+(version 1)
+(deny default)
+(allow process-exec* (literal (param "BINARY")))
+(allow sysctl-read)
+(allow signal (target self))
+(allow file-read-metadata (literal "/") (literal "/dev") (literal "/private") (literal "/private/tmp"))
+(allow file-read* file-map-executable
+  (literal "/") (literal (param "BINARY"))
+  (subpath "/private/var/db/dyld") (subpath "/private/var/db/timezone")
+  (subpath "/System") (subpath "/usr/lib") (subpath "/usr/share")
+  (literal "/private/etc/localtime") (literal "/dev/null") (literal "/dev/random")
+  (literal "/dev/urandom") (literal "/dev/zero"))
+(allow file-write* (literal "/dev/null"))
+
+(deny network*)
+(deny process-fork)
