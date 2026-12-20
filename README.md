@@ -586,7 +586,14 @@ Both backends implement the shared `BrowserBackend` contract.
 
 ## Browser rendering on JVM
 
-Use the shared browser Actions DSL with these optional backends.
+Start with HTTP when the response already contains the data. For content added by
+JavaScript, try [domBrowser](browser/dom/README.md) on a supported JVM host.
+Use HtmlUnit for simple interactions when you need a pure JVM runtime. Choose
+Playwright or CDP with Chromium when the result depends on layout, graphics or
+browser APIs the lighter engines lack. Check the actual values your selectors
+return on representative pages before changing engines.
+
+These optional backends share the browser Actions DSL.
 
 | Backend | Artifact | Runtime |
 | --- | --- | --- |
