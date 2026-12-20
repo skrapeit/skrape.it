@@ -275,4 +275,4 @@ Object.assign(globalThis, {
   },
 })
 
-export { Response }
+export { Blob, Response }
