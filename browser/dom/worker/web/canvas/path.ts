@@ -53,6 +53,21 @@ export class Path {
     const vertical = a.x === b.x && b.y === c.y && c.x === d.x && d.y === a.y
     if (horizontal || vertical) return pixelRect(a.x, a.y, c.x, c.y)
   }
+  mapped(transform: (p: Point) => Point) {
+    const result = new Path()
+    for (const points of this.#contours) {
+      result.move(transform(points[0]))
+      for (let i = 1; i < points.length; i++) {
+        if (points[i] === points[0]) result.close()
+        else result.line(transform(points[i]))
+      }
+    }
+    return result
+  }
+  quadratic(control: Point, end: Point) {
+    const cubic = (p: Point) => ({ x: (p.x + 2 * control.x) / 3, y: (p.y + 2 * control.y) / 3 })
+    this.cubic(cubic(this.current ?? control), cubic(end), end)
+  }
   cubic(b: Point, c: Point, end: Point) {
     const a = this.current ?? b
     if (!this.current) this.move(a)
@@ -170,6 +185,41 @@ function stroke(raster: Raster, contours: Point[][], width: number, dash: number
           index = (index + 1) % dash.length
           remaining = dash[index]
         }
+      }
+    }
+  }
+}
+
+// Store horizontal intervals only for non-rectangular clips. Once constructed the
+// mask is immutable, so save/restore can retain it without copying pixel buffers.
+export class ClipMask {
+  readonly #rows = new Map<number, number[]>()
+  constructor(raster: Raster, evenOdd: boolean, previous?: ClipMask) {
+    let count = 0
+    const add = ({ x, y, w }: Rect) => {
+      if (++count > 65536) throw RangeError('Clip span limit exceeded')
+      const row = this.#rows.get(y)
+      if (row) row.push(x, x + w)
+      else this.#rows.set(y, [x, x + w])
+    }
+    raster.paint(evenOdd, region => previous ? previous.visit(region, add) : add(region))
+  }
+
+  visit(region: Rect, paint: Paint) {
+    if (!region.w || !region.h || !this.#rows.size) return
+    for (let y = region.y; y < region.y + region.h; y++) {
+      const row = this.#rows.get(y)
+      if (!row) continue
+      const end = region.x + region.w
+      let lo = 0, hi = row.length / 2
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1
+        if (row[2 * mid + 1] <= region.x) lo = mid + 1
+        else hi = mid
+      }
+      for (let i = 2 * lo; i < row.length && row[i] < end; i += 2) {
+        const x = Math.max(row[i], region.x)
+        paint({ x, y, w: Math.min(row[i + 1], end) - x, h: 1 })
       }
     }
   }

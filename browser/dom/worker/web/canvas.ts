@@ -1,4 +1,6 @@
-import { Path, Raster, pixelRect, type Point, type Rect } from './canvas/path'
+import { blend, CanvasGradient, color, type Brush } from './canvas/paint'
+import { Path2D } from './canvas/svg'
+import { ClipMask, Path, Raster, pixelRect, type Rect } from './canvas/path'
 import { alignments, baselines, defaultFont, drawText, measure, parseFont, type Alignment, type Baseline } from './canvas/text'
 
 // Pixels stay in the page realm. Only the element's attributes cross the DOM bridge.
@@ -60,28 +62,9 @@ function copy(source: ImageData, target: CanvasSurface, dx: number, dy: number,
   return image
 }
 
-const named = new Map(Object.entries({
-  black: '#000000', white: '#ffffff', red: '#ff0000', green: '#008000', blue: '#0000ff',
-  lime: '#00ff00', yellow: '#ffff00', cyan: '#00ffff', magenta: '#ff00ff', transparent: '#00000000',
-}))
-function color(input: string) {
-  const token = String(input).trim().toLowerCase()
-  const value = named.get(token) ?? token
-  const rgba = new Uint8ClampedArray(4)
-  if (/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/.test(value)) {
-    const hex = value.length <= 5 ? value.slice(1).replace(/./g, '$&$&') : value.slice(1)
-    for (let i = 0; i < hex.length; i += 2) rgba[i / 2] = parseInt(hex.slice(i, i + 2), 16)
-    if (hex.length === 6) rgba[3] = 255
-  } else {
-    const match = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*(\d*\.?\d+)\s*)?\)$/.exec(value)
-    if (!match) return
-    rgba.set([+match[1], +match[2], +match[3], 255 * Number(match[4] ?? 1)])
-  }
-  const [r, g, b, a] = rgba
-  const style = a === 255
-    ? '#' + [r, g, b].map(n => n.toString(16).padStart(2, '0')).join('')
-    : 'rgba(' + [r, g, b, Number((a / 255).toFixed(3))].join(', ') + ')'
-  return { style, rgba, word: new Uint32Array(rgba.buffer)[0] }
+function fillRule(rule: string) {
+  if (rule !== 'nonzero' && rule !== 'evenodd') throw TypeError('Unknown fill rule')
+  return rule === 'evenodd'
 }
 
 function intersect(a: Rect, b: Rect): Rect {
@@ -94,8 +77,8 @@ function intersect(a: Rect, b: Rect): Rect {
 const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
 const black = color('black')!
 const initial = {
-  fill: black, stroke: black, alpha: 1, width: 1, dash: [] as number[],
-  transform: identity, clip: undefined as Rect | undefined,
+  fill: black as Brush, stroke: black as Brush, alpha: 1, width: 1, dash: [] as number[],
+  transform: identity, mask: undefined as ClipMask | undefined, clip: undefined as Rect | undefined,
   font: defaultFont, align: 'start' as Alignment, baseline: 'alphabetic' as Baseline,
 }
 
@@ -103,13 +86,21 @@ export class CanvasRenderingContext2D {
   readonly canvas: CanvasSurface
   #image?: ImageData
   #pixels?: Uint32Array
+  // Source-over never decreases opacity. Track one run of solid rows so layered
+  // canvases can copy entire spans without a JS loop over every pixel.
+  #opaque?: { top: number; bottom: number; right: number }
   #state = { ...initial }
   #saved: (typeof initial)[] = []
   #path = new Path()
 
   constructor(canvas: CanvasSurface) { this.canvas = canvas }
+  createLinearGradient(x0: number, y0: number, x1: number, y1: number) {
+    return new CanvasGradient(x0, y0, x1, y1)
+  }
   get fillStyle() { return this.#state.fill.style }
-  set fillStyle(value: string) { this.#state.fill = color(value) ?? this.#state.fill }
+  set fillStyle(value: string | CanvasGradient) {
+    this.#state.fill = value instanceof CanvasGradient ? value : color(value) ?? this.#state.fill
+  }
   get globalAlpha() { return this.#state.alpha }
   set globalAlpha(value: number) {
     if (value >= 0 && value <= 1) this.#state.alpha = Number(value)
@@ -117,7 +108,7 @@ export class CanvasRenderingContext2D {
   save() { this.#saved.push({ ...this.#state }) }
   restore() { this.#state = this.#saved.pop() ?? this.#state }
   reset() {
-    this.#image = this.#pixels = undefined
+    this.#image = this.#pixels = this.#opaque = undefined
     this.#saved.length = 0
     this.#state = { ...initial }
     this.beginPath()
@@ -165,9 +156,7 @@ export class CanvasRenderingContext2D {
   }
   quadraticCurveTo(cx: number, cy: number, x: number, y: number) {
     if (!Number.isFinite(cx + cy + x + y)) return
-    const control = this.#point(cx, cy), end = this.#point(x, y)
-    const cubic = (p: Point) => ({ x: (p.x + 2 * control.x) / 3, y: (p.y + 2 * control.y) / 3 })
-    this.#path.cubic(cubic(this.#path.current ?? control), cubic(end), end)
+    this.#path.quadratic(this.#point(cx, cy), this.#point(x, y))
   }
   arc(x: number, y: number, radius: number, start: number, end: number, anticlockwise = false) {
     if (!Number.isFinite(x + y + radius + start + end)) return
@@ -181,20 +170,30 @@ export class CanvasRenderingContext2D {
       this.lineTo(x + radius * Math.cos(angle), y + radius * Math.sin(angle))
     }
   }
-  clip() {
-    const area = this.#path.empty ? rect(0, 0, 0, 0) : this.#path.rectangle()
-    if (!area) throw TypeError('Only rectangular clips are supported')
-    this.#state.clip = this.#state.clip ? intersect(this.#state.clip, area) : area
+  #resolve(path: Path2D | string) {
+    return path instanceof Path2D ? path.mapped(p => this.#point(p.x, p.y)) : this.#path
   }
-  #raster() {
+  clip(path: Path2D | string = 'nonzero', rule = 'nonzero') {
+    const evenOdd = fillRule(typeof path === 'string' ? path : rule)
+    const shape = this.#resolve(path)
+    const area = shape.empty ? rect(0, 0, 0, 0) : shape.rectangle()
+    if (area) {
+      this.#state.clip = this.#state.clip ? intersect(this.#state.clip, area) : area
+    } else {
+      const raster = this.#raster()
+      shape.fill(raster)
+      this.#state.mask = new ClipMask(raster, evenOdd, this.#state.mask)
+    }
+  }
+  #bounds() {
     const { width, height } = this.#image ?? this.canvas
     if (width * height > maxPixels) throw RangeError('Canvas pixel limit exceeded')
     const bounds = { x: 0, y: 0, w: width, h: height }
-    return new Raster(this.#state.clip ? intersect(this.#state.clip, bounds) : bounds)
+    return this.#state.clip ? intersect(this.#state.clip, bounds) : bounds
   }
-  fill(rule = 'nonzero') {
-    if (rule !== 'nonzero' && rule !== 'evenodd') throw TypeError('Unknown fill rule')
-    this.#fill(this.#path, rule === 'evenodd', false)
+  #raster() { return new Raster(this.#bounds()) }
+  fill(path: Path2D | string = 'nonzero', rule = 'nonzero') {
+    this.#fill(this.#resolve(path), fillRule(typeof path === 'string' ? path : rule), false)
   }
   #fill(path: Path, evenOdd: boolean, clear: boolean) {
     if (path.empty) return
@@ -205,7 +204,9 @@ export class CanvasRenderingContext2D {
     raster.paint(evenOdd, region => this.#paint(region, clear))
   }
   get strokeStyle() { return this.#state.stroke.style }
-  set strokeStyle(value: string) { this.#state.stroke = color(value) ?? this.#state.stroke }
+  set strokeStyle(value: string | CanvasGradient) {
+    this.#state.stroke = value instanceof CanvasGradient ? value : color(value) ?? this.#state.stroke
+  }
   get lineWidth() { return this.#state.width }
   set lineWidth(value: number) {
     if (Number.isFinite(value) && value > 0) this.#state.width = value
@@ -216,7 +217,7 @@ export class CanvasRenderingContext2D {
     if (dash.some(n => !Number.isFinite(n) || n < 0)) return
     this.#state.dash = dash.length % 2 ? dash.concat(dash) : dash
   }
-  stroke() { this.#stroke(this.#path) }
+  stroke(path?: Path2D) { this.#stroke(path ? this.#resolve(path) : this.#path) }
   strokeRect(x: number, y: number, w: number, h: number) {
     const path = new Path()
     this.#rect(path, x, y, w, h)
@@ -266,7 +267,58 @@ export class CanvasRenderingContext2D {
   putImageData(image: ImageData, x: number, y: number, ...dirty: number[]) {
     if (!(image instanceof ImageData) || (dirty.length && dirty.length < 4)) throw TypeError('Invalid image data')
     const region = dirty.length ? rect(dirty[0], dirty[1], dirty[2], dirty[3]) : undefined
+    this.#opaque = undefined
     this.#image = copy(image, this.#image ?? this.canvas, x | 0, y | 0, region) ?? this.#image
+  }
+  // Pixel-aligned canvas copies, including overlapping self-copies. Never load a URL here.
+  drawImage(source: CanvasSurface & { getContext(type: string): unknown }, ...args: number[]) {
+    const t = this.#state.transform
+    if (t.a !== 1 || t.d !== 1 || t.b || t.c || !Number.isInteger(t.e) || !Number.isInteger(t.f)) {
+      throw TypeError('Expected an integer translation')
+    }
+    const from = source.getContext('2d')
+    if (!(from instanceof CanvasRenderingContext2D)) throw TypeError('Expected a 2D canvas')
+    const image = from.#image
+    if (!source.width || !source.height) sizeError()
+    const [sx, sy, w, h, dx, dy, dw = w, dh = h] = args.length === 8
+      ? args : [0, 0, source.width, source.height, ...args]
+    if (![2, 4, 8].includes(args.length) || !args.every(Number.isSafeInteger) || w !== dw || h !== dh) {
+      throw TypeError('Only unscaled canvas regions are supported')
+    }
+    if (!image || !w || !h || !this.globalAlpha) return
+    const shiftX = dx + t.e - sx, shiftY = dy + t.f - sy
+    const region = pixelRect(sx, sy, sx + w, sy + h)
+    const inside = intersect(region, { x: 0, y: 0, w: image.width, h: image.height })
+    inside.x += shiftX
+    inside.y += shiftY
+    const area = intersect(inside, this.#bounds())
+    if (!area.w || !area.h) return
+    const { data, width } = this.#bitmap()
+    const input = from === this ? image.data.slice() : image.data
+    const src = new Uint32Array(input.buffer), dst = this.#pixels ??= new Uint32Array(data.buffer)
+    const alpha = this.globalAlpha
+    const opaque = alpha === 1 ? from.#opaque : undefined
+    const copyRows = ({ x, y, w, h }: Rect) => {
+      for (let row = y; row < y + h; row++) {
+        const sourceRow = row - shiftY
+        const sourceX = x - shiftX
+        let j = sourceRow * image.width + sourceX, i = row * width + x
+        const end = j + w
+        if (opaque && sourceRow >= opaque.top && sourceRow < opaque.bottom && sourceX < opaque.right) {
+          const count = Math.min(w, opaque.right - sourceX)
+          dst.set(src.subarray(j, j + count), i)
+          j += count
+          i += count
+        }
+        for (; j < end; i++, j++) {
+          const a = input[4 * j + 3]
+          if (a === 255 && alpha === 1) dst[i] = src[j]
+          else if (a) blend(data, 4 * i, input, 4 * j, a * alpha / 255)
+        }
+      }
+    }
+    if (this.#state.mask) this.#state.mask.visit(area, copyRows)
+    else copyRows(area)
   }
   clearRect(x: number, y: number, w: number, h: number) {
     if (this.#image) this.#paintRect(x, y, w, h, true)
@@ -285,11 +337,33 @@ export class CanvasRenderingContext2D {
     this.#paint(pixelRect(t.e + x * t.a, t.f + y * t.d, t.e + (x + w) * t.a, t.f + (y + h) * t.d), clear)
   }
   #paint(region: Rect, clear: boolean, style = this.#state.fill) {
-    const area = this.#state.clip ? intersect(this.#state.clip, region) : region
+    if (this.#state.mask) {
+      this.#state.mask.visit(intersect(region, this.#bounds()), span => this.#write(span, clear, style))
+    } else {
+      this.#write(this.#state.clip ? intersect(this.#state.clip, region) : region, clear, style)
+    }
+  }
+  #write(area: Rect, clear: boolean, style: Brush) {
     const { width, height } = this.#image ?? this.canvas
     const left = Math.max(0, area.x), top = Math.max(0, area.y)
     const right = Math.min(width, area.x + area.w), bottom = Math.min(height, area.y + area.h)
     if (left >= right || top >= bottom) return
+    if (clear) {
+      this.#opaque = undefined
+      style = black
+    }
+    if (style instanceof CanvasGradient) {
+      const sample = style.sampler(this.#state.transform)
+      if (!sample) return
+      const { data } = this.#bitmap()
+      for (let row = top; row < bottom; row++) {
+        for (let col = left; col < right; col++) {
+          const pixel = sample(col, row)
+          blend(data, 4 * (row * width + col), pixel, 0, pixel[3] * this.globalAlpha / 255)
+        }
+      }
+      return
+    }
     const { rgba, word } = style
     const alpha = rgba[3] * this.#state.alpha / 255
     if (!clear && !alpha) return
@@ -297,6 +371,14 @@ export class CanvasRenderingContext2D {
     if (clear || alpha === 1) {
       const pixels = this.#pixels ??= new Uint32Array(data.buffer)
       const value = clear ? 0 : word
+      if (!clear && left === 0) {
+        const rows = this.#opaque
+        if (!rows || right > rows.right) this.#opaque = { top, bottom, right }
+        else if (right === rows.right && top <= rows.bottom && bottom >= rows.top) {
+          rows.top = Math.min(rows.top, top)
+          rows.bottom = Math.max(rows.bottom, bottom)
+        }
+      }
       if (right - left === width) {
         pixels.fill(value, top * width, bottom * width)
       } else {
@@ -308,12 +390,9 @@ export class CanvasRenderingContext2D {
     for (let row = top; row < bottom; row++) {
       const end = 4 * (row * width + right)
       for (let i = 4 * (row * width + left); i < end; i += 4) {
-        const behind = data[i + 3] * (1 - alpha) / 255
-        const opacity = alpha + behind
-        for (let c = 0; c < 3; c++) data[i + c] = (rgba[c] * alpha + data[i + c] * behind) / opacity
-        data[i + 3] = 255 * opacity
+        blend(data, i, rgba, 0, alpha)
       }
     }
   }
 }
-Object.assign(globalThis, { CanvasRenderingContext2D, ImageData })
+Object.assign(globalThis, { CanvasGradient, CanvasRenderingContext2D, ImageData, Path2D })
