@@ -75,6 +75,7 @@ class DomBackendTest {
     @Test
     fun dotSegmentsStayWithinTheRootAndPreserveEncodedPathData() {
         val root = "https://one.test/"
+        assertEquals("${root}a/", address("${root}a/.").networkUrl)
         assertEquals(root, address("${root}../../a/..").networkUrl)
         assertEquals("${root}a%2Fb//", address("${root}a%2Fb//dir/%2e%2E").networkUrl)
         assertEquals("${root}.well-known?next=/../", address("${root}.well-known?next=/../").networkUrl)
@@ -88,11 +89,27 @@ class DomBackendTest {
         val hits = mutableListOf<String>()
         val browser = DomBackend(passthrough, { hop ->
             hits += hop.url
-            if (hits.size == 1) reply(302, "/results?$query") else reply()
+            when (hits.size) {
+                1 -> reply(302, "#results")
+                2 -> reply(302, "/results?$query")
+                else -> reply()
+            }
         })
         val result = browser.render(BrowserRequest(start))
-        assertEquals(listOf(start, destination), hits)
-        assertEquals(destination, result.url)
+        assertEquals(listOf(start, start, destination), hits)
+        assertEquals("$destination#results", result.url)
+    }
+
+    @Test
+    fun stopsRedirectLoopsBeforeExhaustingTheRequestBudget() = runTest {
+        var calls = 0
+        val browser = DomBackend(passthrough, {
+            calls++
+            reply(302, START)
+        })
+        val error = assertFailsWith<BrowserFailure> { browser.render(BrowserRequest(START)) }
+        assertEquals("Redirect limit exceeded", error.message)
+        assertEquals(10, calls)
     }
 
     @Test
@@ -275,7 +292,10 @@ class DomBackendTest {
         val checked = mutableListOf<String>()
         val script = "https://one.test/folder/app.js"
         val renderer = ScriptRenderer { url, html, _, services ->
-            assertNull(services.resource("https://one.test:99999/"))
+            val invalid = listOf("one.test:99999/", "one.test\\other", "u@one.test", "%31.test", ":443", "/x", "a b")
+            for (host in invalid) {
+                assertNull(services.resource("https://$host"), host)
+            }
             assertNull(services.resource("$script#fragment"))
             services.resource(OTHER)
             RenderedDocument(html, url)
@@ -302,7 +322,9 @@ class DomBackendTest {
         jar.store(page, "hidden=secret; HttpOnly", script = true)
         jar.store(page, "foreign=x; Domain=two.test")
         jar.store(page, "bad name=invalid")
-        jar.store(page, "local=here")
+        jar.store(page, "bad=one\ntwo")
+        jar.store(page, "large=" + "a".repeat(4096))
+        jar.store(page, "local=here; Path=relative")
         assertEquals("local=here; token=root", jar.header(page))
         assertEquals("local=here", jar.header(page, script = true))
         assertEquals("token=root", jar.header(Url("https://one.test/folders")))

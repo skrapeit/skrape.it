@@ -57,6 +57,8 @@ internal class DomPreviewTest {
         val html = """
             <style>
               article { font-family: serif; font-weight: 700; font-style: italic; text-align: center }
+              span { padding: 1px 2px 3px 4px; margin: 0 5px 0 6px; border-radius: 7px; background-color: #abc;
+                     position: relative; opacity: 0.5; text-decoration: underline }
               img { display: block; width: 120px; max-width: 180px; object-fit: cover; object-position: top }
             </style>
             <article><span>Offer</span><img></article>
@@ -67,6 +69,12 @@ internal class DomPreviewTest {
             val label = style("span")
             expectThat(listOf(label.fontFamily, label.fontWeight, label.fontStyle, label.textAlign))
                 .isEqualTo(listOf("serif", "700", "italic", "center"))
+            expectThat(listOf(label.paddingTop, label.paddingRight, label.paddingBottom, label.paddingLeft))
+                .isEqualTo(listOf("1px", "2px", "3px", "4px"))
+            expectThat(listOf(label.marginRight, label.marginLeft, label.borderRadius))
+                .isEqualTo(listOf("5px", "6px", "7px"))
+            expectThat(listOf(label.position, label.opacity, label.textDecoration, label.backgroundColor))
+                .isEqualTo(listOf("relative", "0.5", "underline", "#abc"))
             val image = style("img")
             expectThat(listOf(image.display, image.width, image.maxWidth, image.objectFit, image.objectPosition))
                 .isEqualTo(listOf("block", "120px", "180px", "cover", "top"))
