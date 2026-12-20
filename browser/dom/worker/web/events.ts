@@ -212,6 +212,7 @@ class DOMException extends Error {
     this.name = name
   }
   get code() {
+    if (this.name === 'NotFoundError') return 8
     if (this.name === 'AbortError') return 20
     if (this.name === 'TimeoutError') return 23
     if (this.name === 'DataCloneError') return 25
