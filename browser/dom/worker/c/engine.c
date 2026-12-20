@@ -101,9 +101,16 @@ static JSValue load_wasm(JSContext *ctx, JSValueConst receiver, int argc, JSValu
     return JS_IsException(code) ? JS_EXCEPTION : JS_EvalFunction(ctx, code);
 }
 
+// Compare with a known record without invoking proxy traps. An exotic object
+// (e.g. a Map with a null prototype) must never be copied as an empty record.
+static JSValue is_clone_container(JSContext *ctx, JSValueConst receiver, int argc, JSValueConst *argv) {
+    return JS_NewBool(ctx, argc == 2 && (JS_IsArray(argv[0]) || JS_GetClassID(argv[0]) == JS_GetClassID(argv[1])));
+}
+
 static const JSCFunctionListEntry globals[] = {
     JS_CFUNC_DEF("bridge", 4, bridge),
     JS_CFUNC_DEF("loadWasm", 0, load_wasm),
+    JS_CFUNC_DEF("isCloneContainer", 2, is_clone_container),
 };
 
 ScriptEngine *skrape_open(void *owner, Dispatch dispatch) {

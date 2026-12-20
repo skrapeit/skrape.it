@@ -197,6 +197,52 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
             Element(tag.lowercase(), namespace)
         }
 
+    // Align depths, then compare the first distinct children below the common ancestor.
+    // Keep this walk on the host so sorting a list needs one bridge call per comparison.
+    private fun Node.positionRelativeTo(other: Node): Int {
+        if (this === other) return 0
+        if (parentRef != null && parentRef === other.parentRef) return siblingOrder(other)
+        var left = this
+        var right = other
+        val delta = depth() - other.depth()
+        if (delta > 0) {
+            repeat(delta) { left = checkNotNull(left.parentRef) }
+        } else {
+            repeat(-delta) { right = checkNotNull(right.parentRef) }
+        }
+        if (left === right) return if (delta > 0) PRECEDING or CONTAINS else FOLLOWING or CONTAINED_BY
+
+        while (left.parentRef !== right.parentRef) {
+            left = checkNotNull(left.parentRef)
+            right = checkNotNull(right.parentRef)
+        }
+        if (left.parentRef != null) return left.siblingOrder(right)
+        // Different trees have no document order. Order their roots consistently for this realm.
+        val order = if (ref(left) < ref(right)) FOLLOWING else PRECEDING
+        return DISCONNECTED or IMPLEMENTATION_SPECIFIC or order
+    }
+
+    private fun Node.siblingOrder(other: Node) = if (siblingIndex() < other.siblingIndex()) FOLLOWING else PRECEDING
+
+    private fun Node.depth(): Int {
+        var depth = 0
+        var current = parentRef
+        while (current != null) {
+            depth++
+            current = current.parentRef
+        }
+        return depth
+    }
+
+    private companion object {
+        const val DISCONNECTED = 1
+        const val PRECEDING = 2
+        const val FOLLOWING = 4
+        const val CONTAINS = 8
+        const val CONTAINED_BY = 16
+        const val IMPLEMENTATION_SPECIFIC = 32
+    }
+
     fun apply(op: String, id: Int, key: String, value: String, url: String): String {
         val node = nodes[id]
         when (op) {
@@ -207,6 +253,7 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
             "newComment" -> return ref(Comment(key))
             "parseDoc" -> return ref(if (value == "text/html") Parser.parse(key, url) else Parser.xmlParser().parseInput(key, url))
             "newDoc" -> return ref(Parser.parse("<!doctype html><html><head></head><body></body></html>", url))
+            "position" -> return node.positionRelativeTo(nodes[key.toInt()]).toString()
             "parent" -> return ref(node.parent())
             "previous" -> return typed(node.previousSibling())
             "next" -> return typed(node.nextSibling())

@@ -12,6 +12,33 @@ internal class HydrationTest {
     private val site = LocalPage()
 
     @Test
+    fun ordersNodesAfterHydrationAndReparenting() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <main><b>a</b><i>b</i></main><aside>c</aside>
+            <script>
+              const [main, b, i, aside] = document.querySelectorAll('main,b,i,aside')
+              const a = b.firstChild, c = aside.firstChild
+              const order = () => [c, i, a].sort((x, y) =>
+                x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+              ).map(n => n.textContent).join('')
+              const result = [order(), a.compareDocumentPosition(a), a.compareDocumentPosition(main),
+                main.compareDocumentPosition(a), i.compareDocumentPosition(b), b.compareDocumentPosition(i)]
+              main.insertBefore(aside, b)
+              result.push(order())
+              aside.remove()
+              const detached = a.compareDocumentPosition(c)
+              result.push(detached === b.compareDocumentPosition(aside),
+                detached === (c.compareDocumentPosition(a) ^ 6), detached & 33)
+              try { b.compareDocumentPosition(null) } catch (e) { result.push(e.name) }
+              document.title = result.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>abc/0/10/20/2/4/cab/true/true/33/TypeError</title>")
+    }
+
+    @Test
     fun keepsServerContentWhenTheClientTreeMatches() = runBlocking<Unit> {
         val page = site.visit(
             """
@@ -154,6 +181,9 @@ internal class HydrationTest {
             <script>
               const list = document.querySelector('main')
               new MutationObserver(() => { document.title = list.textContent }).observe(list, { childList: true })
+              Promise.prototype.constructor = {
+                get [Symbol.species]() { throw Error('replaced species') }
+              }
               window.Promise = { resolve() { throw Error('replaced') } }
               queueMicrotask(() => list.appendChild(document.createTextNode('ready')))
             </script>

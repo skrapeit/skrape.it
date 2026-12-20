@@ -8,14 +8,16 @@ interface EventTarget {
   [extendPath]?(path: EventPath, composed: boolean): void
   dispatchEvent(event: Event): boolean
 }
-type Listener = ((event: Event) => void) | { handleEvent(event: Event): void }
+type Callback = (event: Event) => void
+type Listener = Callback | { handleEvent(event: Event): void }
 type ListenerOptions = boolean | { once?: boolean; capture?: boolean; signal?: AbortSignal }
 type EventOptions = { bubbles?: boolean; cancelable?: boolean; composed?: boolean }
-// Keep the ordinary listener path allocation-free beyond its existing map entry.
-type Registration = boolean | { once: boolean; detach(): void }
-type Callbacks = Map<Listener, Registration>
-const events = new WeakMap<object, Map<string, Callbacks>>()
-const capture = new WeakMap<object, Map<string, Callbacks>>()
+// Store a component's single ordinary callback directly. Multiple listeners,
+// object listeners and lifetime options use a map with registration identity.
+type Registration = { once: boolean; detach?(): void }
+type Listeners = Record<string, Callback | Map<Listener, Registration> | undefined>
+const events = new WeakMap<object, Listeners>()
+const capture = new WeakMap<object, Listeners>()
 const registry = (options?: ListenerOptions) =>
   (typeof options === 'boolean' ? options : options?.capture) ? capture : events
 class Event {
@@ -70,27 +72,44 @@ class KeyboardEvent extends Event {
     this.which = this.keyCode = options.keyCode ?? 0
   }
 }
-function remove(callbacks: Callbacks, fn: Listener) {
-  const registration = callbacks.get(fn)
-  if (typeof registration === 'object') registration.detach()
-  callbacks.delete(fn)
+function remove(types: Listeners, name: string, fn: Listener) {
+  const callbacks = types[name]
+  if (typeof callbacks === 'function') {
+    if (callbacks === fn) delete types[name]
+  } else if (callbacks) {
+    callbacks.get(fn)?.detach?.()
+    callbacks.delete(fn)
+    if (!callbacks.size) delete types[name]
+  }
+}
+
+function fire(target: object, ev: Event, fn: Listener) {
+  try {
+    if (typeof fn === 'function') fn.call(target, ev)
+    else fn.handleEvent(ev)
+  } catch (e) {
+    reportError(e)
+  }
 }
 
 function invoke(target: object, ev: Event, capturing: boolean) {
   ev.currentTarget = target
   ev.eventPhase = target === ev.target ? 2 : capturing ? 1 : 3
-  const callbacks = registry(capturing).get(target)?.get(ev.type)
-  if (callbacks) {
-    for (const [fn, registration] of [...callbacks]) {
-      if (callbacks.get(fn) !== registration) continue
-      if (typeof registration === 'boolean' ? registration : registration.once) remove(callbacks, fn)
-      try {
-        if (typeof fn === 'function') fn.call(target, ev)
-        else fn.handleEvent(ev)
-      } catch (e) {
-        reportError(e)
-      }
+  const types = registry(capturing).get(target)
+  if (types) {
+    const name = ev.type
+    const callbacks = types[name]
+    if (typeof callbacks === 'function') {
+      fire(target, ev, callbacks)
       if (ev.immediate) return
+    } else if (callbacks) {
+      for (const [fn, registration] of [...callbacks]) {
+        // A callback removed and re-added during dispatch is a new registration.
+        if (callbacks.get(fn) !== registration) continue
+        if (registration.once) remove(types, name, fn)
+        fire(target, ev, fn)
+        if (ev.immediate) return
+      }
     }
   }
   if (!capturing) {
@@ -111,23 +130,33 @@ const listeners = {
     const signal = typeof options === 'object' ? options?.signal : undefined
     const state = signal === undefined ? undefined : signalState(signal)
     if (state?.reason !== undefined) return
-    if (!store.has(target)) store.set(target, new Map())
-    const types = store.get(target)!
-    if (!types.has(name)) types.set(name, new Map())
-    const callbacks = types.get(name)!
-    if (callbacks.has(fn)) return
-    if (!state) {
-      callbacks.set(fn, once)
+    let types = store.get(target)
+    if (!types) {
+      types = Object.create(null) as Listeners
+      store.set(target, types)
+    }
+    let callbacks = types[name]
+    if (!callbacks && !state && !once && typeof fn === 'function') {
+      types[name] = fn
       return
     }
-    const cancel = () => callbacks.delete(fn)
-    const actions = state.actions ??= new Set()
-    actions.add(cancel)
-    callbacks.set(fn, { once, detach: () => actions.delete(cancel) })
+    if (typeof callbacks === 'function') {
+      if (callbacks === fn) return
+      callbacks = types[name] = new Map([[callbacks, { once: false }]])
+    } else if (!callbacks) callbacks = types[name] = new Map()
+    else if (callbacks.has(fn)) return
+    const entry: Registration = { once }
+    if (state) {
+      const cancel = () => remove(types, name, fn)
+      const actions = state.actions ??= new Set()
+      actions.add(cancel)
+      entry.detach = () => actions.delete(cancel)
+    }
+    callbacks.set(fn, entry)
   },
   removeEventListener(name: string, fn: Listener, options?: ListenerOptions) {
-    const callbacks = registry(options).get(this ?? window)?.get(name)
-    if (callbacks) remove(callbacks, fn)
+    const types = registry(options).get(this ?? window)
+    if (types) remove(types, name, fn)
   },
   dispatchEvent(ev: Event) {
     const source: object = this ?? window
@@ -182,7 +211,12 @@ class DOMException extends Error {
     super(message)
     this.name = name
   }
-  get code() { return this.name === 'AbortError' ? 20 : this.name === 'TimeoutError' ? 23 : 0 }
+  get code() {
+    if (this.name === 'AbortError') return 20
+    if (this.name === 'TimeoutError') return 23
+    if (this.name === 'DataCloneError') return 25
+    return 0
+  }
   get [Symbol.toStringTag]() { return 'DOMException' }
 }
 

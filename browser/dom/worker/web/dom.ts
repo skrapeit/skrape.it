@@ -112,6 +112,10 @@ class Node extends EventTarget {
   declare _i: number
   declare _fragment?: boolean
   declare host?: Element
+  compareDocumentPosition(other: Node) {
+    if (!(other instanceof Node)) throw TypeError('Expected a Node')
+    return this === other ? 0 : Number(dom('position', this._i, other._i))
+  }
   isEqualNode(other: Node | null = null): boolean {
     if (other === this) return true
     if (other == null) return false
@@ -876,11 +880,13 @@ Object.assign(globalThis, {
   Text,
   Comment,
 })
-const nodeTypes = {
+const nodeConstants = {
+  DOCUMENT_POSITION_DISCONNECTED: 1, DOCUMENT_POSITION_PRECEDING: 2, DOCUMENT_POSITION_FOLLOWING: 4,
+  DOCUMENT_POSITION_CONTAINS: 8, DOCUMENT_POSITION_CONTAINED_BY: 16, DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC: 32,
   ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8, DOCUMENT_NODE: 9, DOCUMENT_FRAGMENT_NODE: 11,
 }
-Object.assign(Node, nodeTypes)
-Object.assign(Node.prototype, nodeTypes)
+Object.assign(Node, nodeConstants)
+Object.assign(Node.prototype, nodeConstants)
 Object.defineProperties(Element.prototype, {
   shadowRoot: {
     get() {
