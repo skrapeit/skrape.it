@@ -55,6 +55,9 @@ private fun HttpExchange.page(path: String) {
         "/redirect" -> redirect("/redirected/hop")
         "/redirected/hop" -> redirect("page")
         "/page", "/redirected/page" -> html(PAGE)
+        "/front-page" -> html(
+            """<span class="titleline"><a href="item?id=42">Ask HN: What are you building?</a></span>""",
+        )
         "/article" -> html("""<h1>News</h1><p class="author">Alex</p>""")
         "/anonymous" -> html("<h1>News</h1>")
         else -> sendResponseHeaders(HTTP_NOT_FOUND, -1)

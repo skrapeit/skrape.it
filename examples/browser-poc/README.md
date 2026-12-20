@@ -6,7 +6,7 @@ The optional KMP example uses one request and action model for HtmlUnit, Lightpa
 
 Select a browser backend and put ordered actions in `request`. Import `it.skrape.browser.extract`
 to read rendered HTML and `it.skrape.browser.skrape` for the session. Use `response` for the final
-URL and optional navigation metadata. Check [the capability matrix](../../README.md#choose-a-browser-before-rendering)
+URL and optional navigation metadata. Check [the capability matrix](../../docs/2.0/browser.md#choose-a-browser-before-rendering)
 before using `asFetcher()`. Only a matching HTTP response can produce a `SkrapeResponse`.
 
 ```kotlin

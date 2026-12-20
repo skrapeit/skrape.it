@@ -2,6 +2,8 @@
 
 Status: Accepted for the 2.0.0 release. Implementation is tracked in [#192](https://github.com/skrapeit/skrape.it/issues/192) and [#252](https://github.com/skrapeit/skrape.it/issues/252).
 
+[Current packages and targets](../2.0/install.md#packages-and-targets) · [Browser engines](../2.0/browser.md)
+
 ## Targets and capabilities
 
 The first multiplatform release targets JVM, Android, iOS and Kotlin/JS. JVM covers desktop and server use. The common API parses strings, selects elements, runs assertions and fetches HTTP responses through suspending functions. Each advertised target must pass the checks below against published artifacts in a separate consumer.
@@ -72,7 +74,7 @@ Kotlin signature. The root KMP POM uses runtime scope. Maven JVM clients select 
 
 - Publish `it.skrape:skrapeit:2.0.0` as the entry point for Gradle `commonMain`. Gradle selects the correct target variant from the root metadata. Maven JVM consumers use the published `it.skrape:skrapeit-jvm` artifact. [KMP publication structure](https://kotlinlang.org/docs/multiplatform/multiplatform-publish-lib-setup.html#structure-of-publications)
 - Publish a prerelease for consumer validation before 2.0.0. Use the 2.0.0 API and module boundaries throughout. Existing signatures, binary compatibility and module coordinates may change.
-- `Doc.document`, `DomTreeElement.element` and the raw DOM constructors currently expose Jsoup. Removing them breaks source and binary compatibility for direct callers and subclasses. Document how to use the wrapper DSL and identify any concrete use case that needs an explicit interop API before adding one.
+- `Doc.document`, `DomTreeElement.element` and the raw DOM constructors exposed Jsoup in 1.x. Removing them breaks source and binary compatibility for direct callers and subclasses. Document how to use the wrapper DSL and identify any concrete use case that needs an explicit interop API before adding one.
 - Parse decoded strings through the same API on all targets. Decode bytes at the input boundary and honor explicit encodings. Let callers use the file and stream APIs of their platform.
 - Keep engine and TLS configuration in the Ktor client. Return HTML values from `extract` and read HTTP metadata inside `response`.
 - Publish to a temporary Maven repository and run separate consumers before the first Central preview. Check required artifacts, Gradle module metadata and POMs. Keep the existing signing setup. Use macOS for the Apple link and simulator checks.
@@ -80,7 +82,7 @@ Kotlin signature. The root KMP POM uses runtime scope. Maven JVM clients select 
 ## Rendering and earlier contributions
 
 The release matrix distinguishes HTTP fetching and parsing from executing a page's JavaScript. The
-optional [browser backends](../../README.md#browser-rendering-on-jvm) use the shared Actions DSL.
+optional [browser backends](../2.0/browser.md) use the shared Actions DSL.
 On the JVM, HtmlUnit runs in-process and direct CDP takes a supplied executable. Playwright,
 Lightpanda and [Moli](../../browser/moli/README.md) can provision their runtimes.
 Chromium on Linux needs compatible system libraries.

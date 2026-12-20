@@ -1,17 +1,19 @@
 # Playwright browser backend
 
-Use the optional JVM artifact with Java 17 or newer. It implements the same `BrowserBackend` interface as HtmlUnit.
+Use Playwright on JVM 17+ when the page depends on Chromium’s layout or JavaScript APIs. The adapter provisions Headless Chromium on first use. [Compare lighter engines](../../docs/2.0/browser.md).
+
+[Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-browser-playwright:2.0.0-rc.2")
+    implementation("it.skrape:skrapeit-browser-playwright:2.0.0-SNAPSHOT")
 }
 ```
 
 ```kotlin
 import kotlin.time.Duration.Companion.seconds
 import it.skrape.browser.Key
-import it.skrape.browser.htmlDocument
+import it.skrape.browser.extract
 import it.skrape.browser.playwright.PlaywrightBackend
 import it.skrape.browser.skrape
 
@@ -26,7 +28,7 @@ suspend fun wikipediaTitle(): String = skrape(PlaywrightBackend()) {
             waitFor("#firstHeading")
         }
     }
-    response { htmlDocument { findFirst("#firstHeading").text } }
+    extract { "#firstHeading" { text } }
 }
 ```
 

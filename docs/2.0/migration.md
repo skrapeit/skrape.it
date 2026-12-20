@@ -1,5 +1,9 @@
 # Migrate to 2.0
 
+[1.x archive](https://github.com/skrapeit/skrapeit-docs) · [Install the latest snapshot](install.md)
+
+Moving from rc.2? Check HTML recovery, the Kotlin compiler warnings and [browser changes](#browser-rendering).
+
 Coming from rc.1? Start with [DSL changes after rc1](#dsl-changes-after-rc1)
 and [Switch to extract](#switch-to-extract).
 
@@ -60,12 +64,12 @@ A parser block or an `extract` block can still just run assertions. A required l
 
 | 1.x | 2.0 |
 | --- | --- |
-| Gradle `implementation("it.skrape:skrapeit:1.2.1")` | [`implementation("it.skrape:skrapeit:2.0.0-rc.2")`](../../examples/published-kmp/build.gradle.kts) in `commonMain` or the JVM dependencies |
-| Maven `it.skrape:skrapeit:1.2.1` | [`it.skrape:skrapeit-jvm:2.0.0-rc.2`](../../examples/published-kmp/maven/pom.xml) |
+| Gradle `implementation("it.skrape:skrapeit:1.2.1")` | [`implementation("it.skrape:skrapeit:2.0.0-SNAPSHOT")`](../../examples/published-kmp/build.gradle.kts) in `commonMain` or the JVM dependencies |
+| Maven `it.skrape:skrapeit:1.2.1` | [`it.skrape:skrapeit-jvm:2.0.0-SNAPSHOT`](../../examples/published-kmp/maven/pom.xml) |
 | `import it.skrape.fetcher.AsyncFetcher` | Use the default [`it.skrape.fetcher.skrape`](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedImportsTest.kt) or pass `it.skrape.fetcher.HttpFetcher` |
-| `import it.skrape.fetcher.BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit:2.0.0-rc.2` and import `it.skrape.browser.htmlunit.HtmlUnitBackend` |
+| `import it.skrape.fetcher.BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit:2.0.0-SNAPSHOT` and import `it.skrape.browser.htmlunit.HtmlUnitBackend` |
 
-Use the same release candidate version for every module. See the [installation guide](README.md#install).
+Keep every module on the same [snapshot](install.md).
 
 ## HTTP and extraction from 1.x
 
@@ -102,13 +106,13 @@ including the anonymous article where `author` is null. A missing required headi
 
 ## DSL changes after rc1
 
-These changes ship in `2.0.0-rc.2`. Use the same version for all modules.
+These changes first shipped in `2.0.0-rc.2` and still apply to the latest snapshot.
 The old signatures were removed without a deprecation period. Update imports, named
 constructor arguments and custom fetchers, then recompile all consumers.
 
 ### Reading a response
 
-| Earlier API | 2.0.0-rc.2 |
+| Earlier API | Current API |
 | --- | --- |
 | `responseBody`, `responseStatus` | `body`, `status`, including the names passed to `SkrapeResponse(…)` |
 | `responseStatus.code`, `responseStatus.message` | `status.code`, `status.message`. The existing `status { code }` still works. |
@@ -122,13 +126,13 @@ and parsed fields together, see [the mutable model example](#switch-to-extract).
 
 ### Selectors and assertions
 
-| Earlier API | 2.0.0-rc.2 |
+| Earlier API | Current API |
 | --- | --- |
 | `customTag("x-author") { … }` | `"x-author" { … }` or `page.selection("x-author") { … }` |
 | `customTag(tag, suffix) { … }` | `selection(tag + suffix) { … }` |
 | `1()`, `1 { text }` | `findByIndex(1)`, `findByIndex(1) { text }`. Indices start at zero. |
 | `regex()`, `regex { … }` | `findBySelectorMatching(regex)` with or without a block |
-| `withClass = "book" and "featured"` | `withClass("book", "featured")`. Replace `CssClassName` with `String`. |
+| `withClass = "story" and "featured"` | `withClass("story", "featured")`. Replace `CssClassName` with `String`. |
 | `withAttributeKey = "hidden"`, `withAttributeKeys = keys` | `withAttribute("hidden")`, `keys.forEach { withAttribute(it) }` |
 | `withAttribute = "lang" to "de"`, `withAttributes = pairs` | `withAttribute("lang", "de")`, `pairs.forEach { withAttribute(it.first, it.second) }` |
 | `matches.isPresent`, `matches.isNotPresent` | `matches.isNotEmpty()`, `matches.isEmpty()` |
@@ -158,12 +162,12 @@ to use before calling the filter. Pass one class per argument. See [dynamic filt
 
 ## Switch to extract
 
-The [extractor guide](extractors.md) uses `2.0.0-rc.2`.
+The [extractor guide](extractors.md) uses the current snapshot.
 The factory overload of `extractIt` was removed without a deprecation period.
 This is a source and binary break. Update the imports and recompile code that used it.
 Both rc.1 and rc.2 support `response { htmlDocument { … } }`.
 
-| Earlier code | Replacement in 2.0.0-rc.2 |
+| Earlier code | Current replacement |
 | --- | --- |
 | 1.x `extractIt<Story> { … }` or rc.1 `extractIt({ Story() }) { … }` | Return a value from `extract { … }`. For HTTP metadata use `response { … }`. |
 | Preview `extractIt(readArticle)` or `extractIt { … }` | Import `it.skrape.fetcher.extract` for a configured scraper and call `extract(readArticle)` or `extract { … }`. |
@@ -299,7 +303,7 @@ injected backend use `backend.withResourcePolicy(ResourcePolicy.BROWSER)`.
 The new policy checks CORS for reads and modules, applies document CSP in the
 bundled renderer and allows cross-origin navigation within `allowUrl`. The legacy
 `allowExternalResource` grant applies only to the default mode. Review the
-[supported policies and limits](../../browser/dom/README.md#browser-resource-policy)
+[supported policies and limits](../../browser/dom/reference.md#browser-resource-policy)
 before migrating a feed.
 
 Use `ResourcePolicy.BROWSER_WITH_REQUESTS` only for trusted pages that may issue
@@ -309,7 +313,7 @@ OPTIONS requests for CORS preflights. Update exhaustive `when` expressions over
 and the GET-only `BROWSER` policy never initiate preflights.
 
 For interactive previews of supplied HTML on a supported JVM, the optional
-[DomPageSession](../../browser/dom/README.md#interact-with-an-offline-page) retains one offline
+[DomPageSession](../../browser/dom/reference.md#interact-with-an-offline-page) retains one offline
 document between calls. Wrap it in `use`. Each `snapshot { ... }` runs only the supplied
 actions. On JVM, `page.inspect()` includes a bounded layout for the current
 document. `DomPageSession.measureHtml(html)` measures a saved document with scripts
@@ -321,7 +325,7 @@ the form's submit handler and can navigate via GET. Mark non-submitting
 buttons with `type="button"` or cancel the event with `preventDefault()`.
 
 For a caller-driven clock, opt into
-[`DomPageSession.animated(html, read)`](../../browser/dom/README.md#drive-an-animation-from-a-display-clock).
+[`DomPageSession.animated(html, read)`](../../browser/dom/reference.md#drive-an-animation-from-a-display-clock).
 Start with a snapshot or preview and pass elapsed milliseconds to `animationFrame`.
 The supplied expression executes after each tick. Use trusted code and treat
 the returned string as untrusted. Ordinary sessions still advance timers automatically.
@@ -335,7 +339,7 @@ row-major placement for fixed, percentage and fractional columns. For example,
 `grid-template-columns: repeat(2, 1fr); grid-auto-rows: 40px` places two cells per row.
 Single-line flex containers now distribute positive free space and can center
 or align items. Check measurements of nested grids inside growing flex items.
-See the [layout limits](../../browser/dom/README.md) for the supported subset.
+See the [layout limits](../../browser/dom/reference.md#styles-and-geometry) for the supported subset.
 
 The bundled worker uses QuickJS-NG on all supported platforms. If you compiled against
 a development snapshot that exposed `ScriptEngine`, remove the `engine` argument from
@@ -352,7 +356,7 @@ as 200 at the requested URL. Scripts using `fetch` or `XMLHttpRequest` now see t
 final 2xx status and URL. Check branches that test for 200 or depend on a redirect.
 The same resource policy applies at each hop.
 
-For per-request diagnostics, call [`renderWithTrace`](../../browser/dom/README.md#inspect-a-render)
+For per-request diagnostics, call [`renderWithTrace`](../../browser/dom/reference.md#inspect-a-render)
 on the backend. Treat the captured response bodies and URLs as sensitive data.
 
 Replace `skrape(BrowserFetcher) { … }` with the [JVM HtmlUnit example](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserTest.kt).
@@ -372,8 +376,25 @@ val title = skrapeBlocking(HtmlUnitBackend()) {
 ```
 
 For shared code, the [Remote example](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTest.kt) sends actions
-to a local fixture. Check [backend capabilities](../../README.md#choose-a-browser-before-rendering)
+to a local fixture. Check [backend capabilities](browser.md#choose-a-browser-before-rendering)
 before relying on individual actions or navigation metadata.
+
+## Earlier snapshot imports
+
+| Earlier snapshot | 2.0 Kotlin API |
+| --- | --- |
+| Engine-specific exceptions | [Catch the typed failures](fetch.md#handling-failures) for transport errors, timeouts and invalid CSS. |
+| Direct construction of `Scraper` or access to `Scraper.fetcher` | Pass the fetcher to `skrape(fetcher) { … }`. Keep your own reference to the fetcher. |
+| Direct `CssSelector` construction or `CssSelector.doc` | Keep a reference to the document and create a scoped selector with `selection("article") { … }`. |
+| Constructing or copying request builders | Use `url { queryParam { … } }` and `body { json { … } }` in a request. Use `Request.copy()` to retain the encoded request. |
+| Destructuring or comparing `UrlBuilder` instances | Read `protocol`, `host`, `port`, `path` and `fragment` directly. Builders now use identity equality. Compare the rendered URLs for value equality. |
+| `generalAssertion` or `statusAssertion` | Use the typed matchers, or raise `AssertionError` in your own matcher. |
+| Integer `Request.timeout` and `BrowserRequest.timeoutMillis` | Use [`timeout = 5.seconds`](fetch.md#request-timeouts) or `timeout = value.milliseconds` for either request. Use `maxTimeout` on `RemoteRenderer`. |
+| `it.skrape.fetcher.Result` | `it.skrape.fetcher.SkrapeResponse`. Use Kotlin's `Result<SkrapeResponse>` to represent success or failure. |
+| `it.skrape.fetcher.NonBlockingFetcher<T>` | Implement `it.skrape.fetcher.Fetcher<T>` with a suspending `fetch` function and a fresh request builder. |
+| `it.skrape.fetcher.AsyncFetcher` | `it.skrape.fetcher.HttpFetcher` in `skrapeit-fetcher-async`. Its calls suspend, including when a client is supplied. |
+| `it.skrape.fetcher.ContentType` | The raw header is a nullable `String?`. Use `SkrapeResponse.contentType` directly. |
+| `it.skrape.matchers.ContentTypes` | Import `it.skrape.matchers.ContentType` for typed checks such as `contentType toBe ContentType.TEXT_HTML`. |
 
 ## Run the examples
 

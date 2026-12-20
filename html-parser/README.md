@@ -8,11 +8,11 @@ On the [pinned conformance suite](../tools/parser-conformance/README.md), the pa
 
 ## Use it on its own
 
-Use a version built from this branch or a release containing it. The additional targets and the built-in parser are new since 2.0.0-rc.2.
+Add the [snapshot repository](../docs/2.0/install.md). For HTTP responses and assertions, the [main library](../docs/2.0/fetch.md) includes this parser.
 
 ```kotlin
 // In commonMain.dependencies or a Kotlin/JVM dependencies block
-implementation("it.skrape:skrapeit-html-parser:$skrapeVersion")
+implementation("it.skrape:skrapeit-html-parser:2.0.0-SNAPSHOT")
 ```
 
 Maven users on the JVM can depend on `it.skrape:skrapeit-html-parser-jvm`. See the [independent consumer](../examples/published-kmp/parser) for a build without the aggregate scraping library.
@@ -21,16 +21,19 @@ Maven users on the JVM can depend on `it.skrape:skrapeit-html-parser-jvm`. See t
 import it.skrape.core.htmlDocument
 import it.skrape.core.xmlDocument
 
-val page = htmlDocument("<a href='/fruit'>Pears &amp; apples</a>", "https://shop.example/")
-val product = page.findFirst("a[href]")
-check(product.text == "Pears & apples")
-check(product.absoluteUrl("href") == "https://shop.example/fruit")
+val html = """<a href="/releases/2">Release notes</a>"""
+val releases = htmlDocument(html, baseUri = "https://project.example/") {
+    "a[href]" { each { text to absoluteUrl("href") } }
+}
+check(releases.single() == ("Release notes" to "https://project.example/releases/2"))
 
-val feed = xmlDocument("<Product><Name>Pear</Name></Product>")
-check(feed.findFirst("Name").text == "Pear")
+val versions = xmlDocument("<Feed><Release version='2'/></Feed>") {
+    "Release" { each { attribute("version") } }
+}
+check(versions.single() == "2")
 ```
 
-The caller handles transport and character decoding. Neither entry point fetches subresources or executes scripts. Use [the browser integrations](../README.md#browser-rendering-on-jvm) for pages that need JavaScript. For an existing application, review [the migration notes](../docs/2.0/migration.md#html-recovery-and-xml-character-conversion) before comparing output.
+The caller handles transport and character decoding. Neither entry point fetches subresources or executes scripts. Use [the browser integrations](../docs/2.0/browser.md) for pages that need JavaScript. For an existing application, review [the migration notes](../docs/2.0/migration.md#html-recovery-and-xml-character-conversion) before comparing output.
 
 ## Platforms
 
@@ -54,6 +57,8 @@ The [publication check](../tools/verification/src/main/kotlin/it/skrape/verifica
 The [HTML parsing algorithm](https://html.spec.whatwg.org/multipage/parsing.html) defines how to recover from malformed markup. Recovery changes what a scraper sees. Here the loose text ends up before the table and the missing row group is inserted automatically.
 
 ```kotlin
+import it.skrape.core.htmlDocument
+
 val doc = htmlDocument("<table>loose<tr><td>cell")
 check(doc.findFirst("table").text == "cell")
 check(doc.findFirst("tbody > tr > td").text == "cell")

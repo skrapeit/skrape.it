@@ -8,6 +8,7 @@ snapshot with `extract { "#result" { text } }`.
 From the skrape.it repository root, stage the Maven publications and package the application.
 
 ```sh
+bash browser/dom/worker/build.sh
 ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test"
 ./gradlew -p examples/playwright-jvm installDist
 ```
