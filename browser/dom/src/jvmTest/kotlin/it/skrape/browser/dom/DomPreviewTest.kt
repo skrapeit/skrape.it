@@ -1,11 +1,18 @@
 package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserRequest
+import it.skrape.core.htmlDocument
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.runBlocking
+import kotlinx.html.body
+import kotlinx.html.head
+import kotlinx.html.html
+import kotlinx.html.link
+import kotlinx.html.p
+import kotlinx.html.stream.createHTML
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
-import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
 @Tag("dom-runtime")
@@ -134,20 +141,22 @@ internal class DomPreviewTest {
                 click("#go")
             }
             expectThat(result.layout.document.navigation).isEqualTo(null)
-            expectThat(result.layout.document.html).contains("<title>gobefore</title>")
+            htmlDocument(result.layout.document.html).titleText toBe "gobefore"
         }
     }
 
     @Test
     fun plainRendersSkipStylesheetsAndPreviewsLimitDistinctRequests() = runBlocking<Unit> {
         val root = "https://example.test/"
-        val html = buildString {
-            append("<link rel=stylesheet href=/a.css media=print>")
-            append("<link rel=stylesheet href=/b.css disabled>")
-            repeat(20) { index ->
-                repeat(2) { append("<link rel=stylesheet href=/$index.css#$it>") }
+        val html = createHTML(prettyPrint = false).html {
+            head {
+                link("/a.css", rel = "stylesheet") { attributes["media"] = "print" }
+                link("/b.css", rel = "stylesheet") { attributes["disabled"] = "" }
+                repeat(20) { index ->
+                    repeat(2) { link("/$index.css#$it", rel = "stylesheet") }
+                }
             }
-            append("<p>Test</p>")
+            body { p { +"Test" } }
         }
         val browser = DomBackend(BundledRenderer(), { response(if (it.url == root) html else "p{color:red}") })
         expectThat(browser.renderWithTrace(BrowserRequest(root)).responses.size).isEqualTo(1)

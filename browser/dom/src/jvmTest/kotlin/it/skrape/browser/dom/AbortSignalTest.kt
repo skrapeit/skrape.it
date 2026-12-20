@@ -1,10 +1,11 @@
 package it.skrape.browser.dom
 
+import it.skrape.browser.htmlDocument
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
-import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
 @Tag("dom-runtime")
@@ -15,31 +16,29 @@ internal class AbortSignalTest {
     fun abortsOnceWithTheOriginalReasonAndSignalsDependentsBeforeCallbacks() =
         runBlocking<Unit> {
             val page =
-                site.visit(
+                site.visitScript(
                     """
-                    <script>
-                      const first = new AbortController()
-                      const second = new AbortController()
-                      const signal = first.signal
-                      const combined = AbortSignal.any([signal, AbortSignal.any([signal, second.signal])])
-                      const reason = { closed: true }
-                      const log = [signal instanceof EventTarget, signal instanceof AbortSignal, signal === first.signal]
-                      signal.throwIfAborted()
-                      signal.onabort = event => {
-                        log.push(event.target === signal, combined.aborted)
-                        second.abort('later')
-                      }
-                      combined.addEventListener('abort', () => log.push('combined'))
-                      first.abort(reason)
-                      first.abort()
-                      try { combined.throwIfAborted() } catch (error) { log.push(error === reason) }
-                      const early = AbortSignal.any([AbortSignal.abort(null), signal])
-                      log.push(early.aborted, early.reason === null)
-                      document.title = log.join('/')
-                    </script>
-                    """.trimIndent(),
+                    const first = new AbortController()
+                    const second = new AbortController()
+                    const signal = first.signal
+                    const combined = AbortSignal.any([signal, AbortSignal.any([signal, second.signal])])
+                    const reason = { closed: true }
+                    const log = [signal instanceof EventTarget, signal instanceof AbortSignal, signal === first.signal]
+                    signal.throwIfAborted()
+                    signal.onabort = event => {
+                      log.push(event.target === signal, combined.aborted)
+                      second.abort('later')
+                    }
+                    combined.addEventListener('abort', () => log.push('combined'))
+                    first.abort(reason)
+                    first.abort()
+                    try { combined.throwIfAborted() } catch (error) { log.push(error === reason) }
+                    const early = AbortSignal.any([AbortSignal.abort(null), signal])
+                    log.push(early.aborted, early.reason === null)
+                    document.title = log.join('/')
+                    """,
                 )
-            expectThat(page.html).contains("<title>true/true/true/true/true/combined/true/true/true</title>")
+            page.htmlDocument { titleText } toBe "true/true/true/true/true/combined/true/true/true"
         }
 
     @Test
@@ -75,7 +74,7 @@ internal class AbortSignalTest {
                     </script>
                     """.trimIndent(),
                 )
-            expectThat(page.html).contains("<title>capture/saved/once/saved/once/saved/once/true/AbortError/20</title>")
+            page.htmlDocument { titleText } toBe "capture/saved/once/saved/once/saved/once/true/AbortError/20"
         }
 
     @Test
@@ -105,7 +104,7 @@ internal class AbortSignalTest {
                     "/live" to "{}",
                     "/ok" to "ok",
                 )
-            expectThat(page.html).contains("<title>true/true/true/true/TypeError/ok</title>")
+            page.htmlDocument { titleText } toBe "true/true/true/true/TypeError/ok"
             expectThat(site.requests.toList()).isEqualTo(listOf("/", "/live", "/ok"))
         }
 
@@ -113,16 +112,14 @@ internal class AbortSignalTest {
     fun timeoutUsesTheBoundedVirtualClock() =
         runBlocking<Unit> {
             val page =
-                site.visit(
+                site.visitScript(
                     """
-                    <script>
-                      const signal = AbortSignal.timeout(10)
-                      document.title = String(signal.aborted)
-                      setTimeout(() => document.title += '/' + signal.aborted, 5)
-                      signal.onabort = () => document.title += '/' + signal.reason.name
-                    </script>
-                    """.trimIndent(),
+                    const signal = AbortSignal.timeout(10)
+                    document.title = String(signal.aborted)
+                    setTimeout(() => document.title += '/' + signal.aborted, 5)
+                    signal.onabort = () => document.title += '/' + signal.reason.name
+                    """,
                 )
-            expectThat(page.html).contains("<title>false/false/TimeoutError</title>")
+            page.htmlDocument { titleText } toBe "false/false/TimeoutError"
         }
 }

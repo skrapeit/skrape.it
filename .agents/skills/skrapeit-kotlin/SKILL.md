@@ -44,6 +44,12 @@ that behavior during refactoring. For new behavior, show the intended call in a 
 - Test the observable result and the relevant edge case. Use fixed markup, a fake
   fetcher or a local server. For concurrent behavior, coordinate with signals as in
   [ScraperTest](../../../fetcher/base/src/commonTest/kotlin/it/skrape/fetcher/ScraperTest.kt).
+- Follow the [HTML testing guide](../../../CONTRIBUTE.md#choosing-html-fixtures-and-assertions).
+  In browser tests, parse a snapshot once and assert selected nodes or attributes.
+  Use named values for unrelated observations. Keep exact input for parser edge
+  cases and independent expectations for parser, matcher and serialization tests.
+  Use test-only `kotlinx.html` for repeated markup and `LocalPage.visitScript`
+  for a single classic script in domBrowser.
 - Use `kotlin.test` in `commonTest` and on non-JVM targets, and Strikt for JVM and
   Android assertions. Run affected module tests and use `./gradlew check` for broader
   verification, including [Detekt](../../../config/detekt/detekt.yml).

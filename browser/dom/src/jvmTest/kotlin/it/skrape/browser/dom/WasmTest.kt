@@ -1,10 +1,11 @@
 package it.skrape.browser.dom
 
+import it.skrape.browser.htmlDocument
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
-import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
 @Tag("dom-runtime")
@@ -22,33 +23,31 @@ internal class WasmTest {
             """.trimIndent(),
             "/hash.js" to fixtureScript("xxHash.script"),
         )
-        expectThat(page.html).contains("<title>1c7c8ee8/5f713c7f79c3ecf6</title>")
+        page.htmlDocument { titleText } toBe "1c7c8ee8/5f713c7f79c3ecf6"
     }
 
     @Test
     fun callsAnEmbeddedWasmExportSynchronouslyAndAsynchronously() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              // (module (func (export "add") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add))
-              const encoded = 'AGFzbQEAAAABBwFgAn9/AX8DAgEABwcBA2FkZAAACgkBBwAgACABags='
-              const binary = atob(encoded.slice(0, -1))
-              const bytes = Uint8Array.from(binary, c => c.charCodeAt(0))
-              const padded = new Uint8Array(bytes.length + 2)
-              padded.set(bytes, 1)
-              const view = new Int8Array(padded.buffer, 1, bytes.length)
-              const module = new WebAssembly.Module(view)
-              const add = new WebAssembly.Instance(module).exports.add
-              const values = [btoa(binary) === encoded, WebAssembly.validate(view), add(17, 25), add(-5, 2)]
-              WebAssembly.instantiate(bytes.buffer).then(async ({ instance }) => {
-                const compiled = await WebAssembly.compile(view)
-                const again = await WebAssembly.instantiate(compiled)
-                document.title = [...values, instance.exports.add(100, 23), again.exports.add(3, 5)].join('/')
-              })
-            </script>
-            """.trimIndent(),
+            // (module (func (export "add") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add))
+            const encoded = 'AGFzbQEAAAABBwFgAn9/AX8DAgEABwcBA2FkZAAACgkBBwAgACABags='
+            const binary = atob(encoded.slice(0, -1))
+            const bytes = Uint8Array.from(binary, c => c.charCodeAt(0))
+            const padded = new Uint8Array(bytes.length + 2)
+            padded.set(bytes, 1)
+            const view = new Int8Array(padded.buffer, 1, bytes.length)
+            const module = new WebAssembly.Module(view)
+            const add = new WebAssembly.Instance(module).exports.add
+            const values = [btoa(binary) === encoded, WebAssembly.validate(view), add(17, 25), add(-5, 2)]
+            WebAssembly.instantiate(bytes.buffer).then(async ({ instance }) => {
+              const compiled = await WebAssembly.compile(view)
+              const again = await WebAssembly.instantiate(compiled)
+              document.title = [...values, instance.exports.add(100, 23), again.exports.add(3, 5)].join('/')
+            })
+            """,
         )
-        expectThat(page.html).contains("<title>true/true/42/-3/123/8</title>")
+        page.htmlDocument { titleText } toBe "true/true/42/-3/123/8"
         expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
 
@@ -71,24 +70,21 @@ internal class WasmTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>153,102,51,255</title>")
+        page.htmlDocument { titleText } toBe "153,102,51,255"
     }
 
     @Test
     fun rejectsInvalidHeadersAndNonBinaryStrings() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              const bytes = new Uint8Array([0, 1, 2, 3])
-              const values = [WebAssembly.validate(bytes), btoa(atob(' /w '))]
-              try { new WebAssembly.Module(bytes) } catch (error) { values.push(error.name) }
-              try { atob('A=') } catch (error) { values.push(error.name) }
-              try { btoa('🦊') } catch (error) { values.push(error.name) }
-              document.title = values.join('/')
-            </script>
-            """.trimIndent(),
+            const bytes = new Uint8Array([0, 1, 2, 3])
+            const values = [WebAssembly.validate(bytes), btoa(atob(' /w '))]
+            try { new WebAssembly.Module(bytes) } catch (error) { values.push(error.name) }
+            try { atob('A=') } catch (error) { values.push(error.name) }
+            try { btoa('🦊') } catch (error) { values.push(error.name) }
+            document.title = values.join('/')
+            """,
         )
-        expectThat(page.html)
-            .contains("<title>false//w==/CompileError/InvalidCharacterError/InvalidCharacterError</title>")
+        page.htmlDocument { titleText } toBe "false//w==/CompileError/InvalidCharacterError/InvalidCharacterError"
     }
 }

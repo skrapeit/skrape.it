@@ -12,6 +12,7 @@ import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.asFetcher
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.skrapeBlocking
+import it.skrape.core.htmlDocument
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -34,7 +35,8 @@ private const val DELAYED_PAGE = """
 public open class BrowserActionsContract(private val factory: LocalBrowserFactory) {
     @Test
     public fun waitsForDelayedJavaScriptInInlineHTML(): Unit = runBlocking {
-        expectThat(factory().renderHtml(DELAYED_PAGE)).contains("<title>After</title>")
+        val html = factory().renderHtml(DELAYED_PAGE)
+        expectThat(htmlDocument(html).titleText).isEqualTo("After")
     }
 
     @Test
@@ -44,7 +46,7 @@ public open class BrowserActionsContract(private val factory: LocalBrowserFactor
                 factory().asFetcher().fetch(BrowserRequest(url, timeout = SCRIPT_TEST_TIMEOUT))
             }
 
-            expectThat(result.body).contains("<title>After</title>")
+            expectThat(htmlDocument(result.body).titleText).isEqualTo("After")
             expectThat(result.status.code).isEqualTo(418)
             expectThat(result.baseUri).isEqualTo(url)
             expectThat(result.headerValues("x-trace")).isEqualTo(listOf("first", "second"))

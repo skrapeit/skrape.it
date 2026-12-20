@@ -1,6 +1,8 @@
 package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserFailure
+import it.skrape.core.htmlDocument
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.*
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -46,7 +48,7 @@ internal class DomPageSessionTest {
             val first = session.animationFrame(16)
             expectThat(first.result).isEqualTo("16,16")
             expectThat(first.pending).isEqualTo(true)
-            expectThat(session.snapshot().html).contains("<p>ready</p>")
+            htmlDocument(session.snapshot().html).findSingle("p").text toBe "ready"
             val second = session.animationFrame(24)
             expectThat(second.result).isEqualTo("16,16,20,40")
             expectThat(second.pending).isEqualTo(false)
@@ -163,7 +165,7 @@ internal class DomPageSessionTest {
                     """.trimIndent(),
                 )
             }
-            expectThat(live.document.html).contains("<title>101/24px</title>")
+            htmlDocument(live.document.html).titleText toBe "101/24px"
             expectThat(live.boxes.last().top).isEqualTo(saved.top)
         }
     }
@@ -186,7 +188,7 @@ internal class DomPageSessionTest {
                 )
             }
             expectThat(layout.boxes.last().left).isEqualTo(296.0)
-            expectThat(layout.document.html).contains("<title>296</title>")
+            htmlDocument(layout.document.html).titleText toBe "296"
         }
     }
 
@@ -205,15 +207,18 @@ internal class DomPageSessionTest {
     @Test
     fun keepsClosuresAndRunsLoadEventsOnce() = runBlocking<Unit> {
         DomPageSession(html).use { page ->
-            expectThat(page.snapshot().html).contains(">0</button>")
+            htmlDocument(page.snapshot().html).findSingle("button#inc").text toBe "0"
             page.snapshot { javascript("value = 40") }
             page.snapshot { click("#inc") }
             val result = page.snapshot { click("#inc") }
-            expectThat(result.html).contains(">42</button>")
-            expectThat(result.html).contains("<title>ready</title>")
+            htmlDocument(result.html) {
+                findSingle("button#inc").text toBe "42"
+                titleText toBe "ready"
+            }
         }
         DomPageSession(html).use { fresh ->
-            expectThat(fresh.snapshot { click("#inc") }.html).contains(">1</button>")
+            val clicked = fresh.snapshot { click("#inc") }
+            htmlDocument(clicked.html).findSingle("button#inc").text toBe "1"
         }
     }
 
@@ -265,7 +270,7 @@ internal class DomPageSessionTest {
                     """.trimIndent(),
                 )
             }
-            expectThat(result.html).contains("<title>255/</title>")
+            htmlDocument(result.html).titleText toBe "255/"
         }
     }
 

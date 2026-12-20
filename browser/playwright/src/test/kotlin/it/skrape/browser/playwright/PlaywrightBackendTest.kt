@@ -85,7 +85,7 @@ class PlaywrightBackendTest : BrowserProxyContract(PlaywrightBackend()) {
             expectThat(backend.capabilities().navigation)
                 .isEqualTo(NavigationCapabilities(BrowserSupport.CONDITIONAL))
             val page = backend.render(BrowserRequest(fixture.url + "/page", timeout = 15.seconds))
-            expectThat(page.html).contains("<title>Fixture</title>")
+            expectThat(page.htmlDocument { titleText }).isEqualTo("Fixture")
         }
     }
 

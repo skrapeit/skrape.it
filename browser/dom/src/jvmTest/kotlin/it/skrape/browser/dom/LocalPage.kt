@@ -2,6 +2,7 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
+import org.intellij.lang.annotations.Language
 import strikt.api.expectThat
 import strikt.assertions.isEmpty
 import java.io.File
@@ -11,8 +12,11 @@ internal class LocalPage {
     private val worker = BundledRenderer()
     val requests = mutableListOf<String>()
 
+    suspend fun visitScript(@Language("JavaScript") script: String): BrowserSnapshot =
+        visit("<script>\n${script.trimIndent()}\n</script>")
+
     suspend fun visit(
-        html: String,
+        @Language("HTML") html: String,
         vararg resources: Pair<String, String>,
         configure: BrowserRequest.() -> Unit = {},
     ): BrowserSnapshot {

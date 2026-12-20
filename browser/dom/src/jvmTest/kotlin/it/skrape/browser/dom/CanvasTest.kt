@@ -1,10 +1,12 @@
 package it.skrape.browser.dom
 
+import it.skrape.browser.htmlDocument
+import it.skrape.matchers.toBe
+import strikt.assertions.isEqualTo
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
-import strikt.assertions.contains
 
 @Tag("dom-runtime")
 internal class CanvasTest {
@@ -42,7 +44,7 @@ internal class CanvasTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>255,0,0,0/255,0,0,0/255,0,0,0/255,0,0,0</title>")
+        page.htmlDocument { titleText } toBe "255,0,0,0/255,0,0,0/255,0,0,0/255,0,0,0"
     }
 
     @Test
@@ -68,7 +70,7 @@ internal class CanvasTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>255/0/255/true</title>")
+        page.htmlDocument { titleText } toBe "255/0/255/true"
     }
 
     @Test
@@ -95,7 +97,7 @@ internal class CanvasTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>128,128,128/128,0,128/128,0,128</title>")
+        page.htmlDocument { titleText } toBe "128,128,128/128,0,128/128,0,128"
     }
 
     @Test
@@ -123,32 +125,38 @@ internal class CanvasTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>true/true/true/true/300/150/300/150/0/true/#000000/0/20/20/150</title>")
+        page.htmlDocument { titleText } toBe "true/true/true/true/300/150/300/150/0/true/#000000/0/20/20/150"
     }
 
     @Test
     fun clipsFillsBlendsAlphaAndCopiesPixelsIndependently() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              const surface = document.createElement('canvas')
-              surface.width = 3
-              surface.height = 1
-              const ctx = surface.getContext('2d')
-              ctx.fillStyle = '#00f'
-              ctx.fillRect(4, 1, -6, -2)
-              ctx.save()
-              ctx.fillStyle = 'rgba(255,0,0,0.5)'
-              ctx.fillRect(0, 0, 1, 1)
-              ctx.restore()
-              ctx.clearRect(1, 0, 1, 1)
-              const pixels = ctx.getImageData(-1, 0, 4, 1)
-              ctx.fillRect(1, 0, 1, 1)
-              document.title = [pixels instanceof ImageData, ctx.fillStyle, ...pixels.data].join(',')
-            </script>
-            """.trimIndent(),
+            const surface = document.createElement('canvas')
+            surface.width = 3
+            surface.height = 1
+            const ctx = surface.getContext('2d')
+            ctx.fillStyle = '#00f'
+            ctx.fillRect(4, 1, -6, -2)
+            ctx.save()
+            ctx.fillStyle = 'rgba(255,0,0,0.5)'
+            ctx.fillRect(0, 0, 1, 1)
+            ctx.restore()
+            ctx.clearRect(1, 0, 1, 1)
+            const pixels = ctx.getImageData(-1, 0, 4, 1)
+            ctx.fillRect(1, 0, 1, 1)
+            const output = document.documentElement.dataset
+            output.image = pixels instanceof ImageData
+            output.fill = ctx.fillStyle
+            output.rgba = pixels.data
+            """,
         )
-        expectThat(page.html).contains("<title>true,#0000ff,0,0,0,0,128,0,127,255,0,0,0,0,0,0,255,255</title>")
+        val output = page.htmlDocument { findSingle("html").dataAttributes }
+        output["data-image"] toBe "true"
+        output["data-fill"] toBe "#0000ff"
+        val pixels = output.getValue("data-rgba").split(',').map(String::toInt).chunked(4)
+        val clear = listOf(0, 0, 0, 0)
+        expectThat(pixels).isEqualTo(listOf(clear, listOf(128, 0, 127, 255), clear, listOf(0, 0, 255, 255)))
     }
 
     @Test
@@ -170,7 +178,7 @@ internal class CanvasTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>IndexSizeError,10,20,30,255,0,0,0,0</title>")
+        page.htmlDocument { titleText } toBe "IndexSizeError,10,20,30,255,0,0,0,0"
     }
 
     @Test
@@ -196,7 +204,7 @@ internal class CanvasTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>true/undefined/RangeError/RangeError/RangeError/255</title>")
+        page.htmlDocument { titleText } toBe "true/undefined/RangeError/RangeError/RangeError/255"
     }
 
     @Test
@@ -220,7 +228,7 @@ internal class CanvasTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>0,255,255,0,255</title>")
+        page.htmlDocument { titleText } toBe "0,255,255,0,255"
     }
 
     @Test
@@ -256,7 +264,7 @@ internal class CanvasTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>#000000/1/0,128,255,128/0/128/255/0/255/2,2</title>")
+        page.htmlDocument { titleText } toBe "#000000/1/0,128,255,128/0/128/255/0/255/2,2"
     }
 
     @Test
@@ -290,7 +298,7 @@ internal class CanvasTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>true/start/alphabetic/true/255/0/255/0</title>")
+        page.htmlDocument { titleText } toBe "true/start/alphabetic/true/255/0/255/0"
     }
 
     @Test
@@ -319,6 +327,6 @@ internal class CanvasTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>RangeError/RangeError/IndexSizeError/RangeError/RangeError/255</title>")
+        page.htmlDocument { titleText } toBe "RangeError/RangeError/IndexSizeError/RangeError/RangeError/255"
     }
 }

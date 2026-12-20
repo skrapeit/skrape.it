@@ -29,6 +29,7 @@ kotlin {
             if (!domTests) kotlin.exclude("**/TodoMvcTest.kt")
             dependencies {
                 implementation(projects.testUtils)
+                implementation(projects.assertions.kotlinxHtml)
                 implementation(projects.browser.playwright)
                 if (domTests) implementation(libs.browser.fixtures)
             }

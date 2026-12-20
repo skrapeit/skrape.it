@@ -1,10 +1,10 @@
 package it.skrape.browser.dom
 
+import it.skrape.browser.htmlDocument
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import strikt.api.expectThat
-import strikt.assertions.contains
 
 @Tag("dom-runtime")
 internal class CanvasLayersTest {
@@ -26,7 +26,7 @@ internal class CanvasLayersTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>$expected</title>")
+        page.htmlDocument { titleText } toBe expected
     }
 
     @Test

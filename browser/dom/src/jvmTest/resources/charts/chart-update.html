@@ -1,0 +1,27 @@
+<div><canvas width="300" height="150"></canvas></div>
+<script src="/chart.js"></script>
+<script>
+  const canvas = document.querySelector('canvas')
+  const ticks = { display: false, autoSkip: false }
+  const chart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: ['a', 'b', 'c'],
+      datasets: [{ data: [2, 4, 8], backgroundColor: '#3467ab' }]
+    },
+    options: {
+      responsive: false, animation: false, plugins: { legend: { display: false } },
+      scales: {
+        x: { display: false, ticks },
+        y: { display: false, min: 0, max: 10, ticks: { ...ticks, callback: String } }
+      }
+    }
+  })
+  const sample = () => canvas.getContext('2d').getImageData(150, 110, 1, 1).data
+  const before = sample().join(',')
+  chart.data.datasets[0].data[1] = 1
+  chart.update('none')
+  Object.assign(canvas.dataset, { version: Chart.version, bars: chart.getDatasetMeta(0).data.length,
+    before, alpha: sample()[3] })
+  chart.destroy()
+</script>

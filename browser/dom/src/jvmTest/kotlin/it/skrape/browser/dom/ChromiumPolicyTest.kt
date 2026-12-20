@@ -3,12 +3,14 @@ package it.skrape.browser.dom
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.htmlDocument
 import it.skrape.browser.playwright.PlaywrightBackend
+import it.skrape.matchers.toBe
+import it.skrape.selects.Doc
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
-import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -26,11 +28,12 @@ internal class ChromiumPolicyTest {
         withOrigins { page, remote ->
             val cdn = remote.origin
             fixtures(page, remote, cdn)
-            page.compare { html ->
-                expectThat(html).contains("<title>local</title>")
-                expectThat(html).contains("""<b id="classic">classic</b><b id="module">module</b><b id="denied"></b>""")
+            page.compare {
+                titleText toBe "local"
+                expectThat(findAll("body > b").map { it.id to it.text })
+                    .isEqualTo(listOf("classic" to "classic", "module" to "module", "denied" to ""))
                 val values = "data,blocked,opaque:0,blocked,blocked,data,blocked"
-                expectThat(html).contains("""<output id="done">$values</output>""")
+                findSingle("output#done").wholeText toBe "$values"
             }
         }
     }
@@ -44,8 +47,8 @@ internal class ChromiumPolicyTest {
                 exchange.responseHeaders.add("Set-Cookie", "id=fixture; Path=/; HttpOnly")
                 exchange.send("text/html", preflightPage(remote.origin))
             }
-            page.compare(ResourcePolicy.BROWSER_WITH_REQUESTS) { html ->
-                expectThat(html).contains("""<output id="done">ok,ok,-,-,-,ok</output>""")
+            page.compare(ResourcePolicy.BROWSER_WITH_REQUESTS) {
+                findSingle("output#done").wholeText toBe "ok,ok,-,-,-,ok"
                 expectThat(requests.toList()).isEqualTo(listOf(
                     "OPTIONS /allow PUT authorization,x-app null null",
                     "PUT /allow demo id=fixture Bearer fixture hello",
@@ -136,8 +139,8 @@ internal class ChromiumPolicyTest {
                 exchange.responseHeaders.add("Access-Control-Allow-Credentials", "true")
                 exchange.send("text/javascript", "export default 1")
             }
-            page.compare(ResourcePolicy.BROWSER_WITH_REQUESTS) { html ->
-                expectThat(html).contains("""<output id="done">true</output>""")
+            page.compare(ResourcePolicy.BROWSER_WITH_REQUESTS) {
+                findSingle("output#done").wholeText toBe "true"
                 expectThat(cookies.toList()).isEqualTo(listOf("/first.js:id=fixture", "/second.js:null"))
                 cookies.clear()
             }
@@ -159,8 +162,8 @@ internal class ChromiumPolicyTest {
                     else -> exchange.send("text/html", repeatedModules)
                 }
             }
-            page.compare { html ->
-                expectThat(html).contains("""<output id="done">1,error,error</output>""")
+            page.compare {
+                findSingle("output#done").wholeText toBe "1,error,error"
                 expectThat(requests.toList().sorted()).isEqualTo(listOf(
                     "/broken.js", "/entry.js", "/missing.js", "/shared.js",
                 ))
@@ -270,8 +273,8 @@ internal class ChromiumPolicyTest {
             page.createContext("/bad.js") { it.send("text/javascript", "document.title += 'bad'") }
             page.createContext("/entry.js") { it.send("text/javascript", "import './dep.js'") }
             page.createContext("/dep.js") { it.send("text/javascript", "document.title += 'dep'") }
-            page.compare { html ->
-                expectThat(html).contains("<title>start:wasm:blocked:dep</title>")
+            page.compare {
+                titleText toBe "start:wasm:blocked:dep"
             }
         }
     }
@@ -359,10 +362,10 @@ internal class ChromiumPolicyTest {
 
     private suspend fun HttpServer.compare(
         policy: ResourcePolicy = ResourcePolicy.BROWSER,
-        verify: (String) -> Unit,
+        verify: Doc.() -> Unit,
     ) {
         val request = BrowserRequest("$origin/", timeout = 20.seconds).apply { actions { waitFor("#done") } }
-        for (engine in listOf(PlaywrightBackend(), domBrowser(policy))) verify(engine.render(request).html)
+        for (engine in listOf(PlaywrightBackend(), domBrowser(policy))) engine.render(request).htmlDocument(verify)
     }
 
     private suspend fun withOrigins(test: suspend (HttpServer, HttpServer) -> Unit) {

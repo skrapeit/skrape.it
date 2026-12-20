@@ -1,10 +1,18 @@
 package it.skrape.browser.dom
 
+import it.skrape.browser.htmlDocument
+import it.skrape.matchers.toBe
+import it.skrape.matchers.toHaveInnerHtml
+import it.skrape.matchers.toMatchHtml
 import kotlinx.coroutines.runBlocking
+import kotlinx.html.a
+import kotlinx.html.b
+import kotlinx.html.h1
+import kotlinx.html.id
+import kotlinx.html.lang
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
-import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
 @Tag("dom-runtime")
@@ -35,8 +43,10 @@ internal class HydrationTest {
             </script></body>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>true/true/#mark//de/mark/false</title>")
-        expectThat(page.html).contains("xmlns:xlink=\"http://www.w3.org/1999/xlink\"")
+        page.htmlDocument {
+            titleText toBe "true/true/#mark//de/mark/false"
+            findSingle("svg#mark").attribute("xmlns:xlink") toBe "http://www.w3.org/1999/xlink"
+        }
     }
 
     @Test
@@ -61,7 +71,7 @@ internal class HydrationTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>true/true/true/true</title>")
+        page.htmlDocument { titleText } toBe "true/true/true/true"
     }
 
     @Test
@@ -88,7 +98,7 @@ internal class HydrationTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>abc/0/10/20/2/4/cab/true/true/33/TypeError</title>")
+        page.htmlDocument { titleText } toBe "abc/0/10/20/2/4/cab/true/true/33/TypeError"
     }
 
     @Test
@@ -116,26 +126,34 @@ internal class HydrationTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>false/true/false/false/false</title>")
-        expectThat(page.html).contains("Book <b>shop</b>")
+        page.htmlDocument {
+            titleText toBe "false/true/false/false/false"
+            findSingle("main > h1#name") toMatchHtml {
+                h1 {
+                    id = "name"
+                    lang = "en"
+                    +"Book "
+                    b { +"shop" }
+                    comment("end")
+                }
+            }
+        }
     }
 
     @Test
     fun preservesDuplicateParametersWithoutLeakingMutableEntries() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              const url = new URL('https://scripts.test/?q=red&sort=asc&q=blue')
-              const params = url.searchParams
-              const values = [params.size, [...params.keys()], params.getAll('q')]
-              params.entries().next().value[1] = 'ignored'
-              values.push([...params.values()])
-              params.set('q', 'green')
-              document.title = [...values, url.search].join('/')
-            </script>
-            """.trimIndent(),
+            const url = new URL('https://scripts.test/?q=red&sort=asc&q=blue')
+            const params = url.searchParams
+            const values = [params.size, [...params.keys()], params.getAll('q')]
+            params.entries().next().value[1] = 'ignored'
+            values.push([...params.values()])
+            params.set('q', 'green')
+            document.title = [...values, url.search].join('/')
+            """,
         )
-        expectThat(page.html).contains("<title>3/q,sort,q/red,blue/red,asc,blue/?q=green&amp;sort=asc</title>")
+        page.htmlDocument { titleText } toBe "3/q,sort,q/red,blue/red,asc,blue/?q=green&sort=asc"
     }
 
     @Test
@@ -158,7 +176,7 @@ internal class HydrationTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>/true/true/true/initial/true/false/false/true/true/42/0</title>")
+        page.htmlDocument { titleText } toBe "/true/true/true/initial/true/false/false/true/true/42/0"
     }
 
     @Test
@@ -179,7 +197,7 @@ internal class HydrationTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>true/true/0</title>")
+        page.htmlDocument { titleText } toBe "true/true/0"
     }
 
     @Test
@@ -198,8 +216,10 @@ internal class HydrationTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>alternate stylesheet</title>")
-        expectThat(page.html).contains("<h1>Overview</h1>")
+        page.htmlDocument {
+            titleText toBe "alternate stylesheet"
+            findSingle("h1") toMatchHtml { h1 { +"Overview" } }
+        }
     }
 
     @Test
@@ -223,7 +243,7 @@ internal class HydrationTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>route/menu/true/NotSupportedError</title>")
+        page.htmlDocument { titleText } toBe "route/menu/true/NotSupportedError"
     }
 
     @Test
@@ -242,7 +262,7 @@ internal class HydrationTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>ready</title>")
+        page.htmlDocument { titleText } toBe "ready"
     }
 
     @Test
@@ -265,8 +285,10 @@ internal class HydrationTest {
             "/rows" to """["second","first"]""",
         )
         expectThat(site.requests.toList()).isEqualTo(listOf("/", "/rows"))
-        expectThat(page.html).contains(
-            """<main><a href="./first">first</a><a href="./second">second</a><a href="./first">first</a></main>""",
-        )
+        page.htmlDocument {
+            findSingle("main") toHaveInnerHtml {
+                for (name in listOf("first", "second", "first")) a(href = "./$name") { +name }
+            }
+        }
     }
 }

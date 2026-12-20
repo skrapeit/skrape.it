@@ -1,12 +1,13 @@
 package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.htmlDocument
 import it.skrape.fetcher.SkrapeResponse
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
-import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 import java.security.MessageDigest
 import java.util.Base64
@@ -41,7 +42,7 @@ internal class BundledPolicyTest {
             )
         }).withResourcePolicy(ResourcePolicy.BROWSER)
         val trace = backend.renderWithTrace(BrowserRequest(url))
-        expectThat(trace.snapshot.html).contains("<title>basic:200:1:local:|cors:200:1::|opaque:0:::</title>")
+        trace.snapshot.htmlDocument { titleText } toBe "basic:200:1:local:|cors:200:1::|opaque:0:::"
     }
 
     @Test
@@ -72,7 +73,7 @@ internal class BundledPolicyTest {
         }).withResourcePolicy(ResourcePolicy.BROWSER)
         val result = backend.renderWithTrace(BrowserRequest(url))
         expectThat(result.scriptErrors).isEqualTo(emptyList())
-        expectThat(result.snapshot.html).contains("<title>starthashevalfndynamic</title>")
+        result.snapshot.htmlDocument { titleText } toBe "starthashevalfndynamic"
     }
 
     @Test
@@ -92,7 +93,7 @@ internal class BundledPolicyTest {
             hits.add(it.url)
             response(markup, 200, "Content-Security-Policy" to "default-src 'none'; script-src 'unsafe-inline'")
         }).withResourcePolicy(ResourcePolicy.BROWSER)
-        expectThat(backend.render(BrowserRequest(url)).html).contains("<title>startblocked</title>")
+        backend.render(BrowserRequest(url)).htmlDocument { titleText } toBe "startblocked"
         expectThat(hits.toList()).isEqualTo(listOf(url))
     }
 
@@ -123,7 +124,7 @@ internal class BundledPolicyTest {
         }).withResourcePolicy(ResourcePolicy.BROWSER)
         val result = backend.renderWithTrace(BrowserRequest(url))
         expectThat(result.scriptErrors).isEqualTo(emptyList())
-        expectThat(result.snapshot.html).contains("<title>startverifiedblue</title>")
+        result.snapshot.htmlDocument { titleText } toBe "startverifiedblue"
     }
 
     @Test
@@ -154,7 +155,7 @@ internal class BundledPolicyTest {
             }
         }).withResourcePolicy(ResourcePolicy.BROWSER)
         val result = backend.renderWithTrace(BrowserRequest(url))
-        expectThat(result.snapshot.html).contains("<title>startblockedok</title>")
+        result.snapshot.htmlDocument { titleText } toBe "startblockedok"
         expectThat(hits.toList()).isEqualTo(listOf(url, remote + "bad.js", remote + "good.js", remote + "dep.js"))
     }
 
@@ -172,7 +173,7 @@ internal class BundledPolicyTest {
             </script>
         """.trimIndent()
         val backend = DomBackend(BundledRenderer(), { response(markup) }).withResourcePolicy(ResourcePolicy.BROWSER)
-        expectThat(backend.render(BrowserRequest(url)).html).contains("<title>startredblocked</title>")
+        backend.render(BrowserRequest(url)).htmlDocument { titleText } toBe "startredblocked"
     }
 
     @Test
@@ -181,7 +182,7 @@ internal class BundledPolicyTest {
         val html = """<title>ok</title><meta http-equiv="Content-Security-Policy" content="$policy">
             <script>document.title = 'unexpected'</script>"""
         val backend = DomBackend(BundledRenderer(), { response(html) }).withResourcePolicy(ResourcePolicy.BROWSER)
-        expectThat(backend.render(BrowserRequest(url)).html).contains("<title>ok</title>")
+        backend.render(BrowserRequest(url)).htmlDocument { titleText } toBe "ok"
     }
 
     @Test
@@ -203,7 +204,7 @@ internal class BundledPolicyTest {
             }
         })
         expectThat(hits.toList()).isEqualTo(listOf(url, "${url}search?q=pear"))
-        expectThat(result.html).contains("<title>results</title>")
+        result.htmlDocument { titleText } toBe "results"
     }
 
     private fun resource(body: String, type: String) = SkrapeResponse(
@@ -221,7 +222,7 @@ internal class BundledPolicyTest {
             }
         }).withResourcePolicy(ResourcePolicy.BROWSER)
         val result = backend.render(BrowserRequest(url).apply { actions { click("a") } })
-        expectThat(result.html).contains("<title>after</title>")
+        result.htmlDocument { titleText } toBe "after"
         expectThat(result.url).isEqualTo(remote)
     }
 }
