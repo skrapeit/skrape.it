@@ -26,15 +26,21 @@ tasks.withType<Zip>().configureEach {
     }
 }
 
-val parserTests = tasks.named<Test>("jvmTest")
+val parserTests = tasks.named<Test>("jvmTest") {
+    // The pinned corpus uses Node and has its own working directory and timeout.
+    useJUnitPlatform { excludeTags("parser-conformance") }
+}
 
-tasks.register<JavaExec>("parserConformance") {
+tasks.register<Test>("parserConformance") {
     group = "verification"
     description = "Compare HTML tokens, trees and diagnostics with the pinned html5lib and WPT fixtures."
     dependsOn("jvmTestClasses")
     classpath = parserTests.get().classpath
     javaLauncher.set(parserTests.flatMap { it.javaLauncher })
-    mainClass.set("it.skrape.conformance.ConformanceKt")
-    workingDir(rootProject.file("tools/parser-conformance"))
+    testClassesDirs = parserTests.get().testClassesDirs
+    useJUnitPlatform { includeTags("parser-conformance") }
+    val fixtures = rootProject.file("tools/parser-conformance")
+    workingDir(fixtures)
+    inputs.dir(fixtures).withPathSensitivity(PathSensitivity.RELATIVE)
     timeout.set(Duration.ofMinutes(3))
 }

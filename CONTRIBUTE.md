@@ -23,7 +23,15 @@ The HTTPBin tests for POST bodies and basic authentication still require Docker.
 
 Detekt uses 2.0.0-alpha.8 because the 1.x series does not support the new Kotlin toolchain.
 
-The full Ubuntu CI test run enforces at least 80% line coverage. Windows CI still builds, tests
+The full Ubuntu CI test run enforces at least 80% line coverage. Both Ubuntu JDKs
+run the DOM contracts with the staged renderer. The JDK 25 build supplies the
+aggregate Kover report for pull requests and Codecov. To reproduce it on a supported
+Mac, run `bash browser/dom/worker/build.sh`, then
+`./gradlew :html-parser:parserConformance build -PdomTests=true` with Node.js available.
+Kover measures JVM code, including the host and shared protocol. The separate
+native worker and Chromium comparison suites also run on macOS.
+
+Windows CI still builds, tests
 and generates documentation, but reports coverage violations as warnings because Docker-backed
 tests are disabled on Windows. To use the same coverage behavior locally, pass
 `-Pkover.verify.warn=true` to Gradle.
