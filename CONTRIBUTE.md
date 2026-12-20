@@ -12,7 +12,10 @@ JDK APIs. CI runs the tests on both JDK 17 and 25 on Ubuntu and Windows. To sele
 locally, run `./gradlew check -PtestJavaVersion=17` (the default is 25).
 
 Install the Android compile SDK for the Android target. To run the full target matrix locally,
-use macOS with Xcode and an Apple Silicon iOS simulator. Kotlin/JS runs tests in Node and
+use macOS with Xcode and an Apple Silicon iOS simulator. For the standalone parser, also
+install the tvOS and watchOS simulator runtimes in Xcode. With either missing, Gradle still links
+that test binary and skips running it. Run `:html-parser:linuxX64Test` on Linux and
+`:html-parser:mingwX64Test` on Windows. WasmJS tests use Node and WASI tests use Wasmtime. Kotlin/JS runs tests in Node and
 Chrome, with JS tooling dependencies pinned in the Yarn lockfile.
 
 WireMock runs on loopback with dynamic ports and starts only when a test uses it.
@@ -20,7 +23,15 @@ The HTTPBin tests for POST bodies and basic authentication still require Docker.
 
 Detekt uses 2.0.0-alpha.8 because the 1.x series does not support the new Kotlin toolchain.
 
-The full Ubuntu CI test run enforces at least 80% line coverage. Windows CI still builds, tests
+The full Ubuntu CI test run enforces at least 80% line coverage. Both Ubuntu JDKs
+run the DOM contracts with the staged renderer. The JDK 25 build supplies the
+aggregate Kover report for pull requests and Codecov. To reproduce it on a supported
+Mac, run `bash browser/dom/worker/build.sh`, then
+`./gradlew :html-parser:parserConformance build -PdomTests=true` with Node.js available.
+Kover measures JVM code, including the host and shared protocol. The separate
+native worker and Chromium comparison suites also run on macOS.
+
+Windows CI still builds, tests
 and generates documentation, but reports coverage violations as warnings because Docker-backed
 tests are disabled on Windows. To use the same coverage behavior locally, pass
 `-Pkover.verify.warn=true` to Gradle.
@@ -46,11 +57,39 @@ Detekt flags JUnit and `kotlin.test` assertion imports in the JVM test source se
 Use `kotlin.test` assertions in `commonTest` and on non-JVM targets because Strikt is JVM-only.
 Keep portable tests in `commonTest` so they also run on iOS and JavaScript.
 
+### Choosing HTML fixtures and assertions
+
+Choose the smallest input that reproduces the behaviour. Keep malformed HTML,
+whitespace, entities, namespace declarations and parser regressions literal.
+For repeated valid markup, a local `kotlinx.html` builder with `prettyPrint = false`
+can express variations once. Keep the dependency in the tests that use it.
+
+For browser tests, check what a scraper can select. A substring in the response
+can come from an inline script even if the script removed the element.
+
+```kotlin
+page.htmlDocument {
+    titleText toBe "Catalog"
+    findSingle("main > h1") toHaveInnerHtml { b { +"New arrivals" } }
+}
+```
+
+Use `wholeText` when whitespace matters and `toMatchHtml` when the selected tag
+and its attributes are part of the contract. Keep exact string checks for wire
+formats and serialization. Test the parser and the matchers with independent
+expectations so an error in a shared code path cannot make both sides agree.
+
+In domBrowser, use `LocalPage.visitScript` for one classic script. Keep script
+boundaries and surrounding markup explicit when they affect execution. Put long
+standalone pages in the module's test resources. Share a scenario through
+[browser-fixtures](https://github.com/skrape-it/browser-fixtures) when multiple
+projects need the same page. Keep browser actions and assertions with the caller.
+
 ### Reviewing public API changes
 
-All 17 published modules enable [Kotlin ABI validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
-through the two library conventions. The ten multiplatform modules each track separate JVM
-and Android signatures plus a KLIB dump covering JS, iOS device and Apple Silicon simulator.
+All 18 published modules enable [Kotlin ABI validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
+through the two library conventions. The eleven multiplatform modules each track separate JVM
+and Android signatures plus a KLIB dump covering JS and Native. The standalone parser and DSL also include Wasm.
 The seven JVM adapters and integrations each track JVM signatures. The aggregate artifact
 has a baseline of its own. Examples, test utilities and integration test projects have none.
 
@@ -159,8 +198,14 @@ Local builds default to `2.0.0-SNAPSHOT`. Set `-PVERSION_NAME` to stage a partic
 The root artifact is `it.skrape:skrapeit`. Published subprojects use the full Gradle path with
 hyphens, so `:fetcher:async` becomes `skrapeit-fetcher-async` and `:extension:ktor` becomes
 `skrapeit-extension-ktor`. Keep optional dependencies in their own modules, such as
-`:assertions:kotlinx-html`. Update the [publication checks](examples/published-kmp/verify-publication.py)
+`:assertions:kotlinx-html`. Update the [publication checks](tools/verification/src/main/kotlin/it/skrape/verification/Publication.kt)
 when adding a published module.
+
+For parser changes, run `./gradlew :html-parser:parserConformance` with Node.js available.
+The [conformance guide](tools/parser-conformance/README.md) describes the pinned inputs.
+After locally staging all targets, run `./gradlew :verification:verifyPublication :verification:verifyReturnValues`.
+The checks default to `build/maven-smoke-test` and `VERSION_NAME`. Set `-PskrapeitRepository`
+and `-PskrapeitVersion` to verify a different repository or version.
 
 Publishing keeps using the existing GitHub repository secrets. The workflows map them to the
 property names expected by the Maven Central publishing plugin:
@@ -197,6 +242,20 @@ locally staged artifacts and use local HTTP fixtures.
 ```
 
 ### install project into local maven repository
+
+Staging **all** publications includes the [DOM browser](browser/dom/README.md).
+Build its native resources on Apple Silicon with Node.js and npm available. The normal library build
+and tests with injected renderers run without the executables. The native tests also run
+[TodoMVC, Chart.js and xxhash-wasm](browser/dom/reference.md#adapters-and-testing).
+To cache their SHA-256-verified fixtures before going offline, run
+`./gradlew :browser:dom:prepareTodoMvc :browser:dom:prepareChartJs :browser:dom:prepareXxHash`.
+The opt-in JVM tests also use the [browser-fixtures](https://github.com/skrape-it/browser-fixtures)
+JAR from GitHub Releases. Run the following tests once online to warm the dependency cache.
+
+```shell
+bash browser/dom/worker/build.sh
+./gradlew :browser:dom:jvmTest -PdomTests=true
+```
 
 ```shell
 ./gradlew clean publishToMavenLocal

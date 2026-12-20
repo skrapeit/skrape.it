@@ -1,2 +1,5 @@
 # Kotlin's generated ABI dumps end JVM declarations with an empty line.
 *.api text eol=lf whitespace=-blank-at-eof
+
+# Yarn compares generated lockfiles byte for byte, including trailing newlines.
+kotlin-js-store/wasm/yarn.lock text eol=lf whitespace=-blank-at-eof

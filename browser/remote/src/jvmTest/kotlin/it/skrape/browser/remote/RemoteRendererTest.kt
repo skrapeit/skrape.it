@@ -24,8 +24,8 @@ import it.skrape.fetcher.Cookie
 import it.skrape.fetcher.Domain
 import it.skrape.fetcher.Expires
 import it.skrape.fetcher.SameSite
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
 import java.net.URI
@@ -44,7 +44,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class RemoteRendererTest {
     @Test
-    fun onlyAuthorizedNamesSelectServerOwnedRoutes() {
+    suspend fun onlyAuthorizedNamesSelectServerOwnedRoutes() {
         ProxyFixture("first", "private").use { first ->
             ProxyFixture("second", "private").use { second ->
                 withRenderer(
@@ -62,7 +62,7 @@ class RemoteRendererTest {
                             remote.render(BrowserRequest(first.url, proxyProfile = name))
                         }.message.isNotNull().contains("403")
                     }
-                    runBlocking {
+                    coroutineScope {
                         listOf("east", "west").map { name ->
                             async {
                                 val input = BrowserRequest("${first.url}/$name", timeout = 15.seconds)
@@ -95,7 +95,7 @@ class RemoteRendererTest {
     }
 
     @Test
-    fun rendersTheSameActionsAndMetadataOnTheServer() {
+    suspend fun rendersTheSameActionsAndMetadataOnTheServer() {
         val request = BrowserRequest(TARGET).apply {
             actions {
                 waitFor("#ready")
@@ -124,6 +124,7 @@ class RemoteRendererTest {
                         secure = true,
                         httpOnly = true,
                     ),
+                    Cookie("sessionOnly", "xyz", Expires.Session, null, Domain("example.test", false)),
                 ),
                 responseUrl = "$TARGET/result",
             ),
@@ -132,7 +133,7 @@ class RemoteRendererTest {
             expectThat(received).isEqualTo(request)
             page
         }) { endpoint ->
-            expectThat(runBlocking { RemoteBackend(endpoint, TOKEN).render(request) }).isEqualTo(page)
+            expectThat(RemoteBackend(endpoint, TOKEN).render(request)).isEqualTo(page)
         }
     }
 
@@ -177,7 +178,7 @@ class RemoteRendererTest {
     }
 
     @Test
-    fun rendersTheValidatedRequestEvenIfThePolicyModifiesItsCopy() {
+    suspend fun rendersTheValidatedRequestEvenIfThePolicyModifiesItsCopy() {
         val request = BrowserRequest(TARGET).apply { actions { click("button") } }
         withRenderer(
             backend = { received ->
@@ -190,17 +191,17 @@ class RemoteRendererTest {
                 true
             },
         ) { endpoint ->
-            val page = runBlocking { RemoteBackend(endpoint, TOKEN).render(request) }
+            val page = RemoteBackend(endpoint, TOKEN).render(request)
             expectThat(page.url).isEqualTo(TARGET)
         }
     }
 
     @Test
-    fun acceptsTheTimeoutLimitAndRejectsLongerTimeouts() =
+    suspend fun acceptsTheTimeoutLimitAndRejectsLongerTimeouts() =
         withRenderer({ BrowserSnapshot("ok", it.url) }) { endpoint ->
             val client = RemoteBackend(endpoint, TOKEN)
             val request = BrowserRequest(TARGET, timeout = 30.seconds)
-            expectThat(runBlocking { client.render(request) }.html).isEqualTo("ok")
+            expectThat(client.render(request).html).isEqualTo("ok")
             expectThrows<BrowserFailure> {
                 client.render(request.copy(timeout = 30_001.milliseconds))
             }.message.isNotNull().contains("400")
@@ -217,23 +218,44 @@ class RemoteRendererTest {
     }
 
     @Test
+    fun rejectsInvalidConfigurationBeforeStartingTheServer() {
+        val backend = BrowserBackend { error("must not render") }
+        expectThrows<IllegalArgumentException> { RemoteBackend(TARGET, " ") }
+        expectThrows<IllegalArgumentException> { RemoteRenderer(backend, "", { true }) }
+        expectThrows<IllegalArgumentException> { RemoteRenderer(backend, TOKEN, { true }, maxConcurrentRenders = 0) }
+        val route = proxyConfig { host = "localhost"; port = 8080 }
+        expectThrows<IllegalArgumentException> {
+            RemoteRenderer(backend, TOKEN, { true }) {
+                register("east", route)
+                register("east", route)
+            }
+        }
+    }
+
+    @Test
     fun rejectsMalformedRequestsAndUnsupportedProtocolVersions() =
         withRenderer({ error("This backend must not run") }) { endpoint ->
             val client = HttpClient.newHttpClient()
             val request = HttpRequest.newBuilder(URI(endpoint)).header("Authorization", "Bearer $TOKEN")
+            val get = client.send(request.build(), HttpResponse.BodyHandlers.discarding())
+            expectThat(get.statusCode()).isEqualTo(405)
+            expectThat(get.headers().firstValue("Allow").orElse("")).isEqualTo("POST")
+            fun post(body: String) = client.send(
+                request.POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.discarding(),
+            ).statusCode()
+            val limit = "é".repeat(32 * 1024)
+            expectThat(post(limit)).isEqualTo(400)
+            expectThat(post(limit + "x")).isEqualTo(413)
             for (body in listOf("{}", "{", """{"version":2,"url":"$TARGET","timeoutMillis":5000,"steps":[]}""")) {
-                val response = client.send(
-                    request.POST(HttpRequest.BodyPublishers.ofString(body)).build(),
-                    HttpResponse.BodyHandlers.discarding(),
-                )
-                expectThat(response.statusCode()).isEqualTo(400)
+                expectThat(post(body)).isEqualTo(400)
             }
         }
 
-    private fun withRenderer(
+    private inline fun withRenderer(
         backend: BrowserBackend,
-        allowRequest: (BrowserRequest) -> Boolean = { it.url == TARGET },
-        proxies: ProxyProfiles.() -> Unit = {},
+        noinline allowRequest: (BrowserRequest) -> Boolean = { it.url == TARGET },
+        noinline proxies: ProxyProfiles.() -> Unit = {},
         block: (String) -> Unit,
     ) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)

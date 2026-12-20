@@ -1,8 +1,8 @@
 # Moli browser backend
 
 The optional JVM module runs [Moli](https://github.com/lexmount/moli) on Java 17+.
-The current source build adds `MoliBackend()`. Use a locally staged build or a
-[snapshot](../../README.md#installation) containing this change.
+Use a locally staged build or a [snapshot](../../docs/2.0/install.md) containing
+`MoliBackend()`. Keep all modules on the same version.
 
 ```kotlin
 dependencies {
@@ -14,7 +14,7 @@ The published `2.0.0-rc.2` artifact provides `MoliFetchBackend()` for rendering 
 at most one CSS wait. That API remains available with the same limits.
 
 ```kotlin
-import it.skrape.browser.htmlDocument
+import it.skrape.browser.extract
 import it.skrape.browser.moli.MoliBackend
 import it.skrape.browser.skrape
 
@@ -26,7 +26,7 @@ suspend fun articleTitle(pageUrl: String): String = skrape(MoliBackend()) {
             javascript("document.querySelector('article h1').classList.add('ready')")
         }
     }
-    response { htmlDocument { findFirst("article h1.ready").text } }
+    extract { "article h1.ready" { text } }
 }
 ```
 
@@ -59,11 +59,11 @@ The CDP adapter starts the same executable with `serve --remote-debugging-pipe -
 It uses a private pipe and requires no Chromium installation or listening port.
 All steps share the page state and the request deadline. The adapter never
 replays a request in another mode. Subsequent `response` and `extract` calls
-share the snapshot or failure. An explicit `render()` starts a fresh process.
+share the snapshot or failure. An explicit `backend.render(request)` starts a fresh process.
 
 Call `backend.capabilities(request.steps).validate(request)` to check a sequence
 before installing Moli. Windows rejects sequences requiring CDP before any download.
-Use `render` for HTML and final URL when navigation metadata may be absent.
+Use `render` for HTML and the final URL when navigation metadata may be absent.
 When available, navigation includes HTTP status and repeated response headers.
 
 ## Installation and offline use

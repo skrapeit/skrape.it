@@ -5,7 +5,7 @@ import it.skrape.fetcher.response
 import it.skrape.fetcher.skrapeBlocking
 import strikt.api.expectThat
 import strikt.assertions.isEqualTo
-import kotlin.test.Test
+import org.junit.jupiter.api.Test
 
 class PublishedBlockingTest {
     @Test

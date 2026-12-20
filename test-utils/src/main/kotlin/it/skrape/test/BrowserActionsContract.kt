@@ -1,0 +1,163 @@
+package it.skrape.test
+
+import WireMockFixture
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
+import com.github.tomakehurst.wiremock.client.WireMock.get
+import it.skrape.browser.BrowserFailure
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserSupport
+import it.skrape.browser.Key
+import it.skrape.browser.NavigationCapabilities
+import it.skrape.browser.asFetcher
+import it.skrape.browser.htmlDocument
+import it.skrape.browser.skrapeBlocking
+import it.skrape.core.htmlDocument
+import org.junit.jupiter.api.Test
+import strikt.api.expectThat
+import strikt.api.expectThrows
+import strikt.assertions.contains
+import strikt.assertions.isA
+import strikt.assertions.isNotNull
+import strikt.assertions.isSameInstanceAs
+import strikt.assertions.isEqualTo
+import strikt.assertions.isNull
+import kotlin.time.Duration.Companion.seconds
+
+private val SCRIPT_TEST_TIMEOUT = 15.seconds
+private const val DELAYED_PAGE = """
+    <html><head><title>Before</title></head><body>
+    <script>setTimeout(() => { document.title = "After"; }, 100);</script>
+    </body></html>
+"""
+
+public open class BrowserActionsContract(private val factory: LocalBrowserFactory) {
+    @Test
+    public suspend fun waitsForDelayedJavaScriptInInlineHTML(): Unit {
+        val html = factory().renderHtml(DELAYED_PAGE)
+        expectThat(htmlDocument(html).titleText).isEqualTo("After")
+    }
+
+    @Test
+    public suspend fun waitsForDelayedJavaScriptWithoutActionsAndPreservesNavigationMetadata(): Unit =
+        withPage(html = DELAYED_PAGE, status = 418) { url ->
+            val result = factory().asFetcher().fetch(BrowserRequest(url, timeout = SCRIPT_TEST_TIMEOUT))
+
+            expectThat(htmlDocument(result.body).titleText).isEqualTo("After")
+            expectThat(result.status.code).isEqualTo(418)
+            expectThat(result.baseUri).isEqualTo(url)
+            expectThat(result.headerValues("x-trace")).isEqualTo(listOf("first", "second"))
+        }
+
+    @Test
+    public fun historyChangesDoNotInheritStaleHttpDetails(): Unit = withPage { page ->
+        val backend = factory()
+        expectThat(backend.capabilities().navigation)
+            .isEqualTo(NavigationCapabilities(BrowserSupport.CONDITIONAL))
+        (val url, val navigation) = skrapeBlocking(backend) {
+            request {
+                url = page
+                timeout = SCRIPT_TEST_TIMEOUT
+                actions { javascript("history.pushState({}, '', '/local-route')") }
+            }
+            response { this }
+        }
+        expectThat(url).isEqualTo("${page}local-route")
+        expectThat(navigation).isNull()
+    }
+
+    @Test
+    public fun fillsAFieldAndSubmitsTheFormWithEnter(): Unit = withPage(
+        html = """<html><body><form action="/submitted"><input id="query" name="q"></form></body></html>""",
+    ) { url ->
+        val snapshot = skrapeBlocking(factory()) {
+            request {
+                this.url = url
+                timeout = SCRIPT_TEST_TIMEOUT
+                actions {
+                    fill("#query", "Kotlin")
+                    press(Key.Enter)
+                }
+            }
+            response { this }
+        }
+
+        expectThat(snapshot.url).isEqualTo("${url}submitted?q=Kotlin")
+    }
+
+    @Test
+    public fun blockingScrapeExecutesMultilineJavaScriptBetweenBrowserActions(): Unit = withPage { url ->
+        val text = skrapeBlocking(factory()) {
+            request {
+                this.url = url
+                timeout = SCRIPT_TEST_TIMEOUT
+                actions {
+                    fill("#query", "Kotlin")
+                    javascript("""
+                        const output = document.createElement('p');
+                        output.id = 'result';
+                        output.textContent = document.querySelector('#query').value + ' "DSL"';
+                        document.body.appendChild(output);
+                    """)
+                    waitFor("#result")
+                }
+            }
+            response { htmlDocument { findFirst("#result").text } }
+        }
+
+        expectThat(text).isEqualTo("Kotlin \"DSL\"")
+    }
+
+    @Test
+    public fun reportsExplicitScriptFailures(): Unit = withPage { url ->
+        val error = runCatching {
+            skrapeBlocking(factory()) {
+                request {
+                    this.url = url
+                    timeout = SCRIPT_TEST_TIMEOUT
+                    actions { javascript("throw new Error('test script failed')") }
+                }
+                response { html }
+            }
+        }.exceptionOrNull()
+
+        expectThat(error).isA<BrowserFailure>()
+        expectThat(error?.cause).isNotNull()
+        expectThat(error?.message.orEmpty()).contains("test script failed")
+    }
+
+    @Test
+    public suspend fun preservesExceptionsFromCallerConfiguration() {
+        val original = java.io.IOException("user callback")
+        val backend = factory { throw original }
+        val error = runCatching { backend.render(BrowserRequest("https://example.test/")) }
+        expectThat(error.exceptionOrNull()).isSameInstanceAs(original)
+    }
+
+    @Test
+    public fun reportsAllNonTextTargetsAsBrowserFailures(): Unit =
+        withPage(html = """<input type="checkbox"><button>Submit</button>""") { url ->
+            for (selector in listOf("input", "button")) {
+                val request = BrowserRequest(url, timeout = SCRIPT_TEST_TIMEOUT).apply {
+                    actions { fill(selector, "value") }
+                }
+                expectThrows<BrowserFailure> { factory().render(request) }
+            }
+        }
+
+    private inline fun withPage(
+        html: String = "<!doctype html><html><body><input id='query'></body></html>",
+        status: Int = 200,
+        test: (String) -> Unit,
+    ) = WireMockFixture().use { site ->
+        site.client.register(
+            get(anyUrl()).willReturn(
+                aResponse().withStatus(status)
+                    .withHeader("Content-Type", "text/html; charset=UTF-8")
+                    .withHeader("X-Trace", "first", "second")
+                    .withBody(html),
+            ),
+        )
+        test("${site.httpUrl}/")
+    }
+}

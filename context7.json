@@ -1,10 +1,10 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "skrape{it}",
-  "description": "Open-source Kotlin Multiplatform library for parsing HTML and XML, extracting data with CSS selectors, and testing web applications.",
-  "folders": ["docs/2.0", "docs/releases", "browser", "extension"],
+  "description": "Kotlin Multiplatform web scraping with a standalone HTML/XML parser, typed extractors, HTTP, assertions and pluggable headless browsers including domBrowser.",
+  "folders": ["docs/2.0", "html-parser", "browser", "extension"],
   "rules": [
-    "Match examples and imports to the installed skrape{it} version and target. Keep all skrape{it} artifacts on the same version.",
+    "These guides follow 2.0.0-SNAPSHOT from Sonatype. Match examples and imports to the installed skrape{it} version and target. Keep all skrape{it} artifacts on the same version.",
     "Use it.skrape:skrapeit for 2.0 Gradle consumers and it.skrape:skrapeit-jvm for 2.0 JVM Maven consumers.",
     "Use the 2.0 migration guide for BrowserFetcher, the relaxed flag, and changed artifact coordinates."
   ],

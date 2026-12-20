@@ -1,0 +1,96 @@
+package it.skrape.verification
+
+import kotlinx.serialization.json.*
+
+private const val KTOR = "io.ktor"
+private const val KOTLIN = "org.jetbrains.kotlin"
+private val independent = setOf("$BROWSER-cdp", "$BROWSER-lightpanda", "$BROWSER-moli", "$BROWSER-dom")
+
+internal class Dependencies(private val module: String, private val target: String, private val version: String) {
+    private val suffix = if (target.isEmpty()) "" else "-$target"
+    private val artifact = module + suffix
+    private val native = target == "iosarm64" || target == "iossimulatorarm64"
+    private val clients = when (module) {
+        "skrapeit-fetcher-async", "skrapeit-extension-ktor" -> setOf("ktor-client-core")
+        else -> emptySet()
+    }
+    private val implementation = when (module) {
+        "skrapeit-fetcher-async" -> setOf("ktor-client-engine-defaults")
+        "skrapeit-fetcher-base", BROWSER, "$BROWSER-dom" -> setOf("ktor-http")
+        else -> emptySet()
+    }
+
+    fun verify(pom: List<Dependency>, variants: List<JsonObject>) {
+        if (module == "$BROWSER-moli") {
+            val cdp = Dependency(Coordinates(GROUP, "$BROWSER-cdp", version), "runtime")
+            check(cdp in pom) { "$artifact requires $cdp" }
+        }
+        verifyKtorPom(pom)
+        verifyDirect("POM", pom, isPom = true)
+        val local = variants.filterNot { "available-at" in it }
+        check(local.any { !it.isSources() }) { "No published binary variant for $artifact" }
+        for (variant in local) {
+            val name = variant.string("name")
+            val dependencies = variant["dependencies"]?.jsonArray.orEmpty().map { it.jsonObject.dependency() }
+            verifyDirect(name, dependencies, isPom = false, sources = variant.isSources())
+            if (!variant.isSources()) verifyKtorVariant(variant, dependencies)
+        }
+    }
+
+    private fun verifyDirect(label: String, deps: List<Dependency>, isPom: Boolean, sources: Boolean = false) {
+        if (module in independent) {
+            check(deps.none { it.coordinates.group == "com.microsoft.playwright" }) { "$artifact requires Playwright" }
+        }
+        if (module !in core) return
+        for ((coordinates) in deps) {
+            val (group, name) = coordinates
+            val matcher = group == GROUP && name.startsWith(MATCHERS)
+            val html = group == "org.jetbrains.kotlinx" && name.startsWith("kotlinx-html")
+            check(!matcher && !html) { "$artifact $label pulls in $coordinates" }
+        }
+        if (module == PARSER || module == DSL) verifyStandalone(label, deps, isPom, sources)
+    }
+
+    private fun verifyStandalone(label: String, deps: List<Dependency>, isPom: Boolean, sources: Boolean) {
+        // Gradle selects the platform from the root module. Maven requires the target-specific DSL artifact.
+        val expected = if (module == PARSER && !sources) {
+            val name = if (isPom) DSL + suffix else DSL
+            val scope = if (isPom && target.isEmpty()) "runtime" else "compile"
+            listOf(Dependency(Coordinates(GROUP, name, version), scope))
+        } else {
+            emptyList()
+        }
+        val actual = deps.filterNot { it.coordinates.isStdlib() }
+        check(actual == expected) { "$artifact $label expected $expected, found $actual" }
+    }
+
+    private fun Coordinates.isStdlib(): Boolean {
+        val platform = if (target == "js" || target.startsWith("wasm-")) suffix else ""
+        return group == KOTLIN && (module == "kotlin-stdlib" || module == "kotlin-stdlib$platform")
+    }
+
+    private fun verifyKtorVariant(variant: JsonObject, dependencies: List<Dependency>) {
+        val usage = variant.getValue("attributes").jsonObject["org.gradle.usage"]?.jsonPrimitive?.content.orEmpty()
+        val expected = if (usage.endsWith("-api") && !native) clients else clients + implementation
+        val actual = dependencies.map { it.coordinates }.filter { it.group == KTOR }.map { it.module }.toSet()
+        check(expected == actual) { "$artifact ${variant.string("name")} expected Ktor $expected, found $actual" }
+    }
+
+    private fun verifyKtorPom(pom: List<Dependency>) {
+        val platform = if (target == "android" || module == "skrapeit-extension-ktor") "-jvm" else suffix
+        val aggregate = target.isEmpty() && module != "skrapeit-extension-ktor"
+        val expected = (clients + implementation).associate {
+            val compile = native || it in clients && !aggregate
+            it + platform to if (compile) "compile" else "runtime"
+        }
+        val actual = pom.filter { it.coordinates.group == KTOR }.associate { it.coordinates.module to it.scope }
+        check(expected == actual) { "$artifact POM expected Ktor $expected, found $actual" }
+    }
+}
+
+private fun JsonObject.isSources() = "sources" in string("name").lowercase()
+
+private fun JsonObject.dependency(): Dependency {
+    val version = get("version")?.jsonObject?.get("requires")?.jsonPrimitive?.content.orEmpty()
+    return Dependency(Coordinates(string("group"), string("module"), version))
+}

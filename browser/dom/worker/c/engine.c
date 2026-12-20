@@ -1,0 +1,175 @@
+#include "worker.h"
+#include <quickjs.h>
+#include "bootstrap.h"
+#include "wasm.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+static uint64_t monotonic_ns(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (uint64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+}
+
+struct ScriptEngine {
+    JSRuntime *runtime;
+    JSContext *ctx;
+    void *owner;
+    Dispatch dispatch;
+    uint64_t deadline;
+    JSValue pending, reason;
+    char error[1024];
+};
+
+struct ScriptCall {
+    JSContext *ctx;
+    const uint16_t *args[3];
+    size_t lengths[3];
+    JSValue answer;
+};
+
+const uint16_t *skrape_arg(ScriptCall *call, int i) { return call->args[i]; }
+int skrape_length(ScriptCall *call, int i) { return (int)call->lengths[i]; }
+
+void skrape_answer(ScriptCall *call, const uint16_t *chars, int n) {
+    call->answer = JS_NewStringUTF16(call->ctx, chars, n);
+}
+
+// Copy the tagged frame while Kotlin's array is pinned. The engine owns its copy.
+void skrape_bytes(ScriptCall *call, const int8_t *bytes, int n) {
+    call->answer = JS_NewUint8ArrayCopy(call->ctx, (const uint8_t *)bytes, n);
+}
+
+// All conversions and JSValues are owned by this synchronous call.
+static JSValue bridge(JSContext *ctx, JSValueConst receiver, int argc, JSValueConst *argv) {
+    ScriptEngine *engine = JS_GetContextOpaque(ctx);
+    int32_t node;
+    if (argc != 4 || JS_ToInt32(ctx, &node, argv[1]))
+        return JS_ThrowTypeError(ctx, "invalid bridge call");
+    ScriptCall call = {.ctx = ctx, .answer = JS_UNDEFINED};
+    for (int i = 0; i < 3; i++) {
+        call.args[i] = JS_ToCStringLenUTF16(ctx, &call.lengths[i], argv[i ? i+1 : 0]);
+        if (!call.args[i]) {
+            call.answer = JS_EXCEPTION;
+            break;
+        }
+    }
+    if (JS_IsUndefined(call.answer))
+        engine->dispatch(engine->owner, &call, node);
+    for (int i = 0; i < 3; i++)
+        if (call.args[i]) JS_FreeCStringUTF16(ctx, call.args[i]);
+    if (JS_IsUndefined(call.answer)) return JS_ThrowTypeError(ctx, "DOM bridge rejected operation");
+    return call.answer;
+}
+
+#include "modules.h"
+
+static void clear_pending(ScriptEngine *e) {
+    JS_FreeValue(e->ctx, e->pending);
+    JS_FreeValue(e->ctx, e->reason);
+    e->pending = e->reason = JS_UNDEFINED;
+}
+
+static void rejection(JSContext *ctx, JSValueConst promise, JSValueConst reason, bool handled, void *owner) {
+    ScriptEngine *e = owner;
+    if (handled) {
+        if (JS_IsStrictEqual(ctx, promise, e->pending)) clear_pending(e);
+        return;
+    }
+    clear_pending(e);
+    e->pending = JS_DupValue(ctx, promise);
+    e->reason = JS_DupValue(ctx, reason);
+}
+
+static int interrupted(JSContext *ctx, void *owner) {
+    return monotonic_ns() > ((ScriptEngine *)owner)->deadline;
+}
+
+void skrape_close(ScriptEngine *e) {
+    if (e->ctx) {
+        clear_pending(e);
+        JS_FreeContext(e->ctx);
+    }
+    if (e->runtime) JS_FreeRuntime(e->runtime);
+    free(e);
+}
+
+// The bytecode is embedded at build time and evaluated only on first access.
+static JSValue load_wasm(JSContext *ctx, JSValueConst receiver, int argc, JSValueConst *argv) {
+    JSValue code = JS_ReadObject(ctx, wasm_js, wasm_js_size, JS_READ_OBJ_BYTECODE);
+    return JS_IsException(code) ? JS_EXCEPTION : JS_EvalFunction(ctx, code);
+}
+
+// Compare with a known record without invoking proxy traps. An exotic object
+// (e.g. a Map with a null prototype) must never be copied as an empty record.
+static JSValue is_clone_container(JSContext *ctx, JSValueConst receiver, int argc, JSValueConst *argv) {
+    return JS_NewBool(ctx, argc == 2 && (JS_IsArray(argv[0]) || JS_GetClassID(argv[0]) == JS_GetClassID(argv[1])));
+}
+
+static const JSCFunctionListEntry globals[] = {
+    JS_CFUNC_DEF("bridge", 4, bridge),
+    JS_CFUNC_DEF("loadWasm", 0, load_wasm),
+    JS_CFUNC_DEF("isCloneContainer", 2, is_clone_container),
+};
+
+ScriptEngine *skrape_open(void *owner, Dispatch dispatch) {
+    ScriptEngine *e = calloc(1, sizeof(*e));
+    if (!e) return NULL;
+    e->dispatch = dispatch;
+    e->owner = owner;
+    e->runtime = JS_NewRuntime();
+    if (!e->runtime) goto fail;
+    JS_SetMemoryLimit(e->runtime, 64ul<<20);
+    JS_SetMaxStackSize(e->runtime, 512<<10);
+    e->ctx = JS_NewContext(e->runtime);
+    if (!e->ctx) goto fail;
+    e->reason = e->pending = JS_UNDEFINED;
+    JS_SetContextOpaque(e->ctx, e);
+    JSValue obj = JS_GetGlobalObject(e->ctx);
+    int status = JS_SetPropertyFunctionList(e->ctx, obj, globals, sizeof(globals) / sizeof(globals[0]));
+    JS_FreeValue(e->ctx, obj);
+    if (status < 0) goto fail;
+    JS_SetModuleLoaderFunc(e->runtime, normalize, load_module, e);
+    JS_SetHostPromiseRejectionTracker(e->runtime, rejection, e);
+    JS_SetInterruptHandler(e->runtime, interrupted, e);
+    return e;
+fail:
+    skrape_close(e);
+    return NULL;
+}
+
+static const char *failure(ScriptEngine *e, JSValue value) {
+    const char *message = JS_ToCString(e->ctx, value);
+    snprintf(e->error, sizeof(e->error), "%s", message && *message ? message : "JavaScript error");
+    if (message) JS_FreeCString(e->ctx, message);
+    JS_FreeValue(e->ctx, value);
+    return e->error;
+}
+
+
+const char *skrape_eval(ScriptEngine *e, const char *code, int n, const char *name, int module) {
+    e->deadline = monotonic_ns() + 500000000;
+    JSValue value;
+    if (!code || module) {
+        // Only the trusted build output can reach the bytecode reader. All page input is source.
+        value = !code ? JS_ReadObject(e->ctx, host_js, host_js_size, JS_READ_OBJ_BYTECODE)
+                      : compile_module(e->ctx, name, code, n);
+        if (!JS_IsException(value)) value = JS_EvalFunction(e->ctx, value);
+    } else {
+        value = JS_Eval(e->ctx, code, n, name, JS_EVAL_TYPE_GLOBAL);
+    }
+    if (JS_IsException(value)) return failure(e, JS_GetException(e->ctx));
+    JS_FreeValue(e->ctx, value);
+    JSContext *job = NULL;
+    for (int i=0; JS_IsJobPending(e->runtime); ++i) {
+        if (i >= 10000 || interrupted(e->ctx, e)) return "job budget";
+        if (JS_ExecutePendingJob(e->runtime, &job) < 0) return failure(e, JS_GetException(e->ctx));
+    }
+    if (!JS_IsUndefined(e->pending)) {
+        JSValue reason = JS_DupValue(e->ctx, e->reason);
+        clear_pending(e);
+        return failure(e, reason);
+    }
+    return NULL;
+}

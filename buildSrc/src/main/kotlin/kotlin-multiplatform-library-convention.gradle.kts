@@ -34,7 +34,6 @@ extensions.configure<KotlinMultiplatformExtension> {
                 javaLauncher.set(testToolchains.launcherFor {
                     languageVersion.set(JavaLanguageVersion.of(providers.gradleProperty("testJavaVersion").getOrElse("25")))
                 })
-                useJUnitPlatform()
                 systemProperties = mapOf(
                     "junit.jupiter.execution.parallel.enabled" to true,
                     "junit.jupiter.execution.parallel.mode.default" to "concurrent",
@@ -73,16 +72,24 @@ extensions.configure<KotlinMultiplatformExtension> {
                 implementation(kotlin("test"))
             }
         }
+        listOf("jvmTest", "androidHostTest").forEach { name ->
+            named(name) {
+                dependencies {
+                    implementation(libs.findLibrary("junit-jupiter").get())
+                    runtimeOnly(libs.findLibrary("junit-platform-launcher").get())
+                }
+            }
+        }
         named("jvmTest") {
             dependencies {
-                implementation(libs.findLibrary("junit-jupiter").get())
-                runtimeOnly(libs.findLibrary("junit-platform-launcher").get())
                 implementation(libs.findLibrary("strikt-core").get())
                 implementation(libs.findLibrary("mockk").get())
             }
         }
     }
 }
+
+tasks.withType<Test>().configureEach { useJUnitPlatform() }
 
 tasks.named("check") {
     dependsOn(tasks.withType<Detekt>())

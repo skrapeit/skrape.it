@@ -12,6 +12,7 @@ or create `examples/android/local.properties` with `sdk.dir=/absolute/path/to/yo
 From the repository root:
 
 ```shell
+bash browser/dom/worker/build.sh
 ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test"
 ./gradlew -p examples/android :app:assembleRelease :app:lintRelease
 ```
@@ -33,7 +34,7 @@ HTTP cleartext is allowed only for localhost. The release is
 minified and resource-shrunk, and uses the debug signing key to allow installation of this example.
 The instrumentation entry point is kept while R8 processes the library code.
 
-For an application consuming a published release:
+For an application using the snapshot, [configure the repository](../../docs/2.0/install.md) and add the dependency.
 
 ```kotlin
 android {
@@ -44,7 +45,7 @@ android {
 }
 
 dependencies {
-    implementation("it.skrape:skrapeit:2.0.0-rc.2")
+    implementation("it.skrape:skrapeit:2.0.0-SNAPSHOT")
 }
 ```
 

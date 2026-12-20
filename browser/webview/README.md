@@ -4,9 +4,11 @@ The optional `it.skrape:skrapeit-browser-webview` module uses the device's web e
 create a WebView on the main thread, keep it outside the visible view hierarchy, and dispose
 of it after rendering. The page loads directly on the device.
 
+[Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
+
 ```kotlin
 commonMain.dependencies {
-    implementation("it.skrape:skrapeit-browser-webview:2.0.0-rc.2")
+    implementation("it.skrape:skrapeit-browser-webview:2.0.0-SNAPSHOT")
 }
 ```
 
@@ -17,7 +19,7 @@ The Android artifact declares the `INTERNET` permission. On iOS, create
 ```kotlin
 import kotlin.time.Duration.Companion.seconds
 import it.skrape.browser.BrowserBackend
-import it.skrape.browser.htmlDocument
+import it.skrape.browser.extract
 import it.skrape.browser.skrape
 
 suspend fun lookUp(backend: BrowserBackend, portal: String): String = skrape(backend) {
@@ -31,7 +33,7 @@ suspend fun lookUp(backend: BrowserBackend, portal: String): String = skrape(bac
             waitFor("#result")
         }
     }
-    response { htmlDocument { findFirst("#result").text } }
+    extract { "#result" { text } }
 }
 ```
 

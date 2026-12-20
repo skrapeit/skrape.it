@@ -45,15 +45,21 @@ kotlin {
         commonMain.dependencies {
             implementation("it.skrape:skrapeit:$version")
         }
-        named("androidHostTest") {
-            dependencies { implementation(libs.strikt.core) }
+        listOf("jvmTest", "androidHostTest").forEach { name ->
+            named(name) {
+                dependencies {
+                    implementation(libs.strikt.core)
+                    implementation(libs.junit.jupiter)
+                    runtimeOnly(libs.junit.platform.launcher)
+                }
+            }
         }
         jvmTest.dependencies {
-            implementation(libs.strikt.core)
             implementation("it.skrape:skrapeit-browser-htmlunit:$version")
             implementation("it.skrape:skrapeit-browser-moli:$version")
         }
         commonTest.dependencies {
+            implementation("it.skrape:skrapeit-browser-dom:$version")
             implementation("it.skrape:skrapeit-assertions-kotlinx-html:$version")
             implementation("it.skrape:skrapeit-browser-remote:$version")
             implementation(kotlin("test"))
@@ -61,3 +67,5 @@ kotlin {
         }
     }
 }
+
+tasks.withType<Test>().configureEach { useJUnitPlatform() }

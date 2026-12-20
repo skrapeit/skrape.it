@@ -1,0 +1,61 @@
+import java.nio.file.*;
+import java.util.*;
+import java.lang.management.*;
+import com.sun.management.ThreadMXBean;
+
+public class Raw {
+    static final ThreadMXBean thread = ManagementFactory.getPlatformMXBean(ThreadMXBean.class);
+    static final MemoryMXBean memory = ManagementFactory.getMemoryMXBean();
+    static final Map<String,String> urls = new HashMap<>();
+    static volatile Object sink;
+    static volatile String input;
+    static volatile Object[] held;
+    static String read(String key) throws Exception {return Files.readString(Path.of("pages",key+".html"));}
+    static Object parse(String text,String url) {return @PARSER@.htmlParser().parseInput(text,url);}
+    static long live(){
+        System.gc();
+        System.gc();
+        return memory.getHeapMemoryUsage().getUsed();
+    }
+    static void run(String key) throws Exception {
+        input=read(key);
+        String url=urls.get(key);
+        for(int i=0;i<2;i++)sink=parse(input,url);
+        sink=null;
+        live();
+        int n=(key.equals("debian")||key.equals("html")) ? 5 : 7;
+        for(int i=0;i<n;i++) {
+            long b=thread.getCurrentThreadAllocatedBytes();
+            long t=System.nanoTime();
+            sink=parse(input,url);
+            long ns=System.nanoTime()-t;
+            long bytes=thread.getCurrentThreadAllocatedBytes()-b;
+            sink=null;
+            System.out.printf("%s,time,%d,%d,%d,,,,%n",key,i,ns,bytes);
+        }
+        int count=Math.max(1,5*1024*1024/input.length());
+        for(int i=0;i<3;i++) {
+            long before=live();
+            held=new Object[count];
+            for(int j=0;j<count;j++)held[j]=parse(input,url);
+            long during=live();
+            held=null;
+            long after=live();
+            System.out.printf("%s,heap,%d,,,%d,%d,%d,%d%n",key,i,count,before,during,after);
+        }
+        input=null;
+    }
+    public static void main(String[] args) throws Exception {
+        if(!thread.isThreadAllocatedMemoryEnabled())throw new AssertionError();
+        for(String row:Files.readAllLines(Path.of("pages.tsv"))){
+            var fields=row.split("\t");
+            urls.put(fields[0],fields[1]);
+        }
+        String[] warm={"http","berlin","news","book"};
+        String[] html=new String[4];
+        for(int i=0;i<4;i++)html[i]=read(warm[i]);
+        for(int i=0;i<96;i++)sink=parse(html[i%4],urls.get(warm[i%4]));
+        sink=null;
+        for(String key:args)run(key);
+    }
+}

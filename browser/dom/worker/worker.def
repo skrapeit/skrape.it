@@ -1,0 +1,12 @@
+headers = worker.h
+headerFilter = worker.h
+package = it.skrape.script.nativeapi
+noStringConversion = skrape_eval
+staticLibraries = libquickjs.a
+compilerOpts.linux = -D_GNU_SOURCE
+---
+#include "engine.c"
+#include "io.c"
+#ifdef __linux__
+#include "lockdown.c"
+#endif

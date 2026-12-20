@@ -22,7 +22,6 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.BeforeAll
@@ -53,23 +52,19 @@ import strikt.assertions.isTrue
 @TestInstance(PER_CLASS)
 class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
     @BeforeAll
-    fun renderWithTheConfiguredLightpandaRuntime(): Unit = NativeBrowserFixture().use { fixture ->
-        val page = runBlocking {
-            backend("lightpanda").render(BrowserRequest(fixture.url + "/form", timeout = 15.seconds))
-        }
+    suspend fun renderWithTheConfiguredLightpandaRuntime(): Unit = NativeBrowserFixture().use { fixture ->
+        val page = backend("lightpanda").render(BrowserRequest(fixture.url + "/form", timeout = 15.seconds))
         expectThat(page.navigation?.status).isEqualTo(200)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
-    fun exposesFinalResponseForRenderOnly(name: String): Unit = NativeBrowserFixture().use { fixture ->
+    suspend fun exposesFinalResponseForRenderOnly(name: String): Unit = NativeBrowserFixture().use { fixture ->
         val engine = backend(name)
         val expected = if (name == "cdp") BrowserSupport.CONDITIONAL else BrowserSupport.GUARANTEED
         expectThat(engine.capabilities().navigation)
             .isEqualTo(NavigationCapabilities(expected))
-        (val url, val navigation) = runBlocking {
-            engine.render(BrowserRequest(fixture.url + "/start", timeout = 15.seconds))
-        }
+        (val url, val navigation) = engine.render(BrowserRequest(fixture.url + "/start", timeout = 15.seconds))
         expectThat(url).isEqualTo(fixture.url + "/form")
         checkNotNull(navigation)
         expectThat(navigation.responseUrl).isEqualTo(url)
@@ -78,7 +73,7 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
 
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
-    fun routesTheCompleteRenderThroughTheProxy(name: String): Unit = runBlocking {
+    suspend fun routesTheCompleteRenderThroughTheProxy(name: String) {
         val browser = backend(name)
         browser.checkProxyRouting()
         ProxyFixture().use { fixture ->
@@ -113,37 +108,38 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
 
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
-    fun submitsByClick(name: String) = checkForm(name) { click("button") }
+    suspend fun submitsByClick(name: String) = checkForm(name) { click("button") }
 
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
-    fun submitsByEnter(name: String) = checkForm(name) { press(Key.Enter) }
+    suspend fun submitsByEnter(name: String) = checkForm(name) { press(Key.Enter) }
 
-    private fun checkForm(name: String, submit: BrowserActions.() -> Unit) = NativeBrowserFixture().use { fixture ->
-        runBlocking<Unit> {
-            skrape(backend(name)) {
-                request {
-                    url = fixture.url + "/start"
-                    timeout = 15.seconds
-                    actions {
-                        waitFor("#ready")
-                        fill("input", "Kotlin")
-                        javascript("document.querySelector('input').value += ' browser'")
-                        submit()
-                        waitFor("#result")
-                    }
+    private suspend fun checkForm(
+        name: String,
+        submit: BrowserActions.() -> Unit,
+    ): Unit = NativeBrowserFixture().use { fixture ->
+        skrape(backend(name)) {
+            request {
+                url = fixture.url + "/start"
+                timeout = 15.seconds
+                actions {
+                    waitFor("#ready")
+                    fill("input", "Kotlin")
+                    javascript("document.querySelector('input').value += ' browser'")
+                    submit()
+                    waitFor("#result")
                 }
-                response {
-                    expectThat(url).isEqualTo(fixture.url + "/result?q=Kotlin+browser")
-                    expectThat(htmlDocument { findFirst("#result").text }).isEqualTo("Kotlin browser")
-                    if (name == "cdp") {
-                        val http = checkNotNull(navigation)
-                        expectThat(http.responseUrl).isEqualTo(url)
-                        expectThat(http.status).isEqualTo(418)
-                        expectThat(http.cookiesFor(url).map { it.name }.toSet()).isEqualTo(setOf("sent", "accepted"))
-                    } else {
-                        expectThat(navigation).isNull()
-                    }
+            }
+            response {
+                expectThat(url).isEqualTo(fixture.url + "/result?q=Kotlin+browser")
+                expectThat(htmlDocument { findFirst("#result").text }).isEqualTo("Kotlin browser")
+                if (name == "cdp") {
+                    val http = checkNotNull(navigation)
+                    expectThat(http.responseUrl).isEqualTo(url)
+                    expectThat(http.status).isEqualTo(418)
+                    expectThat(http.cookiesFor(url).map { it.name }.toSet()).isEqualTo(setOf("sent", "accepted"))
+                } else {
+                    expectThat(navigation).isNull()
                 }
             }
         }
@@ -164,8 +160,8 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
 
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
-    fun reapsBrowserProcessesOnCancellation(name: String): Unit = NativeBrowserFixture().use { fixture ->
-        runBlocking {
+    suspend fun reapsBrowserProcessesOnCancellation(name: String): Unit = NativeBrowserFixture().use { fixture ->
+        coroutineScope {
             val initial = childProcesses().map(ProcessHandle::pid).toSet()
             val request = BrowserRequest(fixture.url + "/form", timeout = 20.seconds)
             request.actions { waitFor("#ready"); waitFor("#never") }

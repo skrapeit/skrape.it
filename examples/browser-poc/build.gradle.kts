@@ -54,6 +54,10 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
         }
+        jvmTest.dependencies {
+            implementation(libs.junit.jupiter)
+            runtimeOnly(libs.junit.platform.launcher)
+        }
         named("androidDeviceTest") {
             if (geckoEnabled) kotlin.srcDir("src/geckoDeviceTest/kotlin")
             dependencies {
@@ -70,6 +74,7 @@ kotlin {
             }
         }
         jvmMain.dependencies {
+            implementation(libs.browser.fixtures)
             implementation(projects.browser.cdp)
             implementation(projects.browser.htmlunit)
             implementation(projects.browser.lightpanda)
@@ -78,6 +83,8 @@ kotlin {
         }
     }
 }
+
+tasks.named<Test>("jvmTest") { useJUnitPlatform() }
 
 val runtimeClasspath = configurations.named("jvmRuntimeClasspath")
 

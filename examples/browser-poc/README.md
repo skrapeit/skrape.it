@@ -6,7 +6,7 @@ The optional KMP example uses one request and action model for Moli, HtmlUnit, L
 
 Select a browser backend and put ordered actions in `request`. Import `it.skrape.browser.extract`
 to read rendered HTML and `it.skrape.browser.skrape` for the session. Use `response` for the final
-URL and optional navigation metadata. Check [the capability matrix](../../README.md#choose-a-browser-before-rendering)
+URL and optional navigation metadata. Check [the capability matrix](../../docs/2.0/browser.md#choose-a-browser-before-rendering)
 before using `asFetcher()`. Only a matching HTTP response can produce a `SkrapeResponse`.
 
 ```kotlin
@@ -57,6 +57,10 @@ actions {
 Moli, HtmlUnit, Playwright, Lightpanda, direct CDP, Android WebView, WKWebView and GeckoView implement this action. The example above requires Moli's CDP mode on Linux or macOS because it waits after the script. GeckoView uses the bundled extension to run the script in the page context. A page policy that blocks `eval` results in a script error. The authenticated remote fixture forwards the same action to its selected engine. [Firefox content scripts](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Content_scripts#using_eval_in_content_scripts)
 
 ## Run the desktop comparison
+
+The JVM example uses [browser-fixtures 0.2.0](https://github.com/skrape-it/browser-fixtures/releases/tag/v0.2.0)
+to serve deterministic pages on loopback. The example and the opt-in domBrowser compatibility suite
+resolve the small test JAR from GitHub Releases. After the first build the bundled server works offline.
 
 From the repository root, build the JVM classpath and run the local fixtures.
 

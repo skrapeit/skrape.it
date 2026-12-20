@@ -1,5 +1,6 @@
 package it.skrape.fetcher
 
+import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -44,11 +45,15 @@ private fun URLBuilder.preserveQueryOrder(original: String) {
     encodedParameters.appendAll(query, emptyList())
 }
 
-internal suspend fun HttpResponse.toSkrapeResponse(responseUrl: Url = request.url): SkrapeResponse = SkrapeResponse(
-    body = bodyAsText(),
-    status = SkrapeResponse.Status(status.value, status.description),
-    contentType = contentType()?.toString()?.replace(" ", ""),
-    headers = headers.entries().associate { [name, values] -> name to values },
-    cookies = headers.getAll(HttpHeaders.SetCookie).orEmpty().mapNotNull { it.toCookie(responseUrl.host) },
-    baseUri = responseUrl.toString(),
-)
+internal suspend fun HttpResponse.toSkrapeResponse(responseUrl: Url = request.url): SkrapeResponse {
+    val type = contentType()?.toString()?.replace(" ", "")
+    val result = SkrapeResponse.Status(status.value, status.description)
+    val fields = headers.entries().associate { [name, values] -> name to values }
+    val cookies = headers.getAll(HttpHeaders.SetCookie).orEmpty().mapNotNull { it.toCookie(responseUrl.host) }
+    val url = responseUrl.toString()
+    return when (type?.substringBefore(';')?.lowercase()) {
+        "application/wasm", "application/octet-stream" ->
+            SkrapeResponse.binary(body<ByteArray>(), result, type, fields, url, cookies)
+        else -> SkrapeResponse(bodyAsText(), result, type, fields, url, cookies)
+    }
+}

@@ -2,6 +2,7 @@ package it.skrape.browser.remote
 
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.Navigation
 import it.skrape.browser.UnsupportedBrowserOption
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -27,6 +28,16 @@ class RemoteProtocolTest {
         assertFailsWith<UnsupportedBrowserOption> { encodeRequest(raw) }
         assertFailsWith<IllegalArgumentException> { encodeRequest(raw.copy(proxyProfile = "name")) }
         assertFailsWith<UnsupportedBrowserOption> { encodeRequest(request.copy(headers = mapOf("X-Site" to "key"))) }
+    }
+
+    @Test
+    fun navigationCanOmitCookieMetadataButEveryHeaderNeedsAValue() {
+        val navigation = Navigation(200, headers = listOf("Set-Cookie" to "id=1"))
+        val page = BrowserSnapshot("html", "https://example.test/", navigation)
+        val encoded = encodeSnapshot(page)
+        assertEquals(page, decodeSnapshot(encoded))
+        val malformed = encoded.replace("""["Set-Cookie","id=1"]""", """["Set-Cookie"]""")
+        assertFailsWith<IllegalArgumentException> { decodeSnapshot(malformed) }
     }
 
     @Test

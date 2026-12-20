@@ -1,13 +1,16 @@
 # Published Kotlin Multiplatform consumer
 
-[Follow the 1.x to 2.0 migration guide](../../docs/2.0/migration.md). The JVM tests use
-`skrapeit-browser-htmlunit` to execute a script against the local fixture. They also check
-the public API and action capabilities of both adapters in `skrapeit-browser-moli`
-without downloading a browser.
+The `parser` subproject resolves only `skrapeit-html-parser`. It compiles against all 17 publications independently of the HTTP stack. Run `:parser:assemble :parser:macosArm64Test :parser:wasmJsNodeTest :parser:wasmWasiWasmtimeTest` on Apple Silicon using the same staged version as below.
+
+[Follow the 1.x to 2.0 migration guide](../../docs/2.0/migration.md). The JVM tests execute a script against the local fixture with HtmlUnit and the bundled DOM renderer.
+They also check both adapters in [`skrapeit-browser-moli`](../../browser/moli/README.md)
+without downloading the Moli runtime.
 
 This standalone project uses `it.skrape:skrapeit` in `commonMain` for parsing and HTTP calls.
 The main artifact pulls in `skrapeit-fetcher-base` and `skrapeit-fetcher-async`.
-Only `commonTest` adds `it.skrape:skrapeit-assertions-kotlinx-html` for the HTML matchers
+[PublishedDomTest](src/commonTest/kotlin/it/skrape/consumer/PublishedDomTest.kt) uses
+the optional DOM backend with an injected renderer and transport on all targets.
+The common tests also add `it.skrape:skrapeit-assertions-kotlinx-html` for the HTML matchers
 and `it.skrape:skrapeit-browser-remote` for the remote browser tests. The tests use a local HTTP server.
 
 The fixture doubles as an authenticated HTTP proxy for `http://origin.test/page`.
@@ -45,13 +48,14 @@ assertions and presence checks must stay free of unused-result warnings.
 On an Apple Silicon Mac with JDK 17, JDK 25, Xcode with an iOS simulator runtime, Android SDK 37 and Chrome, run these commands from the repository root:
 
 ```sh
+bash browser/dom/worker/build.sh
 ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test"
-python3 examples/published-kmp/verify-publication.py build/maven-smoke-test 2.0.0-SNAPSHOT
-python3 examples/published-kmp/verify-return-values.py build/maven-smoke-test 2.0.0-SNAPSHOT
-python3 examples/published-kmp/serve-fixture.py
+./gradlew :verification:verifyPublication :verification:verifyReturnValues
+./gradlew :verification:run
 ```
 
-In another terminal:
+Keep the Gradle fixture task running while testing. Stop it with Ctrl+C afterward.
+In another terminal, run the consumer tasks from the repository root.
 
 ```sh
 ./gradlew -p examples/published-kmp jvmTest testAndroidHostTest \

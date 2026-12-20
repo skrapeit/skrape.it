@@ -1,6 +1,8 @@
 # Direct Chromium CDP backend
 
-Use the optional JVM artifact with Java 17 or newer on Linux or macOS.
+Drive an existing Chromium Headless Shell through the DevTools Protocol on Linux or macOS (JVM 17+). Use this when you manage the executable and need real keyboard and mouse input.
+
+[Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
 
 The current source build also supports `CdpBackend.forMoli(executable)` for a supplied
 Moli binary. This starts `moli serve` over the private pipe with lazy layout. For automatic
@@ -9,7 +11,7 @@ The Chromium settings below apply to the regular `CdpBackend(executable)` constr
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-browser-cdp:2.0.0-rc.2")
+    implementation("it.skrape:skrapeit-browser-cdp:2.0.0-SNAPSHOT")
 }
 ```
 
@@ -17,7 +19,7 @@ dependencies {
 import kotlin.time.Duration.Companion.seconds
 import it.skrape.browser.Key
 import it.skrape.browser.cdp.CdpBackend
-import it.skrape.browser.htmlDocument
+import it.skrape.browser.extract
 import it.skrape.browser.skrapeBlocking
 import java.nio.file.Path
 
@@ -33,7 +35,7 @@ val heading = skrapeBlocking(browser) {
             waitFor("#firstHeading")
         }
     }
-    response { htmlDocument { findFirst("#firstHeading").text } }
+    extract { "#firstHeading" { text } }
 }
 ```
 
@@ -60,7 +62,7 @@ val title = skrapeBlocking(browser) {
         headers { "Accept-Language" to "de-DE" }
         actions { waitFor("#products") }
     }
-    response { htmlDocument { titleText } }
+    extract { titleText }
 }
 ```
 

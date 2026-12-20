@@ -96,6 +96,7 @@ public final class it/skrape/fetcher/Method : java/lang/Enum {
 	public static final field DELETE Lit/skrape/fetcher/Method;
 	public static final field GET Lit/skrape/fetcher/Method;
 	public static final field HEAD Lit/skrape/fetcher/Method;
+	public static final field OPTIONS Lit/skrape/fetcher/Method;
 	public static final field PATCH Lit/skrape/fetcher/Method;
 	public static final field POST Lit/skrape/fetcher/Method;
 	public static final field PUT Lit/skrape/fetcher/Method;
@@ -234,9 +235,11 @@ public final class it/skrape/fetcher/ScraperKt {
 }
 
 public final class it/skrape/fetcher/SkrapeResponse {
+	public static final field Companion Lit/skrape/fetcher/SkrapeResponse$Companion;
 	public fun <init> (Ljava/lang/String;Lit/skrape/fetcher/SkrapeResponse$Status;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/util/List;)V
 	public synthetic fun <init> (Ljava/lang/String;Lit/skrape/fetcher/SkrapeResponse$Status;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBaseUri ()Ljava/lang/String;
+	public final fun getBinaryBody ()[B
 	public final fun getBody ()Ljava/lang/String;
 	public final fun getContentType ()Ljava/lang/String;
 	public final fun getCookies ()Ljava/util/List;
@@ -245,6 +248,11 @@ public final class it/skrape/fetcher/SkrapeResponse {
 	public final fun header (Ljava/lang/String;)Ljava/lang/String;
 	public final fun headerValues (Ljava/lang/String;)Ljava/util/List;
 	public final fun status (Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+}
+
+public final class it/skrape/fetcher/SkrapeResponse$Companion {
+	public final fun binary ([BLit/skrape/fetcher/SkrapeResponse$Status;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/util/List;)Lit/skrape/fetcher/SkrapeResponse;
+	public static synthetic fun binary$default (Lit/skrape/fetcher/SkrapeResponse$Companion;[BLit/skrape/fetcher/SkrapeResponse$Status;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lit/skrape/fetcher/SkrapeResponse;
 }
 
 public final class it/skrape/fetcher/SkrapeResponse$Status {

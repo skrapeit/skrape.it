@@ -7,21 +7,20 @@ import io.ktor.client.request.get
 import it.skrape.SkrapeTimeoutException
 import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.Request
-import kotlin.test.Test
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.cause
 import strikt.assertions.isA
 import strikt.assertions.isEqualTo
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
 class PublishedClientTest {
     @Test
-    fun injectedClientControlsRedirectsAndRemainsUsableAfterTimeout() {
+    suspend fun injectedClientControlsRedirectsAndRemainsUsableAfterTimeout() {
         val server = "http://127.0.0.1:18765"
         val client = HttpClient {
             followRedirects = false
@@ -30,7 +29,7 @@ class PublishedClientTest {
         try {
             val fetcher = HttpFetcher.withClient(client)
             val redirect = Request(url = "$server/redirect")
-            val status = runBlocking { fetcher.fetch(redirect).status.code }
+            val status = fetcher.fetch(redirect).status.code
             expectThat(status).isEqualTo(302)
             expectThrows<IllegalArgumentException> {
                 fetcher.fetch(redirect.copy(timeout = Duration.INFINITE))
@@ -41,7 +40,7 @@ class PublishedClientTest {
             expectThrows<TimeoutCancellationException> {
                 withTimeout(250.milliseconds) { fetcher.fetch(Request(url = "$server/slow")) }
             }
-            expectThat(runBlocking { client.get("$server/page").status.value }).isEqualTo(200)
+            expectThat(client.get("$server/page").status.value).isEqualTo(200)
         } finally {
             client.close()
         }

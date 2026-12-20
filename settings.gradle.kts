@@ -2,8 +2,8 @@ import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 
 pluginManagement {
     repositories {
-        gradlePluginPortal()
         mavenCentral()
+        gradlePluginPortal()
     }
 }
 
@@ -27,6 +27,24 @@ dependencyResolutionManagement {
             maven("https://maven.mozilla.org/maven2/") {
                 content { includeGroup("org.mozilla.geckoview") }
             }
+        }
+        if (providers.gradleProperty("browserPoc").orNull == "true" ||
+            providers.gradleProperty("domTests").orNull == "true"
+        ) {
+            exclusiveContent {
+                forRepository {
+                    ivy("https://github.com/skrape-it/browser-fixtures/releases/download") {
+                        patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
+                        metadataSources { artifact() }
+                    }
+                }
+                filter { includeModule("it.skrape", "browser-fixtures") }
+            }
+        }
+        ivy("https://github.com/bytecodealliance/wasmtime/releases/download") {
+            patternLayout { artifact("v[revision]/[artifact]-v[revision]-[classifier].[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("bytecodealliance.wasmtime", "wasmtime") }
         }
         ivy("https://nodejs.org/dist") {
             patternLayout { artifact("v[revision]/[artifact](-v[revision]-[classifier]).[ext]") }
@@ -77,6 +95,7 @@ include(":examples:scraping")
 include(":fetcher:base")
 include(":fetcher:async")
 include(":browser:htmlunit")
+include(":browser:dom")
 include(":browser:playwright")
 include(":browser:cdp")
 include(":browser:lightpanda")
@@ -88,6 +107,8 @@ include(":integrationtests")
 include(":extension:ktor")
 include(":extension:mock-mvc")
 include(":test-utils")
+include(":verification")
+project(":verification").projectDir = file("tools/verification")
 
 if (providers.gradleProperty("browserPoc").orNull == "true") {
     include(":examples:browser-poc")

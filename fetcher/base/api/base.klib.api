@@ -10,6 +10,7 @@ final enum class it.skrape.fetcher/Method : kotlin/Enum<it.skrape.fetcher/Method
     enum entry DELETE // it.skrape.fetcher/Method.DELETE|null[0]
     enum entry GET // it.skrape.fetcher/Method.GET|null[0]
     enum entry HEAD // it.skrape.fetcher/Method.HEAD|null[0]
+    enum entry OPTIONS // it.skrape.fetcher/Method.OPTIONS|null[0]
     enum entry PATCH // it.skrape.fetcher/Method.PATCH|null[0]
     enum entry POST // it.skrape.fetcher/Method.POST|null[0]
     enum entry PUT // it.skrape.fetcher/Method.PUT|null[0]
@@ -326,6 +327,8 @@ final class it.skrape.fetcher/SkrapeResponse { // it.skrape.fetcher/SkrapeRespon
 
     final val baseUri // it.skrape.fetcher/SkrapeResponse.baseUri|{}baseUri[0]
         final fun <get-baseUri>(): kotlin/String // it.skrape.fetcher/SkrapeResponse.baseUri.<get-baseUri>|<get-baseUri>(){}[0]
+    final val binaryBody // it.skrape.fetcher/SkrapeResponse.binaryBody|{}binaryBody[0]
+        final fun <get-binaryBody>(): kotlin/ByteArray? // it.skrape.fetcher/SkrapeResponse.binaryBody.<get-binaryBody>|<get-binaryBody>(){}[0]
     final val body // it.skrape.fetcher/SkrapeResponse.body|{}body[0]
         final fun <get-body>(): kotlin/String // it.skrape.fetcher/SkrapeResponse.body.<get-body>|<get-body>(){}[0]
     final val contentType // it.skrape.fetcher/SkrapeResponse.contentType|{}contentType[0]
@@ -355,6 +358,10 @@ final class it.skrape.fetcher/SkrapeResponse { // it.skrape.fetcher/SkrapeRespon
         final fun equals(kotlin/Any?): kotlin/Boolean // it.skrape.fetcher/SkrapeResponse.Status.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // it.skrape.fetcher/SkrapeResponse.Status.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // it.skrape.fetcher/SkrapeResponse.Status.toString|toString(){}[0]
+    }
+
+    final object Companion { // it.skrape.fetcher/SkrapeResponse.Companion|null[0]
+        final fun binary(kotlin/ByteArray, it.skrape.fetcher/SkrapeResponse.Status, kotlin/String?, kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>>, kotlin/String = ..., kotlin.collections/List<it.skrape.fetcher/Cookie>): it.skrape.fetcher/SkrapeResponse // it.skrape.fetcher/SkrapeResponse.Companion.binary|binary(kotlin.ByteArray;it.skrape.fetcher.SkrapeResponse.Status;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.String;kotlin.collections.List<it.skrape.fetcher.Cookie>){}[0]
     }
 }
 

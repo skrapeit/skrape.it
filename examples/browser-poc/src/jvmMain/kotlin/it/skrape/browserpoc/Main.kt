@@ -13,11 +13,13 @@ import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
 import it.skrape.browser.asFetcher
 import it.skrape.browser.extract
+import it.skrape.browser.htmlDocument
 import it.skrape.browser.htmlunit.HtmlUnitBackend
 import it.skrape.browser.playwright.PlaywrightBackend
 import it.skrape.browser.skrape
 import it.skrape.fetcher.extract
 import it.skrape.fetcher.skrape
+import it.skrape.fixtures.Fixtures
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CancellationException
@@ -131,13 +133,15 @@ private suspend fun compare(backends: Map<String, BrowserBackend>) {
                 }
                 scenario("delayed ES module without an explicit wait") {
                     val page = backend.render(BrowserRequest(start))
-                    check("async fetch completed" in page.html) { "Async DOM marker absent" }
+                    check(page.htmlDocument { findSingle("#ready").text } == "async fetch completed") {
+                        "Async DOM marker absent"
+                    }
                 }
                 continue
             }
             scenario("delayed ES module and fetch") {
                 val page = backend.render(BrowserRequest(start, listOf(BrowserStep.WaitFor("#ready"))))
-                check("async fetch completed" in page.html)
+                check(page.htmlDocument { findSingle("#ready").text } == "async fetch completed")
             }
             scenario("fill, click and read submitted DOM") {
                 skrape(backend) {
@@ -150,12 +154,13 @@ private suspend fun compare(backends: Map<String, BrowserBackend>) {
                             waitFor("#submitted")
                         }
                     }
-                    check(extract { "#submitted" { text } } == "submitted:skrape \"it\"") {
-                        "Submitted DOM marker absent"
-                    }
-                    response {
-                        val inputTrusted = "data-trusted-input=\"true\"" in html
-                        val clickTrusted = "data-trusted-click=\"true\"" in html
+                    extract {
+                        check(findSingle("#submitted").text == "submitted:skrape \"it\"") {
+                            "Submitted DOM marker absent"
+                        }
+                        val form = findSingle("form")
+                        val inputTrusted = form.attribute("data-trusted-input") == "true"
+                        val clickTrusted = form.attribute("data-trusted-click") == "true"
                         println("        DOM event isTrusted: input=$inputTrusted, click=$clickTrusted")
                         if (backend is CdpBackend || backend is MoliBackend) {
                             check(inputTrusted && clickTrusted) { "Expected browser-dispatched input events" }
@@ -174,10 +179,12 @@ private suspend fun compare(backends: Map<String, BrowserBackend>) {
                             waitFor("#submitted")
                         }
                     }
-                    response {
-                        check("data-trusted-enter=\"true\"" in html) { "Expected a browser Enter keydown on the field" }
+                    extract {
+                        check(findSingle("form").attribute("data-trusted-enter") == "true") {
+                            "Expected a browser Enter keydown on the field"
+                        }
+                        check(findSingle("#submitted").text == "submitted:keyboard")
                     }
-                    check(extract { "#submitted" { text } } == "submitted:keyboard")
                 }
             }
             scenario("missing selector reaches a bounded timeout") {

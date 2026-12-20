@@ -5,7 +5,6 @@ import it.skrape.fetcher.skrape
 import it.skrape.matchers.toBe
 import it.skrape.matchers.toBePresentTimes
 import it.skrape.selects.html5.div
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
@@ -17,7 +16,7 @@ class ExperimentalDslTest {
     private val wiremock = WireMockFixture()
 
     @Test
-    fun `can use latest features`(): Unit = runBlocking {
+    suspend fun `can use latest features`() {
         wiremock.setupStub(path = "/example")
 
         val myText = skrape(HttpFetcher) {

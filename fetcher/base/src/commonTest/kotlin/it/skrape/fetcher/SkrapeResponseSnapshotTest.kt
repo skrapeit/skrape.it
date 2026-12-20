@@ -1,10 +1,23 @@
 package it.skrape.fetcher
 
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class SkrapeResponseSnapshotTest {
+    @Test
+    fun keepsBinaryPayloadIndependentOfInputAndOutputBuffers() {
+        val bytes = byteArrayOf(0, -1, 42)
+        val status = SkrapeResponse.Status(200, "OK")
+        val response = SkrapeResponse.binary(bytes, status, "application/wasm", emptyMap(), cookies = emptyList())
+        bytes.fill(0)
+        checkNotNull(response.binaryBody).fill(1)
+        assertContentEquals(byteArrayOf(0, -1, 42), response.binaryBody)
+        assertEquals(byteArrayOf(0, -1, 42).decodeToString(), response.body)
+        assertNull(SkrapeResponse("", status, null, emptyMap(), cookies = emptyList()).binaryBody)
+    }
+
     @Test
     fun headerSkipsEmptyListsAndPreservesCaseInsensitiveValueOrder() {
         val headers = linkedMapOf(

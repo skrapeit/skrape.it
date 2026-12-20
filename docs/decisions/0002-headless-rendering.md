@@ -1,5 +1,7 @@
 # Headless rendering research
 
+> Historical prototype results. See the [current engine guide](../2.0/browser.md) for shipped backends, including domBrowser and mobile WebViews.
+
 Status: Findings for [#260](https://github.com/skrapeit/skrape.it/issues/260), 2026-12-11. Playwright is the lead for the next desktop JVM prototype. The Linux launch results below leave the automatic provisioning requirement open. Keep renderer dependencies out of the KMP core and make support claims only for verified environments.
 
 ## What ran

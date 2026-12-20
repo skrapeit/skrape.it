@@ -7,7 +7,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -23,7 +23,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class ProxyFetchTest {
     @Test
-    fun `blocking fetch follows redirects through a local proxy and shares its result`() {
+    suspend fun `blocking fetch follows redirects through a local proxy and shares its result`() {
         ProxyFixture().use { fixture ->
             skrapeBlocking {
                 request {
@@ -36,14 +36,14 @@ class ProxyFetchTest {
             val redirect = Request(url = "${fixture.url}/redirect", followRedirects = false).apply {
                 proxy = fixture.endpoint
             }
-            expectThat(runBlocking { HttpFetcher.fetch(redirect) }.status.code).isEqualTo(302)
+            expectThat(HttpFetcher.fetch(redirect).status.code).isEqualTo(302)
             expectThat(fixture.originRequests.map { it.path }).isEqualTo(listOf("/redirect", "/page", "/redirect"))
             expectThat(fixture.proxyRequests.size).isEqualTo(3)
         }
     }
 
     @Test
-    fun `parallel credentials remain isolated on a shared endpoint`() = runBlocking<Unit> {
+    suspend fun `parallel credentials remain isolated on a shared endpoint`(): Unit = coroutineScope {
         ProxyFixture("name_c_de_s_123", "pass:@%").use { fixture ->
             val first = Request(url = "${fixture.url}/ok", proxyConfig = fixture.gateway())
             val second = first.copy(proxyConfig = fixture.gateway(secret = "different"))
@@ -63,16 +63,18 @@ class ProxyFetchTest {
     }
 
     @Test
-    fun `CONNECT carries credentials and per-route headers exclusively on the tunnel handshake`() = runBlocking<Unit> {
+    suspend fun `CONNECT carries credentials and per-route headers exclusively on the tunnel handshake`() {
         ProxyFixture("user", "secret").use { fixture ->
             fixture.trustedClients().use { clients ->
-                listOf("east", "west").map { route ->
-                    async {
-                        val config = fixture.gateway(route = route)
-                        val request = Request(url = "${fixture.secureUrl}/redirect", proxyConfig = config)
-                        expectThat(clients.fetch(request, config).status.code).isEqualTo(200)
-                    }
-                }.awaitAll()
+                coroutineScope {
+                    listOf("east", "west").map { route ->
+                        async {
+                            val config = fixture.gateway(route = route)
+                            val request = Request(url = "${fixture.secureUrl}/redirect", proxyConfig = config)
+                            expectThat(clients.fetch(request, config).status.code).isEqualTo(200)
+                        }
+                    }.awaitAll()
+                }
                 expectThat(fixture.proxyRequests.all { it.method == "CONNECT" }).isEqualTo(true)
                 expectThat(fixture.proxyRequests.map { it.headers["x-route"] }.toSet()).isEqualTo(setOf("east", "west"))
                 expectThat(fixture.originRequests.count { it.path == "/page" }).isEqualTo(2)
@@ -96,7 +98,7 @@ class ProxyFetchTest {
     }
 
     @Test
-    fun `CONNECT headers cannot follow an HTTPS downgrade`() = runBlocking<Unit> {
+    suspend fun `CONNECT headers cannot follow an HTTPS downgrade`() {
         ProxyFixture().use { fixture ->
             fixture.trustedClients().use { clients ->
                 val config = fixture.gateway(route = "private")
@@ -120,7 +122,7 @@ class ProxyFetchTest {
     }
 
     @Test
-    fun `SOCKS5 resolves HTTP and HTTPS target names at the proxy`() = runBlocking<Unit> {
+    suspend fun `SOCKS5 resolves HTTP and HTTPS target names at the proxy`() {
         ProxyFixture().use { fixture ->
             val request = Request(url = "${fixture.url}/ok").apply { proxy = fixture.socksEndpoint }
             expectThat(HttpFetcher.fetch(request).body).isEqualTo("ok")
@@ -134,7 +136,7 @@ class ProxyFetchTest {
     }
 
     @Test
-    fun `eviction retires a client only after its active fetch`() = runBlocking<Unit> {
+    suspend fun `eviction retires a client only after its active fetch`(): Unit = coroutineScope {
         ProxyFixture().use { fixture ->
             val acquired = CompletableDeferred<Unit>()
             val resume = CountDownLatch(1)
@@ -164,7 +166,25 @@ class ProxyFetchTest {
     }
 
     @Test
-    fun `rejects conflicts and unsupported settings before connecting`() = runBlocking<Unit> {
+    suspend fun `caller owned client stays reusable and explicit headers take precedence`() {
+        ProxyFixture().use { fixture ->
+            HttpClient().use { client ->
+                val fetcher = HttpFetcher.withClient(client)
+                val request = fetcher.requestBuilder.apply {
+                    url = "${fixture.directUrl}/ok"
+                    authentication = bearer("default")
+                }
+                fetcher.fetch(request)
+                fetcher.fetch(request.copy(headers = mapOf("authorization" to "Bearer custom", "user-agent" to "app")))
+                val headers = fixture.originRequests.map { it.headers }
+                expectThat(headers.map { it["authorization"] }).isEqualTo(listOf("Bearer default", "Bearer custom"))
+                expectThat(headers.last()["user-agent"]).isEqualTo("app")
+            }
+        }
+    }
+
+    @Test
+    fun `rejects conflicts and unsupported settings before connecting`() {
         ProxyFixture().use { fixture ->
             val request = Request(url = "${fixture.url}/ok", proxyConfig = fixture.gateway())
             HttpClient().use { client ->
@@ -203,7 +223,7 @@ class ProxyFetchTest {
     }
 
     @Test
-    fun `timeouts and cancellation preserve a reusable route`() = runBlocking<Unit> {
+    suspend fun `timeouts and cancellation preserve a reusable route`() {
         ProxyFixture().use { fixture ->
             val request = Request(url = "${fixture.url}/slow", proxyConfig = fixture.gateway())
             expectThrows<SkrapeTimeoutException> { HttpFetcher.fetch(request.copy(timeout = 200.milliseconds)) }
