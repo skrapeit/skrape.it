@@ -17,6 +17,7 @@ import it.skrape.browser.playwright.PlaywrightBackend
 import it.skrape.browser.skrape
 import it.skrape.fetcher.extract
 import it.skrape.fetcher.skrape
+import it.skrape.fixtures.Fixtures
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CancellationException

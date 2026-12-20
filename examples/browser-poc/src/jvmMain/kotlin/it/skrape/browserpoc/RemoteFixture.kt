@@ -2,6 +2,7 @@ package it.skrape.browserpoc
 
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.remote.RemoteRenderer
+import it.skrape.fixtures.Fixtures
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch

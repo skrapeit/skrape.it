@@ -28,6 +28,17 @@ dependencyResolutionManagement {
                 content { includeGroup("org.mozilla.geckoview") }
             }
         }
+        if (providers.gradleProperty("browserPoc").orNull == "true") {
+            exclusiveContent {
+                forRepository {
+                    ivy("https://github.com/skrape-it/browser-fixtures/releases/download") {
+                        patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
+                        metadataSources { artifact() }
+                    }
+                }
+                filter { includeModule("it.skrape", "browser-fixtures") }
+            }
+        }
         ivy("https://github.com/bytecodealliance/wasmtime/releases/download") {
             patternLayout { artifact("v[revision]/[artifact]-v[revision]-[classifier].[ext]") }
             metadataSources { artifact() }

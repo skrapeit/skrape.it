@@ -89,6 +89,8 @@ Use the same group and version for additional modules.
 | Renderer running on another host | [`skrapeit-browser-remote`](../../browser/remote/README.md) |
 | JVM framework tests | [`skrapeit-extension-ktor` or `skrapeit-extension-mock-mvc`](../../README.md#jvm-test-integrations) |
 
+Prefer HTTP for data already in the response. For JavaScript on the JVM, see the
+[engine selection guide](../../README.md#browser-rendering-on-jvm).
 Check [`capabilities(steps)`](../../README.md#choose-a-browser-before-rendering) before choosing
 an engine. Moli accepts at most one CSS wait. WebViews do not support key presses. A rendered
 page may have no matching HTTP response. Use `render` for its HTML and URL. The fetcher
