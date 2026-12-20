@@ -27,6 +27,8 @@ class ParserRegressionTest {
         assertEquals("https://a/b/", resolve("https://a/b/c/d", ".."))
         assertEquals("https://a/b//c?q=../x", resolve("https://a/b/", ".//c?q=../x"))
         assertEquals("file:///b", resolve("file:///a", "b"))
+        assertEquals("file:/assets/", resolve("file:/pages/index", "../assets/."))
+        assertEquals("https://a/b/", resolve("https://a/b/c/", "fi\tles/../.."))
         assertEquals("", resolve("", "a/b:c"))
     }
 
@@ -49,12 +51,20 @@ class ParserRegressionTest {
         assertEquals(listOf("a", "b"), doc.findAll("li:nth-of-type(-n + 2)").eachText)
         assertEquals("c", doc.findSingle("li:nth-last-of-type(+2)").text)
         assertEquals("a", doc.findSingle("li:nth-child(2147483647n + 1)").text)
+        assertEquals(listOf("c", "d"), doc.findAll("li:nth-child(n+3)").eachText)
+        assertEquals(listOf("b", "d"), doc.findAll("li:nth-child(2n)").eachText)
     }
 
     @Test
-    fun rejectsMissingOffsetSignsAndMissingParentheses() {
+    fun rejectsIncompleteSelectorsEvenForOptionalLookups() {
         val doc = htmlDocument("<p>1</p>")
-        for (invalid in listOf("p:nth-child(2n1)", "p:nth-child(n 1)", "p:contains!")) {
+        val selectors = listOf(
+            "p:nth-child(2n1)", "p:nth-child(n 1)", "p:eq()", "p:eq(2x)", "p:has", "p:not(b", "p)",
+            "p:contains!", ":contains()", ":containsWholeText()", ":containsData()",
+            ":matches()", ":matchesWholeText()",
+            "p#", "#.card", ".#id", "[]", "[abs:]", "#bad\\\nname",
+        )
+        for (invalid in selectors) {
             assertFailsWith<InvalidSelectorException>(invalid) { doc.findFirstOrNull(invalid) }
         }
     }
@@ -71,7 +81,58 @@ class ParserRegressionTest {
     fun distinguishesSupplementaryCssEscapesFromSurrogates() {
         val doc = htmlDocument("<p id='&#x1d800;'>symbol</p><p id='&#xfffd;'>replacement</p>")
         assertEquals("symbol", doc.findSingle("#\\1d800").text)
-        assertEquals("replacement", doc.findSingle("#\\d800").text)
+        for (selector in listOf("#\\d800", "#\\0", "#\\110000", "#\\")) {
+            assertEquals("replacement", doc.findSingle(selector).text, selector)
+        }
+    }
+
+    @Test
+    fun consumesOneWhitespaceTerminatorAfterAHexEscape() {
+        val doc = htmlDocument("<p id='2fa'>code</p><p id='2&#xfffd;a'>other</p>")
+        for (separator in listOf(" ", "\r\n", "\r", "\t", "\n", "\u000C")) {
+            assertEquals("code", doc.findSingle("#\\32${separator}fa").text)
+        }
+        assertEquals("other", doc.findSingle("#2\u0000a").text)
+    }
+
+    @Test
+    fun distinguishesEscapedTextFromNodePatterns() {
+        val doc = htmlDocument("""<p>dir\file)<!--v2--></p><p>v2<!--draft--></p>""")
+        val path = """dir\file)"""
+        assertEquals(path, doc.findSingle("""p:contains(dir\\file\))""").text)
+        assertEquals(path, doc.findSingle("""p:has(::comment:matches(^v\d$))""").text)
+    }
+
+    @Test
+    fun selectsXmlNamesByLocalNameOrNamespacePrefix() {
+        val doc = xmlDocument("<feed><title>A</title><n:title>B</n:title><n:id>1</n:id></feed>")
+        assertEquals(listOf("A", "B"), doc.findAll("*|title").eachText)
+        assertEquals(listOf("B", "1"), doc.findAll("n|*").eachText)
+        assertEquals("B", doc.findSingle("n\\:title").text)
+    }
+
+    @Test
+    fun combinesAttributeFiltersWithoutLosingQuotedDelimiters() {
+        val links = listOf("a[b].pdf", "a.pdf", "a[b].html", "old[b].pdf")
+        val page = htmlDocument(links.joinToString("") { """<a href="/news/$it">$it</a>""" })
+        val query = """*[href^="/news/"][href*='[b]'][href$=".pdf"][href!="/news/old[b].pdf"]"""
+        assertEquals("a[b].pdf", page.findSingle(query).text)
+    }
+
+    @Test
+    fun matchesSiblingNodesWithoutSkippingComments() {
+        val page = htmlDocument("<p>a<!--x--><b>b</b></p><p>c<!--x-->d<i>e</i></p>")
+        assertEquals("ab", page.findSingle("p:has(::comment + b)").text)
+        assertEquals("cde", page.findSingle("p:has(::comment ~ i)").text)
+        assertNull(page.findFirstOrNull("p:has(::comment + i)"))
+        assertNull(page.findFirstOrNull("p:has(b ~ ::comment)"))
+    }
+
+    @Test
+    fun generatedSelectorsRoundTripWhenSiblingsShareClasses() {
+        val doc = htmlDocument("<ul id='items'><li class='row'>a<li class='row'>b</ul>")
+        val selector = doc.findLast("li").toCssSelector
+        assertEquals("b", doc.findSingle(selector).text)
     }
 
     @Test

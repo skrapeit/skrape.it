@@ -22,17 +22,25 @@ class HtmlTreeConstructionTest {
 
     @Test
     fun singleSelectDefaultsToFirstEnabledOption() {
-        val doc = parse("<select><button><selectedcontent></button><option disabled>X<option>Y</select>")
-        assertEquals("Y", doc.select("selectedcontent").first().text())
+        val options = "<optgroup disabled><option>X</optgroup><optgroup><option disabled>Y<option>Z</optgroup>"
+        fun selection(size: Int) = parse("<select size=$size><button><selectedcontent></button>$options</select>")
+            .select("selectedcontent").single().text()
+
+        assertEquals("Z", selection(1))
+        assertEquals("", selection(2))
     }
 
     @Test
     fun multipleSelectCopiesOptionsWithoutScripts() {
-        val html = "<select multiple><button><selectedcontent></button><option>X<script>1</script><option>Y"
-        val doc = parse(html)
+        val content = "<!--label--><template><b>Y</b></template><svg><script>2</script></svg>"
+        val options = "<option>X<script>1</script><option value='y'>$content"
+        val doc = parse("<select multiple><button><selectedcontent></button>$options</select>")
         assertEquals(2, doc.select("selectedcontent > option").size)
+        val copy = doc.select("selectedcontent > option[value=y]").single()
+        assertEquals("label", (copy.childNode(0) as Comment).getData())
+        assertEquals("Y", (copy.childNode(1) as TemplateElement).content.text())
         assertEquals(0, doc.select("selectedcontent script").size)
-        assertEquals(1, doc.select("script").size)
+        assertEquals(2, doc.select("script").size)
     }
 
     @Test

@@ -42,7 +42,9 @@ internal class XmlTreeBuilder : TreeBuilder() {
             is Token.Doctype ->
                 currentElement().appendChild(token.toDocumentType(settings.normalizeTag(token.getName())))
             is Token.XmlDecl -> {
-                val node = XmlDeclaration(token.name, token.isDeclaration)
+                // With no whitespace in <?target?> the tag scanner also consumes the closing '?'.
+                val target = if (token.isDeclaration) token.name else token.name.removeSuffix("?")
+                val node = XmlDeclaration(target, token.isDeclaration)
                 token.attributes?.let { node.attributes.addAll(it) }
                 currentElement().appendChild(node)
             }

@@ -3,7 +3,6 @@ package it.skrape.internal.parser.nodes
 import it.skrape.internal.parser.select.NodeVisitor
 
 internal fun Node.firstChild(): Node? = if (childNodeSize() == 0) null else childNode(0)
-internal fun Node.firstSibling(): Node = parentRef?.firstChild() ?: this
 
 internal fun Node.siblingIndex(): Int {
     parentRef?.childList?.ensureIndices()

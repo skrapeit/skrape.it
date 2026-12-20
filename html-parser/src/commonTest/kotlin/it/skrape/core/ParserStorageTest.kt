@@ -4,7 +4,9 @@ import it.skrape.internal.parser.Parser
 import it.skrape.internal.parser.nodes.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 class ParserStorageTest {
     @Test
@@ -44,6 +46,63 @@ class ParserStorageTest {
     }
 
     @Test
+    fun removingValuelessAttributesPreservesInternalStateAndTheOriginalCopy() {
+        val source = Attributes().add("id", "a").add("disabled", null).add("title", "B").add("/baseUri", "/")
+        val copy = source.clone()
+        for (key in listOf("disabled", "missing", "/baseUri")) copy.removeForScript(key)
+
+        assertEquals("/", copy["/baseUri"])
+        assertEquals(listOf("id", "title"), copy.map { it.key })
+        assertEquals(""" id="a" title="B"""", copy.toString())
+        assertNotEquals(source, copy)
+        copy.add("disabled", null)
+        assertEquals(source, copy)
+        assertEquals(source.hashCode(), copy.hashCode())
+    }
+
+    @Test
+    fun detachedTreesKeepTheirOwnSelectorScopeAndTextBoundaries() {
+        val root = Element("article").attr("id", "entry")
+        val text = TextNode("A  & B")
+        root.appendChild(text)
+        assertEquals("#entry", root.cssSelector)
+        assertEquals(listOf(root), root.select("article:root"))
+        assertEquals(emptyList(), root.select(":first-child, :last-child, :only-child, :only-of-type, :nth-child(1)"))
+        assertNull(root.lastElementChild())
+        assertEquals("A & B", text.text())
+        assertEquals("A &amp; B", text.toString())
+        root.appendElement("br")
+        root.appendChild(TextNode("C"))
+        assertEquals("A & B C", root.ownText)
+        assertEquals("A  & B\nC", root.wholeText)
+    }
+
+    @Test
+    fun xmlOutputProtectsRawDataWhenAdoptingHtmlNodes() {
+        val xml = Parser.xmlParser().parseInput("<root/>", "").children.single()
+        fun serialize(tag: String, data: String): String {
+            val element = Element(tag).appendChild(DataNode(data))
+            xml.appendChild(element)
+            return element.html
+        }
+        assertEquals("//<![CDATA[\na < b\n//]]>", serialize("script", "a < b"))
+        assertEquals("/*<![CDATA[*/\na > b\n/*]]>*/", serialize("style", "a > b"))
+        assertEquals("<![CDATA[a & b]]>", serialize("item", "a & b"))
+        assertEquals("<![CDATA[done]]>", serialize("item", "<![CDATA[done]]>"))
+    }
+
+    @Test
+    fun buildingABodyReusesExistingContainersIncludingFramesets() {
+        val document = Document(Parser.NAMESPACE_HTML, "https://example.test/")
+        val item = document.body().appendElement("p").attr("id", "added")
+        assertSame(item, document.body().children.single())
+        assertEquals(document.baseUri, item.baseUri)
+
+        val frames = Parser.htmlParser().parseInput("<frameset><frame></frameset>", "")
+        assertSame(frames.select("frameset").single(), frames.body())
+    }
+
+    @Test
     fun repairsSiblingIndicesAfterMovingChildrenWithinAndBetweenParents() {
         val root = Element("main")
         val nodes = List(40) { Element("p").also(root::appendChild) }
@@ -75,6 +134,22 @@ class ParserStorageTest {
         val nodes = parser.parseFragmentInput("""<p:x xmlns:p="local"/><p:y/>""", context, "")
         assertEquals(listOf("local", "inner"), nodes.map { (it as Element).tag.namespace })
         assertEquals(Parser.NAMESPACE_XML, parser.parseInput("<p:z/>", "").children.single().tag.namespace)
+    }
+
+    @Test
+    fun xmlFragmentsKeepDeclarationsDistinctFromProcessingInstructions() {
+        val parser = Parser.xmlParser()
+        val markup = listOf("""<!ENTITY name="a&amp;b">""", "<?ready?>", "<?task flag?>")
+        val nodes = parser.parseFragmentInput(markup.joinToString(""), null, "")
+        assertEquals(listOf("ENTITY", "ready", "task"), nodes.map { (it as XmlDeclaration).name() })
+        assertEquals(markup, nodes.map { it.toString() })
+    }
+
+    @Test
+    fun xmlOutputKeepsSupplementaryNamesAndRepairsInvalidAttributeKeys() {
+        val item = Parser.xmlParser().parseInput("<item/>", "").children.single()
+        item.attr("𐐀-a·b.1", "ok").attr("two words", "fixed").attr("1bad", "discarded")
+        assertEquals("""<item 𐐀-a·b.1="ok" two_words="fixed" />""", item.outerHtml())
     }
 
     @Test
