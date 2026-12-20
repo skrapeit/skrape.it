@@ -1,8 +1,8 @@
 package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserFailure
-import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserStep
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream

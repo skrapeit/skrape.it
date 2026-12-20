@@ -8,7 +8,10 @@ import it.skrape.script.port.Script
 
 /** Module identity and import maps live for one document, just like the QuickJS module registry. */
 internal class PageModules(private val page: String) {
-    private class Module(val url: String, val credentials: Credentials, var loaded: Boolean = false)
+    private class Module(val url: String, val credentials: Credentials) {
+        var pending: String? = null
+        var succeeded: Boolean? = null
+    }
 
     private val modules = mutableMapOf<String, Module>()
     private val imports = mutableMapOf<String, String>()
@@ -22,31 +25,51 @@ internal class PageModules(private val page: String) {
     // Inline scripts have distinct referrers even when import.meta.url is identical.
     fun inline(source: String, base: String, credentials: Credentials): Script {
         val name = "inline:${modules.size}"
-        modules[name] = Module(base, credentials, loaded = true)
+        modules[name] = Module(base, credentials)
         return Script(source, name, module = true)
     }
 
-    fun baseUrl(name: String): String = modules[name]?.url ?: name.takeIf { it.isHttpUrl() } ?: page
+    // QuickJS requests import.meta.url only after compiling the module. Fetching
+    // source alone must not make a failed dependency look like a cache hit.
+    fun compiled(name: String): String {
+        val module = modules.getValue(name)
+        module.succeeded = true
+        return module.url
+    }
 
-    fun loaded(name: String): Boolean = modules[name]?.loaded == true
+    fun registered(url: String): Boolean = url in modules
 
-    fun registerEntry(url: String, credentials: Credentials) {
-        modules[url] = Module(url, credentials, loaded = true)
+    fun succeeded(url: String): Boolean = modules.getValue(url).succeeded == true
+
+    fun registerEntry(url: String, credentials: Credentials, source: String) {
+        modules[url] = Module(url, credentials).apply { pending = source }
+    }
+
+    fun evaluate(script: Script, run: (Script) -> Boolean): Boolean {
+        val module = modules.getValue(script.name)
+        module.succeeded?.let { return it }
+        module.pending = null
+        val success = run(script)
+        module.succeeded = success
+        return success
     }
 
     fun loadDependency(url: String, load: (String, ResourceRequest) -> String?): String {
         val module = modules.getValue(url)
+        // The parser can queue a second entry before an earlier script imports it.
         val request = ResourceRequest(Destination.MODULE, credentials = module.credentials, dynamic = true)
-        val source = load(url, request) ?: error("Module unavailable")
-        module.loaded = true
-        return source
+        val source = module.pending ?: load(url, request)
+        module.pending = null
+        module.succeeded = false
+        return source ?: error("Module unavailable")
     }
 
     fun resolve(specifier: String, referrer: String): String {
         require(specifier.length <= WorkerWire.URL_BYTES)
+        val base = modules[referrer]?.url ?: referrer.takeIf { it.isHttpUrl() } ?: page
         val path = when {
             specifier.isHttpUrl() || specifier.startsWith("/") || specifier.startsWith("./") ||
-                specifier.startsWith("../") -> resolveUrl(baseUrl(referrer), specifier)
+                specifier.startsWith("../") -> resolveUrl(base, specifier)
             else -> mappedUrl(specifier)
         }
         require(path.isHttpUrl() && path.length <= WorkerWire.URL_BYTES && path.none { it <= ' ' })

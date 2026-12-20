@@ -26,7 +26,7 @@ static JSValue compile_module(JSContext *ctx, const char *name, const char *src,
         JS_FreeValue(ctx,code);
         return JS_EXCEPTION;
     }
-    JSValue url=module_call(ctx,"moduleBase",name,"");
+    JSValue url=module_call(ctx,"moduleCompiled",name,"");
     int ok=!JS_IsException(url) && JS_SetPropertyStr(ctx,meta,"url",url)>=0;
     JS_FreeValue(ctx,meta);
     if (ok) return code;

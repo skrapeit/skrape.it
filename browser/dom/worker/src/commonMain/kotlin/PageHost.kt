@@ -73,7 +73,7 @@ internal class PageHost(
     private val exchange: ((String, String) -> String)? = null,
     animationRead: String? = null,
 ) : HostBridge, AutoCloseable {
-    private class Pending(val element: Element, val script: Script?, val cached: Boolean = false)
+    private class Pending(val element: Element, val script: Script?, val cachedModule: String? = null)
     private enum class Phase { PARSING, FINISHING, FINISHED, CLOSED }
 
     private val readFrame = animationRead?.let {
@@ -136,7 +136,7 @@ internal class PageHost(
             } catch (_: IllegalArgumentException) {
                 return ""
             }
-            if (module && modules.loaded(name)) return ""
+            if (module && modules.registered(name)) return ""
             externalScript(element, name, module, dynamic = false) ?: return ""
         } else {
             if (!rules.inline(element, element.data())) return ""
@@ -190,11 +190,11 @@ internal class PageHost(
     }
 
     private fun runScript(job: Pending): Boolean {
-        val script = job.script ?: return job.cached
+        val script = job.script ?: return job.cachedModule?.let(modules::succeeded) == true
         current = job.element.takeUnless { script.module }
         writes.clear()
         try {
-            return evaluate(script)
+            return if (script.module) modules.evaluate(script, ::evaluate) else evaluate(script)
         } finally {
             current = null
         }
@@ -214,19 +214,19 @@ internal class PageHost(
         val kind = if (module) Destination.MODULE else Destination.SCRIPT
         val request = element.resourceRequest(kind).copy(dynamic = dynamic)
         val text = response(address, request) ?: return null
-        if (module) modules.registerEntry(address, request.credentials)
+        if (module) modules.registerEntry(address, request.credentials, text)
         return Script(text, address, module)
     }
 
     private fun queueScript(node: Int, kind: String, value: String): String {
         budget.script()
         val element = dom.script(node)
-        val cached = kind == "moduleSrc" && modules.loaded(value)
+        val cached = value.takeIf { kind == "moduleSrc" && modules.registered(it) }
         val source = when (kind) {
             "module" -> if (rules.inline(element, value)) {
                 modules.inline(value, element.baseUri.ifEmpty { url }, element.credentials())
             } else null
-            "src", "moduleSrc" -> if (cached || value.isEmpty()) null else {
+            "src", "moduleSrc" -> if (cached != null || value.isEmpty()) null else {
                 externalScript(element, value, module = kind == "moduleSrc", dynamic = true)
                     ?.also { budget.charge(it.source.length) }
             }
@@ -288,7 +288,7 @@ internal class PageHost(
                 ""
             }
             "moduleURL" -> modules.resolve(argument, value)
-            "moduleBase" -> modules.baseUrl(argument)
+            "moduleCompiled" -> modules.compiled(argument)
             "queueScript" -> queueScript(node, argument, value)
             "inlineScript" -> {
                 budget.script()

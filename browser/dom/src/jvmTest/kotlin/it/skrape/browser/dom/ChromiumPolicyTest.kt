@@ -144,6 +144,54 @@ internal class ChromiumPolicyTest {
         }
     }
 
+    @Test
+    fun repeatedModuleEntriesReuseTheirDependencyAndFailureResults() = runBlocking<Unit> {
+        withServer { page ->
+            val requests = ConcurrentLinkedQueue<String>()
+            page.createContext("/") { exchange ->
+                val path = exchange.requestURI.path
+                if (path.endsWith(".js")) requests.add(path)
+                when (path) {
+                    "/entry.js" -> exchange.send("text/javascript", "import './shared.js'")
+                    "/shared.js" -> exchange.send("text/javascript", "window.calls = (window.calls || 0) + 1")
+                    "/broken.js" -> exchange.send("text/javascript", "import './missing.js'")
+                    "/missing.js" -> exchange.send("text/plain", "not a module")
+                    else -> exchange.send("text/html", repeatedModules)
+                }
+            }
+            page.compare { html ->
+                expectThat(html).contains("""<output id="done">1,error,error</output>""")
+                expectThat(requests.toList().sorted()).isEqualTo(listOf(
+                    "/broken.js", "/entry.js", "/missing.js", "/shared.js",
+                ))
+                requests.clear()
+            }
+        }
+    }
+
+    private val repeatedModules = """
+        <!doctype html><body><output></output>
+        <script type="module" src="/entry.js"></script>
+        <script type="module" src="/shared.js"></script>
+        <script type="module">
+          function load() {
+            return new Promise(resolve => {
+              const script = document.createElement('script')
+              script.type = 'module'
+              script.src = '/broken.js'
+              script.onload = () => resolve('load')
+              script.onerror = () => resolve('error')
+              document.head.append(script)
+            })
+          }
+          load().then(first => load().then(second => {
+            const out = document.querySelector('output')
+            out.textContent = [window.calls, first, second].join(',')
+            out.id = 'done'
+          }))
+        </script>
+    """.trimIndent()
+
     private fun preflightFixture(page: HttpServer, remote: HttpServer, requests: MutableCollection<String>) {
         remote.createContext("/") { exchange ->
             val path = exchange.requestURI.path
