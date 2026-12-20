@@ -70,7 +70,7 @@ kotlin {
             }
         }
         jvmMain.dependencies {
-            implementation("it.skrape:browser-fixtures:0.1.0")
+            implementation(libs.browser.fixtures)
             implementation(projects.browser.cdp)
             implementation(projects.browser.htmlunit)
             implementation(projects.browser.lightpanda)

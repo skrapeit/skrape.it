@@ -221,6 +221,8 @@ and tests with injected renderers run without the executables. The native tests 
 [TodoMVC, Chart.js and xxhash-wasm](browser/dom/README.md#adapters-and-testing).
 To cache their SHA-256-verified fixtures before going offline, run
 `./gradlew :browser:dom:prepareTodoMvc :browser:dom:prepareChartJs :browser:dom:prepareXxHash`.
+The opt-in JVM tests also use the [browser-fixtures](https://github.com/skrape-it/browser-fixtures)
+JAR from GitHub Releases. Run the following tests once online to warm the dependency cache.
 
 ```shell
 bash browser/dom/worker/build.sh
