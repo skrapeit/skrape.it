@@ -13,7 +13,6 @@ import it.skrape.browser.asFetcher
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.skrapeBlocking
 import it.skrape.core.htmlDocument
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.api.expectThrows
@@ -34,17 +33,15 @@ private const val DELAYED_PAGE = """
 
 public open class BrowserActionsContract(private val factory: LocalBrowserFactory) {
     @Test
-    public fun waitsForDelayedJavaScriptInInlineHTML(): Unit = runBlocking {
+    public suspend fun waitsForDelayedJavaScriptInInlineHTML(): Unit {
         val html = factory().renderHtml(DELAYED_PAGE)
         expectThat(htmlDocument(html).titleText).isEqualTo("After")
     }
 
     @Test
-    public fun waitsForDelayedJavaScriptWithoutActionsAndPreservesNavigationMetadata(): Unit =
+    public suspend fun waitsForDelayedJavaScriptWithoutActionsAndPreservesNavigationMetadata(): Unit =
         withPage(html = DELAYED_PAGE, status = 418) { url ->
-            val result = runBlocking {
-                factory().asFetcher().fetch(BrowserRequest(url, timeout = SCRIPT_TEST_TIMEOUT))
-            }
+            val result = factory().asFetcher().fetch(BrowserRequest(url, timeout = SCRIPT_TEST_TIMEOUT))
 
             expectThat(htmlDocument(result.body).titleText).isEqualTo("After")
             expectThat(result.status.code).isEqualTo(418)
@@ -130,10 +127,10 @@ public open class BrowserActionsContract(private val factory: LocalBrowserFactor
     }
 
     @Test
-    public fun preservesExceptionsFromCallerConfiguration() {
+    public suspend fun preservesExceptionsFromCallerConfiguration() {
         val original = java.io.IOException("user callback")
         val backend = factory { throw original }
-        val error = runCatching { runBlocking { backend.render(BrowserRequest("https://example.test/")) } }
+        val error = runCatching { backend.render(BrowserRequest("https://example.test/")) }
         expectThat(error.exceptionOrNull()).isSameInstanceAs(original)
     }
 
@@ -148,7 +145,7 @@ public open class BrowserActionsContract(private val factory: LocalBrowserFactor
             }
         }
 
-    private fun withPage(
+    private inline fun withPage(
         html: String = "<!doctype html><html><body><input id='query'></body></html>",
         status: Int = 200,
         test: (String) -> Unit,

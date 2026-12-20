@@ -54,6 +54,10 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
         }
+        jvmTest.dependencies {
+            implementation(libs.junit.jupiter)
+            runtimeOnly(libs.junit.platform.launcher)
+        }
         named("androidDeviceTest") {
             if (geckoEnabled) kotlin.srcDir("src/geckoDeviceTest/kotlin")
             dependencies {
@@ -79,6 +83,8 @@ kotlin {
         }
     }
 }
+
+tasks.named<Test>("jvmTest") { useJUnitPlatform() }
 
 val runtimeClasspath = configurations.named("jvmRuntimeClasspath")
 

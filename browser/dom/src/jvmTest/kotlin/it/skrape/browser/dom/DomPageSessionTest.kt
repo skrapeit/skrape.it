@@ -24,7 +24,7 @@ internal class DomPageSessionTest {
     """.trimIndent()
 
     @Test
-    fun advancesOneCallbackBatchAndKeepsTheSameRealm() = runBlocking<Unit> {
+    suspend fun advancesOneCallbackBatchAndKeepsTheSameRealm() {
         val page = """
             <p>start</p><script>
             window.seen = []
@@ -58,7 +58,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun waitForPreservesTheCallerClock() = runBlocking<Unit> {
+    suspend fun waitForPreservesTheCallerClock() {
         val page = """
             <p id="ready"></p>
             <script>window.fired = false; setTimeout(() => window.fired = true, 10)</script>
@@ -71,7 +71,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun reportsCallbacksScheduledDuringFrameRead() = runBlocking<Unit> {
+    suspend fun reportsCallbacksScheduledDuringFrameRead() {
         val page = """
             <script>
             window.ready = false
@@ -93,7 +93,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun keepsTheAnimationClockBoundedAndReportsCallbackFailures() = runBlocking<Unit> {
+    suspend fun keepsTheAnimationClockBoundedAndReportsCallbackFailures() {
         val html = """
             <script>
             window.start = Date.now()
@@ -114,7 +114,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun rejectsOrdinarySessionsAndStopsOnAnimatedNavigation() = runBlocking<Unit> {
+    suspend fun rejectsOrdinarySessionsAndStopsOnAnimatedNavigation() {
         DomPageSession("").use { session ->
             session.snapshot()
             expectThrows<IllegalStateException> { session.animationFrame(16) }
@@ -127,7 +127,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun measuresLiveFramesWithoutModifyingTheDocument() = runBlocking<Unit> {
+    suspend fun measuresLiveFramesWithoutModifyingTheDocument() {
         val page = """
             <style>body{margin:8px} main{display:flex;gap:7px} p{width:50px;height:24px}</style>
             <main><p>First</p><p>Second</p></main>
@@ -148,7 +148,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun scriptAndStaticGeometryUseTheSameFontAndMarginRules() = runBlocking<Unit> {
+    suspend fun scriptAndStaticGeometryUseTheSameFontAndMarginRules() {
         val markup = """
             <style>body{margin:32px} h1{height:48px;font-size:2em} p{line-height:1.5}</style>
             <h1>Title</h1><p>Text</p>
@@ -171,7 +171,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun gridChangesReachBothCssomAndTheNextInspection() = runBlocking<Unit> {
+    suspend fun gridChangesReachBothCssomAndTheNextInspection() {
         val html = """
             <main style="display:grid; width:420px; gap:12px; grid-auto-rows:40px; grid-template-columns:repeat(2,1fr)">
                 <a>A</a><a>B</a><a>C</a>
@@ -193,7 +193,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun staticMeasurementsSkipScriptsAndMarkTruncation() = runBlocking<Unit> {
+    suspend fun staticMeasurementsSkipScriptsAndMarkTruncation() {
         val markup = "<p style='width:32px'>one</p><script>document.body.innerHTML = ''</script>"
         val layout = DomPageSession.measureHtml(markup)
         expectThat(layout.boxes[1].width).isEqualTo(32.0)
@@ -205,7 +205,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun keepsClosuresAndRunsLoadEventsOnce() = runBlocking<Unit> {
+    suspend fun keepsClosuresAndRunsLoadEventsOnce() {
         DomPageSession(html).use { page ->
             htmlDocument(page.snapshot().html).findSingle("button#inc").text toBe "0"
             page.snapshot { javascript("value = 40") }
@@ -223,7 +223,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun reportsNavigationWithoutLoadingIt() = runBlocking<Unit> {
+    suspend fun reportsNavigationWithoutLoadingIt() {
         DomPageSession("<p>first</p>").use { page ->
             page.snapshot()
             val next = page.snapshot { javascript("location.href='/next'") }
@@ -233,7 +233,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun closesAfterFailureOrExplicitClose() = runBlocking<Unit> {
+    fun closesAfterFailureOrExplicitClose() {
         val page = DomPageSession(html)
         expectThrows<BrowserFailure> { page.snapshot { click("#missing") } }
         expectThrows<IllegalStateException> { page.snapshot() }
@@ -242,7 +242,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun sessionsShareBudgetsAcrossFrames() = runBlocking<Unit> {
+    suspend fun sessionsShareBudgetsAcrossFrames() {
         DomPageSession("").use { page ->
             page.snapshot { repeat(63) { javascript("void 0") } }
             expectThrows<IllegalArgumentException> { page.snapshot { repeat(2) { click("a") } } }
@@ -251,7 +251,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun keepsCanvasStateAndDoesNotPersistCookies() = runBlocking<Unit> {
+    suspend fun keepsCanvasStateAndDoesNotPersistCookies() {
         DomPageSession("<canvas></canvas>").use { page ->
             page.snapshot {
                 javascript(
@@ -275,7 +275,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun closesAfterTheLastAllowedFrame() = runBlocking<Unit> {
+    suspend fun closesAfterTheLastAllowedFrame() {
         DomPageSession(html).use { page ->
             repeat(64) { page.snapshot() }
             expectThrows<IllegalStateException> { page.snapshot() }
@@ -283,7 +283,7 @@ internal class DomPageSessionTest {
     }
 
     @Test
-    fun cancellationReleasesTheBlockedReader() = runBlocking<Unit> {
+    suspend fun cancellationReleasesTheBlockedReader(): Unit = coroutineScope {
         DomPageSession(html).use { page ->
             page.snapshot()
             val started = CompletableDeferred<Unit>()

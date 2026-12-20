@@ -15,15 +15,18 @@ import it.skrape.fetcher.ProxyProtocol
 import it.skrape.test.BrowserProxyContract
 import it.skrape.test.ProxyFixture
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD
 import java.net.InetSocketAddress
@@ -45,7 +48,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class PlaywrightConfigurationTest {
     @Test
-    fun rejectsAuthenticatedSocksBeforeProvisioning() = runBlocking<Unit> {
+    fun rejectsAuthenticatedSocksBeforeProvisioning() {
         val request = BrowserRequest("https://example.test/").apply {
             proxy {
                 protocol = ProxyProtocol.SOCKS5
@@ -76,21 +79,19 @@ class PlaywrightConfigurationTest {
 
 @Tag("playwright-runtime")
 @Execution(SAME_THREAD)
+@TestInstance(PER_CLASS)
 class PlaywrightBackendTest : BrowserProxyContract(PlaywrightBackend()) {
-    companion object {
-        @BeforeAll
-        @JvmStatic
-        fun renderWithTheDefaultRuntime() = withFixture { fixture ->
-            val backend = PlaywrightBackend()
-            expectThat(backend.capabilities().navigation)
-                .isEqualTo(NavigationCapabilities(BrowserSupport.CONDITIONAL))
-            val page = backend.render(BrowserRequest(fixture.url + "/page", timeout = 15.seconds))
-            expectThat(page.htmlDocument { titleText }).isEqualTo("Fixture")
-        }
+    @BeforeAll
+    suspend fun renderWithTheDefaultRuntime() = withFixture { fixture ->
+        val backend = PlaywrightBackend()
+        expectThat(backend.capabilities().navigation)
+            .isEqualTo(NavigationCapabilities(BrowserSupport.CONDITIONAL))
+        val page = backend.render(BrowserRequest(fixture.url + "/page", timeout = 15.seconds))
+        expectThat(page.htmlDocument { titleText }).isEqualTo("Fixture")
     }
 
     @Test
-    fun routesUnauthenticatedSocksThroughTheContext() = runBlocking<Unit> {
+    suspend fun routesUnauthenticatedSocksThroughTheContext() {
         ProxyFixture().use { fixture ->
             val page = PlaywrightBackend().render(BrowserRequest(fixture.url + "/ok", timeout = 20.seconds).apply {
                 proxy = fixture.socksEndpoint
@@ -101,12 +102,12 @@ class PlaywrightBackendTest : BrowserProxyContract(PlaywrightBackend()) {
     }
 
     @Test
-    fun returnsMetadataAfterClick() = checkFormDestination { click("button") }
+    suspend fun returnsMetadataAfterClick() = checkFormDestination { click("button") }
 
     @Test
-    fun returnsMetadataAfterEnter() = checkFormDestination { press(Key.Enter) }
+    suspend fun returnsMetadataAfterEnter() = checkFormDestination { press(Key.Enter) }
 
-    private fun checkFormDestination(submit: BrowserActions.() -> Unit) = withFixture { fixture ->
+    private suspend fun checkFormDestination(submit: BrowserActions.() -> Unit) = withFixture { fixture ->
         val snapshot = skrape(PlaywrightBackend()) {
             request {
                 url = fixture.url + "/start"
@@ -136,7 +137,7 @@ class PlaywrightBackendTest : BrowserProxyContract(PlaywrightBackend()) {
     }
 
     @Test
-    fun doesNotReuseOldMetadataWhenHistoryApiReturnsToAPreviousUrl() = withFixture { fixture ->
+    suspend fun doesNotReuseOldMetadataWhenHistoryApiReturnsToAPreviousUrl() = withFixture { fixture ->
         skrape(PlaywrightBackend()) {
             request {
                 url = fixture.url + "/page"
@@ -156,7 +157,7 @@ class PlaywrightBackendTest : BrowserProxyContract(PlaywrightBackend()) {
     }
 
     @Test
-    fun isolatesCookiesAcrossParallelRequests() = withFixture { fixture ->
+    suspend fun isolatesCookiesAcrossParallelRequests() = withFixture { fixture ->
         val backend = PlaywrightBackend()
         suspend fun scrapeCookie(value: String): String = skrape(backend) {
             request {
@@ -181,12 +182,12 @@ class PlaywrightBackendTest : BrowserProxyContract(PlaywrightBackend()) {
     }
 
     @Test
-    fun timesOutAnUnreachableSelector() = checkActionTimeout { waitFor("#never") }
+    suspend fun timesOutAnUnreachableSelector() = checkActionTimeout { waitFor("#never") }
 
     @Test
-    fun timesOutJavaScriptThatDoesNotReturn() = checkActionTimeout { javascript("while (true) {}") }
+    suspend fun timesOutJavaScriptThatDoesNotReturn() = checkActionTimeout { javascript("while (true) {}") }
 
-    private fun checkActionTimeout(action: BrowserActions.() -> Unit) = withFixture { fixture ->
+    private suspend fun checkActionTimeout(action: BrowserActions.() -> Unit) = withFixture { fixture ->
         val result = runCatching {
             PlaywrightBackend().render(BrowserRequest(fixture.url + "/page", timeout = 6.seconds).apply {
                 actions(action)
@@ -199,7 +200,7 @@ class PlaywrightBackendTest : BrowserProxyContract(PlaywrightBackend()) {
     }
 
     @Test
-    fun reapsBrowserProcessesWhenTheCallerCancels() = withFixture { fixture ->
+    suspend fun reapsBrowserProcessesWhenTheCallerCancels() = withFixture { fixture ->
         val existing = childProcesses().map(ProcessHandle::pid).toSet()
         val job = launch {
             PlaywrightBackend().render(BrowserRequest(fixture.url + "/page", timeout = 20.seconds).apply {
@@ -220,8 +221,8 @@ class PlaywrightBackendTest : BrowserProxyContract(PlaywrightBackend()) {
         ProcessHandle.current().descendants().use { it.toList() }
 }
 
-private fun withFixture(block: suspend kotlinx.coroutines.CoroutineScope.(Fixture) -> Unit) =
-    Fixture().use { fixture -> runBlocking { block(fixture) } }
+private suspend fun withFixture(block: suspend CoroutineScope.(Fixture) -> Unit) =
+    Fixture().use { fixture -> coroutineScope { block(fixture) } }
 
 private class Fixture : AutoCloseable {
     private val executor = Executors.newCachedThreadPool()

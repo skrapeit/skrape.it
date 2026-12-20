@@ -6,7 +6,6 @@ import it.skrape.browser.BrowserRequest
 import it.skrape.browser.htmlDocument
 import it.skrape.fetcher.SkrapeResponse
 import it.skrape.matchers.toBe
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -22,7 +21,7 @@ internal class BinaryResourcesTest {
     private val site = LocalPage()
 
     @Test
-    fun encodesOnlyCompleteCharactersIntoTheSpecifiedView() = runBlocking<Unit> {
+    suspend fun encodesOnlyCompleteCharactersIntoTheSpecifiedView() {
         val page = site.visitScript(
             """
             const bytes = new Uint8Array(6).fill(42)
@@ -39,7 +38,7 @@ internal class BinaryResourcesTest {
     }
 
     @Test
-    fun servesBinaryFetchAndXhrWithoutTranscodingOrRefetchingClones() = runBlocking<Unit> {
+    suspend fun servesBinaryFetchAndXhrWithoutTranscodingOrRefetchingClones() {
         // add(i32, i32) with a custom section containing non-UTF-8 bytes.
         val module = Base64.decode("AGFzbQEAAAABBwFgAn9/AX8DAgEABwcBA2FkZAAACgkBBwAgACABags=") +
             byteArrayOf(0, 4, 1, 120, -1, -128)
@@ -85,7 +84,7 @@ internal class BinaryResourcesTest {
     }
 
     @Test
-    fun chargesRawByteLengthAndKeepsBlobAndArrayBufferIndependent() = runBlocking<Unit> {
+    suspend fun chargesRawByteLengthAndKeepsBlobAndArrayBufferIndependent() {
         val url = "https://bytes.test/"
         val page = response(
             """

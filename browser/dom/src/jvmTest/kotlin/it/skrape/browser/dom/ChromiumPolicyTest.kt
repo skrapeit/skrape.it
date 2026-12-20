@@ -7,7 +7,6 @@ import it.skrape.browser.htmlDocument
 import it.skrape.browser.playwright.PlaywrightBackend
 import it.skrape.matchers.toBe
 import it.skrape.selects.Doc
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -24,7 +23,7 @@ import kotlin.time.Duration.Companion.seconds
 @Tag("playwright-runtime")
 internal class ChromiumPolicyTest {
     @Test
-    fun compareEmbeddingReadingAndExecutionWithChromium() = runBlocking<Unit> {
+    suspend fun compareEmbeddingReadingAndExecutionWithChromium() {
         withOrigins { page, remote ->
             val cdn = remote.origin
             fixtures(page, remote, cdn)
@@ -39,7 +38,7 @@ internal class ChromiumPolicyTest {
     }
 
     @Test
-    fun compareCredentialedPreflightsWithChromium() = runBlocking<Unit> {
+    suspend fun compareCredentialedPreflightsWithChromium() {
         withOrigins { page, remote ->
             val requests = ConcurrentLinkedQueue<String>()
             preflightFixture(page, remote, requests)
@@ -65,7 +64,7 @@ internal class ChromiumPolicyTest {
     }
 
     @Test
-    fun credentialedModuleGraphKeepsTheEntryCredentialsOnNestedImports() = runBlocking<Unit> {
+    suspend fun credentialedModuleGraphKeepsTheEntryCredentialsOnNestedImports() {
         withOrigins { page, remote ->
             val seen = ConcurrentLinkedQueue<String>()
             page.createContext("/") { exchange ->
@@ -113,7 +112,7 @@ internal class ChromiumPolicyTest {
     }
 
     @Test
-    fun inlineModulesShareTheBaseUrlButKeepTheirOwnCredentials() = runBlocking<Unit> {
+    suspend fun inlineModulesShareTheBaseUrlButKeepTheirOwnCredentials() {
         withOrigins { page, remote ->
             val cookies = ConcurrentLinkedQueue<String>()
             page.createContext("/") { exchange ->
@@ -148,7 +147,7 @@ internal class ChromiumPolicyTest {
     }
 
     @Test
-    fun repeatedModuleEntriesReuseTheirDependencyAndFailureResults() = runBlocking<Unit> {
+    suspend fun repeatedModuleEntriesReuseTheirDependencyAndFailureResults() {
         withServer { page ->
             val requests = ConcurrentLinkedQueue<String>()
             page.createContext("/") { exchange ->
@@ -260,7 +259,7 @@ internal class ChromiumPolicyTest {
     """.trimIndent()
 
     @Test
-    fun compareDynamicScriptIntegrityAndWasmWithChromium() = runBlocking<Unit> {
+    suspend fun compareDynamicScriptIntegrityAndWasmWithChromium() {
         withServer { page ->
             page.createContext("/") { exchange ->
                 exchange.responseHeaders.add(

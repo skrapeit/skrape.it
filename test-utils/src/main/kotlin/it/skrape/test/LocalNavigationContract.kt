@@ -13,7 +13,6 @@ import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
 import it.skrape.fetcher.SameSite
 import it.skrape.core.htmlDocument
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Execution
@@ -37,14 +36,14 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     private val baseRequest by lazy { Request(url = wiremock.httpUrl, timeout = 15.seconds) }
 
     @Test
-    public fun canRenderFromString(): Unit = runBlocking {
+    public suspend fun canRenderFromString(): Unit {
         val renderedHtml = factory().renderHtml(getMarkupFromFile("es6.html"))
 
         assertUpdatedParagraphs(renderedHtml)
     }
 
     @Test
-    public fun fetchesALocalPageWithTheDefaultSettings(): Unit = runBlocking {
+    public suspend fun fetchesALocalPageWithTheDefaultSettings(): Unit {
         wiremock.setupStub()
 
         val fetched = render(baseRequest)
@@ -56,7 +55,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     }
 
     @Test
-    public fun canFetchUrlAndUseHttpVerbGETByDefault(): Unit = runBlocking {
+    public suspend fun canFetchUrlAndUseHttpVerbGETByDefault(): Unit {
         wiremock.setupStub(path = "/example")
 
         val request = baseRequest.copy(url = "${wiremock.httpUrl}/example")
@@ -70,7 +69,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     }
 
     @Test
-    public fun willNotThrowExceptionOnNonExistingUrl(): Unit = runBlocking {
+    public suspend fun willNotThrowExceptionOnNonExistingUrl(): Unit {
         val request = baseRequest.copy(url = "${wiremock.httpUrl}/not-existing")
 
         val fetched = render(request)
@@ -79,7 +78,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     }
 
     @Test
-    public fun willNotFollowRedirectsIfConfigured(): Unit = runBlocking {
+    public suspend fun willNotFollowRedirectsIfConfigured(): Unit {
         wiremock.setupRedirect()
         val request = baseRequest.copy(followRedirects = false)
 
@@ -89,7 +88,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     }
 
     @Test
-    public fun willFollowRedirectByDefault(): Unit = runBlocking {
+    public suspend fun willFollowRedirectByDefault(): Unit {
         wiremock.setupRedirect()
 
         val fetched = render(baseRequest)
@@ -99,7 +98,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     }
 
     @Test
-    public fun canFetchCookies(): Unit = runBlocking {
+    public suspend fun canFetchCookies(): Unit {
         wiremock.setupCookiesStub(path = "/cookies")
 
         val request = baseRequest.copy(url = "${wiremock.httpUrl}/cookies")
@@ -132,7 +131,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     }
 
     @Test
-    public fun canHandleHttpVerbPOST(): Unit = runBlocking {
+    public suspend fun canHandleHttpVerbPOST(): Unit {
         wiremock.setupPostStub()
         val request = baseRequest.copy(method = Method.POST)
 
@@ -143,7 +142,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     }
 
     @Test
-    public fun canPostBody(): Unit = runBlocking {
+    public suspend fun canPostBody(): Unit {
         wiremock.client.register(
             post(urlEqualTo("/post"))
                 .withRequestBody(equalToJson("""{"foo":"bar"}"""))
@@ -156,19 +155,19 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     }
 
     @Test
-    public fun canParseJsRenderedElementsFromInlineHtml(): Unit = runBlocking {
+    public suspend fun canParseJsRenderedElementsFromInlineHtml(): Unit {
         val html = factory().renderHtml(getMarkupFromFile("js.html"))
         assertNewElement(html)
     }
 
     @Test
-    public fun canParseJsRenderedElementsFromHttpPage(): Unit = runBlocking {
+    public suspend fun canParseJsRenderedElementsFromHttpPage(): Unit {
         wiremock.setupStub(fileName = "js.html")
         assertNewElement(render(baseRequest).body)
     }
 
     @Test
-    public fun canParseEs6RenderedElementsFromHttpPage(): Unit = runBlocking {
+    public suspend fun canParseEs6RenderedElementsFromHttpPage(): Unit {
         wiremock.setupStub(fileName = "es6.html")
 
         val fetched = render(baseRequest)
@@ -186,7 +185,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     }
 
     @Test
-    public fun willThrowExceptionOnTimeout(): Unit = runBlocking {
+    public fun willThrowExceptionOnTimeout(): Unit {
         wiremock.setupStub(delay = 6000)
 
         expectThrows<BrowserTimeout> {

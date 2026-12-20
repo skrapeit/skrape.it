@@ -7,7 +7,7 @@ import it.skrape.browser.UnsupportedBrowserOption
 import it.skrape.browser.asFetcher
 import it.skrape.fetcher.proxyConfig
 import kotlinx.coroutines.async
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.coroutineScope
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.api.expectThrows
@@ -22,7 +22,7 @@ import kotlin.time.Duration.Companion.seconds
 /** Network contract for browsers with HTTP proxy authentication and scoped request headers. */
 public open class BrowserProxyContract(private val backend: BrowserBackend) {
     @Test
-    public fun authenticatesTheProxyThroughoutAnInteractiveRender(): Unit = runBlocking {
+    public suspend fun authenticatesTheProxyThroughoutAnInteractiveRender(): Unit {
         ProxyFixture("account_c_de_s_123", "sample@%:pass").use { fixture ->
             val page = fixture.request("/redirect").apply {
                 headers { "X-Site" to "catalogue" }
@@ -44,7 +44,7 @@ public open class BrowserProxyContract(private val backend: BrowserBackend) {
     }
 
     @Test
-    public fun keepsHeadersOnTheOriginalOriginAcrossRedirectsAndScripts(): Unit = runBlocking {
+    public suspend fun keepsHeadersOnTheOriginalOriginAcrossRedirectsAndScripts(): Unit {
         ProxyFixture().use { fixture ->
             val result = backend.render(fixture.request("/cross").apply {
                 headers {
@@ -62,7 +62,7 @@ public open class BrowserProxyContract(private val backend: BrowserBackend) {
     }
 
     @Test
-    public fun neverAnswersAnOriginChallengeWithProxyCredentials(): Unit = runBlocking {
+    public suspend fun neverAnswersAnOriginChallengeWithProxyCredentials(): Unit {
         ProxyFixture("user", "password").use { fixture ->
             val response = runCatching { backend.render(fixture.request("/unauthorized")) }
             // Some browsers reject a navigation when the origin requests authentication.
@@ -74,7 +74,7 @@ public open class BrowserProxyContract(private val backend: BrowserBackend) {
     }
 
     @Test
-    public fun rejectsIncorrectCredentialsWithoutTryingTheOrigin(): Unit = runBlocking {
+    public suspend fun rejectsIncorrectCredentialsWithoutTryingTheOrigin(): Unit = coroutineScope {
         ProxyFixture("user", "password").use { fixture ->
             val request = BrowserRequest(fixture.url + "/ok", timeout = 20.seconds).apply {
                 proxy {
@@ -97,7 +97,7 @@ public open class BrowserProxyContract(private val backend: BrowserBackend) {
     }
 
     @Test
-    public fun attemptsConnectAndPreservesCertificateValidation(): Unit = runBlocking {
+    public fun attemptsConnectAndPreservesCertificateValidation(): Unit {
         ProxyFixture("user", "password").use { fixture ->
             val request = fixture.request("/ok").copy(url = fixture.secureUrl + "/ok")
             expectThrows<BrowserFailure> { backend.render(request) }
@@ -108,7 +108,7 @@ public open class BrowserProxyContract(private val backend: BrowserBackend) {
     }
 
     @Test
-    public fun isolatesParallelRendersAndTheNextUnproxiedRequest(): Unit = runBlocking {
+    public suspend fun isolatesParallelRendersAndTheNextUnproxiedRequest(): Unit = coroutineScope {
         ProxyFixture("alice", "one").use { first ->
             ProxyFixture("bob", "two").use { second ->
                 val a = async { backend.render(first.request("/page")) }
@@ -125,7 +125,7 @@ public open class BrowserProxyContract(private val backend: BrowserBackend) {
     }
 
     @Test
-    public fun neverFallsBackToDirectNavigation(): Unit = runBlocking {
+    public fun neverFallsBackToDirectNavigation(): Unit {
         ProxyFixture().use { fixture ->
             val closed = ProxyFixture().use { it.endpoint }
             val request = BrowserRequest(fixture.directUrl + "/ok", timeout = 20.seconds).apply { proxy = closed }
@@ -135,7 +135,7 @@ public open class BrowserProxyContract(private val backend: BrowserBackend) {
     }
 
     @Test
-    public fun rejectsUnsupportedTunnelHeadersBeforeRendering(): Unit = runBlocking {
+    public fun rejectsUnsupportedTunnelHeadersBeforeRendering(): Unit {
         val request = BrowserRequest("https://example.test/").apply {
             proxy {
                 host = "localhost"

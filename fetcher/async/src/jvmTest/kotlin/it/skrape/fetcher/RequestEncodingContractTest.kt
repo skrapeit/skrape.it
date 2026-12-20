@@ -1,7 +1,6 @@
 package it.skrape.fetcher
 
 import com.sun.net.httpserver.HttpServer
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.assertions.isEqualTo
@@ -11,7 +10,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 
 class RequestEncodingContractTest {
     @Test
-    fun queryAndFormRoundTripThroughAnHttpServer() = withEchoServer { endpoint ->
+    suspend fun queryAndFormRoundTripThroughAnHttpServer() = withEchoServer { endpoint ->
         val value = "Müller & + = %"
         val result = skrape {
             request {
@@ -43,7 +42,7 @@ class RequestEncodingContractTest {
     }
 
     @Test
-    fun preservesRawValuesAndRepeatedFlags() = withEchoServer { endpoint ->
+    suspend fun preservesRawValuesAndRepeatedFlags() = withEchoServer { endpoint ->
         val encoded = "a=one%26two&b=%2B+%25"
         val result = skrape {
             request {
@@ -58,7 +57,7 @@ class RequestEncodingContractTest {
     }
 
     @Test
-    fun jsonReachesTheServerWithEscapedQuotesAndOriginalUnicode() = withEchoServer { endpoint ->
+    suspend fun jsonReachesTheServerWithEscapedQuotesAndOriginalUnicode() = withEchoServer { endpoint ->
         val result = skrape {
             request {
                 url = endpoint
@@ -76,7 +75,7 @@ class RequestEncodingContractTest {
         URLDecoder.decode(parts.first(), UTF_8) to parts.getOrNull(1)?.let { URLDecoder.decode(it, UTF_8) }
     }
 
-    private fun withEchoServer(test: suspend (String) -> Unit) = runBlocking {
+    private suspend fun withEchoServer(test: suspend (String) -> Unit) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             val bytes = exchange.requestBody.readBytes()

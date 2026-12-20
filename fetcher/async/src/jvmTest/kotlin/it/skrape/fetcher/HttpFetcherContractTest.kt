@@ -8,7 +8,6 @@ import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.ok
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.sun.net.httpserver.HttpServer
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -40,7 +39,7 @@ class HttpFetcherContractTest {
     }
 
     @Test
-    fun `reading status and body submits the POST only once`() = runBlocking<Unit> {
+    suspend fun `reading status and body submits the POST only once`() {
         site.client.register(post("/").willReturn(aResponse().withStatus(201).withBody("POST-1")))
         skrape {
             request {
@@ -54,7 +53,7 @@ class HttpFetcherContractTest {
     }
 
     @Test
-    fun `sends a single custom content type and decodes the response independently`() = runBlocking<Unit> {
+    suspend fun `sends a single custom content type and decodes the response independently`() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val html = """<a data-item href="/דלי-ריי/">שלום</a>"""
         server.createContext("/") { exchange ->
@@ -92,7 +91,7 @@ class HttpFetcherContractTest {
     }
 
     @Test
-    fun `sends request cookies and decodes the response charset`() = runBlocking<Unit> {
+    suspend fun `sends request cookies and decodes the response charset`() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             val cookie = exchange.requestHeaders.getFirst("Cookie")
@@ -126,7 +125,7 @@ class HttpFetcherContractTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["application/wasm", "Application/Octet-Stream; name=file.bin"])
-    fun `preserves binary responses independently of the file extension`(type: String) = runBlocking<Unit> {
+    suspend fun `preserves binary responses independently of the file extension`(type: String) {
         val bytes = byteArrayOf(0, -1, -128, 42)
         site.client.register(get("/").willReturn(ok().withHeader("Content-Type", type).withBody(bytes)))
         val result = HttpFetcher.fetch(Request(url = site.httpUrl))
@@ -136,7 +135,7 @@ class HttpFetcherContractTest {
 
     @ParameterizedTest
     @ValueSource(ints = [200, 503])
-    fun `reads a complete streamed UTF-8 response`(status: Int) = runBlocking<Unit> {
+    suspend fun `reads a complete streamed UTF-8 response`(status: Int) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val chunk = "<p>Grüße aus dem Stream</p>".repeat(1024)
         server.createContext("/") { exchange ->

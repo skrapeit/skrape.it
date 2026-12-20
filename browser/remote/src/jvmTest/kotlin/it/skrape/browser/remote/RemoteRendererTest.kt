@@ -24,8 +24,8 @@ import it.skrape.fetcher.Cookie
 import it.skrape.fetcher.Domain
 import it.skrape.fetcher.Expires
 import it.skrape.fetcher.SameSite
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
 import java.net.URI
@@ -44,7 +44,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class RemoteRendererTest {
     @Test
-    fun onlyAuthorizedNamesSelectServerOwnedRoutes() {
+    suspend fun onlyAuthorizedNamesSelectServerOwnedRoutes() {
         ProxyFixture("first", "private").use { first ->
             ProxyFixture("second", "private").use { second ->
                 withRenderer(
@@ -62,7 +62,7 @@ class RemoteRendererTest {
                             remote.render(BrowserRequest(first.url, proxyProfile = name))
                         }.message.isNotNull().contains("403")
                     }
-                    runBlocking {
+                    coroutineScope {
                         listOf("east", "west").map { name ->
                             async {
                                 val input = BrowserRequest("${first.url}/$name", timeout = 15.seconds)
@@ -95,7 +95,7 @@ class RemoteRendererTest {
     }
 
     @Test
-    fun rendersTheSameActionsAndMetadataOnTheServer() {
+    suspend fun rendersTheSameActionsAndMetadataOnTheServer() {
         val request = BrowserRequest(TARGET).apply {
             actions {
                 waitFor("#ready")
@@ -133,7 +133,7 @@ class RemoteRendererTest {
             expectThat(received).isEqualTo(request)
             page
         }) { endpoint ->
-            expectThat(runBlocking { RemoteBackend(endpoint, TOKEN).render(request) }).isEqualTo(page)
+            expectThat(RemoteBackend(endpoint, TOKEN).render(request)).isEqualTo(page)
         }
     }
 
@@ -178,7 +178,7 @@ class RemoteRendererTest {
     }
 
     @Test
-    fun rendersTheValidatedRequestEvenIfThePolicyModifiesItsCopy() {
+    suspend fun rendersTheValidatedRequestEvenIfThePolicyModifiesItsCopy() {
         val request = BrowserRequest(TARGET).apply { actions { click("button") } }
         withRenderer(
             backend = { received ->
@@ -191,17 +191,17 @@ class RemoteRendererTest {
                 true
             },
         ) { endpoint ->
-            val page = runBlocking { RemoteBackend(endpoint, TOKEN).render(request) }
+            val page = RemoteBackend(endpoint, TOKEN).render(request)
             expectThat(page.url).isEqualTo(TARGET)
         }
     }
 
     @Test
-    fun acceptsTheTimeoutLimitAndRejectsLongerTimeouts() =
+    suspend fun acceptsTheTimeoutLimitAndRejectsLongerTimeouts() =
         withRenderer({ BrowserSnapshot("ok", it.url) }) { endpoint ->
             val client = RemoteBackend(endpoint, TOKEN)
             val request = BrowserRequest(TARGET, timeout = 30.seconds)
-            expectThat(runBlocking { client.render(request) }.html).isEqualTo("ok")
+            expectThat(client.render(request).html).isEqualTo("ok")
             expectThrows<BrowserFailure> {
                 client.render(request.copy(timeout = 30_001.milliseconds))
             }.message.isNotNull().contains("400")
@@ -252,10 +252,10 @@ class RemoteRendererTest {
             }
         }
 
-    private fun withRenderer(
+    private inline fun withRenderer(
         backend: BrowserBackend,
-        allowRequest: (BrowserRequest) -> Boolean = { it.url == TARGET },
-        proxies: ProxyProfiles.() -> Unit = {},
+        noinline allowRequest: (BrowserRequest) -> Boolean = { it.url == TARGET },
+        noinline proxies: ProxyProfiles.() -> Unit = {},
         block: (String) -> Unit,
     ) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)

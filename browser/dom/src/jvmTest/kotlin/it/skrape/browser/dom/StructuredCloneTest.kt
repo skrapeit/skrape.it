@@ -2,7 +2,6 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
@@ -11,7 +10,7 @@ internal class StructuredCloneTest {
     private val site = LocalPage()
 
     @Test
-    fun copiesSharedAndCyclicStateWithoutFillingSparseSlots() = runBlocking<Unit> {
+    suspend fun copiesSharedAndCyclicStateWithoutFillingSparseSlots() {
         val page = site.visitScript(
             """
             const item = { label: 'original' }
@@ -30,7 +29,7 @@ internal class StructuredCloneTest {
     }
 
     @Test
-    fun copiesOnlyEnumerableStringKeysAsDataAndKeepsTheDefaultPrototype() = runBlocking<Unit> {
+    suspend fun copiesOnlyEnumerableStringKeysAsDataAndKeepsTheDefaultPrototype() {
         val page = site.visitScript(
             """
             let reads = 0
@@ -55,7 +54,7 @@ internal class StructuredCloneTest {
     }
 
     @Test
-    fun failsExplicitlyForUnsupportedTypesAndLimitsAndPropagatesGetterErrors() = runBlocking<Unit> {
+    suspend fun failsExplicitlyForUnsupportedTypesAndLimitsAndPropagatesGetterErrors() {
         val page = site.visitScript(
             """
             function check(value, options) {

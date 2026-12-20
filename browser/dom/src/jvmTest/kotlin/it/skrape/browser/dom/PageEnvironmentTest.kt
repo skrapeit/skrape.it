@@ -2,7 +2,6 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -13,7 +12,7 @@ internal class PageEnvironmentTest {
     private val site = LocalPage()
 
     @Test
-    fun keepsListenerOrderAndSkipsReplacementRegistrationsDuringDispatch() = runBlocking<Unit> {
+    suspend fun keepsListenerOrderAndSkipsReplacementRegistrationsDuringDispatch() {
         val page = site.visit(
             """
             <button></button>
@@ -49,7 +48,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun skipsUnchangedStyleDeclarationsButStillReportsAttributeWrites() = runBlocking<Unit> {
+    suspend fun skipsUnchangedStyleDeclarationsButStillReportsAttributeWrites() {
         val page = site.visit(
             """
             <div style="width:10px"></div>
@@ -70,7 +69,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun roundsAxisLabelsAtDecimalTiesAndCarriesScientificExponents() = runBlocking<Unit> {
+    suspend fun roundsAxisLabelsAtDecimalTiesAndCarriesScientificExponents() {
         val page = site.visitScript(
             """
             const { format } = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
@@ -83,7 +82,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun clampsNestedTimersWithoutDelayingIndependentCallbacks() = runBlocking<Unit> {
+    suspend fun clampsNestedTimersWithoutDelayingIndependentCallbacks() {
         val page = site.visitScript(
             """
             const chain = [], siblings = [], repeated = []
@@ -114,7 +113,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun runsAnimationFramesThatUpdateTheDomAndReportsUnavailableGraphicsContexts() = runBlocking<Unit> {
+    suspend fun runsAnimationFramesThatUpdateTheDomAndReportsUnavailableGraphicsContexts() {
         val page = site.visit(
             """
             <canvas></canvas><output></output>
@@ -139,7 +138,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun formatsSupportedCurrencySymbolsAndRejectsUnsupportedFormats() = runBlocking<Unit> {
+    suspend fun formatsSupportedCurrencySymbolsAndRejectsUnsupportedFormats() {
         val page = site.visitScript(
             """
             const { format } = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 })
@@ -163,7 +162,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun readsSearchIndexAsUtf8BlobFromXhrAndFetch() = runBlocking<Unit> {
+    suspend fun readsSearchIndexAsUtf8BlobFromXhrAndFetch() {
         val page = site.visit(
             """
             <script>
@@ -187,7 +186,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun appliesRulesInCascadeOrderAndReflectsMutationsInLiveComputedStyles() = runBlocking<Unit> {
+    suspend fun appliesRulesInCascadeOrderAndReflectsMutationsInLiveComputedStyles() {
         val page = site.visit(
             """
             <style>
@@ -218,7 +217,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun measuresNestedBoxesAndRespectsScrollAndDisplayNone() = runBlocking<Unit> {
+    suspend fun measuresNestedBoxesAndRespectsScrollAndDisplayNone() {
         val page = site.visit(
             """
             <style>
@@ -255,7 +254,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun computesInitialIntersectionAndContentSizes() = runBlocking<Unit> {
+    suspend fun computesInitialIntersectionAndContentSizes() {
         val page = site.visit(
             """
             <div style="position:fixed; left:-50px; width:100px; height:40px"></div>
@@ -272,7 +271,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun loadsExplicitStylesheetLinksThroughTheResourcePolicy() = runBlocking<Unit> {
+    suspend fun loadsExplicitStylesheetLinksThroughTheResourcePolicy() {
         val page = site.visit(
             """
             <main></main><script>
@@ -299,7 +298,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun decodesUtf8ViewsAndParsesCustomSchemesWithoutIssuingRequests() = runBlocking<Unit> {
+    suspend fun decodesUtf8ViewsAndParsesCustomSchemesWithoutIssuingRequests() {
         val page = site.visitScript(
             """
             const data = new TextEncoder().encode('x🦊y')
@@ -314,7 +313,7 @@ internal class PageEnvironmentTest {
     }
 
     @Test
-    fun exposesTrackMetadataAndReportsUnsupportedMediaPlayback() = runBlocking<Unit> {
+    suspend fun exposesTrackMetadataAndReportsUnsupportedMediaPlayback() {
         val page = site.visit(
             """
             <video><track kind="captions" srclang="de"></video>

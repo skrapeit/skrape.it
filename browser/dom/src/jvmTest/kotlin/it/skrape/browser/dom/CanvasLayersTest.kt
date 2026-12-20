@@ -2,7 +2,6 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
@@ -10,7 +9,7 @@ import org.junit.jupiter.api.Test
 internal class CanvasLayersTest {
     private val site = LocalPage()
 
-    private fun samples(expected: String, commands: String) = runBlocking<Unit> {
+    private suspend fun samples(expected: String, commands: String) {
         val page = site.visit(
             """
             <canvas width="8" height="6"></canvas>
@@ -30,7 +29,7 @@ internal class CanvasLayersTest {
     }
 
     @Test
-    fun clipsAnOffscreenLayerBeforeUpdatingTheDocument() = samples(
+    suspend fun clipsAnOffscreenLayerBeforeUpdatingTheDocument() = samples(
         "0,0,0,0|255,0,0,255|0,0,0,0|0,0,255,255",
         """
         const layer = document.createElement('canvas')
@@ -60,7 +59,7 @@ internal class CanvasLayersTest {
     )
 
     @Test
-    fun reusesSvgPathsWithThePaintTransformAndKeepsTheCurrentPath() = samples(
+    suspend fun reusesSvgPathsWithThePaintTransformAndKeepsTheCurrentPath() = samples(
         "0,0,0,255|0,0,0,0|0,0,255,255|255,0,0,255",
         """
         ctx.rect(0, 5, 1, 1)
@@ -81,7 +80,7 @@ internal class CanvasLayersTest {
     )
 
     @Test
-    fun usesColorStopsAtTransformedPixelCentersAndCompositesAlpha() = samples(
+    suspend fun usesColorStopsAtTransformedPixelCentersAndCompositesAlpha() = samples(
         "255,0,0,255|128,0,128,255|0,0,255,255|255,0,0,128",
         """
         const ink = ctx.createLinearGradient(0.5, 0, 2.5, 0)
@@ -100,7 +99,7 @@ internal class CanvasLayersTest {
     )
 
     @Test
-    fun keepsTheBackgroundBehindClearedAndReplacedSourcePixels() = samples(
+    suspend fun keepsTheBackgroundBehindClearedAndReplacedSourcePixels() = samples(
         "255,0,0,255|0,0,255,255|0,0,255,255|255,0,0,255|0,0,255,255|0,0,255,255",
         """
         const layer = document.createElement('canvas')
@@ -129,7 +128,7 @@ internal class CanvasLayersTest {
     )
 
     @Test
-    fun reflectsOnlyThePrecedingBezierControlOfTheSameKind() = samples(
+    suspend fun reflectsOnlyThePrecedingBezierControlOfTheSameKind() = samples(
         "true|true|true",
         """
         function raster(data) {
@@ -148,7 +147,7 @@ internal class CanvasLayersTest {
     )
 
     @Test
-    fun rejectsInvalidAndUnboundedLayerInputs() = samples(
+    suspend fun rejectsInvalidAndUnboundedLayerInputs() = samples(
         "TypeError|RangeError|RangeError|TypeError",
         """
         function check(action) {
@@ -162,7 +161,7 @@ internal class CanvasLayersTest {
     )
 
     @Test
-    fun snapshotsOverlappingCopiesAndHonorsRectangularAndPathClips() = samples(
+    suspend fun snapshotsOverlappingCopiesAndHonorsRectangularAndPathClips() = samples(
         "255,0,0,255|0,0,255,255|0,0,0,0|0,0,0,0",
         """
         ctx.fillStyle = 'red'

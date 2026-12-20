@@ -3,7 +3,6 @@ package it.skrape.browser.dom
 import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
 import strikt.assertions.isEqualTo
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -13,7 +12,7 @@ internal class PageHydrationFeaturesTest {
     private val site = LocalPage()
 
     @Test
-    fun formatsCompleteGregorianDatesInUtcWithoutReadingTheHostLocale() = runBlocking<Unit> {
+    suspend fun formatsCompleteGregorianDatesInUtcWithoutReadingTheHostLocale() {
         val page = site.visitScript(
             """
             const date = new Date('2024-09-06T00:30:00+02:00')
@@ -34,7 +33,7 @@ internal class PageHydrationFeaturesTest {
     }
 
     @Test
-    fun rejectsUnsupportedDateFormatsAndExposesOnlyTheRequestedStyle() = runBlocking<Unit> {
+    suspend fun rejectsUnsupportedDateFormatsAndExposesOnlyTheRequestedStyle() {
         val page = site.visitScript(
             """
             const date = Date.UTC(2025, 2, 7)
@@ -62,7 +61,7 @@ internal class PageHydrationFeaturesTest {
     }
 
     @Test
-    fun boundsPendingCallbacksAndReusesCancelledSlots() = runBlocking<Unit> {
+    suspend fun boundsPendingCallbacksAndReusesCancelledSlots() {
         val page = site.visit(
             """
             <div></div>
@@ -97,7 +96,7 @@ internal class PageHydrationFeaturesTest {
     }
 
     @Test
-    fun scrollsTheViewportAndLeavesVisibleFixedAndHiddenTargetsAlone() = runBlocking<Unit> {
+    suspend fun scrollsTheViewportAndLeavesVisibleFixedAndHiddenTargetsAlone() {
         val page = site.visit(
             """
             <style>body{margin:0;width:4000px;height:3000px}</style>
@@ -134,7 +133,7 @@ internal class PageHydrationFeaturesTest {
     }
 
     @Test
-    fun deliversManyIndependentInitialObservationsWithoutStarvingTimers() = runBlocking<Unit> {
+    suspend fun deliversManyIndependentInitialObservationsWithoutStarvingTimers() {
         val page = site.visit(
             """
             <div style="width:40px;height:20px"></div>
@@ -159,7 +158,7 @@ internal class PageHydrationFeaturesTest {
     }
 
     @Test
-    fun aDisconnectedObserverDoesNotReceiveStaleTargets() = runBlocking<Unit> {
+    suspend fun aDisconnectedObserverDoesNotReceiveStaleTargets() {
         val page = site.visit(
             """
             <div id="a"></div><div id="b"></div>

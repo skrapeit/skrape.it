@@ -32,7 +32,7 @@ internal class SessionTest {
     private val worker = BundledRenderer(parallelism = 2)
 
     @Test
-    fun scriptGetsExposeTheApprovedFinalResponseWithoutRepeatingRequests() = runBlocking<Unit> {
+    suspend fun scriptGetsExposeTheApprovedFinalResponseWithoutRepeatingRequests() {
         val page = """
             <script>
               const xhr = path => new Promise(resolve => {
@@ -68,7 +68,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun enterSubmitsSuccessfulGetControlsInDocumentOrder() = runBlocking<Unit> {
+    suspend fun enterSubmitsSuccessfulGetControlsInDocumentOrder() {
         val page = """
             <base href="/one/">
             <form id="search" action="find?old=1">
@@ -101,7 +101,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun waitsForTimersScheduledByActions() = runBlocking<Unit> {
+    suspend fun waitsForTimersScheduledByActions() {
         val backend = DomBackend(worker, { response("<body>waiting") })
         val request = BrowserRequest("$ORIGIN/").apply {
             actions {
@@ -113,7 +113,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun fragmentLinksAndHistoryKeepTheCurrentDocument() = runBlocking<Unit> {
+    suspend fun fragmentLinksAndHistoryKeepTheCurrentDocument() {
         val hits = ConcurrentLinkedQueue<String>()
         val backend = DomBackend(worker, {
             hits.add(it.url)
@@ -133,7 +133,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun idLookupsFollowTheParserAndLiveDocumentOrder() = runBlocking<Unit> {
+    suspend fun idLookupsFollowTheParserAndLiveDocumentOrder() {
         val html = DomBackend(worker, { error("Offline") }).renderHtml(
             """
             <body><script>
@@ -168,7 +168,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun runsModulesAndSkipsTheClassicFallback() = runBlocking<Unit> {
+    suspend fun runsModulesAndSkipsTheClassicFallback() {
         val html = DomBackend(worker, { error("Offline") }).renderHtml(
             """<script type="module">document.title = 'module'</script>
                <script nomodule>document.title = 'classic'</script>""",
@@ -177,7 +177,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun observesOnlyMatchingMutationsInOrder() = runBlocking<Unit> {
+    suspend fun observesOnlyMatchingMutationsInOrder() {
         val page = DomBackend(worker, { error("Offline") }).renderHtml(
             """
             <body><div id="a"><b data-v="old">one</b></div><div id="b"></div>
@@ -206,7 +206,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun appendingToAnObservedListStaysWithinTheDocumentBudget() = runBlocking<Unit> {
+    suspend fun appendingToAnObservedListStaysWithinTheDocumentBudget() {
         val page = DomBackend(worker, { error("Offline") }).renderHtml(
             """
             <body><ul></ul><script>
@@ -221,7 +221,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun upgradedElementsKeepTheirIdentityAndLifecycle() = runBlocking<Unit> {
+    suspend fun upgradedElementsKeepTheirIdentityAndLifecycle() {
         val page = DomBackend(worker, { error("Offline") }).renderHtml(
             """
             <body><todo-row state="one"></todo-row><script>
@@ -244,7 +244,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun actionsReachOpenRootsWhileSelectorsAndSnapshotsStayScoped() = runBlocking<Unit> {
+    suspend fun actionsReachOpenRootsWhileSelectorsAndSnapshotsStayScoped() {
         val backend = DomBackend(worker, {
             response(
                 """
@@ -277,7 +277,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun cookieRoundTrip() = runBlocking<Unit> {
+    suspend fun cookieRoundTrip() {
         val headers = mutableListOf<String>()
         val backend = DomBackend(worker, { request ->
             when (request.url) {
@@ -317,7 +317,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun concurrentCookiesAndGlobals() = runBlocking<Unit> {
+    suspend fun concurrentCookiesAndGlobals(): Unit = coroutineScope {
         val backend = DomBackend(worker, { request ->
             expectThat(request.headers["Cookie"]).isNull()
             val label = request.url.substringAfterLast('/')
@@ -335,7 +335,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun noAccessToUnapprovedResources() = runBlocking<Unit> {
+    suspend fun noAccessToUnapprovedResources() {
         val hits = ConcurrentLinkedQueue<String>()
         val backend = DomBackend(worker, { request ->
             hits.add(request.url)
@@ -348,7 +348,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun cancelDuringResourceFetchAndRecover() = runBlocking<Unit> {
+    suspend fun cancelDuringResourceFetchAndRecover(): Unit = coroutineScope {
         val started = CompletableDeferred<Unit>()
         val backend = DomBackend(worker, { request ->
             when (request.url) {
@@ -370,7 +370,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun timeoutAndRecovery() = runBlocking<Unit> {
+    suspend fun timeoutAndRecovery() {
         val backend = DomBackend(worker, { request ->
             if (request.url == "$ORIGIN/") response("<body>ready") else response("<body>slow")
         })
@@ -382,7 +382,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun adjacentPreservesLiveNodes() = runBlocking<Unit> {
+    suspend fun adjacentPreservesLiveNodes() {
         val result = DomBackend(worker, { error("Offline") }).renderHtml("""<body><div id="target"><i>kept</i></div><script>
           const d=document.querySelector('#target'), i=d.firstChild
           for (const where of ['afterbegin','beforebegin','afterend','beforeend'])
@@ -393,7 +393,7 @@ internal class SessionTest {
     }
 
     @Test
-    fun noForwardingCredentialsOnRedirect() = runBlocking<Unit> {
+    suspend fun noForwardingCredentialsOnRedirect() {
         val backend = DomBackend(worker, { request ->
             if (request.url == "$ORIGIN/") response("", 302, "Location" to "http://127.0.0.1:8101/new")
             else {

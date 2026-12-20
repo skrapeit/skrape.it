@@ -5,7 +5,6 @@ import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.assertions.isEqualTo
@@ -17,7 +16,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class ConcurrentHttpTest {
     @Test
-    fun `HTTP requests overlap on a single coroutine thread`() = runBlocking {
+    suspend fun `HTTP requests overlap on a single coroutine thread`() {
         val requests = 2
         val arrived = CountDownLatch(requests)
         val workers = Executors.newFixedThreadPool(requests)

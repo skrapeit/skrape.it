@@ -3,7 +3,6 @@ package it.skrape.fetcher
 import Testcontainer
 import WireMockFixture
 import it.skrape.SkrapeTimeoutException
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.DisabledOnOs
@@ -32,13 +31,13 @@ class HttpFetcherTest {
     private val baseRequest by lazy { Request(url = "${wiremock.httpUrl}/", timeout = 15.seconds) }
 
     @Test
-    fun `can fetch http url and use HTTP verb GET by default`() {
+    suspend fun `can fetch http url and use HTTP verb GET by default`() {
         wiremock.setupStub(path = "/example")
         val request = baseRequest.copy(
             url = "${wiremock.httpUrl}/example",
         )
 
-        val fetched = runBlocking { HttpFetcher.fetch(request) }
+        val fetched = HttpFetcher.fetch(request)
 
         expectThat(fetched.status { code }).isEqualTo(200)
         expectThat(fetched.contentType).isEqualTo("text/html;charset=UTF-8")
@@ -47,29 +46,26 @@ class HttpFetcherTest {
     }
 
     @Test
-    fun `will not throw exception on non existing url`() {
+    suspend fun `will not throw exception on non existing url`() {
         val request = baseRequest.copy(url = "${wiremock.httpUrl}/not-existing")
 
-        val fetched = runBlocking { HttpFetcher.fetch(request) }
+        val fetched = HttpFetcher.fetch(request)
 
         expectThat(fetched.status { code }).isEqualTo(404)
     }
 
     @Test
-    fun `will not follow redirects if configured`() {
+    suspend fun `will not follow redirects if configured`() {
         wiremock.setupRedirect()
         val request = baseRequest.copy(followRedirects = false)
 
-        runBlocking {
-            val fetched = HttpFetcher.fetch(request)
+        val fetched = HttpFetcher.fetch(request)
 
-            expectThat(fetched.status { code }).isEqualTo(302)
-        }
-
+        expectThat(fetched.status { code }).isEqualTo(302)
     }
 
     @Test
-    fun `will follow redirect by default`() = runBlocking<Unit> {
+    suspend fun `will follow redirect by default`() {
         wiremock.setupRedirect()
 
         val fetched = HttpFetcher.fetch(baseRequest)
@@ -79,12 +75,12 @@ class HttpFetcherTest {
     }
 
     @Test
-    fun `can fetch cookies`() {
+    suspend fun `can fetch cookies`() {
         wiremock.setupCookiesStub(path = "/cookies")
         val request = baseRequest.copy(
             url = "${wiremock.httpUrl}/cookies",
         )
-        val fetched = runBlocking { HttpFetcher.fetch(request) }
+        val fetched = HttpFetcher.fetch(request)
 
         expectThat(fetched.cookies).isEqualTo(
             listOf(
@@ -112,11 +108,11 @@ class HttpFetcherTest {
     }
 
     @Test
-    fun `can fetch url and use HTTP verb POST`() {
+    suspend fun `can fetch url and use HTTP verb POST`() {
         wiremock.setupPostStub()
         val request = baseRequest.copy(method = Method.POST)
 
-        val fetched = runBlocking { HttpFetcher.fetch(request) }
+        val fetched = HttpFetcher.fetch(request)
 
         expectThat(fetched.status { code }).isEqualTo(200)
         expectThat(fetched.contentType).isEqualTo("application/json;charset=UTF-8")
@@ -125,7 +121,7 @@ class HttpFetcherTest {
 
     @Test
     @DisabledOnOs(OS.WINDOWS)
-    fun `can POST body`() {
+    suspend fun `can POST body`() {
 
         val request = Request(
             url = "${Testcontainer.httpBin}/post",
@@ -138,49 +134,49 @@ class HttpFetcherTest {
             }
         }
 
-        val fetched = runBlocking { HttpFetcher.fetch(request) }
+        val fetched = HttpFetcher.fetch(request)
         expectThat(fetched.body).contains(""""data": "{\"foo\":\"bar\"}"""")
     }
 
     @Test
-    fun `can fetch url and use HTTP verb PUT`() {
+    suspend fun `can fetch url and use HTTP verb PUT`() {
         wiremock.setupPutStub()
         val request = baseRequest.copy(method = Method.PUT)
 
-        val fetched = runBlocking { HttpFetcher.fetch(request) }
+        val fetched = HttpFetcher.fetch(request)
 
         expectThat(fetched.status { code }).isEqualTo(201)
         expectThat(fetched.body).isEqualTo("i'm a PUT stub")
     }
 
     @Test
-    fun `can fetch url and use HTTP verb DELETE`() {
+    suspend fun `can fetch url and use HTTP verb DELETE`() {
         wiremock.setupDeleteStub()
         val request = baseRequest.copy(method = Method.DELETE)
 
-        val fetched = runBlocking { HttpFetcher.fetch(request) }
+        val fetched = HttpFetcher.fetch(request)
 
         expectThat(fetched.status { code }).isEqualTo(201)
         expectThat(fetched.body).isEqualTo("i'm a DELETE stub")
     }
 
     @Test
-    fun `can fetch url and use HTTP verb PATCH`() {
+    suspend fun `can fetch url and use HTTP verb PATCH`() {
         wiremock.setupPatchStub()
         val request = baseRequest.copy(method = Method.PATCH)
 
-        val fetched = runBlocking { HttpFetcher.fetch(request) }
+        val fetched = HttpFetcher.fetch(request)
 
         expectThat(fetched.status { code }).isEqualTo(201)
         expectThat(fetched.body).isEqualTo("i'm a PATCH stub")
     }
 
     @Test
-    fun `can fetch url and use HTTP verb HEAD`() {
+    suspend fun `can fetch url and use HTTP verb HEAD`() {
         wiremock.setupHeadStub()
         val request = baseRequest.copy(method = Method.HEAD)
 
-        val fetched = runBlocking { HttpFetcher.fetch(request) }
+        val fetched = HttpFetcher.fetch(request)
 
         expectThat(fetched.status { code }).isEqualTo(201)
         expectThat(fetched.header("result")).isEqualTo("i'm a HEAD stub")
