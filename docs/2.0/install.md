@@ -2,7 +2,7 @@
 
 Use **2.0.0-SNAPSHOT** for every `it.skrape` module. Start with `skrapeit` for HTTP,
 `skrapeit-html-parser` for strings, or a browser adapter for JavaScript.
-[Run the JVM project](README.md) · [Gradle setup](#gradle) · [Maven setup](#maven)
+[Choose a recipe](recipes.md) · [Run the JVM project](README.md) · [Gradle setup](#gradle) · [Maven setup](#maven)
 
 ## Packages and targets
 
@@ -20,7 +20,7 @@ The [standalone parser and DSL](../../html-parser/README.md#platforms) add 12 mo
 | [`skrapeit-assertions`](parse.md) | JVM, Android, iOS, JS | DOM and HTTP matchers |
 | [`skrapeit-assertions-kotlinx-html`](parse.md#match-markup-with-kotlinxhtml) | JVM, Android, iOS, JS | Compare expected markup with kotlinx.html |
 | [`skrapeit-browser`](browser.md) | JVM, Android, iOS, JS | Actions, snapshots and the `BrowserBackend` contract |
-| [`skrapeit-browser-dom`](../../browser/dom/README.md) | JVM, Android, iOS, JS | Bundled renderer on supported JVM hosts. Supply renderer and transport elsewhere |
+| [`skrapeit-browser-dom`](../../browser/dom/README.md) | JVM, Android, iOS, JS | Bundled skrape{it} Browser on [supported JVM hosts](../../browser/dom/README.md#supported-hosts). Supply renderer and transport elsewhere |
 | [`skrapeit-browser-webview`](../../browser/webview/README.md) | JVM, Android, iOS, JS | Shared API with on-device engines on Android and iOS only |
 | [`skrapeit-browser-remote`](../../browser/remote/README.md) | JVM, Android, iOS, JS | Client on all four platforms, server on JVM |
 | [`skrapeit-browser-htmlunit`](../../browser/htmlunit/README.md) | JVM | Run scripts in-process |
@@ -75,9 +75,13 @@ kotlin {
 }
 ```
 
-The `domBrowser()` factory bundles a worker on glibc Linux x64/ARM64 and macOS 14+ ARM64.
-See [runtime requirements](../../browser/dom/README.md). Each browser adapter includes the shared
-browser API. You can omit `skrapeit` for browser-only extraction.
+The JVM artifact includes skrape{it} Browser for glibc Linux x64/ARM64 and macOS 14+ ARM64.
+`domBrowser()` starts the matching executable automatically. No separate browser installation
+or download at startup is required. [Check host requirements](../../browser/dom/README.md#supported-hosts)
+or [try an offline page](../../browser/dom/README.md#run-javascript-offline).
+
+Each adapter includes the shared browser API and parser. For browser-only extraction, the
+adapter is the only skrape{it} dependency you need.
 
 ## Maven
 

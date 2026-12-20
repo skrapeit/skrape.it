@@ -1,6 +1,8 @@
 # Playwright browser backend
 
-Use Playwright on JVM 17+ when the page depends on Chromium’s layout or JavaScript APIs. The adapter provisions Headless Chromium on first use. [Compare lighter engines](../../docs/2.0/browser.md).
+Use Playwright on JVM 17+ when the page depends on Chromium’s layout or JavaScript APIs.
+The adapter provisions [Headless Chromium](https://playwright.dev/java/docs/browsers) on first use.
+For a bundled renderer with no separate browser download, try [skrape{it} Browser](../dom/README.md).
 
 [Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
 

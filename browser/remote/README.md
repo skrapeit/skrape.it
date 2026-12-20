@@ -1,5 +1,10 @@
 # Remote browser backend
 
+Use a remote browser when your app needs a JavaScript page rendered on a different machine.
+You can run [skrape{it} Browser](../dom/README.md#supported-hosts) on a Linux server
+and send it the same actions from your JVM, Android, iOS or JavaScript client.
+[See how remote rendering differs from a scheduled feed](../../docs/2.0/architecture.md#where-cloud-fits).
+
 Keep your [extractor](../../docs/2.0/extractors.md) in JVM, Android, iOS or Kotlin/JS code. Send the URL and actions to a server and receive rendered HTML for local parsing. [Host your own renderer](#run-a-renderer) or use the [Cloud endpoint](https://docs.skrape.it/cloud) from a trusted server. Keep bearer tokens out of distributed apps.
 
 [Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.

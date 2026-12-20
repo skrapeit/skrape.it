@@ -1,6 +1,9 @@
 # Direct Chromium CDP backend
 
-Drive an existing Chromium Headless Shell through the DevTools Protocol on Linux or macOS (JVM 17+). Use this when you manage the executable and need real keyboard and mouse input.
+Launch your own Chromium Headless Shell and drive it through the Chrome DevTools Protocol
+on Linux or macOS (JVM 17+). Choose this when you manage the executable and need real
+keyboard and mouse input. [Playwright](../playwright/README.md) can provision Chromium
+for you. [skrape{it} Browser](../dom/README.md) ships with its own renderer.
 
 [Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
 

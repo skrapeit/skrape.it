@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "skrape{it}",
-  "description": "Kotlin Multiplatform web scraping with a standalone HTML/XML parser, typed extractors, HTTP, assertions and pluggable headless browsers including domBrowser.",
+  "description": "Kotlin Multiplatform web scraping with a standalone HTML/XML parser, typed extractors, HTTP, assertions and pluggable headless browsers including skrape{it} Browser (domBrowser).",
   "folders": ["docs/2.0", "html-parser", "browser", "extension"],
   "rules": [
     "These guides follow 2.0.0-SNAPSHOT from Sonatype. Match examples and imports to the installed skrape{it} version and target. Keep all skrape{it} artifacts on the same version.",

@@ -4,7 +4,7 @@ The optional `it.skrape:skrapeit-browser-webview` module uses the device's web e
 create a WebView on the main thread, keep it outside the visible view hierarchy, and dispose
 of it after rendering. The page loads directly on the device.
 
-[Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
+[Share a cinema scraper between Android and iOS](../../docs/2.0/recipes/mobile.md) · [Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
 
 ```kotlin
 commonMain.dependencies {
