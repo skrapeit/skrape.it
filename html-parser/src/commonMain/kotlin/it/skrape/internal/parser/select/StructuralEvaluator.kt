@@ -105,14 +105,10 @@ internal sealed class StructuralEvaluator(protected val evaluator: Evaluator) : 
     }
 
     class PreviousSibling(evaluator: Evaluator) : StructuralEvaluator(evaluator) {
-        // matches any previous sibling, so can be same in Element only or wantsNodes context
         override fun evaluateMatch(root: Element, node: Node): Boolean {
-            var sibling = if (root === node) null else node.firstSibling()
-            while (sibling != null && sibling !== node) {
-                if (memoMatches(root, sibling)) return true
-                sibling = sibling.nextElementSibling()
-            }
-            return false
+            val parent = node.parent() ?: return false
+            // Both sides may select text or comments. Stop at this node even when it isn't an element.
+            return node !== root && (0 until node.siblingIndex()).any { memoMatches(root, parent.childNode(it)) }
         }
 
         override fun cost(): Int = SIBLING_COST * evaluator.cost()

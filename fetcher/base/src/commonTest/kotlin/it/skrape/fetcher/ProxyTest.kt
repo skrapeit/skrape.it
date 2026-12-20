@@ -39,6 +39,7 @@ class ProxyTest {
         assertEquals(mapOf("x-route" to "canary"), shared.connectHeaders)
         for (secret in listOf("private", "secret", "canary")) {
             assertFalse(secret in copy.toString())
+            assertFalse(secret in shared.toString())
         }
     }
 
@@ -103,7 +104,11 @@ class ProxyTest {
         rejects { username = "secret" }
         rejects { password = "secret" }
         rejects { username = "user:secret"; password = "key" }
+        rejects { username = " "; password = "secret" }
+        rejects { username = "line\nbreak"; password = "secret" }
         rejects { host = "bad host" }
+        rejects { host = "[localhost]" }
+        rejects { host = "a".repeat(254) }
         rejects { host = "secret@proxy" }
         rejects { password = "secret\r\n"; username = "example" }
         rejects { protocol = ProxyProtocol.SOCKS5; connectHeaders { "X-Id" to "secret" } }

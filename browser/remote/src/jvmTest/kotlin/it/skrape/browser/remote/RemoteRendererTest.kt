@@ -124,6 +124,7 @@ class RemoteRendererTest {
                         secure = true,
                         httpOnly = true,
                     ),
+                    Cookie("sessionOnly", "xyz", Expires.Session, null, Domain("example.test", false)),
                 ),
                 responseUrl = "$TARGET/result",
             ),
@@ -217,16 +218,37 @@ class RemoteRendererTest {
     }
 
     @Test
+    fun rejectsInvalidConfigurationBeforeStartingTheServer() {
+        val backend = BrowserBackend { error("must not render") }
+        expectThrows<IllegalArgumentException> { RemoteBackend(TARGET, " ") }
+        expectThrows<IllegalArgumentException> { RemoteRenderer(backend, "", { true }) }
+        expectThrows<IllegalArgumentException> { RemoteRenderer(backend, TOKEN, { true }, maxConcurrentRenders = 0) }
+        val route = proxyConfig { host = "localhost"; port = 8080 }
+        expectThrows<IllegalArgumentException> {
+            RemoteRenderer(backend, TOKEN, { true }) {
+                register("east", route)
+                register("east", route)
+            }
+        }
+    }
+
+    @Test
     fun rejectsMalformedRequestsAndUnsupportedProtocolVersions() =
         withRenderer({ error("This backend must not run") }) { endpoint ->
             val client = HttpClient.newHttpClient()
             val request = HttpRequest.newBuilder(URI(endpoint)).header("Authorization", "Bearer $TOKEN")
+            val get = client.send(request.build(), HttpResponse.BodyHandlers.discarding())
+            expectThat(get.statusCode()).isEqualTo(405)
+            expectThat(get.headers().firstValue("Allow").orElse("")).isEqualTo("POST")
+            fun post(body: String) = client.send(
+                request.POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.discarding(),
+            ).statusCode()
+            val limit = "é".repeat(32 * 1024)
+            expectThat(post(limit)).isEqualTo(400)
+            expectThat(post(limit + "x")).isEqualTo(413)
             for (body in listOf("{}", "{", """{"version":2,"url":"$TARGET","timeoutMillis":5000,"steps":[]}""")) {
-                val response = client.send(
-                    request.POST(HttpRequest.BodyPublishers.ofString(body)).build(),
-                    HttpResponse.BodyHandlers.discarding(),
-                )
-                expectThat(response.statusCode()).isEqualTo(400)
+                expectThat(post(body)).isEqualTo(400)
             }
         }
 

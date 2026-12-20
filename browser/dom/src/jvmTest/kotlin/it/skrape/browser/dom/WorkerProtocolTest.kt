@@ -3,6 +3,7 @@ package it.skrape.browser.dom
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserStep
+import it.skrape.browser.protocol.WorkerWire
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -42,6 +43,8 @@ class WorkerProtocolTest {
     @Test
     fun rejectsUnknownOperationsAndTrailingMessages() = runTest {
         expectThrows<BrowserFailure> { exchange(frames("unknown")) }
+        expectThrows<BrowserFailure> { exchange(frames("tick", "0")) }
+        expectThrows<BrowserFailure> { exchange(frames("meta", "script-src *")) }
         expectThrows<BrowserFailure> { exchange(frames("frame", "0", "", "https://example.test/", "", "")) }
         val completed = frames("done", "0", "", "https://example.test/", "🦊", "")
         expectThat(exchange(completed).html).isEqualTo("🦊")
@@ -49,10 +52,19 @@ class WorkerProtocolTest {
     }
 
     @Test
+    fun boundsWorkerMessagesEvenWhenNoResourceBytesAreTransferred() = runTest {
+        val requests = List(WorkerWire.REQUESTS + 1) { listOf("cookies", "") }.flatten()
+        val reply = listOf("done", "0", "", "https://example.test/", "", "")
+        expectThrows<BrowserFailure> { exchange(frames(*(requests + reply).toTypedArray())) }
+    }
+
+    @Test
     fun checksConsumedActionCount() = runTest {
         val actions = listOf(BrowserStep.Click("a"), BrowserStep.WaitFor("body"))
         fun result(count: String, destination: String) =
             frames("done", count, destination, "https://example.test/", "", "a\nb")
+        val tooMany = List(WorkerWire.ACTIONS + 1) { actions.first() }
+        expectThrows<BrowserFailure> { exchange(result(tooMany.size.toString(), ""), tooMany) }
         expectThrows<BrowserFailure> { exchange(result("invalid", ""), actions) }
         expectThrows<BrowserFailure> { exchange(result("-1", "next"), actions) }
         val redirect = exchange(result("0", "https://example.test/next"), actions)
@@ -68,7 +80,11 @@ class WorkerProtocolTest {
     fun rejectsMalformedLayoutRecords() = runTest {
         val page = RenderedDocument("", "https://example.test/")
         val capture = LayoutCapture()
-        for (invalid in listOf("0 p 0 0 0 5 5", "-1 body 0 0 NaN 0 0", "-1 a 1 1 1 -1 4", "-1")) {
+        val records = listOf(
+            "-1", "x p 0 0 0 5 5", "0 p 0 0 0 5 5", "-2 p 0 0 0 5 5", "-1 p 2 0 0 5 5",
+            "-1 body 0 0 NaN 0 0", "-1 p 0 0 x 5 5", "-1 a 1 1 1 -1 4", "-1 a 1 1 1 4 -1",
+        )
+        for (invalid in records) {
             expectThrows<BrowserFailure> { capture.accept(page, invalid) }
         }
     }

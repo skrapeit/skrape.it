@@ -14,6 +14,7 @@ import it.skrape.browser.UnsupportedBrowserAction
 import it.skrape.browser.UnsupportedBrowserOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -23,6 +24,7 @@ import kotlin.test.Test
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD
 import strikt.api.expectThat
+import strikt.api.expectThrows
 import strikt.assertions.contains
 import strikt.assertions.isA
 import strikt.assertions.isEqualTo
@@ -63,6 +65,27 @@ class WebViewContractTest {
         expectThat(tracker.withNavigation(result).navigation?.status).isEqualTo(400)
         tracker.failed("WebView renderer exited")
         expectThat(runCatching { tracker.awaitPage() }).isFailure().isA<BrowserFailure>()
+    }
+
+    @Test
+    fun navigationStartingBeforeTheWaiterResumesInvalidatesThePreviousPage() = runTest {
+        val tracker = WebViewSession()
+        val pending = async { tracker.awaitPage() }
+        testScheduler.runCurrent()
+        tracker.finished()
+        tracker.started()
+        testScheduler.runCurrent()
+        expectThat(pending.isCompleted).isEqualTo(false)
+        tracker.finished()
+        pending.await()
+    }
+
+    @Test
+    fun missingScriptResultsFailAtTheCurrentActionOrSnapshot() = runTest {
+        for (steps in listOf(emptyList(), listOf(BrowserStep.Click("a")), listOf(BrowserStep.JavaScript("run()")))) {
+            val replies = ArrayDeque(listOf(null, PAGE_JSON))
+            expectThrows<BrowserFailure> { renderDom(steps) { replies.removeFirst() } }
+        }
     }
 
     @Test

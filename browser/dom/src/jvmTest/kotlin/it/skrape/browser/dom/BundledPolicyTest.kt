@@ -22,6 +22,29 @@ internal class BundledPolicyTest {
     }
 
     @Test
+    fun exposesOnlyReadableHeadersAcrossTheWorkerBoundary() = runBlocking<Unit> {
+        val page = """
+            <script>
+              async function read(url, mode) {
+                const r = await fetch(url, {mode})
+                return [r.type, r.status, r.headers.get('x-id'), r.headers.get('x-extra'),
+                        r.headers.get('set-cookie')].join(':')
+              }
+              Promise.all([read('/local', 'cors'), read('$remote', 'cors'), read('$remote', 'no-cors')])
+                .then(values => document.title = values.join('|'))
+            </script>
+        """.trimIndent()
+        val backend = DomBackend(BundledRenderer(), {
+            if (it.url == url) response(page) else response(
+                "data", 200, "Access-Control-Allow-Origin" to "*", "Access-Control-Expose-Headers" to "X-Id",
+                "X-Id" to "1", "X-Extra" to "local", "Set-Cookie" to "secret=value",
+            )
+        }).withResourcePolicy(ResourcePolicy.BROWSER)
+        val trace = backend.renderWithTrace(BrowserRequest(url))
+        expectThat(trace.snapshot.html).contains("<title>basic:200:1:local:|cors:200:1::|opaque:0:::</title>")
+    }
+
+    @Test
     fun appliesHeaderAndMetaInOrderAndChecksGeneratedScripts() = runBlocking<Unit> {
         val script = "document.title+='hash'"
         val markup = """

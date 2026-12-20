@@ -63,6 +63,7 @@ class PreflightTest {
         for (denied in listOf(
             grant(301, extra = mapOf("Location" to other)), grant(403), grant(from = "null"),
             grant(headers = "*"), grant(headers = "authorization, bad header"), grant(methods = "put"),
+            grant(methods = "PUT, bad method"),
             grant(extra = mapOf("access-control-allow-origin" to origin)),
         )) {
             val methods = mutableListOf<Method>()
@@ -74,16 +75,16 @@ class PreflightTest {
 
     @Test
     fun stripsForbiddenHeadersAndUsesSafelistsAndAnOriginScopedCache() = runTest {
+        val forbidden = setOf("cookie", "host", "sec-fetch-site", "proxy-authorization")
         val methods = mutableListOf<Method>()
         val service = services {
             methods.add(it.method)
-            assertFalse("cookie" in it.headers || "host" in it.headers || "sec-fetch-site" in it.headers)
+            assertTrue(it.headers.keys.none { key -> key in forbidden })
             assertEquals(origin, it.headers["Origin"])
             assertTrue(it.cookies.isEmpty())
             grant(headers = "*", methods = "*")
         }
-        val headers = mapOf("cookie" to "private", "host" to "wrong", "sec-fetch-site" to "same-origin")
-        val simple = read.copy(fetch = FetchOptions(headers = headers + ("range" to "bytes=0-8")))
+        val simple = read.copy(fetch = FetchOptions(headers = forbidden.associateWith { "spoof" }))
         assertNotNull(service.loadResource(api, simple))
         val unsafe = read.copy(fetch = FetchOptions(headers = mapOf("accept" to "a".repeat(129))))
         assertNotNull(service.loadResource(api, unsafe))
@@ -94,6 +95,37 @@ class PreflightTest {
             listOf(Method.GET, Method.OPTIONS, Method.GET, Method.GET, Method.OPTIONS, Method.GET, Method.OPTIONS),
             methods,
         )
+    }
+
+    @Test
+    fun onlySingleForwardByteRangesAvoidPreflight() = runTest {
+        val overflow = "9".repeat(20)
+        val simple = listOf("0-8", "8-")
+        val unsafe = listOf("-8", "8-7", "0-1,3-4", "$overflow-", "1-$overflow")
+        for (range in simple + unsafe) {
+            val methods = mutableListOf<Method>()
+            val service = services {
+                methods.add(it.method)
+                if (it.method == Method.GET) assertEquals("bytes=$range", it.headers["range"])
+                grant(headers = "Range")
+            }
+            val options = FetchOptions(headers = mapOf("range" to "bytes=$range"))
+            assertNotNull(service.loadResource(api, read.copy(fetch = options)))
+            val expected = if (range in simple) listOf(Method.GET) else listOf(Method.OPTIONS, Method.GET)
+            assertEquals(expected, methods, range)
+        }
+    }
+
+    @Test
+    fun omittedCredentialsNeitherReadNorUpdateSameOriginCookies() = runTest {
+        val service = services {
+            assertTrue(it.cookies.isEmpty())
+            assertTrue(it.headers.isEmpty())
+            grant(extra = mapOf("Set-Cookie" to "session=new"))
+        }
+        service.setCookie("session=old")
+        assertNotNull(service.loadResource(page, read.copy(credentials = Credentials.OMIT)))
+        assertEquals("session=old", service.cookies())
     }
 
     @Test
@@ -121,7 +153,10 @@ class PreflightTest {
             assertEquals(mapOf("accept" to "text/plain"), it.headers)
             grant(extra = mapOf("X-Total" to "12", "Access-Control-Expose-Headers" to "*"))
         }
-        val headers = mapOf("x-app" to "app", "range" to "bytes=0-8", "accept" to "text/plain")
+        val headers = mapOf(
+            "x-app" to "app", "range" to "bytes=0-8", "accept" to "text/plain",
+            "content-type" to "text/plain; charset=\"utf-8\"", "accept-language" to "de_DE",
+        )
         val request = read.copy(mode = RequestMode.NO_CORS, fetch = FetchOptions(headers = headers))
         val response = assertNotNull(service.loadResource(api, request))
         assertTrue(response.opaque)
@@ -177,6 +212,20 @@ class PreflightTest {
             }
         }
         assertEquals(listOf(page, api, page), requests.map { it.url })
+    }
+
+    @Test
+    fun headPreservesItsMethodOnSeeOtherAndStopsAtMixedContent() = runTest {
+        val urls = mutableListOf<String>()
+        val service = services {
+            urls.add(it.url)
+            assertEquals(Method.HEAD, it.method)
+            assertFalse("Origin" in it.headers)
+            val next = if (it.url == page) "/next" else "http://shop.example.org/insecure"
+            grant(303, extra = mapOf("Location" to next))
+        }
+        assertNull(service.loadResource(page, read.copy(fetch = FetchOptions("HEAD"))))
+        assertEquals(listOf(page, page + "next"), urls)
     }
 
     @Test

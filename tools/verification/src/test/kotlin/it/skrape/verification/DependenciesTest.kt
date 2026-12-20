@@ -2,9 +2,11 @@ package it.skrape.verification
 
 import kotlinx.serialization.json.*
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import strikt.api.expectCatching
 import strikt.assertions.isFailure
 import strikt.assertions.isSuccess
+import java.io.File
 
 internal class DependenciesTest {
     private val verifier = Dependencies(PARSER, "jvm", "1.0")
@@ -43,6 +45,46 @@ internal class DependenciesTest {
         )) {
             expectCatching { verifier.verify(listOf(pom), listOf(api, invalid)) }.isFailure()
         }
+    }
+
+    @Test
+    fun `Ktor is a runtime dependency on Android but exported on iOS`(@TempDir dir: File) {
+        val android = Dependencies("$BROWSER-dom", "android", "1.0")
+        val ios = Dependencies("$BROWSER-dom", "iosarm64", "1.0")
+        val file = dir.resolve("dom.pom")
+        fun dependencies(target: String, platform: String, scope: String? = null) = with(file) {
+            val artifact = "$BROWSER-dom-$target"
+            writeText("""
+                <project>
+                  <groupId>$GROUP</groupId><artifactId>$artifact</artifactId><version>1.0</version>
+                  <url>https://github.com/skrapeit/skrape.it/tree/master/docs/2.0</url>
+                  <dependencies><dependency>
+                    <groupId>io.ktor</groupId><artifactId>ktor-http-$platform</artifactId><version>3</version>
+                    ${scope?.let { "<scope>$it</scope>" }.orEmpty()}
+                  </dependency></dependencies>
+                </project>
+            """.trimIndent())
+            readPom(Coordinates(GROUP, artifact, "1.0"))
+        }
+        val androidPom = dependencies("android", "jvm", "runtime")
+        val iosPom = dependencies("iosarm64", "iosarm64")
+        val withKtor = variant("api", module = "ktor-http", group = "io.ktor")
+        val withoutKtor = JsonObject(api - "dependencies")
+        val ktorRuntime = variant("runtime", module = "ktor-http", group = "io.ktor")
+        expectCatching { android.verify(androidPom, listOf(withoutKtor, ktorRuntime)) }.isSuccess()
+        expectCatching { android.verify(androidPom, listOf(withKtor, ktorRuntime)) }.isFailure()
+        expectCatching { ios.verify(iosPom, listOf(withKtor)) }.isSuccess()
+        expectCatching { ios.verify(iosPom, listOf(withoutKtor)) }.isFailure()
+    }
+
+    @Test
+    fun `parser metadata needs a binary variant and exposes the DSL only at runtime in the root POM`() {
+        val parser = Dependencies(PARSER, "", "1.0")
+        val metadata = Dependency(Coordinates(GROUP, DSL, "1.0"), "runtime")
+        val sources = JsonObject(variant("sources") - "dependencies")
+        expectCatching { parser.verify(listOf(metadata), listOf(api, sources)) }.isSuccess()
+        expectCatching { parser.verify(listOf(metadata), listOf(sources)) }.isFailure()
+        expectCatching { parser.verify(listOf(metadata.copy(scope = "compile")), listOf(api)) }.isFailure()
     }
 
     @Test

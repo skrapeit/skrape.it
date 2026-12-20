@@ -164,6 +164,24 @@ class ProxyFetchTest {
     }
 
     @Test
+    fun `caller owned client stays reusable and explicit headers take precedence`() = runBlocking<Unit> {
+        ProxyFixture().use { fixture ->
+            HttpClient().use { client ->
+                val fetcher = HttpFetcher.withClient(client)
+                val request = fetcher.requestBuilder.apply {
+                    url = "${fixture.directUrl}/ok"
+                    authentication = bearer("default")
+                }
+                fetcher.fetch(request)
+                fetcher.fetch(request.copy(headers = mapOf("authorization" to "Bearer custom", "user-agent" to "app")))
+                val headers = fixture.originRequests.map { it.headers }
+                expectThat(headers.map { it["authorization"] }).isEqualTo(listOf("Bearer default", "Bearer custom"))
+                expectThat(headers.last()["user-agent"]).isEqualTo("app")
+            }
+        }
+    }
+
+    @Test
     fun `rejects conflicts and unsupported settings before connecting`() = runBlocking<Unit> {
         ProxyFixture().use { fixture ->
             val request = Request(url = "${fixture.url}/ok", proxyConfig = fixture.gateway())
