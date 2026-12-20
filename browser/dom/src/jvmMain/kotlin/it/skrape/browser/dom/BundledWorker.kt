@@ -31,7 +31,8 @@ public fun domBrowser(
 
 /**
  * Enable browser resource checks with [ResourcePolicy.BROWSER]. The caller must still constrain
- * destinations using [allowUrl] and the network environment. Only simple GET requests are supported.
+ * destinations using [allowUrl] and the network environment. Use [ResourcePolicy.BROWSER_WITH_REQUESTS]
+ * only for trusted pages that need to initiate writes or send credentials.
  */
 public fun domBrowser(
     resourcePolicy: ResourcePolicy,

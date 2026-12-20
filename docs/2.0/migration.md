@@ -302,6 +302,12 @@ bundled renderer and allows cross-origin navigation within `allowUrl`. The legac
 [supported policies and limits](../../browser/dom/README.md#browser-resource-policy)
 before migrating a feed.
 
+Use `ResourcePolicy.BROWSER_WITH_REQUESTS` only for trusted pages that may issue
+writes or authenticated requests. Custom transports must support single-hop
+OPTIONS requests for CORS preflights. Update exhaustive `when` expressions over
+`it.skrape.fetcher.Method` to handle the new `OPTIONS` value. The default policy
+and the GET-only `BROWSER` policy never initiate preflights.
+
 For interactive previews of supplied HTML on a supported JVM, the optional
 [DomPageSession](../../browser/dom/README.md#interact-with-an-offline-page) retains one offline
 document between calls. Wrap it in `use`. Each `snapshot { ... }` runs only the supplied

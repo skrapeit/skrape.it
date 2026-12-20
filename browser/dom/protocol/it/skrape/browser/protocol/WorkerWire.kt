@@ -15,7 +15,7 @@ internal object WorkerWire {
     const val TICK = ANIMATED + 1
     const val FLAGS_BYTES = 16
     const val POLICY = TICK + 1
-    const val REQUEST_BYTES = URL_BYTES + 4096
+    const val REQUEST_BYTES = URL_BYTES + 4096 + 80 * 1024
     const val TICKS = 7200
     const val ELAPSED_MS = 1000
     const val TICK_BYTES = 16 * 1024
@@ -25,8 +25,9 @@ internal object WorkerWire {
     const val REQUESTS = 256
 
     // Only fetch/XHR carry a header after the resource kind. Three status digits,
-    // a redirect flag, an optional changed network URL and LF, then the original body.
-    const val FETCH_HEADER_BYTES = URL_BYTES + 5
+    // redirect flag, optional changed URL, optional tab-separated response type
+    // and exposed headers, LF, then the original body.
+    const val FETCH_HEADER_BYTES = URL_BYTES + 16 * 1024 + 5
 
     const val TEXT = '+'
     const val WASM = 'W'

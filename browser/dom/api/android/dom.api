@@ -42,6 +42,7 @@ public final class it/skrape/browser/dom/RenderedDocument {
 
 public final class it/skrape/browser/dom/ResourcePolicy : java/lang/Enum {
 	public static final field BROWSER Lit/skrape/browser/dom/ResourcePolicy;
+	public static final field BROWSER_WITH_REQUESTS Lit/skrape/browser/dom/ResourcePolicy;
 	public static final field SAME_ORIGIN Lit/skrape/browser/dom/ResourcePolicy;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lit/skrape/browser/dom/ResourcePolicy;

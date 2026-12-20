@@ -87,6 +87,22 @@ class ResourcePolicyTest {
     }
 
     @Test
+    fun upgradesBeforeCheckingPortsAndMatchesDecodedPathSegments() {
+        val owner = address("http://shop.example.org/")
+        val policy = ContentPolicy(owner, listOf(
+            "upgrade-insecure-requests; connect-src 'self' https://api.example.org/data/v1/",
+        ))
+        val secure = policy.upgrade(owner)
+        assertTrue(secure.sameOrigin(address(page)))
+        assertTrue(policy.allows(read, secure, false))
+        assertTrue(policy.allows(read, address(api + "/%761/item"), false))
+        assertFalse(policy.allows(read, address(api + "%2Fv1/item"), false))
+        assertFalse(policy.allows(read, address(api + "/v1"), false))
+        assertTrue(policy.allows(read, address(api + "/v1"), true))
+        assertEquals(8080, policy.upgrade(address("http://shop.example.org:8080/")).port)
+    }
+
+    @Test
     fun multiplePoliciesIntersectIncludingFallbacksPortsAndNonceSources() {
         val policy = ContentPolicy(address(page), listOf(
             "default-src 'none'; script-src https://*.example.org:8443/assets/ 'nonce-aa'; connect-src 'self'",

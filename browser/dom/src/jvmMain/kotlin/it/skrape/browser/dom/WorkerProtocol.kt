@@ -18,12 +18,22 @@ private const val OK_STATUS = 200
 // No redirect, unchanged URL. Reuse this prefix on the common path.
 private val ordinaryFetch = "${OK_STATUS}0\n".encodeToByteArray()
 
-private fun DocumentResponse.fetchHeader(requested: String): ByteArray {
+private fun DocumentResponse.fetchHeader(requested: String, request: ResourceRequest?): ByteArray {
     val destination = url.networkUrl.takeUnless { it == requested }.orEmpty()
     val status = response.status.code
-    if (status == OK_STATUS && !redirected && destination.isEmpty()) return ordinaryFetch
-    val flag = if (redirected) '1' else '0'
-    val header = "$status$flag$destination\n".encodeToByteArray()
+    val unchanged = !redirected && destination.isEmpty()
+    if (status == OK_STATUS && unchanged && request == null) return ordinaryFetch
+    val header = buildString {
+        append(status).append(if (redirected) '1' else '0').append(destination)
+        if (request != null) {
+            append(if (cors) "\tcors" else "\tbasic")
+            for ((name, value) in visibleHeaders(request.credentials)) {
+                if (length + name.length + value.length + 3 > WorkerWire.FETCH_HEADER_BYTES) break
+                append('\t').append(name).append(':').append(value)
+            }
+        }
+        append('\n')
+    }.encodeToByteArray()
     requireBrowser(header.size <= WorkerWire.FETCH_HEADER_BYTES && '\n' !in destination, "Invalid response URL")
     return header
 }
@@ -145,12 +155,14 @@ internal class WorkerProtocol(
     private suspend fun sendResource(services: DocumentServices, url: String, request: ResourceRequest) {
         val forFetch = request.destination == Destination.FETCH
         if (services !is ResourceServices) {
+            if (request.fetch.method != "GET") return sendResponse("")
             return sendTextResource(services.resource(url), if (forFetch) ordinaryFetch else null)
         }
         val resource = services.loadResource(url, request) ?: return sendResponse("")
         if (forFetch && resource.opaque) return sendTextResource("", "0000\n".encodeToByteArray())
         if (services.contentPolicy != null && !resource.intact(request.integrity)) return sendResponse("")
-        val header = if (forFetch) resource.fetchHeader(url) else null
+        val browserRequest = request.takeIf { services.contentPolicy != null }
+        val header = if (forFetch) resource.fetchHeader(url, browserRequest) else null
         val bytes = resource.binaryBody
         if (bytes == null) {
             sendTextResource(resource.response.body, header)

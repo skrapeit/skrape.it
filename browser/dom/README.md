@@ -419,12 +419,48 @@ Custom renderers are responsible for enforcing document execution policies.
   `strict-dynamic`, dynamically loaded scripts and module imports can load
   without an additional host grant. Parser-inserted scripts still need a nonce or hash.
 * Use Chromium for full web platform semantics. The worker does not implement
-  preflights, custom Fetch headers, authenticated cross-origin requests, the full
-  SameSite model, CSP reporting or Trusted Types.
+  the full SameSite model, CSP reporting, Trusted Types or opaque sandbox origins.
+  It upgrades HTTP subresources under `upgrade-insecure-requests` before applying
+  the source list and the caller's destination filter.
   It conservatively rejects cross-origin resources with same-site CORP and
   requires JavaScript MIME types for external scripts. CSP support covers the
   supported page APIs and is not an isolation boundary. Keep the process sandbox,
   URL restrictions and network controls enabled.
+
+### Script requests for trusted pages
+
+`ResourcePolicy.BROWSER` keeps page requests to simple GETs. For a trusted page
+that needs custom request headers, cookies on cross-origin reads or writes,
+choose `ResourcePolicy.BROWSER_WITH_REQUESTS` and restrict the destinations.
+
+```kotlin
+val browser = domBrowser(
+    resourcePolicy = ResourcePolicy.BROWSER_WITH_REQUESTS,
+    allowUrl = { url ->
+        url.startsWith("https://shop.example.org/") ||
+            url.startsWith("https://api.example.org/")
+    },
+)
+```
+
+This enables Fetch and XHR with GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS,
+up to 64 ASCII header fields (16 KiB total) and a UTF-8 text body of at most
+64 KiB. Only use it when the page may send requests that change server state.
+Simple requests can reach a server even if CORS prevents reading its response.
+Cloud Studio continues to use the GET-only policy.
+
+The parent filters reserved headers, issues credential-free OPTIONS requests for
+non-simple cross-origin requests and checks allowed methods and headers before
+sending the actual request. Preflight results are cached for at most two hours
+within the same session. Authorization needs an explicit header grant. A change
+of origin strips Authorization and blocks redirects that would forward a body.
+The worker only receives exposed response headers. Set-Cookie is never exposed.
+
+Fetch with `credentials: "include"`, XHR with `withCredentials` and elements
+with `crossorigin="use-credentials"` can use host-scoped session cookies. For
+different hosts or schemes, only Secure cookies marked SameSite=None qualify.
+The original navigation credentials stay at the original origin. No persistent
+browser profile, client certificates or authentication prompt is available.
 
 A fresh process handles each document. The parent limits concurrent processes
 (default eight per renderer), enforces a session deadline and kills the worker on

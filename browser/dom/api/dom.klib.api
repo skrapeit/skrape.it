@@ -8,6 +8,7 @@
 // Library unique name: <it.skrape:dom>
 final enum class it.skrape.browser.dom/ResourcePolicy : kotlin/Enum<it.skrape.browser.dom/ResourcePolicy> { // it.skrape.browser.dom/ResourcePolicy|null[0]
     enum entry BROWSER // it.skrape.browser.dom/ResourcePolicy.BROWSER|null[0]
+    enum entry BROWSER_WITH_REQUESTS // it.skrape.browser.dom/ResourcePolicy.BROWSER_WITH_REQUESTS|null[0]
     enum entry SAME_ORIGIN // it.skrape.browser.dom/ResourcePolicy.SAME_ORIGIN|null[0]
 
     final val entries // it.skrape.browser.dom/ResourcePolicy.entries|#static{}entries[0]

@@ -1,6 +1,9 @@
 package it.skrape.browser.dom
 
+import io.ktor.http.URLBuilder
+import io.ktor.http.URLProtocol
 import io.ktor.http.Url
+import io.ktor.http.decodeURLPart
 import it.skrape.browser.protocol.Destination
 import it.skrape.browser.protocol.ResourceRequest
 
@@ -58,6 +61,15 @@ internal class ContentPolicy(document: Url, headers: List<String>) {
     private fun Map<String, List<String>>.sources(name: String): List<String>? {
         if (name.startsWith("script-") && get("sandbox")?.contains("allow-scripts") == false) return emptyList()
         return get(name) ?: get(name.removeSuffix("-elem").removeSuffix("-attr")) ?: get("default-src")
+    }
+
+    /** Upgrade before matching sources and consulting the caller's destination filter. */
+    fun upgrade(url: Url): Url {
+        if (url.protocol != URLProtocol.HTTP || policies.none { "upgrade-insecure-requests" in it }) return url
+        return URLBuilder(url).apply {
+            protocol = URLProtocol.HTTPS
+            if (url.port == URLProtocol.HTTP.defaultPort) port = URLProtocol.HTTPS.defaultPort
+        }.build()
     }
 
     fun allows(request: ResourceRequest, target: Url, redirected: Boolean): Boolean {
@@ -123,10 +135,16 @@ private class SourceMatcher(private val document: Url) {
     fun matches(source: String, target: Url, redirected: Boolean): Boolean {
         return when {
             source == "*" -> true
-            source.equals("'self'", true) -> document.sameOrigin(target)
+            source.equals("'self'", true) -> document.sameOrigin(target) || secureUpgrade(target)
             source.startsWith("'") -> false
             else -> matchesUrl(source, target, redirected)
         }
+    }
+
+    private fun secureUpgrade(target: Url): Boolean {
+        val upgrade = document.protocol == URLProtocol.HTTP && target.protocol == URLProtocol.HTTPS
+        val defaults = document.port == document.protocol.defaultPort && target.port == target.protocol.defaultPort
+        return upgrade && document.host.equals(target.host, true) && (defaults || document.port == target.port)
     }
 
     private fun matchesUrl(source: String, target: Url, redirected: Boolean): Boolean {
@@ -153,13 +171,24 @@ private class SourceMatcher(private val document: Url) {
         val port = authority.substringAfter(':', "")
         val expectedPort = if (port.isEmpty()) target.protocol.defaultPort else port.toIntOrNull()
         return port == "*" || expectedPort == target.port ||
-            port == "80" && target.protocol.name == "https" && target.port == 443
+            port == "80" && target.protocol.name == "https" && target.port == target.protocol.defaultPort
     }
 
     private fun matchesPath(hostSource: String, target: Url): Boolean {
         if ('/' !in hostSource) return true
-        val path = "/" + hostSource.substringAfter('/')
-        val actualPath = target.encodedPath.ifEmpty { "/" }
-        return if (path.endsWith('/')) actualPath.startsWith(path) else actualPath == path
+        val path = "/" + hostSource.substringAfter('/').substringBefore('?').substringBefore('#')
+        val actual = target.encodedPath.ifEmpty { "/" }.split('/')
+        val expected = path.split('/')
+        val prefix = path.endsWith('/')
+        val count = if (prefix) expected.lastIndex else expected.size
+        val lengthMatches = if (prefix) actual.size > count else actual.size == count
+        return lengthMatches && (0 until count).all { index ->
+            // Compare decoded segments. An encoded slash must never become a path separator.
+            try {
+                expected[index].decodeURLPart() == actual[index].decodeURLPart()
+            } catch (_: IllegalArgumentException) {
+                false
+            }
+        }
     }
 }

@@ -14,24 +14,29 @@ internal data class ResourceRequest(
     val nonce: String = "",
     val integrity: String = "",
     val dynamic: Boolean = false,
+    val fetch: FetchOptions = FetchOptions(),
 ) {
     fun encode(url: String): String {
         require(listOf(nonce, integrity, url).none { '\n' in it || '\r' in it })
-        return listOf(destination.name, mode.name, credentials.name, nonce, integrity, dynamic.toString(), url).joinToString("\n")
+        return listOf(
+            destination.name, mode.name, credentials.name, nonce, integrity, dynamic.toString(), url, fetch.encode(),
+        ).joinToString("\n")
     }
 
     companion object {
-        private const val FIELDS = 7
+        private const val URL_INDEX = 6
+        private const val FIELDS = URL_INDEX + 2
 
         fun decode(payload: String): Pair<ResourceRequest, String> {
-            val parts = payload.split('\n', limit = FIELDS + 1)
+            val parts = payload.split('\n', limit = FIELDS)
             require(parts.size == FIELDS)
             val request = ResourceRequest(
                 Destination.valueOf(parts[0]), RequestMode.valueOf(parts[1]), Credentials.valueOf(parts[2]),
-                parts[3], parts[4], parts[5].toBooleanStrict(),
+                parts[3], parts[4], parts[5].toBooleanStrict(), FetchOptions.decode(parts.last()),
             )
             require(request.destination != Destination.MODULE || request.mode == RequestMode.CORS)
-            return request to parts.last()
+            require(request.destination == Destination.FETCH || request.fetch == FetchOptions())
+            return request to parts[URL_INDEX]
         }
     }
 }

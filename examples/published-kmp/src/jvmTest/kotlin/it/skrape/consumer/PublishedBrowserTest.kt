@@ -52,8 +52,11 @@ class PublishedBrowserTest {
 
     @Test
     fun rendersWithBrowserResourceChecks() {
-        val backend = domBrowser(resourcePolicy = ResourcePolicy.BROWSER)
-        expectThat(renderTitle("http://127.0.0.1:18765/page", backend = backend)).isEqualTo("Published library rendered")
+        val page = "http://127.0.0.1:18765/page"
+        for (policy in listOf(ResourcePolicy.BROWSER, ResourcePolicy.BROWSER_WITH_REQUESTS)) {
+            val backend = domBrowser(resourcePolicy = policy, allowUrl = { it.startsWith("http://127.0.0.1:18765/") })
+            expectThat(renderTitle(page, backend = backend)).isEqualTo("Published library rendered")
+        }
     }
 
     @Test

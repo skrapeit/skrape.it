@@ -263,8 +263,9 @@ internal class PageHost(
     override fun fetch(url: String, options: String): Resource? {
         beginCall(url, options)
         val mode = RequestMode.valueOf(options.substringBefore(':'))
-        val credentials = Credentials.valueOf(options.substringAfter(':'))
-        val result = resource(url, ResourceRequest(Destination.FETCH, mode, credentials)) ?: return null
+        val credentials = Credentials.valueOf(options.substringAfter(':').substringBefore('\n'))
+        val fetch = FetchOptions.decode(options.substringAfter('\n'))
+        val result = resource(url, ResourceRequest(Destination.FETCH, mode, credentials, fetch = fetch)) ?: return null
         when (result) {
             is Resource.Text -> budget.charge(result.body.length + 1)
             is Resource.Binary -> budget.charge(result.frame.size)

@@ -73,7 +73,8 @@ public enum class Method {
     PUT,
     DELETE,
     PATCH,
-    HEAD
+    HEAD,
+    OPTIONS
 }
 
 /**

@@ -122,7 +122,7 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
             requireBrowser(move.completedSteps in 0..pending.size, "Invalid action continuation")
             val destination = address(move.destination)
             requireBrowser(
-                policy == ResourcePolicy.BROWSER || url.sameOrigin(destination),
+                policy != ResourcePolicy.SAME_ORIGIN || url.sameOrigin(destination),
                 "Cross-origin action navigation",
             )
             pending = pending.drop(move.completedSteps)
