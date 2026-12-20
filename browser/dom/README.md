@@ -239,6 +239,9 @@ count against the session output limits.
   after 16 ms of virtual time. A render returns one snapshot and does
   not wait for an animation loop to stop. Page script errors can leave a
   partial DOM. Failed explicit actions fail the call.
+* For SVG hydration, the namespace-aware attribute methods support plain names,
+  `xmlns` declarations and the standard `xml:` and `xlink:` prefixes. They store
+  qualified HTML attribute names. Custom XML namespace mappings are unsupported.
 * Fill, click, press Enter and JavaScript use the existing actions DSL. Navigation
   supports same-origin links, simple GET forms and script-driven location changes.
   Browser mode can also navigate to another origin when the URL policy permits it.

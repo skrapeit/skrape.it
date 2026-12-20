@@ -12,6 +12,34 @@ internal class HydrationTest {
     private val site = LocalPage()
 
     @Test
+    fun hydrationCanDeclareSvgNamespacesAndWriteQualifiedAttributes() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <body><script>
+              const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+              const xmlns = 'http://www.w3.org/2000/xmlns/'
+              const link = 'http://www.w3.org/1999/xlink'
+              const xml = 'http://www.w3.org/XML/1998/namespace'
+              svg.setAttributeNS(xmlns, 'xmlns', svg.namespaceURI)
+              svg.setAttributeNS(xmlns, 'xmlns:xlink', link)
+              svg.setAttributeNS(link, 'xlink:href', '#mark')
+              svg.setAttributeNS(xml, 'xml:lang', 'de')
+              svg.setAttributeNS(null, 'id', 'mark')
+              const values = [svg.getAttribute('xmlns') === svg.namespaceURI,
+                svg.getAttributeNS(xmlns, 'xlink') === link, svg.getAttributeNS(link, 'href'),
+                svg.getAttributeNS(null, 'href'), svg.getAttributeNS(xml, 'lang'), svg.id]
+              svg.removeAttributeNS(link, 'href')
+              values.push(svg.hasAttribute('xlink:href'))
+              document.body.appendChild(svg)
+              document.title = values.join('/')
+            </script></body>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>true/true/#mark//de/mark/false</title>")
+        expectThat(page.html).contains("xmlns:xlink=\"http://www.w3.org/1999/xlink\"")
+    }
+
+    @Test
     fun preservesStyleTextAcrossHydrationAndEdits() = runBlocking<Unit> {
         val page = site.visit(
             """

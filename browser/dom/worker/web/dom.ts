@@ -264,6 +264,17 @@ class Comment extends CharacterData {
     return '#comment'
   }
 }
+// The HTML parser preserves the standard foreign attributes as qualified keys.
+function attributeKey(namespace: string | null, local: string) {
+  switch (namespace) {
+    case null: case undefined: case '': return local.includes(':') || local === 'xmlns' ? null : local
+    case 'http://www.w3.org/2000/xmlns/': return local === 'xmlns' ? local : 'xmlns:' + local
+    case 'http://www.w3.org/XML/1998/namespace': return 'xml:' + local
+    case 'http://www.w3.org/1999/xlink': return 'xlink:' + local
+    default: return null
+  }
+}
+
 interface Element {
   getBoundingClientRect(): DOMRect
 }
@@ -449,6 +460,24 @@ class Element extends Node {
     if (change) change(String(v))
     if (dynamicLinks.has(this) && /^(rel|href)$/i.test(k)) pendingResources.add(this)
     if (pendingResources.has(this) && /^(src|rel|href)$/i.test(k)) startResource(this)
+  }
+  setAttributeNS(ns: string | null, name: string, value: unknown) {
+    const local = name.slice(name.indexOf(':') + 1)
+    if (!local || /[\0\t\n\f\r />=]/.test(name)) throw new DOMException('Invalid attribute', 'InvalidCharacterError')
+    const key = attributeKey(ns, local)
+    if (key !== name) throw new DOMException('Unsupported qualified attribute', 'NamespaceError')
+    this.setAttribute(key, value)
+  }
+  getAttributeNS(ns: string | null, local: string) {
+    const key = attributeKey(ns, local)
+    return key === null ? null : readAttribute(this, key)
+  }
+  hasAttributeNS(ns: string | null, local: string) {
+    return this.getAttributeNS(ns, local) !== null
+  }
+  removeAttributeNS(ns: string | null, local: string) {
+    const key = attributeKey(ns, local)
+    if (key !== null) this.removeAttribute(key)
   }
   toggleAttribute(name: string, force?: boolean) {
     const present = this.hasAttribute(name)
