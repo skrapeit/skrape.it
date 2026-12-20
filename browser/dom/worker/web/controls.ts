@@ -137,7 +137,7 @@ for (const key of ['disabled', 'multiple', 'required', 'defer', 'async', 'readOn
     },
   })
 }
-for (const key of ['name', 'media', 'type', 'rel', 'target', 'lang', 'dir', 'alt', 'title', 'htmlFor']) {
+for (const key of ['name', 'media', 'type', 'rel', 'target', 'lang', 'dir', 'alt', 'title', 'htmlFor', 'crossOrigin', 'integrity', 'nonce']) {
   const attr = key === 'htmlFor' ? 'for' : key
   Object.defineProperty(Element.prototype, key, {
     get() {
@@ -183,7 +183,7 @@ function submit(form: Element, submitter?: Element) {
     }
   }
   target.search = params.toString()
-  call('navigate', target.href)
+  call('navigate', target.href, 'form')
 }
 
 function pressEnter() {

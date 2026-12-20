@@ -29,6 +29,20 @@ public fun domBrowser(
     configureNavigation = configureNavigation,
 )
 
+/**
+ * Enable browser resource checks with [ResourcePolicy.BROWSER]. The caller must still constrain
+ * destinations using [allowUrl] and the network environment. Use [ResourcePolicy.BROWSER_WITH_REQUESTS]
+ * only for trusted pages that need to initiate writes or send credentials.
+ */
+public fun domBrowser(
+    resourcePolicy: ResourcePolicy,
+    parallelism: Int = 8,
+    allowUrl: (String) -> Boolean = { true },
+    configureNavigation: Request.() -> Unit = {},
+): DomBackend = domBrowser(
+    parallelism, allowUrl, configureNavigation = configureNavigation,
+).withResourcePolicy(resourcePolicy)
+
 /** Extract once per class loader into a new private directory. No executable cache is shared across runs. */
 internal object BundledWorker {
     private const val PREFIX = "/it/skrape/dom/"

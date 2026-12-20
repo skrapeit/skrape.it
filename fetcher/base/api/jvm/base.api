@@ -100,6 +100,7 @@ public final class it/skrape/fetcher/Method : java/lang/Enum {
 	public static final field DELETE Lit/skrape/fetcher/Method;
 	public static final field GET Lit/skrape/fetcher/Method;
 	public static final field HEAD Lit/skrape/fetcher/Method;
+	public static final field OPTIONS Lit/skrape/fetcher/Method;
 	public static final field PATCH Lit/skrape/fetcher/Method;
 	public static final field POST Lit/skrape/fetcher/Method;
 	public static final field PUT Lit/skrape/fetcher/Method;

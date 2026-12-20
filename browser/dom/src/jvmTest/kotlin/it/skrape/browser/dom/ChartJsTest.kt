@@ -90,7 +90,12 @@ internal class ChartJsTest {
                 chart.destroy()
                 return result
               }
-              document.title = [draw('bar'), draw('line'), draw('line', 0.3)].join('|')
+              // Each chart gets its own script deadline on a loaded CI runner.
+              document.title = draw('bar')
+            </script>
+            <script>document.title += '|' + draw('line')</script>
+            <script>
+              document.title += '|' + draw('line', 0.3)
             </script>
             """.trimIndent(),
             "/chart.js" to chartJs,

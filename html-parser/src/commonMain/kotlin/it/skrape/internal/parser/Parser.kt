@@ -13,6 +13,11 @@ internal class Parser(private val treeBuilder: TreeBuilder) {
     /** Treat HTML noscript as raw text when enabled. No scripts are fetched or executed. */
     var scriptingEnabled: Boolean = false
 
+    /** Optional policy hooks for an embedded browser. */
+    var linkHandler: ((Element) -> Unit)? = null
+    var metaHandler: ((Element) -> Unit)? = null
+    var allowBase: ((String) -> Boolean)? = null
+
     /** Optional synchronous host for trusted fixtures. A returned string resumes parsing at the insertion point. */
     var scriptHandler: ((Document, Element) -> String?)? = null
 

@@ -10,6 +10,7 @@ final enum class it.skrape.fetcher/Method : kotlin/Enum<it.skrape.fetcher/Method
     enum entry DELETE // it.skrape.fetcher/Method.DELETE|null[0]
     enum entry GET // it.skrape.fetcher/Method.GET|null[0]
     enum entry HEAD // it.skrape.fetcher/Method.HEAD|null[0]
+    enum entry OPTIONS // it.skrape.fetcher/Method.OPTIONS|null[0]
     enum entry PATCH // it.skrape.fetcher/Method.PATCH|null[0]
     enum entry POST // it.skrape.fetcher/Method.POST|null[0]
     enum entry PUT // it.skrape.fetcher/Method.PUT|null[0]

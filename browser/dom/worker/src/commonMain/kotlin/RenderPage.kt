@@ -22,9 +22,14 @@ internal fun renderPage(
             scriptingEnabled = true
             externalScripts = true
             scriptHandler = host::execute
+            if (resources.policy != null) {
+                linkHandler = host::stylesheet
+                metaHandler = host::meta
+                allowBase = host::allowBase
+            }
         }
         val document = parser.parseInput(html, url)
-        if (next == null && inspection() == WorkerWire.PREVIEW && host.destination == null) {
+        if (resources.policy == null && next == null && inspection() == WorkerWire.PREVIEW && host.destination == null) {
             host.loadStylesheets(document)
         }
         fun frame(kind: String, finalUrl: String): List<String> {

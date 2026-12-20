@@ -23,11 +23,15 @@ kotlin {
             resources.srcDir("worker/build/bundle")
             dependencies { implementation(projects.fetcher.async) }
         }
-        jvmTest.dependencies { implementation(projects.testUtils) }
+        jvmTest.dependencies {
+            implementation(projects.testUtils)
+            implementation(projects.browser.playwright)
+        }
     }
 }
 
 // Use the original prebuilt applications and libraries only in the native compatibility suite.
+val chromiumTests = providers.gradleProperty("playwrightTests").orNull == "true"
 val domTests = providers.gradleProperty("domTests").orNull == "true"
 
 fun fixture(name: String, property: String, path: String, url: String, sha256: String) {
@@ -77,8 +81,12 @@ fixture(
 )
 
 tasks.named<Test>("jvmTest") {
+    // A renderer has a fixed per-script deadline. Keep real browser launches and
+    // CPU-heavy canvas fixtures from competing for the runner's cores.
+    if (domTests) systemProperty("junit.jupiter.execution.parallel.enabled", false)
     useJUnitPlatform {
         if (!domTests) excludeTags("dom-runtime")
+        if (!chromiumTests) excludeTags("playwright-runtime")
     }
 }
 

@@ -1,0 +1,171 @@
+package it.skrape.browser.dom
+
+import it.skrape.browser.BrowserRequest
+import it.skrape.fetcher.SkrapeResponse
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import strikt.api.expectThat
+import strikt.assertions.contains
+import strikt.assertions.isEqualTo
+import java.security.MessageDigest
+import java.util.Base64
+
+@Tag("dom-runtime")
+internal class BundledPolicyTest {
+    private val url = "https://shop.example.org/"
+    private val remote = "https://cdn.example.org/"
+
+    @Test
+    fun appliesHeaderAndMetaInOrderAndChecksGeneratedScripts() = runBlocking<Unit> {
+        val script = "document.title+='hash'"
+        val digest = MessageDigest.getInstance("SHA-256").digest(script.encodeToByteArray())
+        val hash = Base64.getEncoder().encodeToString(digest)
+        val markup = """
+            <title>start</title>
+            <script>$script</script>
+            <meta http-equiv="Content-Security-Policy" content="script-src 'nonce-abc'">
+            <script>$script</script>
+            <script>document.title+='forbidden'</script>
+            <script nonce="abc">
+              try { eval("document.title='wrong'") } catch { document.title+='eval' }
+              try { Function("document.title='wrong'")() } catch { document.title+='fn' }
+              const insert = nonce => {
+                const s = document.createElement('script')
+                s.nonce = nonce
+                s.textContent = "document.title+='dynamic'"
+                document.head.append(s)
+              }
+              insert('wrong')
+              insert('abc')
+            </script>
+        """.trimIndent()
+        val policy = "script-src 'unsafe-inline' 'nonce-abc' 'sha256-$hash'"
+        val backend = DomBackend(BundledRenderer(), {
+            response(markup, 200, "Content-Security-Policy" to policy)
+        }).withResourcePolicy(ResourcePolicy.BROWSER)
+        val result = backend.renderWithTrace(BrowserRequest(url))
+        expectThat(result.scriptErrors).isEqualTo(emptyList())
+        expectThat(result.snapshot.html).contains("<title>starthashevalfndynamic</title>")
+    }
+
+    @Test
+    fun rejectsBlockedRequestsBeforeTransport() = runBlocking<Unit> {
+        val hits = mutableListOf<String>()
+        val markup = """
+            <title>start</title>
+            <script src="${remote}bad.js"></script>
+            <script>
+              fetch('/data').catch(() => document.title+='blocked')
+              const s = document.createElement('script')
+              s.src = '${remote}dynamic.js'
+              document.head.append(s)
+            </script>
+        """.trimIndent()
+        val backend = DomBackend(BundledRenderer(), {
+            hits.add(it.url)
+            response(markup, 200, "Content-Security-Policy" to "default-src 'none'; script-src 'unsafe-inline'")
+        }).withResourcePolicy(ResourcePolicy.BROWSER)
+        expectThat(backend.render(BrowserRequest(url)).html).contains("<title>startblocked</title>")
+        expectThat(hits.toList()).isEqualTo(listOf(url))
+    }
+
+    @Test
+    fun onlyAllowedStylesAndScriptsAffectThePage() = runBlocking<Unit> {
+        val script = "document.title += 'verified'"
+        val digest = MessageDigest.getInstance("SHA-256").digest(script.encodeToByteArray())
+        val hash = "sha256-" + Base64.getEncoder().encodeToString(digest)
+        val html = """
+            <title>start</title><link rel="stylesheet" href="${remote}app.css">
+            <link rel="stylesheet" href="/blocked.css">
+            <style>#price { color: red }</style>
+            <script crossorigin="anonymous" src="${remote}app.js" integrity="$hash"></script>
+            <script crossorigin="anonymous" src="${remote}bad.js" integrity="$hash"></script>
+            <body><b id="price" style="color: green"></b>
+            <script nonce="abc">
+              document.title += getComputedStyle(document.querySelector('#price')).color
+            </script>
+        """.trimIndent()
+        val policy = "style-src $remote; script-src 'nonce-abc' '$hash'"
+        val backend = DomBackend(BundledRenderer(), {
+            when (it.url) {
+                url -> response(html, 200, "Content-Security-Policy" to policy)
+                remote + "app.css" -> resource("#price {color: blue}", "text/css")
+                remote + "app.js" -> resource(script, "text/javascript")
+                remote + "bad.js" -> resource("document.title = 'wrong'", "text/javascript")
+                else -> error(it.url)
+            }
+        }).withResourcePolicy(ResourcePolicy.BROWSER)
+        val result = backend.renderWithTrace(BrowserRequest(url))
+        expectThat(result.scriptErrors).isEqualTo(emptyList())
+        expectThat(result.snapshot.html).contains("<title>startverifiedblue</title>")
+    }
+
+    @Test
+    fun enforcesIntegrityOnDynamicModulesAndPropagatesStrictDynamic() = runBlocking<Unit> {
+        val markup = """
+            <title>start</title>
+            <script src="${remote}parser.js"></script>
+            <script nonce="abc">
+              for (const name of ['bad', 'good']) {
+                const s = document.createElement('script')
+                s.type = 'module'
+                s.src = '$remote' + name + '.js'
+                if (name === 'bad') s.integrity = 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+                s.onerror = () => document.title += 'blocked'
+                document.head.append(s)
+              }
+            </script>
+        """.trimIndent()
+        val hits = mutableListOf<String>()
+        val backend = DomBackend(BundledRenderer(), {
+            hits.add(it.url)
+            when (it.url) {
+                url -> response(markup, 200, "Content-Security-Policy" to "script-src 'nonce-abc' 'STRICT-DYNAMIC' *")
+                remote + "bad.js" -> resource("document.title += 'bad'", "text/javascript")
+                remote + "good.js" -> resource("import './dep.js'", "text/javascript")
+                remote + "dep.js" -> resource("document.title += 'ok'", "text/javascript")
+                else -> error(it.url)
+            }
+        }).withResourcePolicy(ResourcePolicy.BROWSER)
+        val result = backend.renderWithTrace(BrowserRequest(url))
+        expectThat(result.snapshot.html).contains("<title>startblockedok</title>")
+        expectThat(hits.toList()).isEqualTo(listOf(url, remote + "bad.js", remote + "good.js", remote + "dep.js"))
+    }
+
+    @Test
+    fun lateMetaPreservesEarlierStylesAndRestrictsWasmIndependently() = runBlocking<Unit> {
+        val markup = """
+            <title>start</title>
+            <style>body { color: red }</style>
+            <meta http-equiv="Content-Security-Policy" content="style-src 'none'; script-src 'nonce-abc'">
+            <style>body { color: blue }</style>
+            <body><script nonce="abc">
+              document.title += getComputedStyle(document.body).color
+              try { new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0])) }
+              catch { document.title += 'blocked' }
+            </script>
+        """.trimIndent()
+        val backend = DomBackend(BundledRenderer(), { response(markup) }).withResourcePolicy(ResourcePolicy.BROWSER)
+        expectThat(backend.render(BrowserRequest(url)).html).contains("<title>startredblocked</title>")
+    }
+
+    private fun resource(body: String, type: String) = SkrapeResponse(
+        body, SkrapeResponse.Status(200, "test"), type,
+        mapOf("Access-Control-Allow-Origin" to listOf("*")), cookies = emptyList(),
+    )
+
+    @Test
+    fun crossOriginNavigationCreatesANewDocumentWithItsOwnPolicy() = runBlocking<Unit> {
+        val backend = DomBackend(BundledRenderer(), {
+            when (it.url) {
+                url -> response("""<a href="$remote">Next</a>""", 200, "Content-Security-Policy" to "script-src 'none'")
+                remote -> response("<title>before</title><script>document.title='after'</script>")
+                else -> error(it.url)
+            }
+        }).withResourcePolicy(ResourcePolicy.BROWSER)
+        val result = backend.render(BrowserRequest(url).apply { actions { click("a") } })
+        expectThat(result.html).contains("<title>after</title>")
+        expectThat(result.url).isEqualTo(remote)
+    }
+}

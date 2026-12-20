@@ -1,6 +1,6 @@
 package it.skrape.script.host
 
-import it.skrape.browser.protocol.PreviewWire
+import it.skrape.browser.protocol.*
 import it.skrape.internal.parser.nodes.*
 import it.skrape.script.port.HostBridge
 import it.skrape.script.port.JavaScriptEngine
@@ -17,7 +17,8 @@ private fun String.binaryBytes() = ByteArray(length) { this[it].code.toByte() }
 
 /** A missing entry is unavailable. The host never falls back to live network access. */
 internal fun interface ResourceLoader {
-    fun get(absoluteUrl: String, forFetch: Boolean): Resource?
+    val policy: String? get() = null
+    fun get(absoluteUrl: String, request: ResourceRequest): Resource?
 }
 
 internal class QuotaExceeded(reason: String) : IllegalStateException(reason)
@@ -79,7 +80,14 @@ internal class PageHost(
         Script(PreviewWire.read(it), "frame-read.js")
     }
     private val afterAction = if (readFrame == null) sessionTimers else Script("drainTasks(0)", "timers.js")
-    private val dom = DomBridge()
+    private val rules = PagePolicy(resources.policy, exchange)
+    private val dom = DomBridge(rules)
+    fun allowBase(address: String) = rules.allowBase(address)
+    fun meta(element: Element) {
+        if (!element.attr("http-equiv").equals("Content-Security-Policy", true)) return
+        dom.beforePolicyChange(element)
+        if (rules.meta(element)) realm?.applyPolicy()
+    }
     private val entries = mutableSetOf<String>()
     private val imports = mutableMapOf<String, String>()
     private val dynamic = ArrayDeque<Pending>()
@@ -99,11 +107,13 @@ internal class PageHost(
         if (failures.size < 64) failures.add(error.take(1024))
     }
 
-    private fun response(address: String): String? = (resource(address) as? Resource.Text)?.body
+    private fun response(address: String, request: ResourceRequest): String? =
+        (resource(address, request) as? Resource.Text)?.body
 
-    private fun resource(address: String, forFetch: Boolean = false): Resource? {
+    private fun resource(address: String, request: ResourceRequest): Resource? {
+        if (address.any { it <= ' ' } || address.length > WorkerWire.URL_BYTES) return null
         budget.request()
-        return resources.get(address, forFetch)
+        return resources.get(address, request)
     }
 
     fun execute(document: Document, element: Element): String {
@@ -113,6 +123,7 @@ internal class PageHost(
         val type = element.attr("type").substringBefore(';').trim().lowercase()
         val module = type == "module"
         if (type == "importmap" && !element.hasAttr("src")) {
+            if (!rules.inline(element, element.data())) return ""
             prepare(document)
             budget.script()
             runScript(Pending(element, registerImports))
@@ -127,8 +138,10 @@ internal class PageHost(
                 return ""
             }
             if (module && !entries.add(name)) return ""
-            Script(response(name) ?: return "", name, module)
+            val kind = if (module) Destination.MODULE else Destination.SCRIPT
+            Script(response(name, element.resourceRequest(kind)) ?: return "", name, module)
         } else {
+            if (!rules.inline(element, element.data())) return ""
             Script(element.data(), if (module) document.baseUri else "inline.js", module)
         }
         if (source.source.isBlank()) return ""
@@ -146,12 +159,18 @@ internal class PageHost(
         return writes.toString()
     }
 
+    private fun JavaScriptRealm.applyPolicy() {
+        if (rules.restrictEval) evaluate(restrictEval)
+        if (rules.restrictWasm) evaluate(restrictWasm)
+    }
+
     private fun prepare(document: Document) {
         dom.attach(document)
         if (realm == null) {
             val instance = engine.open(this)
             realm = instance
             instance.bootstrap()
+            instance.applyPolicy()
             if (readFrame != null) instance.evaluate(Script("useFrameClock()", "frame-clock.js"))
             budget.check()
         }
@@ -195,11 +214,16 @@ internal class PageHost(
         budget.script()
         val element = dom.script(node)
         val source = when (kind) {
-            "module" -> Script(value, element.baseUri.ifEmpty { url }, module = true)
-            "src" -> value.takeIf(String::isNotEmpty)?.let { address ->
-                response(address)?.let { text ->
+            "module" -> if (rules.inline(element, value)) {
+                Script(value, element.baseUri.ifEmpty { url }, module = true)
+            } else null
+            "src", "moduleSrc" -> value.takeIf(String::isNotEmpty)?.let { address ->
+                val module = kind == "moduleSrc"
+                val destination = if (module) Destination.MODULE else Destination.SCRIPT
+                val request = element.resourceRequest(destination).copy(dynamic = true)
+                response(address, request)?.let { text ->
                     budget.charge(text.length)
-                    Script(text, address)
+                    Script(text, address, module)
                 }
             }
             else -> error("Invalid script type")
@@ -236,9 +260,12 @@ internal class PageHost(
         budget.charge(value.length)
     }
 
-    override fun fetch(url: String): Resource? {
-        beginCall(url, "")
-        val result = resource(url, forFetch = true) ?: return null
+    override fun fetch(url: String, options: String): Resource? {
+        beginCall(url, options)
+        val mode = RequestMode.valueOf(options.substringBefore(':'))
+        val credentials = Credentials.valueOf(options.substringAfter(':').substringBefore('\n'))
+        val fetch = FetchOptions.decode(options.substringAfter('\n'))
+        val result = resource(url, ResourceRequest(Destination.FETCH, mode, credentials, fetch = fetch)) ?: return null
         when (result) {
             is Resource.Text -> budget.charge(result.body.length + 1)
             is Resource.Binary -> budget.charge(result.frame.size)
@@ -258,7 +285,8 @@ internal class PageHost(
             "cookies", "setCookie" -> checkNotNull(exchange)(operation, argument)
             "navigate" -> {
                 check(exchange != null)
-                destination = resolveUrl(url, argument)
+                val target = resolveUrl(url, argument)
+                if (value != "form" || rules.allowForm(target)) destination = target
                 ""
             }
             "previewResult" -> {
@@ -282,14 +310,16 @@ internal class PageHost(
             "queueScript" -> queueScript(node, argument, value)
             "inlineScript" -> {
                 budget.script()
-                ""
+                if (rules.inline(dom.script(node), argument)) "1" else ""
             }
             "moduleSource" -> {
                 budget.script()
-                response(argument) ?: error("Module unavailable")
+                response(argument, ResourceRequest(Destination.MODULE, dynamic = true)) ?: error("Module unavailable")
             }
             "stylesheet" -> {
-                val loaded = dom.stylesheet(node) { response(argument)?.also { budget.charge(it.length) } }
+                val loaded = dom.stylesheet(node) { element ->
+                    response(argument, element.resourceRequest(Destination.STYLE))?.also { budget.charge(it.length) }
+                }
                 if (loaded) "1" else ""
             }
             "blocked" -> ""
@@ -312,8 +342,15 @@ internal class PageHost(
     var previewResult: String = ""
         private set
 
-    fun loadStylesheets(document: Document) = dom.loadStylesheets(document) { address ->
-        response(address)?.also { budget.charge(it.length) }
+    private fun loadStyle(address: String, request: ResourceRequest): String? =
+        response(address, request)?.also { budget.charge(it.length) }
+
+    fun stylesheet(link: Element) = dom.loadStylesheet(link, ::loadStyle)
+
+    fun loadStylesheets(document: Document) {
+        for (element in document.stream()) {
+            if (element.normalName() == "link") stylesheet(element)
+        }
     }
 
     fun layout(document: Document, preview: Preview?): String = dom.layout(document, preview)
@@ -412,6 +449,8 @@ internal class PageHost(
 
     private companion object {
         val classicTypes = setOf("", "text/javascript", "application/javascript", "text/ecmascript", "application/ecmascript")
+        val restrictWasm = Script("restrictWasmCompilation()", "policy.js")
+        val restrictEval = Script("restrictCodeGeneration()", "policy.js")
         val registerImports = Script("registerImports()", "importmap.js")
         val interactive = Script("document.readyState='interactive'", "interactive.js")
         val captureUrl = Script("bridge('snapshotURL',0,String(location.href),'')", "snapshot.js")

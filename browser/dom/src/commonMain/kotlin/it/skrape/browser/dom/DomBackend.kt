@@ -22,16 +22,30 @@ import kotlin.time.Duration.Companion.seconds
  * Script requests and form submissions are restricted to the document origin by default.
  * Use trusted start URLs and restrict network access in the supplied transport for untrusted sites.
  */
-public class DomBackend(
+public class DomBackend @Suppress("LongParameterList") private constructor(
+    private val policy: ResourcePolicy,
     private val renderer: ScriptRenderer,
     private val fetch: suspend (Request) -> SkrapeResponse,
-    private val allowUrl: (String) -> Boolean = { true },
-    private val allowExternalResource: (String) -> Boolean = { false },
-    private val proxy: ProxyCapabilities = ProxyCapabilities(),
-    private val configureNavigation: Request.() -> Unit = {},
+    private val allowUrl: (String) -> Boolean,
+    private val allowExternalResource: (String) -> Boolean,
+    private val proxy: ProxyCapabilities,
+    private val configureNavigation: Request.() -> Unit,
 ) : BrowserBackend {
+    public constructor(
+        renderer: ScriptRenderer,
+        fetch: suspend (Request) -> SkrapeResponse,
+        allowUrl: (String) -> Boolean = { true },
+        allowExternalResource: (String) -> Boolean = { false },
+        proxy: ProxyCapabilities = ProxyCapabilities(),
+        configureNavigation: Request.() -> Unit = {},
+    ) : this(ResourcePolicy.SAME_ORIGIN, renderer, fetch, allowUrl, allowExternalResource, proxy, configureNavigation)
+
+    /** Return a new backend. In browser mode the legacy external read grant has no effect. */
+    public fun withResourcePolicy(policy: ResourcePolicy): DomBackend =
+        DomBackend(policy, renderer, fetch, allowUrl, allowExternalResource, proxy, configureNavigation)
+
     internal fun withRenderer(wrap: (ScriptRenderer) -> ScriptRenderer): DomBackend =
-        DomBackend(wrap(renderer), fetch, allowUrl, allowExternalResource, proxy, configureNavigation)
+        DomBackend(policy, wrap(renderer), fetch, allowUrl, allowExternalResource, proxy, configureNavigation)
 
     override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
         backend = "DOM",
@@ -68,7 +82,7 @@ public class DomBackend(
             cookies = options.cookies.toMap(), headers = headers,
         )
         return timed(input.timeout) {
-            val session = NavigationSession(initial, fetch, allowExternalResource, trace, allowUrl)
+            val session = NavigationSession(initial, fetch, allowExternalResource, trace, policy, allowUrl)
             session.browse(input.steps)
         }
     }
@@ -78,7 +92,7 @@ public class DomBackend(
         requestTimeoutMillis(timeout)
         return timed(timeout) {
             val url = "https://inline.invalid/"
-            val session = NavigationSession(Request(url = url), fetch) { false }
+            val session = NavigationSession(Request(url = url), fetch, policy = policy) { false }
             renderer.render(url, html, emptyList(), session.services(Url(url))).html
         }
     }
@@ -95,7 +109,8 @@ public class DomBackend(
                 requireBrowser(pending.isEmpty(), "Actions require HTML")
                 return BrowserSnapshot(response.body, location, response.navigation(responseUrl))
             }
-            val result = renderer.render(location, response.body, pending, services(url))
+            val headers = response.headerValues("Content-Security-Policy")
+            val result = renderer.render(location, response.body, pending, services(url, headers))
             trace?.errors?.addAll(result.scriptErrors)
             val finalUrl = address(result.url)
             requireBrowser(url.sameOrigin(finalUrl), "Invalid history origin")
@@ -106,7 +121,10 @@ public class DomBackend(
             }
             requireBrowser(move.completedSteps in 0..pending.size, "Invalid action continuation")
             val destination = address(move.destination)
-            requireBrowser(url.sameOrigin(destination), "Cross-origin action navigation")
+            requireBrowser(
+                policy != ResourcePolicy.SAME_ORIGIN || url.sameOrigin(destination),
+                "Cross-origin action navigation",
+            )
             pending = pending.drop(move.completedSteps)
             next = destination
         }

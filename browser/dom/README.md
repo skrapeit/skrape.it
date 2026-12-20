@@ -168,8 +168,8 @@ For an HTTP page, import `it.skrape.browser.dom.renderWithPreview` and call
 `domBrowser().renderWithPreview(request)`. It captures the final HTML and its
 live styles in the same render. After parsing, the network preview requests
 up to 16 distinct regular screen stylesheet links through the normal resource
-broker. This does not block earlier inline scripts. Normal renders retain
-their existing resource behavior. The bundled
+broker. In browser mode, the parser loads these sheets as it encounters them,
+so subsequent scripts can read the computed style even without a preview. The bundled
 renderer applies the normal URL policy and includes a sensitive network trace.
 Custom renderers and final non-HTML responses are unsupported.
 
@@ -206,8 +206,8 @@ count against the session output limits.
   `Response.redirected` records whether the transport followed a redirect.
   Clones keep these values without another request. A custom text-only
   `DocumentServices` implementation can only report 200 and the requested URL.
-  Non-2xx resources remain unavailable to scripts. Use the transport trace for
-  intermediate hops and unsuccessful responses.
+  The default policy hides non-2xx responses. Browser mode exposes HTTP error
+  responses to Fetch and XHR when the origin checks pass.
   The HTTP fetcher preserves bytes for `application/wasm` and `application/octet-stream`.
   Other responses arrive as decoded text. Reading their bytes re-encodes the text as UTF-8.
   Inline scripts can push chunks through a default `ReadableStream` reader,
@@ -230,6 +230,7 @@ count against the session output limits.
   partial DOM. Failed explicit actions fail the call.
 * Fill, click, press Enter and JavaScript use the existing actions DSL. Navigation
   supports same-origin links, simple GET forms and script-driven location changes.
+  Browser mode can also navigate to another origin when the URL policy permits it.
   Pending actions continue on the destination page. Fragment changes and same-document
   history traversal keep the DOM and avoid a second GET. Actions search the
   document first, then open shadow roots. Page selectors stay scoped to their root.
@@ -370,8 +371,7 @@ The default allows HTTP(S) page destinations, including redirects. Script resour
 are same-origin unless explicitly allowed. `allowExternalResource` grants **read access** to those URLs, including to
 page scripts. Only grant it to trusted content. Initial request credentials and
 headers, including a custom user agent, are scoped to the initial origin. Request
-headers override configured defaults regardless of capitalization. There is no
-full CORS, CSP or SameSite implementation. An application accepting arbitrary URLs needs its own egress
+headers override configured defaults regardless of capitalization. An application accepting arbitrary URLs needs its own egress
 controls, including IP and DNS checks and transport-level response limits.
 
 ```kotlin
@@ -380,6 +380,87 @@ val site = domBrowser(
     allowExternalResource = { it == "https://cdn.example.org/app.js" },
 )
 ```
+
+### Browser resource policy
+
+Use the opt-in policy for pages backed by CDNs and JSON APIs. The original factory
+and constructor retain their same-origin defaults. The destination check remains
+in force for the document, subresources and every redirect.
+
+```kotlin
+import it.skrape.browser.dom.ResourcePolicy
+import it.skrape.browser.dom.domBrowser
+
+val browser = domBrowser(
+    resourcePolicy = ResourcePolicy.BROWSER,
+    allowUrl = { url ->
+        url.startsWith("https://shop.example.org/") ||
+            url.startsWith("https://cdn.example.org/") ||
+            url.startsWith("https://api.example.org/")
+    },
+)
+```
+
+With a custom transport use `backend.withResourcePolicy(ResourcePolicy.BROWSER)`.
+Forward the generated Origin header and preserve response policy headers and
+individual redirect hops. In browser mode `allowExternalResource` has no effect.
+Custom renderers are responsible for enforcing document execution policies.
+
+* The bundled renderer distinguishes classic scripts and stylesheets from modules,
+  CORS-enabled elements, Fetch and XHR. It checks cross-origin grants on every hop.
+  An opaque Fetch response has status zero, an empty URL and no readable bytes.
+* The bundled worker checks enforcing CSP headers and head meta policies in parse
+  order. It supports default, script, style and connection source lists, element
+  and style attribute overrides, nonces, inline hashes, subresource integrity,
+  base URI and simple form destinations. Multiple policies must all allow the load.
+  Integrity checks on decoded text use UTF-8. A restrictive script policy also
+  disables the page's ordinary string evaluation and function constructors.
+  WebAssembly compilation requires an applicable evaluation grant. Under
+  `strict-dynamic`, dynamically loaded scripts and module imports can load
+  without an additional host grant. Parser-inserted scripts still need a nonce or hash.
+* Use Chromium for full web platform semantics. The worker does not implement
+  the full SameSite model, CSP reporting, Trusted Types or opaque sandbox origins.
+  It upgrades HTTP subresources under `upgrade-insecure-requests` before applying
+  the source list and the caller's destination filter.
+  It conservatively rejects cross-origin resources with same-site CORP and
+  requires JavaScript MIME types for external scripts. CSP support covers the
+  supported page APIs and is not an isolation boundary. Keep the process sandbox,
+  URL restrictions and network controls enabled.
+
+### Script requests for trusted pages
+
+`ResourcePolicy.BROWSER` keeps page requests to simple GETs. For a trusted page
+that needs custom request headers, cookies on cross-origin reads or writes,
+choose `ResourcePolicy.BROWSER_WITH_REQUESTS` and restrict the destinations.
+
+```kotlin
+val browser = domBrowser(
+    resourcePolicy = ResourcePolicy.BROWSER_WITH_REQUESTS,
+    allowUrl = { url ->
+        url.startsWith("https://shop.example.org/") ||
+            url.startsWith("https://api.example.org/")
+    },
+)
+```
+
+This enables Fetch and XHR with GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS,
+up to 64 ASCII header fields (16 KiB total) and a UTF-8 text body of at most
+64 KiB. Only use it when the page may send requests that change server state.
+Simple requests can reach a server even if CORS prevents reading its response.
+Cloud Studio continues to use the GET-only policy.
+
+The parent filters reserved headers, issues credential-free OPTIONS requests for
+non-simple cross-origin requests and checks allowed methods and headers before
+sending the actual request. Preflight results are cached for at most two hours
+within the same session. Authorization needs an explicit header grant. A change
+of origin strips Authorization and blocks redirects that would forward a body.
+The worker only receives exposed response headers. Set-Cookie is never exposed.
+
+Fetch with `credentials: "include"`, XHR with `withCredentials` and elements
+with `crossorigin="use-credentials"` can use host-scoped session cookies. For
+different hosts or schemes, only Secure cookies marked SameSite=None qualify.
+The original navigation credentials stay at the original origin. No persistent
+browser profile, client certificates or authentication prompt is available.
 
 A fresh process handles each document. The parent limits concurrent processes
 (default eight per renderer), enforces a session deadline and kills the worker on
@@ -426,8 +507,11 @@ browser contracts also run against HtmlUnit.
 
 # Release builders on Apple Silicon with Xcode, JDK 25, the Android SDK, Node.js and npm
 bash browser/dom/worker/build.sh
-./gradlew :browser:dom:jvmTest -PdomTests=true
+./gradlew :browser:dom:jvmTest -PdomTests=true -PplaywrightTests=true
 ```
+
+The second flag also runs the Chromium comparison. Two loopback origins exercise
+real HTTP responses without request interception or synthetic CORS headers.
 
 The [TodoMVC tests](src/jvmTest/kotlin/it/skrape/browser/dom/TodoMvcTest.kt) run with
 `-PdomTests=true`. Gradle downloads the [pinned upstream archive](https://github.com/tastejs/todomvc/tree/ff43b02e59dfa604386bb382034b2cd07c2bcd8a/examples)
