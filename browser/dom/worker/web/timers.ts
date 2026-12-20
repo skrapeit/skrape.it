@@ -38,7 +38,64 @@ function schedule(fn: Timer['fn'], ms: number, args: unknown[], interval = false
   jobs.set(++id, { fn, at: now + timerDelay(delay, nesting), args, period, level })
   return id
 }
+
+// Use one timer per rendering step. Snapshot the handles, so callbacks can cancel
+// each other and new registrations always wait for the next turn.
+class CallbackBatch {
+  readonly #pending = new Map<number, (timestamp: number) => void>()
+  readonly #delay
+  #timer = 0
+  delivered = 0
+
+  constructor(delay?: number) {
+    this.#delay = delay
+  }
+  get size() { return this.#pending.size }
+  add(callback: (timestamp: number) => void) {
+    if (typeof callback !== 'function') throw TypeError('Expected a callback')
+    if (this.size + this.delivered >= 256) throw RangeError('render callback budget exceeded')
+    if (this.#delay !== undefined && !jobs.has(this.#timer)) {
+      this.#timer = schedule(() => this.flush(), this.#delay, [], false, 0)
+    }
+    this.#pending.set(++id, callback)
+    return id
+  }
+  cancel(key: number) {
+    if (this.#pending.delete(key) && !this.size) jobs.delete(this.#timer)
+  }
+  flush() {
+    const timestamp = now
+    for (const key of Array.from(this.#pending.keys())) {
+      const callback = this.#pending.get(key)
+      if (!callback) continue
+      this.#pending.delete(key)
+      if (this.#delay !== undefined) this.delivered++
+      try {
+        callback.call(globalThis, timestamp)
+      } catch (error) {
+        report(error)
+      }
+    }
+  }
+}
+
+const measurements = new CallbackBatch(0)
+let frames = new CallbackBatch(16)
+
+export function queueMeasurement(callback: () => void) {
+  const key = measurements.add(callback)
+  return () => measurements.cancel(key)
+}
+
 function drainTasks(duration: number) {
+  try {
+    runTimers(duration)
+  } finally {
+    frames.delivered = measurements.delivered = 0
+  }
+}
+
+function runTimers(duration: number) {
   const until = now + duration
   for (let i = 0; i < 256; i++) {
     let nearest: Timer | null = null,
@@ -71,36 +128,16 @@ function drainTasks(duration: number) {
   throw RangeError('timer execution budget exceeded')
 }
 
-// Snapshot handles so an earlier callback can cancel a later one in the same frame.
 function useFrameClock() {
   const origin = wallTime()
   Date.now = () => origin + now
-  const pending = new Map<number, (time: number) => void>()
+  frames = new CallbackBatch()
   Object.assign(globalThis, {
-    requestAnimationFrame(fn: (time: number) => void) {
-      if (typeof fn !== 'function') throw TypeError('Expected animation callback')
-      if (pending.size >= 256) throw RangeError('animation callback budget exceeded')
-      pending.set(++id, fn)
-      return id
-    },
-    cancelAnimationFrame(key: number) {
-      pending.delete(key)
-    },
     advanceFrame(elapsed: number) {
       drainTasks(elapsed)
-      const timestamp = now
-      for (const key of Array.from(pending.keys())) {
-        const callback = pending.get(key)
-        if (!callback) continue
-        pending.delete(key)
-        try {
-          callback.call(globalThis, timestamp)
-        } catch (e) {
-          report(e)
-        }
-      }
+      frames.flush()
     },
-    hasFrameWork: () => pending.size > 0 || jobs.size > 0,
+    hasFrameWork: () => frames.size > 0 || jobs.size > 0,
   })
 }
 
@@ -114,11 +151,8 @@ Object.assign(globalThis, {
   clearInterval: (key: number) => {
     jobs.delete(key)
   },
-  // Animation callbacks start a fresh task, even when requested by a nested timer.
-  requestAnimationFrame: (fn: (time: number) => void) => schedule(() => fn(now), 16, [], false, 0),
-  cancelAnimationFrame: (key: number) => {
-    jobs.delete(key)
-  },
+  requestAnimationFrame: (fn: (time: number) => void) => frames.add(fn),
+  cancelAnimationFrame: (key: number) => frames.cancel(key),
   performance: { now: () => now },
   queueMicrotask,
   drainTasks,

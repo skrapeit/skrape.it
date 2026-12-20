@@ -211,32 +211,3 @@ window.endOfPage = () => {
     report(e)
   }
 }
-
-;(() => {
-  // Embedded builds without Intl only support numeric dates. Cover the explicit
-  // en-US Gregorian date subset here and delegate all other calls unchanged.
-  if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') return
-  const original = Date.prototype.toLocaleDateString
-  const months = 'January February March April May June July August September October November December'.split(' ')
-  Object.defineProperty(Date.prototype, 'toLocaleDateString', {
-    configurable: true,
-    writable: true,
-    value: function toLocaleDateString(this: Date, locales?: string | string[], options?: Intl.DateTimeFormatOptions) {
-      if (
-        locales !== 'en-US' ||
-        !options ||
-        options.year !== 'numeric' ||
-        !['numeric', '2-digit'].includes(options.day ?? '') ||
-        !['long', 'short'].includes(options.month ?? '') ||
-        Object.keys(options).some((k) => !['year', 'month', 'day'].includes(k)) ||
-        !Number.isFinite(this.getTime()) ||
-        this.getFullYear() < 1
-      ) {
-        return original.call(this, locales, options)
-      }
-      const month = months[this.getMonth()]
-      const day = String(this.getDate()).padStart(options.day === '2-digit' ? 2 : 1, '0')
-      return (options.month === 'long' ? month : month.slice(0, 3)) + ' ' + day + ', ' + this.getFullYear()
-    },
-  })
-})()

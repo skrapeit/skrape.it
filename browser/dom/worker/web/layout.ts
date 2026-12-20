@@ -1,4 +1,5 @@
-import { Element, dom } from './dom'
+import { Element, document, dom } from './dom'
+import { queueMeasurement } from './timers'
 
 // Expose the link relations the host actually loads. An unsupported hint
 // (prefetch, preload, etc.) must leave a page's own loader in control.
@@ -142,10 +143,29 @@ function box(el: Element) {
   const [x, y, width, height, clientWidth, clientHeight, contentWidth, contentHeight, left, top, fixed] =
     raw.split(',').map(Number)
   return {
-    x, y, width, height, clientWidth, clientHeight, contentWidth, contentHeight, left, top,
+    x, y, width, height, clientWidth, clientHeight, contentWidth, contentHeight, left, top, fixed,
     rect: new DOMRect(x - (fixed ? 0 : scrollX), y - (fixed ? 0 : scrollY), width, height),
   }
 }
+
+type Alignment = 'start' | 'center' | 'end' | 'nearest'
+type ScrollOptions = { block?: Alignment; inline?: Alignment; behavior?: 'auto' | 'instant' | 'smooth' }
+
+function scrollDelta(start: number, size: number, viewport: number, alignment: Alignment) {
+  const end = start + size - viewport
+  switch (alignment) {
+    case 'start': return start
+    case 'center': return (start + end) / 2
+    case 'end': return end
+    case 'nearest':
+      // Visible boxes and oversized boxes spanning both edges stay put.
+      if (start < 0 && end < 0) return Math.max(start, end)
+      if (start > 0 && end > 0) return Math.min(start, end)
+      return 0
+    default: throw TypeError('Invalid scroll alignment')
+  }
+}
+
 const measurements = {
   clientWidth: 'clientWidth', clientHeight: 'clientHeight',
   offsetWidth: 'width', offsetHeight: 'height', offsetTop: 'y', offsetLeft: 'x',
@@ -159,6 +179,25 @@ for (const [name, field] of Object.entries(measurements)) {
   })
 }
 Object.assign(Element.prototype, {
+  scrollIntoView(this: Element, options: boolean | ScrollOptions = true) {
+    const { block = 'start', inline = 'nearest', behavior = 'auto' } =
+      typeof options === 'boolean' ? { block: options ? 'start' : 'end' } as const : options ?? {}
+    if (!['auto', 'instant', 'smooth'].includes(behavior)) throw TypeError('Invalid scroll behavior')
+    const current = box(this)
+    if (!current || current.fixed) return
+    const { left, top, width, height } = current.rect
+    const dx = scrollDelta(left, width, innerWidth, inline)
+    const dy = scrollDelta(top, height, innerHeight, block)
+    if (!dx && !dy) return
+    const root = document.body
+    const body = root && box(root)
+    const right = Math.max(current.x + width, body ? body.x + body.width : 0)
+    const bottom = Math.max(current.y + height, body ? body.y + body.height : 0)
+    scrollTo(
+      dx ? Math.min(scrollX + dx, right - innerWidth) : scrollX,
+      dy ? Math.min(scrollY + dy, bottom - innerHeight) : scrollY,
+    )
+  },
   getClientRects(this: Element) {
     const current = box(this)
     const list = current ? [current.rect] : []
@@ -180,9 +219,14 @@ Object.assign(Element.prototype, {
 abstract class ElementObserver {
   #pending = new Set<Element>()
   #watched = new Set<Element>()
-  #timer: number | null = null
+  #cancel: (() => void) | null = null
   protected abstract deliver(): void
+  #cancelDelivery() {
+    this.#cancel?.()
+    this.#cancel = null
+  }
   protected targets() {
+    this.#cancelDelivery()
     const targets = this.#pending
     this.#pending = new Set<Element>()
     return targets
@@ -190,22 +234,22 @@ abstract class ElementObserver {
   observe(target: Element) {
     if (!(target instanceof Element)) throw TypeError('Element required')
     if (this.#watched.has(target)) return
+    this.#cancel ??= queueMeasurement(() => {
+      this.#cancel = null
+      if (this.#pending.size) this.deliver()
+    })
     this.#watched.add(target)
     this.#pending.add(target)
-    this.#timer ??= setTimeout(() => {
-      this.#timer = null
-      if (this.#pending.size) this.deliver()
-    }, 0)
   }
   unobserve(target: Element) {
     this.#pending.delete(target)
     this.#watched.delete(target)
+    if (!this.#pending.size) this.#cancelDelivery()
   }
   disconnect() {
     this.#watched.clear()
     this.#pending.clear()
-    if (this.#timer !== null) clearTimeout(this.#timer)
-    this.#timer = null
+    this.#cancelDelivery()
   }
 }
 class IntersectionObserver extends ElementObserver {

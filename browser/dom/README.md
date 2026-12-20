@@ -203,7 +203,16 @@ count against the session output limits.
   [Nested timers](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timer-initialisation-steps)
   use a four-millisecond minimum delay after six levels on the virtual clock.
   Independent timers keep their requested delay within the existing work limits.
-  `composedPath()` hides closed shadow trees from
+  Automatic playback batches animation callbacks into virtual frames and delivers
+  initial resize and intersection measurements in a separate batch. Each queue
+  allows 256 callbacks per timer drain. A callback can cancel a later one in the
+  same batch. Registering another callback schedules it for the next batch.
+* `Intl.DateTimeFormat` formats complete Gregorian dates in UTC for `en`, `en-US`,
+  `en-GB`, `de` and `de-DE`. Use numeric year and day, a numeric, short or long
+  month, or a short, medium or long date style. Numeric fields also accept
+  `2-digit`. Time fields, other time zones and partial dates are unsupported.
+  `toLocaleDateString` delegates unsupported formats to the embedded engine.
+* `composedPath()` hides closed shadow trees from
   outside listeners. Storage areas are isolated per page.
   `structuredClone` supports primitives except symbols, plain objects (including
   null-prototype records) and arrays. It preserves cycles, shared references and
@@ -341,7 +350,12 @@ source HTML, CSS imports and fonts cause no extra requests.
   Text starts at 16 pixels (13 for the generic monospace default). Unitless
   line heights scale with each descendant's font size. An ancestor with
   `display: none` removes descendant boxes. Resize and intersection observers
-  report initial measurements. Flex rows use explicit widths, margins and
+  report initial measurements only.
+* `scrollIntoView()` moves the viewport using estimated boxes in horizontal
+  writing mode. It supports the boolean overload and start, end, center and
+  nearest alignment on both axes. Smooth scrolling completes immediately.
+  Nested scrolling containers and scroll margins are unsupported.
+* Flex rows use explicit widths, margins and
   column gaps. With `flex-wrap: wrap` a new row starts after the tallest item
   and the row gap. Vertical flex columns support row gaps. Give the container
   an explicit height. Single lines with at most 1,024 child nodes can also
