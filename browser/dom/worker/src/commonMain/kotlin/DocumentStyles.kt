@@ -10,6 +10,7 @@ import it.skrape.internal.parser.select.QueryParser
 internal class DocumentStyles(
     private val document: Document,
     private val sheets: Map<Element, String>,
+    private val policy: PagePolicy? = null,
 ) {
     private var sources = emptyList<String>()
     private var usesId = false
@@ -178,7 +179,7 @@ internal class DocumentStyles(
 
     private fun declarationsFor(element: Element): Map<String, String> {
         if (sheetsDirty) refreshRules()
-        val inline = element.attr("style")
+        val inline = element.attr("style").takeIf { it.isEmpty() || policy?.inline(element, it, true) != false }.orEmpty()
         val defaults = defaultStyles[element.normalName()].orEmpty()
         if (rules.isEmpty() && inline.isEmpty()) return defaults
         val values = defaults.toMutableMap()
@@ -205,6 +206,7 @@ internal class DocumentStyles(
         for (element in document.stream()) {
             val css = when (element.normalName()) {
                 "style" -> element.data().ifEmpty { element.wholeText }
+                    .takeIf { policy?.inline(element, it) != false } ?: continue
                 "link" -> sheets[element] ?: continue
                 else -> continue
             }

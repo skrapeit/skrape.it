@@ -126,13 +126,20 @@ internal class HtmlTreeBuilder : TreeBuilder() {
         }
     }
 
-    fun maybeSetBaseUri(base: Element) {
-        if (baseUriSetFromDoc || templateModeSize() > 0) {
-            // A base element in a detached fragment cannot change the document URL.
-            return
+    fun insertHeadMetadata(tag: Token.StartTag) {
+        val element = insertEmptyElementFor(tag)
+        if (templateModeSize() > 0) return
+        when (element.normalName()) {
+            "link" -> parser.linkHandler?.invoke(element)
+            "meta" -> if (element.parent() === headElement) parser.metaHandler?.invoke(element)
+            "base" -> if (element.hasAttr("href")) maybeSetBaseUri(element)
         }
+    }
+
+    private fun maybeSetBaseUri(base: Element) {
+        if (baseUriSetFromDoc) return
         val href: String = base.absUrl("href")
-        if (href.isNotEmpty()) { // ignore <base target> etc
+        if (href.isNotEmpty() && parser.allowBase?.invoke(href) != false) { // ignore <base target> etc
             baseUri = href
             baseUriSetFromDoc = true
             doc.setBaseUri(href)

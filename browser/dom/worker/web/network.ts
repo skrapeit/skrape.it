@@ -1,7 +1,7 @@
 import { document } from './dom'
 import { TextDecoder, TextEncoder, utf8Width } from './encoding'
 import { type AbortSignal, Event, EventTarget, signalState } from './events'
-import { URL } from './url'
+import { location, URL } from './url'
 
 type BlobPart = string | Blob | ArrayBuffer | ArrayBufferView
 
@@ -56,7 +56,8 @@ class Blob {
 }
 
 class Response {
-  readonly ok = true
+  get ok() { return this.status >= 200 && this.status < 300 }
+  get type() { return !this.status ? 'opaque' : new URL(this.url).origin === location.origin ? 'basic' : 'cors' }
   #signal?: AbortSignal
   constructor(
     readonly url: string,
@@ -80,12 +81,25 @@ class Response {
   async json() { return JSON.parse(this.#body().content) }
   clone() { return new Response(this.url, this.payload, this.status, this.redirected, this.#signal) }
 }
-function request(url: string, method: string, signal?: AbortSignal) {
+type RequestOptions = {
+  method?: string
+  signal?: AbortSignal | null
+  mode?: string
+  credentials?: string
+  headers?: unknown
+}
+function request(url: string, method: string, signal?: AbortSignal, options: RequestOptions = {}) {
   if (method.toUpperCase() !== 'GET') throw TypeError('Only GET is supported')
   const target = new URL(String(url), document.baseURI)
   if (target.origin === 'null') throw TypeError('unsupported resource')
   const u = target.href
-  const raw = bridge('net', 0, u, '')
+  const mode = options.mode ?? 'cors'
+  const credentials = options.credentials ?? 'same-origin'
+  if (!['cors', 'no-cors', 'same-origin'].includes(mode)) throw TypeError('Invalid request mode')
+  if (!['omit', 'same-origin', 'include'].includes(credentials)) throw TypeError('Invalid credentials mode')
+  if (options.headers && Object.keys(options.headers).length) throw TypeError('Request headers unsupported')
+  const flags = (mode + ':' + credentials).replace(/-/g, '_').toUpperCase()
+  const raw = bridge('net', 0, u, flags)
   if (!raw) throw TypeError('Resource unavailable')
   // WorkerWire.FETCH. Decode only the header, even for a multi-megabyte binary body.
   const end = typeof raw === 'string' ? raw.indexOf('\n') : raw.indexOf(10)
@@ -93,7 +107,7 @@ function request(url: string, method: string, signal?: AbortSignal) {
   const header = typeof raw === 'string' ? raw.slice(1, end) : new TextDecoder().decode(raw.subarray(1, end))
   const status = Number(header.slice(0, 3))
   const redirected = header[3] === '1'
-  return new Response(header.slice(4) || u, Blob.fromResource(raw, end + 1), status, redirected, signal)
+  return new Response(status ? header.slice(4) || u : '', Blob.fromResource(raw, end + 1), status, redirected, signal)
 }
 interface XMLHttpRequest extends EventTarget {}
 class XMLHttpRequest extends EventTarget {
@@ -108,6 +122,7 @@ class XMLHttpRequest extends EventTarget {
   declare statusText: string
   declare responseURL: string
   declare response: unknown
+  withCredentials = false
   declare responseText: string
   declare responseType: string
   constructor() {
@@ -139,7 +154,7 @@ class XMLHttpRequest extends EventTarget {
     const run = () => {
       let result
       try {
-        result = request(this.url, this.method)
+        result = request(this.url, this.method, undefined, { credentials: this.withCredentials ? 'include' : 'same-origin' })
       } catch (e) {
         this.advance(4)
         this.dispatchEvent(new Event('error'))
@@ -180,16 +195,16 @@ Object.assign(globalThis, {
   Blob,
   Response,
   XMLHttpRequest,
-  async fetch(url: string, options: { method?: string; signal?: AbortSignal | null } = {}) {
+  async fetch(url: string, options: RequestOptions = {}) {
     const method = options.method || 'GET'
     const signal = options.signal
-    if (signal == null) return request(url, method)
+    if (signal == null) return request(url, method, undefined, options)
     const state = signalState(signal)
     const target = String(url)
     // Let same-turn cancellation win before crossing the synchronous host bridge.
     if (state.reason === undefined) await Promise.resolve()
     if (state.reason !== undefined) throw state.reason
-    return request(target, method, signal)
+    return request(target, method, signal, options)
   },
 })
 

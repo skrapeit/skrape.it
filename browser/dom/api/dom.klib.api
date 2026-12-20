@@ -6,6 +6,17 @@
 // - Show declarations: true
 
 // Library unique name: <it.skrape:dom>
+final enum class it.skrape.browser.dom/ResourcePolicy : kotlin/Enum<it.skrape.browser.dom/ResourcePolicy> { // it.skrape.browser.dom/ResourcePolicy|null[0]
+    enum entry BROWSER // it.skrape.browser.dom/ResourcePolicy.BROWSER|null[0]
+    enum entry SAME_ORIGIN // it.skrape.browser.dom/ResourcePolicy.SAME_ORIGIN|null[0]
+
+    final val entries // it.skrape.browser.dom/ResourcePolicy.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<it.skrape.browser.dom/ResourcePolicy> // it.skrape.browser.dom/ResourcePolicy.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): it.skrape.browser.dom/ResourcePolicy // it.skrape.browser.dom/ResourcePolicy.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<it.skrape.browser.dom/ResourcePolicy> // it.skrape.browser.dom/ResourcePolicy.values|values#static(){}[0]
+}
+
 abstract fun interface it.skrape.browser.dom/ScriptRenderer { // it.skrape.browser.dom/ScriptRenderer|null[0]
     abstract suspend fun render(kotlin/String, kotlin/String, kotlin.collections/List<it.skrape.browser/BrowserStep>, it.skrape.browser.dom/DocumentServices): it.skrape.browser.dom/RenderedDocument // it.skrape.browser.dom/ScriptRenderer.render|render(kotlin.String;kotlin.String;kotlin.collections.List<it.skrape.browser.BrowserStep>;it.skrape.browser.dom.DocumentServices){}[0]
 }
@@ -20,6 +31,7 @@ final class it.skrape.browser.dom/DomBackend : it.skrape.browser/BrowserBackend 
     constructor <init>(it.skrape.browser.dom/ScriptRenderer, kotlin.coroutines/SuspendFunction1<it.skrape.fetcher/Request, it.skrape.fetcher/SkrapeResponse>, kotlin/Function1<kotlin/String, kotlin/Boolean> = ..., kotlin/Function1<kotlin/String, kotlin/Boolean> = ..., it.skrape.browser/ProxyCapabilities = ..., kotlin/Function1<it.skrape.fetcher/Request, kotlin/Unit> = ...) // it.skrape.browser.dom/DomBackend.<init>|<init>(it.skrape.browser.dom.ScriptRenderer;kotlin.coroutines.SuspendFunction1<it.skrape.fetcher.Request,it.skrape.fetcher.SkrapeResponse>;kotlin.Function1<kotlin.String,kotlin.Boolean>;kotlin.Function1<kotlin.String,kotlin.Boolean>;it.skrape.browser.ProxyCapabilities;kotlin.Function1<it.skrape.fetcher.Request,kotlin.Unit>){}[0]
 
     final fun capabilities(kotlin.collections/List<it.skrape.browser/BrowserStep>): it.skrape.browser/BrowserCapabilities // it.skrape.browser.dom/DomBackend.capabilities|capabilities(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
+    final fun withResourcePolicy(it.skrape.browser.dom/ResourcePolicy): it.skrape.browser.dom/DomBackend // it.skrape.browser.dom/DomBackend.withResourcePolicy|withResourcePolicy(it.skrape.browser.dom.ResourcePolicy){}[0]
     final suspend fun render(it.skrape.browser/BrowserRequest): it.skrape.browser/BrowserSnapshot // it.skrape.browser.dom/DomBackend.render|render(it.skrape.browser.BrowserRequest){}[0]
     final suspend fun renderHtml(kotlin/String, kotlin.time/Duration = ...): kotlin/String // it.skrape.browser.dom/DomBackend.renderHtml|renderHtml(kotlin.String;kotlin.time.Duration){}[0]
     final suspend fun renderWithTrace(it.skrape.browser/BrowserRequest): it.skrape.browser.dom/DomTrace // it.skrape.browser.dom/DomBackend.renderWithTrace|renderWithTrace(it.skrape.browser.BrowserRequest){}[0]

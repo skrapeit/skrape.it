@@ -13,6 +13,9 @@ internal object WorkerWire {
     const val PREVIEW = INERT + 1
     const val ANIMATED = PREVIEW + 1
     const val TICK = ANIMATED + 1
+    const val FLAGS_BYTES = 16
+    const val POLICY = TICK + 1
+    const val REQUEST_BYTES = URL_BYTES + 4096
     const val TICKS = 7200
     const val ELAPSED_MS = 1000
     const val TICK_BYTES = 16 * 1024

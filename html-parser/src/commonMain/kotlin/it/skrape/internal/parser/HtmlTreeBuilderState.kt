@@ -71,11 +71,10 @@ internal enum class HtmlTreeBuilderState {
         }
 
         private fun startTag(t: Token.StartTag, tb: HtmlTreeBuilder): Boolean {
-            return when (val name = t.normalName) {
+            return when (t.normalName) {
                 "html" -> InBody.process(t, tb)
                 "meta", in Constants.InHeadEmpty -> {
-                    val element = tb.insertEmptyElementFor(t)
-                    if (name == "base" && element.hasAttr("href")) tb.maybeSetBaseUri(element)
+                    tb.insertHeadMetadata(t)
                     true
                 }
                 "title", in Constants.InHeadRaw -> handleTextState(t, tb, tb.tagFor(t).textState())

@@ -1,5 +1,7 @@
 package it.skrape.script.host
 
+import it.skrape.browser.protocol.Destination
+import it.skrape.browser.protocol.ResourceRequest
 import it.skrape.internal.parser.nodes.*
 import it.skrape.internal.parser.HtmlTreeBuilder
 import it.skrape.internal.parser.ParseSettings
@@ -9,7 +11,7 @@ import it.skrape.internal.parser.select.Evaluator
 import it.skrape.internal.parser.select.QueryParser
 
 /** Handles are local to one document. Moving a node must preserve its JS identity. */
-internal class DomBridge {
+internal class DomBridge(private val policy: PagePolicy? = null) {
     private val handles = HashMap<Node, String>()
     private val nodes = mutableListOf<Node>()
     private val selectors = mutableMapOf<String, Evaluator>()
@@ -18,43 +20,43 @@ internal class DomBridge {
     private val sheets = mutableMapOf<Element, String>()
     private var styles: DocumentStyles? = null
 
-    private fun styles() = styles ?: DocumentStyles(nodes.first() as Document, sheets).also { styles = it }
+    private fun styles() = styles ?: DocumentStyles(nodes.first() as Document, sheets, policy).also { styles = it }
 
     fun layout(document: Document, preview: Preview?): String {
         attach(document)
         return styles().layout(document, preview, ShadowDeclarations())
     }
 
-    // Network previews only. Avoid loading dynamic sheets twice and skip non-screen styles.
-    fun loadStylesheets(document: Document, load: (String) -> String?) {
-        val whitespace = Regex("""\s+""")
-        val media = setOf("", "all", "screen")
-        val fetched = mutableMapOf<String, String?>()
-        for (link in document.stream()) {
-            if (link.normalName() != "link" || link in sheets || link.hasAttr("disabled")) continue
-            if (link.attr("media").trim().lowercase() !in media) continue
-            val rel = link.attr("rel").lowercase().split(whitespace)
-            if ("stylesheet" !in rel || "alternate" in rel) continue
-            val href = link.attr("href").trim()
-            if (href.isEmpty() || href.length > 8192) continue
-            val url = try {
-                resolveUrl(link.baseUri, href).substringBefore('#')
-            } catch (_: IllegalArgumentException) {
-                continue
-            }
-            if (url.length > 8192 || !url.startsWith("http://") && !url.startsWith("https://")) continue
-            if (url !in fetched && fetched.size < 16) fetched[url] = load(url)
-            sheets[link] = fetched[url] ?: continue
+    private val fetched = mutableMapOf<Pair<String, ResourceRequest>, String?>()
+
+    // Browser mode checks a stylesheet as the parser reaches it. Legacy previews
+    // use the same bounded loader after parsing and skip already loaded sheets.
+    fun loadStylesheet(link: Element, load: (String, ResourceRequest) -> String?) {
+        if (link in sheets || link.hasAttr("disabled")) return
+        if (link.attr("media").trim().lowercase() !in setOf("", "all", "screen")) return
+        val rel = link.attr("rel").lowercase().split(Regex("""\s+"""))
+        if ("stylesheet" !in rel || "alternate" in rel) return
+        val href = link.attr("href").trim()
+        if (href.isEmpty() || href.length > 8192) return
+        val url = try {
+            resolveUrl(link.baseUri, href).substringBefore('#')
+        } catch (_: IllegalArgumentException) {
+            return
         }
-        if (fetched.isNotEmpty()) styles?.invalidate()
+        if (url.length > 8192 || !url.startsWith("http://") && !url.startsWith("https://")) return
+        val request = link.resourceRequest(Destination.STYLE)
+        val key = url to request
+        if (key !in fetched && fetched.size < 16) fetched[key] = load(url, request)
+        sheets[link] = fetched[key] ?: return
+        styles?.invalidate()
     }
 
-    inline fun stylesheet(id: Int, load: () -> String?): Boolean {
+    inline fun stylesheet(id: Int, load: (Element) -> String?): Boolean {
         val link = nodes[id] as Element
         require(link.normalName() == "link")
         styles?.invalidate()
         sheets.remove(link)
-        sheets[link] = load() ?: return false
+        sheets[link] = load(link) ?: return false
         return true
     }
 
@@ -74,6 +76,7 @@ internal class DomBridge {
         handles.clear()
         selectors.clear()
         sheets.clear()
+        fetched.clear()
         styles = null
         invalidateTree()
     }
@@ -213,15 +216,16 @@ internal class DomBridge {
                 node.remove()
                 return ""
             }
-            else -> return elementOperation(node as Element, op, key, value)
+            else -> return elementOperation(node as Element, op, key, value, url)
         }
     }
 
-    private fun elementOperation(el: Element, op: String, key: String, value: String): String {
+    private fun elementOperation(el: Element, op: String, key: String, value: String, url: String): String {
         when (op) {
             "base" -> return baseHref ?: (nodes.first() as Document).stream()
                 .firstOrNull { it.normalName() == "base" && it.hasAttr("href") }
-                ?.attr("href").orEmpty().also { baseHref = it }
+                ?.attr("href").orEmpty().takeIf { it.isEmpty() || policy?.allowBase(resolveUrl(url, it)) != false }
+                .orEmpty().also { baseHref = it }
             "root" -> return ref(el.firstElementChild())
             "last" -> return ref(el.lastElementChild())
             "children" -> return el.children.joinToString(",", transform = ::ref)

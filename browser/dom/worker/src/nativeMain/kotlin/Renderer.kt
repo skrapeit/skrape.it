@@ -1,5 +1,6 @@
 package it.skrape.script.host
 
+import it.skrape.browser.protocol.ResourceRequest
 import it.skrape.browser.protocol.WorkerWire
 import it.skrape.internal.parser.Parser
 import it.skrape.script.port.Resource
@@ -26,7 +27,7 @@ private fun reply(fields: List<String>) {
 }
 
 // Parent owns all I/O. Only bounded requests can cross the pipe, never a socket.
-private class ParentSession : ResourceLoader {
+private class ParentSession(override val policy: String?) : ResourceLoader {
     private var bytesLeft = WorkerWire.RESOURCE_BYTES
     private var messages = WorkerWire.REQUESTS
 
@@ -34,16 +35,18 @@ private class ParentSession : ResourceLoader {
         receive(kind, payload).decodeToString(throwOnInvalidSequence = true)
 
     private fun receive(kind: String, payload: String): ByteArray {
-        require(--messages >= 0 && payload.length <= WorkerWire.URL_BYTES)
+        require(--messages >= 0 && payload.length <= WorkerWire.DOCUMENT_BYTES)
         reply(listOf(kind, payload))
-        val header = if (kind == WorkerWire.FETCH) WorkerWire.FETCH_HEADER_BYTES else 0
+        val header = if (kind == "resource") WorkerWire.FETCH_HEADER_BYTES else 0
         val size = number(minOf(bytesLeft, WorkerWire.DOCUMENT_BYTES + 1 + header))
         bytesLeft -= size
         return readBytes(size)
     }
 
-    override fun get(absoluteUrl: String, forFetch: Boolean): Resource? {
-        val frame = receive(if (forFetch) WorkerWire.FETCH else "get", absoluteUrl)
+    override fun get(absoluteUrl: String, request: ResourceRequest): Resource? {
+        val payload = request.encode(absoluteUrl)
+        if (payload.encodeToByteArray().size > WorkerWire.REQUEST_BYTES) return null
+        val frame = receive("resource", payload)
         return when (frame.firstOrNull()?.toInt()?.toChar()) {
             null -> null
             WorkerWire.TEXT -> Resource.Text(frame.decodeToString(startIndex = 1, throwOnInvalidSequence = true))
@@ -56,13 +59,15 @@ private class ParentSession : ResourceLoader {
 private fun render(): List<String> {
     val url = address()
     val html = field(WorkerWire.DOCUMENT_BYTES)
-    val mode = number(WorkerWire.ANIMATED)
+    val first = number(WorkerWire.POLICY)
+    val policy = if (first == WorkerWire.POLICY) field(WorkerWire.FLAGS_BYTES) else null
+    val mode = if (policy == null) first else number(WorkerWire.ANIMATED)
     if (mode == WorkerWire.INERT) {
         val document = Parser.parse(html, url)
         val layout = DocumentStyles(document, emptyMap()).layout(document)
         return listOf("done", "0", "", url, html, "", layout)
     }
-    val session = ParentSession()
+    val session = ParentSession(policy)
     var remaining = WorkerWire.ACTIONS
     fun actions(count: Int): List<String> {
         remaining -= count

@@ -12,6 +12,7 @@ public final class it/skrape/browser/dom/DomBackend : it/skrape/browser/BrowserB
 	public final fun renderHtml-8Mi8wO0 (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun renderHtml-8Mi8wO0$default (Lit/skrape/browser/dom/DomBackend;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun renderWithTrace (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun withResourcePolicy (Lit/skrape/browser/dom/ResourcePolicy;)Lit/skrape/browser/dom/DomBackend;
 }
 
 public final class it/skrape/browser/dom/DomResponse {
@@ -37,6 +38,14 @@ public final class it/skrape/browser/dom/RenderedDocument {
 	public final fun getNavigation ()Lit/skrape/browser/dom/ScriptNavigation;
 	public final fun getScriptErrors ()Ljava/util/List;
 	public final fun getUrl ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/dom/ResourcePolicy : java/lang/Enum {
+	public static final field BROWSER Lit/skrape/browser/dom/ResourcePolicy;
+	public static final field SAME_ORIGIN Lit/skrape/browser/dom/ResourcePolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/browser/dom/ResourcePolicy;
+	public static fun values ()[Lit/skrape/browser/dom/ResourcePolicy;
 }
 
 public final class it/skrape/browser/dom/ScriptNavigation {

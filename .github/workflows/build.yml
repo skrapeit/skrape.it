@@ -128,7 +128,7 @@ jobs:
         run: bash browser/dom/worker/build.sh
 
       - name: Check the public ABI on all targets and stage complete publications
-        run: ./gradlew :browser:dom:jvmTest -PdomTests=true checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$STAGED_VERSION" -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
+        run: ./gradlew :browser:dom:jvmTest -PdomTests=true -PplaywrightTests=true checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$STAGED_VERSION" -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
 
       - name: Verify artifact names, platform variants and optional dependencies
         run: ./gradlew :verification:verifyPublication "-PskrapeitVersion=$STAGED_VERSION"

@@ -292,6 +292,16 @@ Add `it.skrape:skrapeit-browser-dom`, import `it.skrape.browser.dom.domBrowser`
 and call `skrape(domBrowser()) { … }`. Existing actions and extraction use the same
 DSL. Actions can reach open shadow roots. Extraction sees the light DOM snapshot.
 
+Existing calls keep the same-origin resource policy. For pages that load scripts
+from a CDN or read a separate API, import `it.skrape.browser.dom.ResourcePolicy`
+and opt in with `domBrowser(resourcePolicy = ResourcePolicy.BROWSER)`. For an
+injected backend use `backend.withResourcePolicy(ResourcePolicy.BROWSER)`.
+The new policy checks CORS for reads and modules, applies document CSP in the
+bundled renderer and allows cross-origin navigation within `allowUrl`. The legacy
+`allowExternalResource` grant applies only to the default mode. Review the
+[supported policies and limits](../../browser/dom/README.md#browser-resource-policy)
+before migrating a feed.
+
 For interactive previews of supplied HTML on a supported JVM, the optional
 [DomPageSession](../../browser/dom/README.md#interact-with-an-offline-page) retains one offline
 document between calls. Wrap it in `use`. Each `snapshot { ... }` runs only the supplied

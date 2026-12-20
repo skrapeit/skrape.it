@@ -9,7 +9,7 @@ type DomOperation =
 type PageOperation =
   | 'atob' | 'btoa' | 'encode' | 'decode' | 'inlineScript' | 'moduleMap'
   | 'randomUUID' | 'resolve' | 'url' | 'error' | 'blocked' | 'cookies' | 'setCookie' | 'navigate'
-declare function bridge(op: 'net', node: 0, url: string, value: ''): string | Uint8Array
+declare function bridge(op: 'net', node: 0, url: string, value: string): string | Uint8Array
 declare function bridge(op: DomOperation | PageOperation, node: number, argument: string, value: string): string
 
 declare const window: typeof globalThis & {

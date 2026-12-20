@@ -31,7 +31,7 @@ private fun dispatch(owner: COpaquePointer?, call: CPointer<ScriptCall>?, node: 
         val operation = args.argument(0)
         val argument = args.argument(1)
         when (operation) {
-            "net" -> args.answer(host.fetch(argument))
+            "net" -> args.answer(host.fetch(argument, args.argument(2)))
             else -> args.answer(host.call(operation, node, argument, args.argument(2)))
         }
     } catch (_: Throwable) {

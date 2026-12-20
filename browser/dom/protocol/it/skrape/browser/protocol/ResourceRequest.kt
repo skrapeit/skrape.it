@@ -1,0 +1,36 @@
+package it.skrape.browser.protocol
+
+/** Destination is selected by the host. A page fetch must never claim to be an embedding. */
+internal enum class Destination { SCRIPT, MODULE, STYLE, FETCH }
+
+internal enum class RequestMode { CORS, SAME_ORIGIN, NO_CORS }
+
+internal enum class Credentials { OMIT, SAME_ORIGIN, INCLUDE }
+
+internal data class ResourceRequest(
+    val destination: Destination,
+    val mode: RequestMode = RequestMode.CORS,
+    val credentials: Credentials = Credentials.SAME_ORIGIN,
+    val nonce: String = "",
+    val integrity: String = "",
+) {
+    fun encode(url: String): String {
+        require(listOf(nonce, integrity, url).none { '\n' in it || '\r' in it })
+        return listOf(destination.name, mode.name, credentials.name, nonce, integrity, url).joinToString("\n")
+    }
+
+    companion object {
+        private const val FIELDS = 6
+
+        fun decode(payload: String): Pair<ResourceRequest, String> {
+            val parts = payload.split('\n', limit = FIELDS + 1)
+            require(parts.size == FIELDS)
+            val request = ResourceRequest(
+                Destination.valueOf(parts[0]), RequestMode.valueOf(parts[1]), Credentials.valueOf(parts[2]),
+                parts[3], parts[4],
+            )
+            require(request.destination != Destination.MODULE || request.mode == RequestMode.CORS)
+            return request to parts.last()
+        }
+    }
+}

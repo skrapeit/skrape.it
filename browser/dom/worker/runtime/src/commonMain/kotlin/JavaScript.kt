@@ -7,7 +7,7 @@ public fun interface JavaScriptEngine {
 
 /** Synchronous, page-local dispatch for the JS bootstrap's bridge(op, node, arg, value). */
 public interface HostBridge {
-    public fun fetch(url: String): Resource?
+    public fun fetch(url: String, options: String): Resource?
     public fun call(operation: String, node: Int, argument: String, value: String): String
 }
 

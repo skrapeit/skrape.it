@@ -504,6 +504,8 @@ const queuedLinks = new WeakSet<Element>()
 const pendingResources = new Set<Element>()
 const resourceContainers = new WeakSet<Element>()
 let inlineScript: Element | undefined
+// This evaluator is only used after the host has checked the actual source and script element.
+const runInline = eval
 
 function insertedResource(parent: Element, child: Node) {
   if (pendingResources.has(parent)) startResource(parent)
@@ -560,11 +562,11 @@ function startScript(script: Element) {
   } else if (external || module) {
     dom('queueScript', script._i, external ? 'src' : 'module', source)
   } else {
-    call('inlineScript')
+    if (bridge('inlineScript', script._i, source, '') !== '1') return
     const previous = inlineScript
     inlineScript = script
     try {
-      (0, eval)(source)
+      runInline(source)
     } catch (error) {
       reportError(error)
     } finally {

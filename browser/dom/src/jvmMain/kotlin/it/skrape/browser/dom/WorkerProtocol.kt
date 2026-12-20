@@ -2,7 +2,9 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserStep
+import it.skrape.browser.protocol.Destination
 import it.skrape.browser.protocol.PreviewWire
+import it.skrape.browser.protocol.ResourceRequest
 import it.skrape.browser.protocol.WorkerWire
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -51,7 +53,7 @@ internal class WorkerProtocol(
     ): RenderedDocument {
         requireBrowser(steps.size <= WorkerWire.ACTIONS, "Too many browser actions")
         val interactive = session && capture?.inert != true
-        sendRequest(url, html, steps, capture, interactive)
+        sendRequest(url, html, steps, capture, (services as? ResourceServices)?.contentPolicy)
         return when (receive(services)) {
             "done" -> result(steps.size, capture, final = true)
             "frame" -> {
@@ -76,12 +78,16 @@ internal class WorkerProtocol(
         html: String,
         steps: List<BrowserStep>,
         capture: LayoutCapture?,
-        interactive: Boolean,
+        policy: ContentPolicy?,
     ) {
         if (!started) {
             sink.writeText(url, WorkerWire.URL_BYTES)
             sink.writeText(html, WorkerWire.DOCUMENT_BYTES)
-            if (interactive) {
+            if (policy != null) {
+                sink.writeInt(WorkerWire.POLICY)
+                sink.writeText(policy.flags(), WorkerWire.FLAGS_BYTES)
+            }
+            if (session && capture?.inert != true) {
                 sink.writeInt(if (animationRead == null) WorkerWire.SESSION else WorkerWire.ANIMATED)
                 if (animationRead != null) sink.writeText(animationRead, WorkerWire.SCRIPT_BYTES)
             }
@@ -113,9 +119,19 @@ internal class WorkerProtocol(
     }
 
     private suspend fun respond(operation: String, services: DocumentServices) {
-        val payload = read()
+        val policy = (services as? ResourceServices)?.contentPolicy
+        val payload = read(when (operation) {
+            "resource" -> WorkerWire.REQUEST_BYTES
+            "script-src-elem", "style-src-elem", "style-src-attr" -> WorkerWire.DOCUMENT_BYTES
+            else -> WorkerWire.URL_BYTES
+        })
         when (operation) {
-            "get", WorkerWire.FETCH -> sendResource(services, payload, forFetch = operation == WorkerWire.FETCH)
+            "resource" -> {
+                val (request, url) = ResourceRequest.decode(payload)
+                sendResource(services, url, request)
+            }
+            "meta", "script-src-elem", "style-src-elem", "style-src-attr", "base-uri", "form-action" ->
+                sendResponse(checkNotNull(policy).check(operation, payload))
             "cookies" -> sendResponse(services.cookies())
             "setCookie" -> {
                 services.setCookie(payload)
@@ -125,11 +141,15 @@ internal class WorkerProtocol(
         }
     }
 
-    private suspend fun sendResource(services: DocumentServices, url: String, forFetch: Boolean) {
+    @Suppress("ReturnCount") // Each branch must send exactly one frame.
+    private suspend fun sendResource(services: DocumentServices, url: String, request: ResourceRequest) {
+        val forFetch = request.destination == Destination.FETCH
         if (services !is ResourceServices) {
             return sendTextResource(services.resource(url), if (forFetch) ordinaryFetch else null)
         }
-        val resource = services.loadResource(url) ?: return sendResponse("")
+        val resource = services.loadResource(url, request) ?: return sendResponse("")
+        if (forFetch && resource.opaque) return sendTextResource("", "0000\n".encodeToByteArray())
+        if (services.contentPolicy != null && !resource.intact(request.integrity)) return sendResponse("")
         val header = if (forFetch) resource.fetchHeader(url) else null
         val bytes = resource.binaryBody
         if (bytes == null) {

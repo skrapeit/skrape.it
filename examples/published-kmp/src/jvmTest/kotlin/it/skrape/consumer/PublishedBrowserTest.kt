@@ -2,6 +2,7 @@ package it.skrape.consumer
 
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.dom.DomPageSession
+import it.skrape.browser.dom.ResourcePolicy
 import it.skrape.browser.dom.domBrowser
 import kotlinx.coroutines.runBlocking
 import it.skrape.browser.extract
@@ -47,6 +48,12 @@ class PublishedBrowserTest {
     fun rendersWithTheBundledWorker() {
         val title = renderTitle("http://127.0.0.1:18765/page", backend = domBrowser())
         expectThat(title).isEqualTo("Published library rendered")
+    }
+
+    @Test
+    fun rendersWithBrowserResourceChecks() {
+        val backend = domBrowser(resourcePolicy = ResourcePolicy.BROWSER)
+        expectThat(renderTitle("http://127.0.0.1:18765/page", backend = backend)).isEqualTo("Published library rendered")
     }
 
     @Test
