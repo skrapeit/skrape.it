@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     testImplementation(libs.jetbrains.annotations)
+    testImplementation(libs.kotlinx.html)
     testImplementation(projects.testUtils)
     testImplementation(rootProject)
     testImplementation(projects.browser.cdp)

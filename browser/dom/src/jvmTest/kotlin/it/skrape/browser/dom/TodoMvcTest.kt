@@ -2,7 +2,9 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.Key
+import it.skrape.core.htmlDocument
 import it.skrape.fixtures.TodoMvc
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AutoClose
@@ -10,7 +12,6 @@ import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.TestFactory
 import strikt.api.expectThat
-import strikt.assertions.contains
 import strikt.assertions.isEmpty
 import strikt.assertions.isNull
 import java.io.File
@@ -49,7 +50,7 @@ internal class TodoMvcTest {
             }
             expectThat(result.scriptErrors).isEmpty()
             expectThat(result.navigation).isNull()
-            expectThat(result.html).contains("<title>Reopened</title>")
+            htmlDocument(result.html).titleText toBe "Reopened"
         }
     }
 

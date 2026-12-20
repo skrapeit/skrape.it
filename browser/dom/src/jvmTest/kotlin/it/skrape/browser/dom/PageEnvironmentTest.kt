@@ -1,10 +1,11 @@
 package it.skrape.browser.dom
 
+import it.skrape.browser.htmlDocument
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
-import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
 @Tag("dom-runtime")
@@ -44,7 +45,7 @@ internal class PageEnvironmentTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>first/once/first/later/__proto__/constructor/toString</title>")
+        page.htmlDocument { titleText } toBe "first/once/first/later/__proto__/constructor/toString"
     }
 
     @Test
@@ -65,48 +66,51 @@ internal class PageEnvironmentTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>width:10px/width:10px/width: 20px;</title>")
+        page.htmlDocument { findSingle("title").wholeText } toBe "width:10px/width:10px/width: 20px;"
     }
 
     @Test
     fun roundsAxisLabelsAtDecimalTiesAndCarriesScientificExponents() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              const { format } = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
-              const scientific = new Intl.NumberFormat('de-DE', { notation: 'scientific', maximumFractionDigits: 1 })
-              const values = [1.005, -2.675, 999.999, 0.004, 0.005].map(format)
-              document.title = [...values, scientific.format(9.99), scientific.format(2.5)].join('/')
-            </script>
-            """.trimIndent(),
+            const { format } = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+            const scientific = new Intl.NumberFormat('de-DE', { notation: 'scientific', maximumFractionDigits: 1 })
+            const values = [1.005, -2.675, 999.999, 0.004, 0.005].map(format)
+            document.title = [...values, scientific.format(9.99), scientific.format(2.5)].join('/')
+            """,
         )
-        expectThat(page.html).contains("<title>1.01/-2.68/1,000/0/0.01/1E1/2,5E0</title>")
+        page.htmlDocument { titleText } toBe "1.01/-2.68/1,000/0/0.01/1E1/2,5E0"
     }
 
     @Test
     fun clampsNestedTimersWithoutDelayingIndependentCallbacks() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              const chain = [], siblings = [], repeated = []
-              function tick() {
-                chain.push(performance.now())
-                if (chain.length < 8) setTimeout(tick, 0)
-                else requestAnimationFrame(() => setTimeout(() => chain.push(performance.now())))
-              }
-              setTimeout(tick)
-              for (let i = 0; i < 10; i++) setTimeout(() => siblings.push(performance.now()))
-              let conversions = 0
-              const handle = setInterval(() => {
-                repeated.push(performance.now())
-                if (repeated.length === 8) clearInterval(handle)
-              }, { valueOf() { return ++conversions } })
-              if (conversions !== 1) throw Error('Interval converted its delay more than once')
-              setTimeout(() => document.title = [chain, siblings, repeated].join('/'), 26)
-            </script>
-            """.trimIndent(),
+            const chain = [], siblings = [], repeated = []
+            function tick() {
+              chain.push(performance.now())
+              if (chain.length < 8) setTimeout(tick, 0)
+              else requestAnimationFrame(() => setTimeout(() => chain.push(performance.now())))
+            }
+            setTimeout(tick)
+            for (let i = 0; i < 10; i++) setTimeout(() => siblings.push(performance.now()))
+            let conversions = 0
+            const handle = setInterval(() => {
+              repeated.push(performance.now())
+              if (repeated.length === 8) clearInterval(handle)
+            }, { valueOf() { return ++conversions } })
+            if (conversions !== 1) throw Error('Interval converted its delay more than once')
+            setTimeout(() => Object.assign(document.documentElement.dataset, {chain, siblings, repeated}), 26)
+            """,
         )
-        expectThat(page.html).contains("<title>0,0,0,0,0,0,4,8,24/0,0,0,0,0,0,0,0,0,0/1,2,3,4,5,6,10,14</title>")
+        val timers = page.htmlDocument { findSingle("html").dataAttributes }
+        expectThat(timers).isEqualTo(
+            mapOf(
+                "data-chain" to "0,0,0,0,0,0,4,8,24",
+                "data-siblings" to "0,0,0,0,0,0,0,0,0,0",
+                "data-repeated" to "1,2,3,4,5,6,10,14",
+            ),
+        )
     }
 
     @Test
@@ -131,32 +135,31 @@ internal class PageEnvironmentTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<output>80/255/true/true</output>")
+        page.htmlDocument { findSingle("output").wholeText } toBe "80/255/true/true"
     }
 
     @Test
     fun formatsSupportedCurrencySymbolsAndRejectsUnsupportedFormats() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              const { format } = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 })
-              const german = new Intl.NumberFormat('de-DE')
-              const scientific = new Intl.NumberFormat(undefined, { notation: 'scientific' })
-              try {
-                new Intl.NumberFormat('en-US', { style: 'currency', currency: 'XYZ' })
-              } catch (error) {
-                const values = [format(-1234.5), german.format(1234.5), scientific.format(0.00002)]
-                const dollars = new Intl.NumberFormat('en-US', {
-                  style: 'currency', currency: 'USD', maximumFractionDigits: 0
-                })
-                const euros = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
-                values.push(dollars.format(-2.5), euros.format(1234.5).replace('\u00a0', '_'))
-                document.title = [...values, error.name].join('/')
-              }
-            </script>
-            """.trimIndent(),
+            const { format } = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 })
+            const german = new Intl.NumberFormat('de-DE')
+            const scientific = new Intl.NumberFormat(undefined, { notation: 'scientific' })
+            try {
+              new Intl.NumberFormat('en-US', { style: 'currency', currency: 'XYZ' })
+            } catch (error) {
+              const values = [format(-1234.5), german.format(1234.5), scientific.format(0.00002)]
+              const dollars = new Intl.NumberFormat('en-US', {
+                style: 'currency', currency: 'USD', maximumFractionDigits: 0
+              })
+              const euros = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
+              values.push(dollars.format(-2.5), euros.format(1234.5).replace('\u00a0', '_'))
+              document.title = [...values, error.name].join('/')
+            }
+            """,
         )
-        expectThat(page.html).contains("<title>-1,234.50/1.234,5/2E-5/-$3/1.234,50_€/RangeError</title>")
+        val amounts = page.htmlDocument { findSingle("title").wholeText.split('/') }
+        expectThat(amounts).isEqualTo(listOf("-1,234.50", "1.234,5", "2E-5", "-$3", "1.234,50_€", "RangeError"))
     }
 
     @Test
@@ -179,7 +182,7 @@ internal class PageEnvironmentTest {
             "/search.json" to """{"title":"ä🦊"}""",
             "/extra" to "done",
         )
-        expectThat(page.html).contains("<title>true/18/ä🦊/done</title>")
+        page.htmlDocument { titleText } toBe "true/18/ä🦊/done"
         expectThat(site.requests.toList()).isEqualTo(listOf("/", "/search.json", "/extra"))
     }
 
@@ -211,7 +214,7 @@ internal class PageEnvironmentTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>hidden/0.6/visible/0.3/0.8</title>")
+        page.htmlDocument { titleText } toBe "hidden/0.6/visible/0.3/0.8"
     }
 
     @Test
@@ -228,19 +231,27 @@ internal class PageEnvironmentTest {
               const parent = document.querySelector('main')
               const last = parent.lastElementChild
               const bounds = last.getBoundingClientRect()
-              const values = [parent.offsetWidth, parent.clientHeight, bounds.left, bounds.top, bounds.width, last.clientWidth]
-              values.push(getComputedStyle(last).width)
+              const box = {
+                parent: [parent.offsetWidth, parent.clientHeight], origin: [bounds.left, bounds.top],
+                widths: [bounds.width, last.clientWidth, getComputedStyle(last).width]
+              }
               scrollTo(0, 10)
-              values.push(last.getBoundingClientRect().top)
+              box.scrolled = last.getBoundingClientRect().top
               last.style.width = '200px'
-              values.push(last.offsetWidth)
+              box.resized = last.offsetWidth
               parent.style.display = 'none'
-              values.push(last.offsetWidth, last.getClientRects().length)
-              document.title = values.join('/')
+              box.hidden = [last.offsetWidth, last.getClientRects().length]
+              Object.assign(last.dataset, box)
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>344/124/16/38/160/160/160px/28/200/0/0</title>")
+        val box = page.htmlDocument { findSingle("main > section:last-child").dataAttributes }
+        expectThat(box).isEqualTo(
+            mapOf(
+                "data-parent" to "344,124", "data-origin" to "16,38", "data-widths" to "160,160,160px",
+                "data-scrolled" to "28", "data-resized" to "200", "data-hidden" to "0,0",
+            ),
+        )
     }
 
     @Test
@@ -257,7 +268,7 @@ internal class PageEnvironmentTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>0.5/100</title>")
+        page.htmlDocument { titleText } toBe "0.5/100"
     }
 
     @Test
@@ -283,24 +294,22 @@ internal class PageEnvironmentTest {
             """.trimIndent(),
             "/theme.css" to "main { display: inline-block; width: 170px }",
         )
-        expectThat(page.html).contains("<title>170/block</title>")
+        page.htmlDocument { titleText } toBe "170/block"
         expectThat(site.requests.toList()).isEqualTo(listOf("/", "/theme.css"))
     }
 
     @Test
     fun decodesUtf8ViewsAndParsesCustomSchemesWithoutIssuingRequests() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              const data = new TextEncoder().encode('x🦊y')
-              const result = new TextDecoder().decode(data.subarray(1, 5))
-              const custom = new URL('app://')
-              document.title = [data.length, result, custom.href, custom.origin].join(',')
-              fetch(custom).catch(() => document.title += ',blocked')
-            </script>
-            """.trimIndent(),
+            const data = new TextEncoder().encode('x🦊y')
+            const result = new TextDecoder().decode(data.subarray(1, 5))
+            const custom = new URL('app://')
+            document.title = [data.length, result, custom.href, custom.origin].join(',')
+            fetch(custom).catch(() => document.title += ',blocked')
+            """,
         )
-        expectThat(page.html).contains("<title>6,🦊,app://,null,blocked</title>")
+        page.htmlDocument { titleText } toBe "6,🦊,app://,null,blocked"
         expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
 
@@ -320,6 +329,6 @@ internal class PageEnvironmentTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<title>de/captions/true/true/NotSupportedError/true</title>")
+        page.htmlDocument { titleText } toBe "de/captions/true/true/NotSupportedError/true"
     }
 }

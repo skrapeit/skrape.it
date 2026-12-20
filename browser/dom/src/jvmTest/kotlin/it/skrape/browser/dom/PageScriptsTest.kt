@@ -1,12 +1,13 @@
 package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserFailure
+import it.skrape.browser.htmlDocument
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.api.expectThrows
-import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
 @Tag("dom-runtime")
@@ -38,7 +39,7 @@ internal class PageScriptsTest {
             "/assets/first.js" to "document.title += ':' + document.currentScript.src.split('/').pop()",
             "/assets/second.js" to "document.title += ':done'",
         )
-        expectThat(page.html).contains("<title>inline:first.js:done</title>")
+        page.htmlDocument { titleText } toBe "inline:first.js:done"
         expectThat(site.requests.toList()).isEqualTo(listOf("/", "/assets/first.js", "/assets/second.js"))
     }
 
@@ -55,7 +56,7 @@ internal class PageScriptsTest {
               document.title = style.color + ':' + style.getPropertyValue('opacity') + ':' + CSS.escape('a.b')
             </script>
         """.trimIndent())
-        expectThat(page.html).contains("<title>red:0.5:a\\.b</title>")
+        page.htmlDocument { titleText } toBe "red:0.5:a\\.b"
         expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
 
@@ -76,7 +77,7 @@ internal class PageScriptsTest {
               document.title = urls.map(url => new URL(url).pathname).join(',')
             </script>
         """.trimIndent())
-        expectThat(page.html).contains("<title>/one/next,/three/next,/two/next,/next</title>")
+        page.htmlDocument { titleText } toBe "/one/next,/three/next,/two/next,/next"
     }
 
     @Test
@@ -94,7 +95,7 @@ internal class PageScriptsTest {
               observer.unobserve(button)
             </script>
         """.trimIndent())
-        expectThat(page.html).contains("<title>1:BODY:1264</title>")
+        page.htmlDocument { titleText } toBe "1:BODY:1264"
     }
 
     @Test
@@ -110,7 +111,7 @@ internal class PageScriptsTest {
               document.title = document.querySelectorAll('span').length.toString()
             </script>
         """.trimIndent())
-        expectThat(page.html).contains("<title>1000</title>")
+        page.htmlDocument { titleText } toBe "1000"
     }
 
     @Test
@@ -125,7 +126,7 @@ internal class PageScriptsTest {
                 """)
             }
         }
-        expectThat(page.html).contains("<title>denied</title>")
+        page.htmlDocument { titleText } toBe "denied"
         expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
 
@@ -168,7 +169,7 @@ internal class PageScriptsTest {
             }
         }
         expectThat(page.url).isEqualTo("${site.origin}/page#last")
-        expectThat(page.html).contains("<title>starthashhash</title>")
+        page.htmlDocument { titleText } toBe "starthashhash"
         expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
     @Test
@@ -193,6 +194,6 @@ internal class PageScriptsTest {
             "/assets/lib/name.mjs" to "export { name } from './value.mjs'",
             "/assets/lib/value.mjs" to "export const name = 'ok'",
         )
-        expectThat(page.html).contains("<title>okok</title>")
+        page.htmlDocument { titleText } toBe "okok"
     }
 }

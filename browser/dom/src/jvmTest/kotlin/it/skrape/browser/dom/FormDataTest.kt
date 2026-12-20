@@ -1,10 +1,11 @@
 package it.skrape.browser.dom
 
+import it.skrape.browser.htmlDocument
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
-import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
 @Tag("dom-runtime")
@@ -37,7 +38,7 @@ internal class FormDataTest {
                 click("button[value=save]")
             }
         }
-        expectThat(page.html).contains("<title>Ada Lovelace/false/save</title>")
+        page.htmlDocument { titleText } toBe "Ada Lovelace/false/save"
         expectThat(site.requests.single()).isEqualTo("/")
     }
 
@@ -64,37 +65,35 @@ internal class FormDataTest {
             <script>
               document.querySelector('textarea').value = 'a\nb'
               const params = new URLSearchParams(new FormData(document.querySelector('form')))
-              document.title = params.toString().replaceAll('&', '/')
+              document.title = params.toString()
             </script>
         """.trimIndent()
-        val query = "q=first&q=second&a=ok&one=A&many=B&many=D&ok=on&note=a%0D%0Ab"
-        val page = site.visit(form)
-        expectThat(page.html).contains("<title>q=first/q=second/a=ok/one=A/many=B/many=D/ok=on/note=a%0Ab</title>")
+        val fields = "q=first&q=second&a=ok&one=A&many=B&many=D&ok=on"
+        site.visit(form).htmlDocument { titleText } toBe "$fields&note=a%0Ab"
+        val query = "$fields&note=a%0D%0Ab"
         val result = site.visit(form, "/find?$query" to "done") { actions { click("button") } }
         expectThat(result.url).isEqualTo("${site.origin}/find?$query")
     }
 
     @Test
     fun snapshotsDetachedFormsAndRetainsFirstPositionWhenReplacingDuplicates() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              const form = document.createElement('form')
-              form.innerHTML = '<input name=x value=1><input name=y value=2><input name=x value=3>'
-              const data = new FormData(form)
-              const original = data.getAll('x')
-              data.set('x', 4)
-              const replaced = [...data]
-              data.append('x', true)
-              data.delete('y')
-              const seen = []
-              data.forEach(function (value, key, self) { if (self === data) this.push(key + value) }, seen)
-              document.title = [original, replaced, data.get('x'), data.get('y') === null, [...data.keys()],
-                [...data.values()], [...data], seen].join('/')
-            </script>
-            """.trimIndent(),
+            const form = document.createElement('form')
+            form.innerHTML = '<input name=x value=1><input name=y value=2><input name=x value=3>'
+            const data = new FormData(form)
+            const original = data.getAll('x')
+            data.set('x', 4)
+            const replaced = [...data]
+            data.append('x', true)
+            data.delete('y')
+            const seen = []
+            data.forEach(function (value, key, self) { if (self === data) this.push(key + value) }, seen)
+            document.title = [original, replaced, data.get('x'), data.get('y') === null, [...data.keys()],
+              [...data.values()], [...data], seen].join('/')
+            """,
         )
-        expectThat(page.html).contains("<title>1,3/x,4,y,2/4/true/x,x/4,true/x,4,x,true/x4,xtrue</title>")
+        page.htmlDocument { titleText } toBe "1,3/x,4,y,2/4/true/x,x/4,true/x,4,x,true/x4,xtrue"
     }
 
     @Test
@@ -126,9 +125,7 @@ internal class FormDataTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains(
-            "<title>map.x/map.y/TypeError/TypeError/NotFoundError8/" +
-                "TypeError/TypeError/RangeError/RangeError/ok</title>",
-        )
+        page.htmlDocument { titleText } toBe "map.x/map.y/TypeError/TypeError/NotFoundError8/" +
+                "TypeError/TypeError/RangeError/RangeError/ok"
     }
 }

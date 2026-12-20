@@ -1,0 +1,47 @@
+<div><canvas width="440" height="260"></canvas></div>
+<script src="/chart.js"></script>
+<script>
+  const canvas = document.querySelector('canvas')
+  function draw(type, tension = 0) {
+    const chart = new Chart(canvas, {
+      type,
+      data: {
+        labels: ['Jan', 'Feb', 'Mar'],
+        datasets: [{
+          label: 'Visits', tension, data: [2, 8, 4], borderColor: '#3467ab', backgroundColor: '#3467ab'
+        }]
+      },
+      options: {
+        responsive: false, animation: false,
+        plugins: { title: { display: true, text: 'Monthly visits' } }
+      }
+    })
+    const ctx = canvas.getContext('2d')
+    const { x, y } = chart.scales
+    const [a, b] = chart.getDatasetMeta(0).data
+    function ink(x, y, w, h) {
+      return ctx.getImageData(x, y, w, h).data.some((n, i) => i % 4 === 3 && n > 0)
+    }
+    function blue(x, y, h = 5) {
+      const data = ctx.getImageData(x - 2, y - 2, 5, h).data
+      return data.some((n, i) => i % 4 === 2 && n > data[i - 2] + 50 && data[i + 1] > 128)
+    }
+    const middle = (a.x + b.x) / 2
+    const labels = x.ticks.map(t => t.label).join(',')
+    const legend = chart.legend.legendItems[0].text
+    const labelled = y.ticks.length > 2 && ink(140, 0, 160, 30) && ink(0, 240, 440, 20)
+    const straight = blue(middle, (a.y + b.y) / 2)
+    const curved = blue(middle, b.y, a.y - b.y + 5)
+    const shape = straight ? 'line' : curved ? 'curve' : 'bar'
+    const result = document.createElement('output')
+    if (labelled && blue(b.x, b.y)) Object.assign(result.dataset, {labels, legend, shape})
+    document.body.appendChild(result)
+    chart.destroy()
+  }
+  // Each chart gets its own script deadline on a loaded CI runner.
+  draw('bar')
+</script>
+<script>draw('line')</script>
+<script>
+  draw('line', 0.3)
+</script>

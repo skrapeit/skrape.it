@@ -3,13 +3,14 @@ package it.skrape.browser.dom
 import com.sun.net.httpserver.HttpServer
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.htmlDocument
 import it.skrape.fetcher.SkrapeResponse
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.api.expectThrows
-import strikt.assertions.contains
 import strikt.assertions.isEmpty
 import strikt.assertions.isEqualTo
 import java.net.InetSocketAddress
@@ -22,21 +23,19 @@ internal class BinaryResourcesTest {
 
     @Test
     fun encodesOnlyCompleteCharactersIntoTheSpecifiedView() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              const bytes = new Uint8Array(6).fill(42)
-              const view = bytes.subarray(1, 5)
-              const encoder = new TextEncoder()
-              const first = encoder.encodeInto('a🦊', view)
-              const prefix = bytes.join(',')
-              const second = encoder.encodeInto('🦊', view)
-              document.title = [first.read, first.written, prefix,
-                second.read, second.written, bytes.join(',')].join('/')
-            </script>
-            """.trimIndent(),
+            const bytes = new Uint8Array(6).fill(42)
+            const view = bytes.subarray(1, 5)
+            const encoder = new TextEncoder()
+            const first = encoder.encodeInto('a🦊', view)
+            const prefix = bytes.join(',')
+            const second = encoder.encodeInto('🦊', view)
+            document.title = [first.read, first.written, prefix,
+              second.read, second.written, bytes.join(',')].join('/')
+            """,
         )
-        expectThat(page.html).contains("<title>1/1/42,97,42,42,42,42/2/4/42,240,159,166,138,42</title>")
+        page.htmlDocument { titleText } toBe "1/1/42,97,42,42,42,42/2/4/42,240,159,166,138,42"
     }
 
     @Test
@@ -75,8 +74,7 @@ internal class BinaryResourcesTest {
             val request = BrowserRequest("http://127.0.0.1:${server.address.port}/", timeout = 15.seconds)
             val trace = domBrowser().renderWithTrace(request)
             expectThat(trace.scriptErrors).isEmpty()
-            expectThat(trace.snapshot.html)
-                .contains("<title>true|42|application/wasm|255,128|0,255,128,42|TypeError</title>")
+            trace.snapshot.htmlDocument { titleText } toBe "true|42|application/wasm|255,128|0,255,128,42|TypeError"
             expectThat(trace.responses.size).isEqualTo(4)
             val wasm = trace.responses.single { it.url.endsWith("/module") }
             wasm.binaryBody?.fill(0)
@@ -119,8 +117,8 @@ internal class BinaryResourcesTest {
         }).render(BrowserRequest(url))
 
         val limit = 4 * 1024 * 1024
-        expectThat(load(limit).html)
-            .contains("<title>${url}payload|true|200|application/octet-stream|$limit|$limit|128|255</title>")
+        val summary = load(limit).htmlDocument { titleText }
+        summary toBe "${url}payload|true|200|application/octet-stream|$limit|$limit|128|255"
         expectThrows<BrowserFailure> { load(limit + 1) }
     }
 

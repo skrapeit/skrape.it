@@ -1,10 +1,10 @@
 package it.skrape.browser.dom
 
+import it.skrape.browser.htmlDocument
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import strikt.api.expectThat
-import strikt.assertions.contains
 
 @Tag("dom-runtime")
 internal class InlineStreamTest {
@@ -43,49 +43,45 @@ internal class InlineStreamTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page.html).contains("<h2>City 🌍 Köln!</h2>")
+        page.htmlDocument { findSingle("h2").wholeText } toBe "City 🌍 Köln!"
     }
 
     @Test
     fun releasesReadersAndCancelsWithoutFlushing() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              const events = []
-              const input = new ReadableStream({ cancel(reason) { events.push(reason) } })
-              const reader = input.getReader()
-              reader.closed.catch(error => events.push(error.name))
-              reader.releaseLock()
-              const output = input.pipeThrough(new TransformStream({ flush() { events.push('flush') } }))
-              output.getReader().cancel('stop')
-              setTimeout(() => { document.title = [...events, input.locked].join('/') }, 0)
-            </script>
-            """.trimIndent(),
+            const events = []
+            const input = new ReadableStream({ cancel(reason) { events.push(reason) } })
+            const reader = input.getReader()
+            reader.closed.catch(error => events.push(error.name))
+            reader.releaseLock()
+            const output = input.pipeThrough(new TransformStream({ flush() { events.push('flush') } }))
+            output.getReader().cancel('stop')
+            setTimeout(() => { document.title = [...events, input.locked].join('/') }, 0)
+            """,
         )
-        expectThat(page.html).contains("<title>stop/TypeError/false</title>")
+        page.htmlDocument { titleText } toBe "stop/TypeError/false"
     }
 
     @Test
     fun boundsQueuedChunksAndPropagatesTransformFailuresUpstream() = runBlocking<Unit> {
-        val page = site.visit(
+        val page = site.visitScript(
             """
-            <script>
-              const results = []
-              let controller
-              const input = new ReadableStream({
-                start(c) { controller = c },
-                cancel(reason) { results.push(reason.message) }
-              })
-              for (let i = 0; i < 512; i++) controller.enqueue(i)
-              try { controller.enqueue(512) } catch (e) { results.push(e.name) }
-              const reader = input.pipeThrough(new TransformStream({
-                transform() { throw Error('broken') }
-              })).getReader()
-              try { input.getReader() } catch (e) { results.push(e.name) }
-              reader.read().catch(e => { document.title = [...results, e.message].join('/') })
-            </script>
-            """.trimIndent(),
+            const results = []
+            let controller
+            const input = new ReadableStream({
+              start(c) { controller = c },
+              cancel(reason) { results.push(reason.message) }
+            })
+            for (let i = 0; i < 512; i++) controller.enqueue(i)
+            try { controller.enqueue(512) } catch (e) { results.push(e.name) }
+            const reader = input.pipeThrough(new TransformStream({
+              transform() { throw Error('broken') }
+            })).getReader()
+            try { input.getReader() } catch (e) { results.push(e.name) }
+            reader.read().catch(e => { document.title = [...results, e.message].join('/') })
+            """,
         )
-        expectThat(page.html).contains("<title>RangeError/TypeError/broken/broken</title>")
+        page.htmlDocument { titleText } toBe "RangeError/TypeError/broken/broken"
     }
 }

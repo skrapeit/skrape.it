@@ -3,6 +3,7 @@ package it.skrape.browserpoc
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.htmlDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -12,6 +13,7 @@ import org.mozilla.geckoview.GeckoRuntime
 import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.contains
+import strikt.assertions.isEqualTo
 import strikt.assertions.isNotNull
 import strikt.assertions.isNull
 import strikt.assertions.message
@@ -22,8 +24,9 @@ class GeckoViewBackendTest {
     @Test
     fun renderAndInteract() = runBlocking<Unit> {
         val page = checkFormFixture(backend())
-        expectThat(page.html).contains("data-trusted-input=\"false\"")
-        expectThat(page.html).contains("data-trusted-click=\"false\"")
+        val form = page.htmlDocument { findSingle("form") }
+        expectThat(form.attribute("data-trusted-input")).isEqualTo("false")
+        expectThat(form.attribute("data-trusted-click")).isEqualTo("false")
         expectThat(page.navigation).isNull()
     }
 

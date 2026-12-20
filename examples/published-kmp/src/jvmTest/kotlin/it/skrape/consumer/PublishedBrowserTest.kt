@@ -4,18 +4,18 @@ import it.skrape.browser.BrowserBackend
 import it.skrape.browser.dom.DomPageSession
 import it.skrape.browser.dom.ResourcePolicy
 import it.skrape.browser.dom.domBrowser
-import kotlinx.coroutines.runBlocking
 import it.skrape.browser.extract
 import it.skrape.browser.htmlunit.HtmlUnitBackend
 import it.skrape.browser.skrapeBlocking
+import it.skrape.core.htmlDocument
 import it.skrape.fetcher.ProxyConfig
 import it.skrape.fetcher.proxyConfig
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrapeBlocking
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.runBlocking
 import strikt.api.expectThat
-import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
 class PublishedBrowserTest {
@@ -70,7 +70,7 @@ class PublishedBrowserTest {
         DomPageSession("<p>one</p>").use { page ->
             page.snapshot { javascript("window.value = 41") }
             val next = page.snapshot { javascript("document.querySelector('p').textContent = String(++value)") }
-            expectThat(next.html).contains("<p>42</p>")
+            expectThat(htmlDocument(next.html).findSingle("p").text).isEqualTo("42")
             val layout = page.inspect()
             expectThat(layout.boxes.last().tag).isEqualTo("p")
             expectThat(layout.document.html).isEqualTo(next.html)

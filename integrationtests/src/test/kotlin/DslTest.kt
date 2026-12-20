@@ -14,6 +14,11 @@ import it.skrape.selects.*
 import it.skrape.selects.html5.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.html.body
+import kotlinx.html.div
+import kotlinx.html.h1
+import kotlinx.html.p
+import kotlinx.html.stream.createHTML
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
@@ -30,6 +35,17 @@ import strikt.assertions.*
 import it.skrape.SkrapeTimeoutException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+
+private val paragraphTree = createHTML(prettyPrint = false).body {
+    h1 { +"welcome" }
+    for (name in listOf("first", "second")) {
+        div("$name-div") {
+            p { +"$name p-element" }
+            p("foo") { +"some p-element" }
+            p("foo") { +"last p-element" }
+        }
+    }
+}
 
 private val INTEGRATION_TEST_TIMEOUT = 15.seconds
 // Either render can pay for HtmlUnit's cold start, which can exceed 15 seconds on Windows CI.
@@ -509,25 +525,8 @@ class DslTest {
     }
 
     @Test
-    fun `can get parent of elements as well as of single element`() = runBlocking<Unit> {
-        htmlDocument(
-            """
-            <html>
-                <body>
-                    <h1>welcome</h1>
-                    <div class="first-div">
-                        <p>first p-element</p>
-                        <p class="foo">some p-element</p>
-                        <p class="foo">last p-element</p>
-                    </div>
-                    <div class="second-div">
-                        <p>second p-element</p>
-                        <p class="foo">some p-element</p>
-                        <p class="foo">last p-element</p>
-                    </div>
-                </body>
-            </html>""",
-        ) {
+    fun `can get parent of elements as well as of single element`() {
+        htmlDocument(paragraphTree) {
             val paragraphsParent: List<DocElement> = p {
                 findAll {
                     forEach {
@@ -566,25 +565,8 @@ class DslTest {
     }
 
     @Test
-    fun `can get siblings of elements as well as of single element`() = runBlocking<Unit> {
-        htmlDocument(
-            """
-            <html>
-                <body>
-                    <h1>welcome</h1>
-                    <div class="first-div">
-                        <p>first p-element</p>
-                        <p class="foo">some p-element</p>
-                        <p class="foo">last p-element</p>
-                    </div>
-                    <div class="second-div">
-                        <p>second p-element</p>
-                        <p class="foo">some p-element</p>
-                        <p class="foo">last p-element</p>
-                    </div>
-                </body>
-            </html>""",
-        ) {
+    fun `can get siblings of elements as well as of single element`() {
+        htmlDocument(paragraphTree) {
             val divsSiblings: List<DocElement> = div {
                 findAll {
                     flatMap { it.siblings }
@@ -612,25 +594,8 @@ class DslTest {
     }
 
     @Test
-    fun `can get children of elements as well as of single element`() = runBlocking<Unit> {
-        htmlDocument(
-            """
-            <html>
-                <body>
-                    <h1>welcome</h1>
-                    <div class="first-div">
-                        <p>first p-element</p>
-                        <p class="foo">some p-element</p>
-                        <p class="foo">last p-element</p>
-                    </div>
-                    <div class="second-div">
-                        <p>second p-element</p>
-                        <p class="foo">some p-element</p>
-                        <p class="foo">last p-element</p>
-                    </div>
-                </body>
-            </html>""",
-        ) {
+    fun `can get children of elements as well as of single element`() {
+        htmlDocument(paragraphTree) {
             val divsChildren: List<DocElement> = div {
                 findAll {
                     flatMap { it.children }

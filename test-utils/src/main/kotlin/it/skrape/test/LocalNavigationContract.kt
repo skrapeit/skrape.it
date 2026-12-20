@@ -12,6 +12,7 @@ import it.skrape.fetcher.Method
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
 import it.skrape.fetcher.SameSite
+import it.skrape.core.htmlDocument
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
@@ -39,8 +40,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     public fun canRenderFromString(): Unit = runBlocking {
         val renderedHtml = factory().renderHtml(getMarkupFromFile("es6.html"))
 
-        expectThat(renderedHtml.replace(Regex(">\\s+<"), "><"))
-            .contains("<p><span>dynamically added</span></p>")
+        assertUpdatedParagraphs(renderedHtml)
     }
 
     @Test
@@ -51,7 +51,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
 
         expect {
             that(fetched.status { code }).isEqualTo(200)
-            that(fetched.body).contains("i'm the title")
+            that(htmlDocument(fetched.body).titleText).isEqualTo("i'm the title")
         }
     }
 
@@ -65,7 +65,7 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
 
         expect {
             that(fetched.status { code }).isEqualTo(200)
-            that(fetched.body).contains("i'm the title")
+            that(htmlDocument(fetched.body).titleText).isEqualTo("i'm the title")
         }
     }
 
@@ -158,13 +158,13 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
     @Test
     public fun canParseJsRenderedElementsFromInlineHtml(): Unit = runBlocking {
         val html = factory().renderHtml(getMarkupFromFile("js.html"))
-        expectThat(html).contains("I have been dynamically added via Javascript")
+        assertNewElement(html)
     }
 
     @Test
     public fun canParseJsRenderedElementsFromHttpPage(): Unit = runBlocking {
         wiremock.setupStub(fileName = "js.html")
-        expectThat(render(baseRequest).body).contains("I have been dynamically added via Javascript")
+        assertNewElement(render(baseRequest).body)
     }
 
     @Test
@@ -172,7 +172,17 @@ public open class LocalNavigationContract(private val factory: LocalBrowserFacto
         wiremock.setupStub(fileName = "es6.html")
 
         val fetched = render(baseRequest)
-        expectThat(fetched.body).contains("dynamically added")
+        assertUpdatedParagraphs(fetched.body)
+    }
+
+    private fun assertUpdatedParagraphs(html: String) {
+        val spans = htmlDocument(html).findAll("body > p > span:only-child")
+        expectThat(spans.map { it.text }).isEqualTo(listOf("dynamically added", "dynamically added"))
+    }
+
+    private fun assertNewElement(html: String) {
+        val added = htmlDocument(html).findSingle("body > div.dynamic")
+        expectThat(added.text).isEqualTo("I have been dynamically added via Javascript")
     }
 
     @Test

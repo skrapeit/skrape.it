@@ -1,13 +1,14 @@
 package it.skrape.browser.dom
 
 import it.skrape.browser.*
+import it.skrape.core.htmlDocument
 import it.skrape.fetcher.SkrapeResponse
+import it.skrape.matchers.toBe
 import kotlinx.coroutines.*
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.api.expectThrows
-import strikt.assertions.contains
 import strikt.assertions.isEmpty
 import strikt.assertions.isEqualTo
 import strikt.assertions.isNull
@@ -62,10 +63,8 @@ internal class SessionTest {
         }).renderWithTrace(BrowserRequest("$ORIGIN/"))
         expectThat(trace.scriptErrors).isEmpty()
         expectThat(trace.responses.map { it.status }).isEqualTo(listOf(200, 204, 302, 206, 204, 302, 206))
-        expectThat(trace.snapshot.html).contains(
-            "<title>204|false|$ORIGIN/empty||206|true|$ORIGIN/final?item=1|ok|" +
-                "204|$ORIGIN/empty||206|$ORIGIN/final?item=1|ok</title>",
-        )
+        trace.snapshot.htmlDocument { titleText } toBe "204|false|$ORIGIN/empty||206|true|$ORIGIN/final?item=1|ok|" +
+                "204|$ORIGIN/empty||206|$ORIGIN/final?item=1|ok"
     }
 
     @Test
@@ -110,7 +109,7 @@ internal class SessionTest {
                 waitFor("#ready")
             }
         }
-        expectThat(backend.render(request).html).contains("id=\"ready\"")
+        backend.render(request).htmlDocument { findSingle("body").id } toBe "ready"
     }
 
     @Test
@@ -128,7 +127,7 @@ internal class SessionTest {
             }
         })
         expectThat(hits.toList()).isEqualTo(listOf("$ORIGIN/"))
-        expectThat(page.html).contains("<title>#start#next</title>")
+        page.htmlDocument { titleText } toBe "#start#next"
         expectThat(page.url).isEqualTo("$ORIGIN/#last")
         expectThat(page.navigation?.responseUrl).isEqualTo("$ORIGIN/")
     }
@@ -165,7 +164,7 @@ internal class SessionTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(html).contains("<title>1221gone3removed4</title>")
+        htmlDocument(html).titleText toBe "1221gone3removed4"
     }
 
     @Test
@@ -174,7 +173,7 @@ internal class SessionTest {
             """<script type="module">document.title = 'module'</script>
                <script nomodule>document.title = 'classic'</script>""",
         )
-        expectThat(html).contains("<title>module</title>")
+        htmlDocument(html).titleText toBe "module"
     }
 
     @Test
@@ -203,7 +202,7 @@ internal class SessionTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page).contains("<title>Observed</title>")
+        htmlDocument(page).titleText toBe "Observed"
     }
 
     @Test
@@ -218,7 +217,7 @@ internal class SessionTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page).contains("<title>3000</title>")
+        htmlDocument(page).titleText toBe "3000"
     }
 
     @Test
@@ -241,7 +240,7 @@ internal class SessionTest {
             </script>
             """.trimIndent(),
         )
-        expectThat(page).contains("<title>one attached two detached attached</title>")
+        htmlDocument(page).titleText toBe "one attached two detached attached"
     }
 
     @Test
@@ -272,9 +271,9 @@ internal class SessionTest {
                 javascript("document.querySelector('script').remove()")
             }
         }
-        val html = backend.render(request).html
-        expectThat(html).contains("<title>capture target bubble</title>")
-        expectThat("<button" in html).isEqualTo(false)
+        val page = backend.render(request)
+        page.htmlDocument { titleText } toBe "capture target bubble"
+        expectThat("<button" in page.html).isEqualTo(false)
     }
 
     @Test
@@ -314,7 +313,7 @@ internal class SessionTest {
         expectThat(result.url).isEqualTo("$ORIGIN/other")
         expectThat(headers.toList())
             .isEqualTo(listOf("auth=secret; visible=one", "auth=secret; visible=one; added=two"))
-        expectThat(result.html).contains("<title>visible=one; added=two</title>")
+        result.htmlDocument { titleText } toBe "visible=one; added=two"
     }
 
     @Test
@@ -330,7 +329,7 @@ internal class SessionTest {
         repeat(16) { n ->
             launch {
                 val page = backend.render(BrowserRequest("$ORIGIN/$n"))
-                expectThat(page.html).contains("<title>label=$n-undefined</title>")
+                page.htmlDocument { titleText } toBe "label=$n-undefined"
             }
         }
     }
@@ -367,7 +366,7 @@ internal class SessionTest {
             job.cancelAndJoin()
         }
         expectThat(job.isCancelled).isTrue()
-        expectThat(backend.render(BrowserRequest("$ORIGIN/fresh")).html).contains("ready")
+        backend.render(BrowserRequest("$ORIGIN/fresh")).htmlDocument { text } toBe "ready"
     }
 
     @Test
@@ -379,7 +378,7 @@ internal class SessionTest {
             actions { javascript("while(true){}") }
         }
         expectThrows<BrowserTimeout> { backend.render(request) }
-        expectThat(backend.render(BrowserRequest("$ORIGIN/")).html).contains("ready")
+        backend.render(BrowserRequest("$ORIGIN/")).htmlDocument { text } toBe "ready"
     }
 
     @Test
@@ -390,7 +389,7 @@ internal class SessionTest {
             d.insertAdjacentHTML(where,'<b>'+where+'</b>')
           document.title=(i===d.childNodes[1])+'-'+document.querySelectorAll('b').length
         </script>""")
-        expectThat(result).contains("<title>true-4</title>")
+        htmlDocument(result).titleText toBe "true-4"
     }
 
     @Test
@@ -407,6 +406,6 @@ internal class SessionTest {
             headers = mapOf("Authorization" to "Bearer example")
             cookies = mapOf("id" to "example")
         }
-        expectThat(backend.render(BrowserRequest("$ORIGIN/")).html).contains("ok")
+        backend.render(BrowserRequest("$ORIGIN/")).htmlDocument { text } toBe "ok"
     }
 }
