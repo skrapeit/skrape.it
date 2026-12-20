@@ -13,7 +13,6 @@ import it.skrape.matchers.ContentType.*
 import it.skrape.selects.*
 import it.skrape.selects.html5.*
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import kotlinx.html.body
 import kotlinx.html.div
 import kotlinx.html.h1
@@ -58,7 +57,7 @@ class DslTest {
     private val wiremock = WireMockFixture()
 
     @Test
-    fun `dsl can skrape by url`() = runBlocking<Unit> {
+    suspend fun `dsl can skrape by url`() {
         wiremock.setupStub(path = "/example")
         skrape(HttpFetcher) {
             request {
@@ -99,7 +98,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl can assert content-type in highly readable way`() = runBlocking<Unit> {
+    suspend fun `dsl can assert content-type in highly readable way`() {
         wiremock.setupStub(path = "/example")
 
         skrape(HttpFetcher) {
@@ -124,7 +123,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl will not follow redirects if configured`() = runBlocking<Unit> {
+    suspend fun `dsl will not follow redirects if configured`() {
         wiremock.setupRedirect()
 
         skrape(HttpFetcher) {
@@ -143,7 +142,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl can check certain header`() = runBlocking<Unit> {
+    suspend fun `dsl can check certain header`() {
         wiremock.setupStub()
 
         skrape(HttpFetcher) {
@@ -158,7 +157,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl can check headers`() = runBlocking<Unit> {
+    suspend fun `dsl can check headers`() {
         wiremock.setupStub()
 
         skrape(HttpFetcher) {
@@ -173,7 +172,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl can get body`() = runBlocking<Unit> {
+    suspend fun `dsl can get body`() {
         wiremock.setupStub()
 
         skrape(HttpFetcher) {
@@ -193,7 +192,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl will follow redirect by default`() = runBlocking<Unit> {
+    suspend fun `dsl will follow redirect by default`() {
         wiremock.setupRedirect()
 
         skrape(HttpFetcher) {
@@ -212,7 +211,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl can fetch url and use HTTP verb POST`() = runBlocking<Unit> {
+    suspend fun `dsl can fetch url and use HTTP verb POST`() {
         wiremock.setupPostStub()
 
         skrape(HttpFetcher) {
@@ -242,7 +241,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl will throw exception on timeout`() = runBlocking<Unit> {
+    fun `dsl will throw exception on timeout`() {
         wiremock.setupStub(delay = 3000)
 
         expectThrows<SkrapeTimeoutException> {
@@ -264,7 +263,7 @@ class DslTest {
     )
 
     @Test
-    fun `dsl can fetch url and extract to inferred type`() = runBlocking<Unit> {
+    suspend fun `dsl can fetch url and extract to inferred type`() {
         wiremock.setupStub()
 
         skrape(HttpFetcher) {
@@ -286,7 +285,7 @@ class DslTest {
     }
 
     @Test
-    fun `response can populate a mutable model with HTTP metadata`() = runBlocking<Unit> {
+    suspend fun `response can populate a mutable model with HTTP metadata`() {
         wiremock.setupStub()
 
         val extracted = skrape(HttpFetcher) {
@@ -302,7 +301,7 @@ class DslTest {
     }
 
     @Test
-    fun `extract can combine inline HTML fields with a previously read status`() = runBlocking {
+    suspend fun `extract can combine inline HTML fields with a previously read status`() {
         wiremock.setupStub()
 
         val extracted = skrape(HttpFetcher) {
@@ -335,7 +334,7 @@ class DslTest {
     )
 
     @Test
-    fun `extract accepts a reusable mapping for an immutable page`(): Unit = runBlocking {
+    suspend fun `extract accepts a reusable mapping for an immutable page`() {
         wiremock.setupStub()
         val page = extractor {
             PageContent(
@@ -371,7 +370,7 @@ class DslTest {
     )
 
     @Test
-    fun `dsl can fetch url and extract to data class without defaults`(): Unit = runBlocking {
+    suspend fun `dsl can fetch url and extract to data class without defaults`() {
         wiremock.setupStub()
 
         val extracted = skrape(HttpFetcher) {
@@ -402,7 +401,7 @@ class DslTest {
     }
 
     @Test
-    fun `will throw custom exception if element could not be found via lambda`() = runBlocking<Unit> {
+    fun `will throw custom exception if element could not be found via lambda`() {
         expectThrows<ElementNotFoundException> {
             skrape(HttpFetcher) {
                 request {
@@ -418,7 +417,7 @@ class DslTest {
     }
 
     @Test
-    fun `missing selections work without exception handling`() = runBlocking<Unit> {
+    suspend fun `missing selections work without exception handling`() {
         skrape(HttpFetcher) {
             request {
                 url = "${wiremock.httpUrl}/"
@@ -435,7 +434,7 @@ class DslTest {
     }
 
     @Test
-    fun `will throw custom exception if element called by dsl could not be found`() = runBlocking<Unit> {
+    fun `will throw custom exception if element called by dsl could not be found`() {
         expectThrows<ElementNotFoundException> {
             skrape(HttpFetcher) {
                 request {
@@ -457,7 +456,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl can fetch url and extract from skrape`() = runBlocking<Unit> {
+    suspend fun `dsl can fetch url and extract from skrape`() {
         wiremock.setupStub()
 
         val extracted = skrape(HttpFetcher) {
@@ -482,7 +481,7 @@ class DslTest {
     }
 
     @Test
-    fun `can read and return html from String`() = runBlocking<Unit> {
+    fun `can read and return html from String`() {
         htmlDocument(
             """
             <html>
@@ -627,7 +626,7 @@ class DslTest {
     }
 
     @Test
-    fun `can extract link to directly call it afterwards`() = runBlocking<Unit> {
+    suspend fun `can extract link to directly call it afterwards`() {
         wiremock.setupStub(fileName = "example.html")
         wiremock.setupStub(fileName = "example.html", path = "/relative-link")
 
@@ -660,7 +659,7 @@ class DslTest {
     }
 
     @Test
-    fun `can scrape js rendered page`() = runBlocking<Unit> {
+    suspend fun `can scrape js rendered page`() {
         wiremock.setupStub(fileName = "js.html")
 
         skrape(HtmlUnitBackend()) {
@@ -681,7 +680,7 @@ class DslTest {
     }
 
     @Test
-    fun `can build url via dsl`() = runBlocking<Unit> {
+    suspend fun `can build url via dsl`() {
         val client = skrape(HttpFetcher) {
             request {
                 method = Method.POST // defaults to GET
@@ -710,7 +709,7 @@ class DslTest {
     @ParameterizedTest(name = "can NOT scrape basic auth protected websites without credentials in {0}-mode")
     @EnumSource(FetchersTestEnum::class)
     @DisabledOnOs(OS.WINDOWS)
-    fun `cannot fetch without basic auth credentials`(fetcherMode: FetchersTestEnum) = runBlocking<Unit> {
+    suspend fun `cannot fetch without basic auth credentials`(fetcherMode: FetchersTestEnum) {
         val result = fetcherMode.fetch(
             Request(url = "${Testcontainer.httpBin}/basic-auth/cr1z/secure", timeout = INTEGRATION_TEST_TIMEOUT),
         )
@@ -723,7 +722,7 @@ class DslTest {
     @ParameterizedTest(name = "can scrape basic auth protected websites in {0}-mode")
     @EnumSource(FetchersTestEnum::class)
     @DisabledOnOs(OS.WINDOWS)
-    fun `can scrape basic auth protected websites`(fetcherMode: FetchersTestEnum) = runBlocking<Unit> {
+    suspend fun `can scrape basic auth protected websites`(fetcherMode: FetchersTestEnum) {
         val result = fetcherMode.fetch(
             Request(
                 url = "${Testcontainer.httpBin}/basic-auth/cr1z/secure",
@@ -740,7 +739,7 @@ class DslTest {
     }
 
     @Test
-    fun `can invoke a raw nested css-selector`() = runBlocking<Unit> {
+    fun `can invoke a raw nested css-selector`() {
         @Language("HTML")
         val myMarkUp = """
             <div class="CollapsiblePanelTab" tabindex="0">Today's Interest (1)</div>
@@ -768,7 +767,7 @@ class DslTest {
     }
 
     @Test
-    fun `can nest selection via css selectors`() = runBlocking<Unit> {
+    fun `can nest selection via css selectors`() {
         @Language("HTML")
         val myMarkUp = """
             <div class="foo">
@@ -804,7 +803,7 @@ class DslTest {
     }
 
     @Test
-    fun `can handle attributes with spaces in the value`() = runBlocking<Unit> {
+    fun `can handle attributes with spaces in the value`() {
         @Language("HTML")
         val myMarkUp = """
             <div data-status="Important Value">
@@ -859,7 +858,7 @@ class DslTest {
     }
 
     @Test
-    fun `dsl can suspend in request and response methods`() = runBlocking {
+    suspend fun `dsl can suspend in request and response methods`() {
         wiremock.setupStub()
 
         skrape(HttpFetcher) {

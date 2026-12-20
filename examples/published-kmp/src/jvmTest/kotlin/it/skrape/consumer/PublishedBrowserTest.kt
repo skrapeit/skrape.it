@@ -12,9 +12,8 @@ import it.skrape.fetcher.ProxyConfig
 import it.skrape.fetcher.proxyConfig
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrapeBlocking
-import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.assertions.isEqualTo
 
@@ -60,7 +59,7 @@ class PublishedBrowserTest {
     }
 
     @Test
-    fun keepsAnOfflineDocumentBetweenActions() = runBlocking<Unit> {
+    suspend fun keepsAnOfflineDocumentBetweenActions() {
         DomPageSession.animated("<script>requestAnimationFrame(t => window.at = t)</script>", read = "window.at").use {
             it.snapshot()
             val frame = it.animationFrame(elapsedMillis = 16)

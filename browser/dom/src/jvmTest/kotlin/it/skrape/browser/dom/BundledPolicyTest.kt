@@ -4,7 +4,6 @@ import it.skrape.browser.BrowserRequest
 import it.skrape.browser.htmlDocument
 import it.skrape.fetcher.SkrapeResponse
 import it.skrape.matchers.toBe
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -23,7 +22,7 @@ internal class BundledPolicyTest {
     }
 
     @Test
-    fun exposesOnlyReadableHeadersAcrossTheWorkerBoundary() = runBlocking<Unit> {
+    suspend fun exposesOnlyReadableHeadersAcrossTheWorkerBoundary() {
         val page = """
             <script>
               async function read(url, mode) {
@@ -46,7 +45,7 @@ internal class BundledPolicyTest {
     }
 
     @Test
-    fun appliesHeaderAndMetaInOrderAndChecksGeneratedScripts() = runBlocking<Unit> {
+    suspend fun appliesHeaderAndMetaInOrderAndChecksGeneratedScripts() {
         val script = "document.title+='hash'"
         val markup = """
             <title>start</title>
@@ -77,7 +76,7 @@ internal class BundledPolicyTest {
     }
 
     @Test
-    fun rejectsBlockedRequestsBeforeTransport() = runBlocking<Unit> {
+    suspend fun rejectsBlockedRequestsBeforeTransport() {
         val hits = mutableListOf<String>()
         val markup = """
             <title>start</title>
@@ -98,7 +97,7 @@ internal class BundledPolicyTest {
     }
 
     @Test
-    fun onlyAllowedStylesAndScriptsAffectThePage() = runBlocking<Unit> {
+    suspend fun onlyAllowedStylesAndScriptsAffectThePage() {
         val script = "document.title += 'verified'"
         val hash = integrity(script)
         val html = """
@@ -128,7 +127,7 @@ internal class BundledPolicyTest {
     }
 
     @Test
-    fun enforcesIntegrityOnDynamicModulesAndPropagatesStrictDynamic() = runBlocking<Unit> {
+    suspend fun enforcesIntegrityOnDynamicModulesAndPropagatesStrictDynamic() {
         val markup = """
             <title>start</title>
             <script src="${remote}parser.js"></script>
@@ -160,7 +159,7 @@ internal class BundledPolicyTest {
     }
 
     @Test
-    fun lateMetaPreservesEarlierStylesAndRestrictsWasmIndependently() = runBlocking<Unit> {
+    suspend fun lateMetaPreservesEarlierStylesAndRestrictsWasmIndependently() {
         val markup = """
             <title>start</title>
             <style>body { color: red }</style>
@@ -177,7 +176,7 @@ internal class BundledPolicyTest {
     }
 
     @Test
-    fun acceptsAMetaPolicyUpToTheDocumentPolicyLimit() = runBlocking<Unit> {
+    suspend fun acceptsAMetaPolicyUpToTheDocumentPolicyLimit() {
         val policy = "script-src 'none';".padEnd(64 * 1024, ' ')
         val html = """<title>ok</title><meta http-equiv="Content-Security-Policy" content="$policy">
             <script>document.title = 'unexpected'</script>"""
@@ -186,7 +185,7 @@ internal class BundledPolicyTest {
     }
 
     @Test
-    fun onlyFormsAllowedByTheDocumentPolicyCanNavigate() = runBlocking<Unit> {
+    suspend fun onlyFormsAllowedByTheDocumentPolicyCanNavigate() {
         val forms = """
             <form action="${remote}submit"><button id="outside">Outside</button></form>
             <form action="/search"><input name="q" value="pear"><button id="local">Search</button></form>
@@ -213,7 +212,7 @@ internal class BundledPolicyTest {
     )
 
     @Test
-    fun crossOriginNavigationCreatesANewDocumentWithItsOwnPolicy() = runBlocking<Unit> {
+    suspend fun crossOriginNavigationCreatesANewDocumentWithItsOwnPolicy() {
         val backend = DomBackend(BundledRenderer(), {
             when (it.url) {
                 url -> response("""<a href="$remote">Next</a>""", 200, "Content-Security-Policy" to "script-src 'none'")

@@ -2,7 +2,6 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -13,7 +12,7 @@ internal class WasmTest {
     private val site = LocalPage()
 
     @Test
-    fun xxHashWasmHashesAsciiAndUnicodeInModuleMemory() = runBlocking<Unit> {
+    suspend fun xxHashWasmHashesAsciiAndUnicodeInModuleMemory() {
         val page = site.visit(
             """
             <script src="/hash.js"></script>
@@ -27,7 +26,7 @@ internal class WasmTest {
     }
 
     @Test
-    fun callsAnEmbeddedWasmExportSynchronouslyAndAsynchronously() = runBlocking<Unit> {
+    suspend fun callsAnEmbeddedWasmExportSynchronouslyAndAsynchronously() {
         val page = site.visitScript(
             """
             // (module (func (export "add") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add))
@@ -52,7 +51,7 @@ internal class WasmTest {
     }
 
     @Test
-    fun readsCanvasPixelsWrittenFromWasmMemory() = runBlocking<Unit> {
+    suspend fun readsCanvasPixelsWrittenFromWasmMemory() {
         val page = site.visit(
             """
             <canvas width="2" height="1"></canvas>
@@ -74,7 +73,7 @@ internal class WasmTest {
     }
 
     @Test
-    fun rejectsInvalidHeadersAndNonBinaryStrings() = runBlocking<Unit> {
+    suspend fun rejectsInvalidHeadersAndNonBinaryStrings() {
         val page = site.visitScript(
             """
             const bytes = new Uint8Array([0, 1, 2, 3])

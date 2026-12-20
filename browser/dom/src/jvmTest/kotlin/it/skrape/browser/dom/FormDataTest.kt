@@ -2,7 +2,6 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -13,7 +12,7 @@ internal class FormDataTest {
     private val site = LocalPage()
 
     @Test
-    fun cancelledSubmitCanReadTheEditedValueAndActiveButton() = runBlocking<Unit> {
+    suspend fun cancelledSubmitCanReadTheEditedValueAndActiveButton() {
         val page = site.visit(
             """
             <form action="/never">
@@ -43,7 +42,7 @@ internal class FormDataTest {
     }
 
     @Test
-    fun successfulControlsMatchGetInTreeOrderWithLineBreaksEncodedOnlyOnSubmission() = runBlocking<Unit> {
+    suspend fun successfulControlsMatchGetInTreeOrderWithLineBreaksEncodedOnlyOnSubmission() {
         val form = """
             <input name="q" form="search" value="first">
             <form id="search" action="/find">
@@ -76,7 +75,7 @@ internal class FormDataTest {
     }
 
     @Test
-    fun snapshotsDetachedFormsAndRetainsFirstPositionWhenReplacingDuplicates() = runBlocking<Unit> {
+    suspend fun snapshotsDetachedFormsAndRetainsFirstPositionWhenReplacingDuplicates() {
         val page = site.visitScript(
             """
             const form = document.createElement('form')
@@ -97,7 +96,7 @@ internal class FormDataTest {
     }
 
     @Test
-    fun validatesTheSubmitterAndRejectsBinaryValuesAndExcessEntries() = runBlocking<Unit> {
+    suspend fun validatesTheSubmitterAndRejectsBinaryValuesAndExcessEntries() {
         val page = site.visit(
             """
             <form><input><input type=image name=map><input type=file name=skip></form><form><button>Other</button></form>

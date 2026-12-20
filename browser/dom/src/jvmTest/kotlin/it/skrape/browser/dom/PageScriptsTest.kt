@@ -3,7 +3,6 @@ package it.skrape.browser.dom
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -15,7 +14,7 @@ internal class PageScriptsTest {
     private val site = LocalPage()
 
     @Test
-    fun loadsScriptsInOrderAndKeepsInnerHtmlInert() = runBlocking<Unit> {
+    suspend fun loadsScriptsInOrderAndKeepsInnerHtmlInert() {
         val page = site.visit(
             """
             <base href="/assets/"><body><script>
@@ -44,7 +43,7 @@ internal class PageScriptsTest {
     }
 
     @Test
-    fun supportsInlineCustomPropertiesBeforeDecidingWhetherToNavigate() = runBlocking<Unit> {
+    suspend fun supportsInlineCustomPropertiesBeforeDecidingWhetherToNavigate() {
         val page = site.visit("""
             <body style="--brand: red"><b style="color: var(--brand); opacity: var(--alpha, 0.5)"></b>
             <script>
@@ -61,7 +60,7 @@ internal class PageScriptsTest {
     }
 
     @Test
-    fun resolvesLinksAgainstTheFirstBaseAcrossMutations() = runBlocking<Unit> {
+    suspend fun resolvesLinksAgainstTheFirstBaseAcrossMutations() {
         val page = site.visit("""
             <base href="/one/"><base href="/two/"><a href="next"></a>
             <script>
@@ -81,7 +80,7 @@ internal class PageScriptsTest {
     }
 
     @Test
-    fun batchesInitialSizeObservationsAndHonorsUnobserve() = runBlocking<Unit> {
+    suspend fun batchesInitialSizeObservationsAndHonorsUnobserve() {
         val page = site.visit("""
             <body><button></button><script>
               const observer = new ResizeObserver((entries, self) => {
@@ -99,7 +98,7 @@ internal class PageScriptsTest {
     }
 
     @Test
-    fun detachedScriptsDoNotConsumeTheBridgeBudgetOnUnrelatedInsertions() = runBlocking<Unit> {
+    suspend fun detachedScriptsDoNotConsumeTheBridgeBudgetOnUnrelatedInsertions() {
         val page = site.visit("""
             <body><script>
               for (let i = 0; i < 250; i++) document.createElement('script')
@@ -115,7 +114,7 @@ internal class PageScriptsTest {
     }
 
     @Test
-    fun deniesUnapprovedScriptsAndDeliversTheirErrorEvent() = runBlocking<Unit> {
+    suspend fun deniesUnapprovedScriptsAndDeliversTheirErrorEvent() {
         val page = site.visit("<body>") {
             actions {
                 javascript("""
@@ -131,7 +130,7 @@ internal class PageScriptsTest {
     }
 
     @Test
-    fun resumesActionsAfterPageAndActionNavigations() = runBlocking<Unit> {
+    suspend fun resumesActionsAfterPageAndActionNavigations() {
         val page = site.visit(
             """<script>location.replace('/one')</script><script src="/stale.js"></script>""",
             "/one" to "<body id=first>",
@@ -148,13 +147,13 @@ internal class PageScriptsTest {
     }
 
     @Test
-    fun scriptNavigationCannotLeaveTheDocumentOrigin() = runBlocking<Unit> {
+    fun scriptNavigationCannotLeaveTheDocumentOrigin() {
         expectThrows<BrowserFailure> { site.visit("<script>location.assign('https://other.test/')</script>") }
         expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
 
     @Test
-    fun traversesSameDocumentHistoryWithoutFetching() = runBlocking<Unit> {
+    suspend fun traversesSameDocumentHistoryWithoutFetching() {
         val page = site.visit("""
             <body><script>
               addEventListener('hashchange', e => document.title += 'hash')
@@ -173,7 +172,7 @@ internal class PageScriptsTest {
         expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
     @Test
-    fun dynamicModulesResolveBareNamesAndRelativeImportsAndShareTheirRegistry() = runBlocking<Unit> {
+    suspend fun dynamicModulesResolveBareNamesAndRelativeImportsAndShareTheirRegistry() {
         val page = site.visit(
             """
             <base href="/assets/">

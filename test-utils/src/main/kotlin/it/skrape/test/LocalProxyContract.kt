@@ -2,7 +2,6 @@ package it.skrape.test
 
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import strikt.api.expectThrows
 import strikt.assertions.contains
@@ -11,7 +10,7 @@ import strikt.assertions.message
 
 public open class LocalProxyContract(private val factory: LocalBrowserFactory) : BrowserProxyContract(factory()) {
     @Test
-    public fun refusesToAuthenticateTheProxyHostAsAnOrigin(): Unit = runBlocking {
+    public fun refusesToAuthenticateTheProxyHostAsAnOrigin(): Unit {
         val request = BrowserRequest("http://127.0.0.1:3128/").apply {
             proxy {
                 host = "127.0.0.1"
@@ -26,7 +25,7 @@ public open class LocalProxyContract(private val factory: LocalBrowserFactory) :
     }
 
     @Test
-    public fun rejectsConflictingNavigationSettings(): Unit = runBlocking {
+    public fun rejectsConflictingNavigationSettings(): Unit {
         val request = BrowserRequest("https://example.test/").apply { proxy = "http://localhost:3128" }
         expectThrows<IllegalArgumentException> {
             factory { proxy = "http://localhost:8080" }.render(request)

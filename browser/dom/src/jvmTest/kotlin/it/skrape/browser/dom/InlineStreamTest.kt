@@ -2,7 +2,6 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
@@ -11,7 +10,7 @@ internal class InlineStreamTest {
     private val site = LocalPage()
 
     @Test
-    fun streamsInlineRouteDataAcrossScriptAndUtf8Boundaries() = runBlocking<Unit> {
+    suspend fun streamsInlineRouteDataAcrossScriptAndUtf8Boundaries() {
         val page = site.visit(
             """
             <h2></h2>
@@ -47,7 +46,7 @@ internal class InlineStreamTest {
     }
 
     @Test
-    fun releasesReadersAndCancelsWithoutFlushing() = runBlocking<Unit> {
+    suspend fun releasesReadersAndCancelsWithoutFlushing() {
         val page = site.visitScript(
             """
             const events = []
@@ -64,7 +63,7 @@ internal class InlineStreamTest {
     }
 
     @Test
-    fun boundsQueuedChunksAndPropagatesTransformFailuresUpstream() = runBlocking<Unit> {
+    suspend fun boundsQueuedChunksAndPropagatesTransformFailuresUpstream() {
         val page = site.visitScript(
             """
             const results = []

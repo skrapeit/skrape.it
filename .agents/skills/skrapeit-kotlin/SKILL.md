@@ -39,6 +39,21 @@ that behavior during refactoring. For new behavior, show the intended call in a 
   preserve its cached outcome even on failure or cancellation. A second reader must
   not silently repeat a POST. Only `scrape()` explicitly retries it.
 
+## Choose the coroutine test boundary
+
+- Use a regular `fun` for synchronous tests. This includes tests where a Strikt
+  `expectThrows` block handles the only suspending call.
+- For real HTTP, browser or process I/O on the JVM, use `org.junit.jupiter.api.Test`
+  and a block-bodied `suspend fun`. JUnit Jupiter 6 also supports suspending lifecycle
+  methods. Use an instance method with `@TestInstance(PER_CLASS)` for a suspending
+  `@BeforeAll`. Use `coroutineScope` where children need `launch` or `async`.
+- In `commonTest` use `kotlin.test.Test` and return `runTest { … }` directly for
+  suspending tests. Use `runTest` on the JVM for controlled scheduling or virtual
+  time. A virtual timeout can expire while a real worker is still running.
+- Keep `runBlocking` at synchronous boundaries such as a Jupiter dynamic test's
+  executable or an AndroidJUnit4 device test with real I/O. Android host tests run
+  on Jupiter. Check test discovery and counts after changing a runner.
+
 ## Verify the change
 
 - Test the observable result and the relevant edge case. Use fixed markup, a fake

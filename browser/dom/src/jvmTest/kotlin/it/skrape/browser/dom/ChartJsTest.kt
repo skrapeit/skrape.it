@@ -3,7 +3,6 @@ package it.skrape.browser.dom
 import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
 import strikt.assertions.isEqualTo
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -16,7 +15,7 @@ internal class ChartJsTest {
     )
 
     @Test
-    fun chartJsDrawsAndUpdatesThreeBars() = runBlocking<Unit> {
+    suspend fun chartJsDrawsAndUpdatesThreeBars() {
         val series = render("chart-update").htmlDocument { findSingle("canvas").dataAttributes }
         expectThat(series).isEqualTo(
             mapOf(
@@ -27,7 +26,7 @@ internal class ChartJsTest {
     }
 
     @Test
-    fun chartJsDrawsTitlesAxesBarsAndStraightAndCurvedLines() = runBlocking<Unit> {
+    suspend fun chartJsDrawsTitlesAxesBarsAndStraightAndCurvedLines() {
         val charts = render("chart-shapes").htmlDocument { findAll("output") }
         expectThat(charts.map { it.attribute("data-shape") }).isEqualTo(listOf("bar", "line", "curve"))
         for (chart in charts) {

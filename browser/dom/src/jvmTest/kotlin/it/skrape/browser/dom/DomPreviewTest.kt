@@ -3,7 +3,6 @@ package it.skrape.browser.dom
 import it.skrape.browser.BrowserRequest
 import it.skrape.core.htmlDocument
 import it.skrape.matchers.toBe
-import kotlinx.coroutines.runBlocking
 import kotlinx.html.body
 import kotlinx.html.head
 import kotlinx.html.html
@@ -18,7 +17,7 @@ import strikt.assertions.isEqualTo
 @Tag("dom-runtime")
 internal class DomPreviewTest {
     @Test
-    fun keepsBoxOwnersAlignedWithTheSerializedLightDom() = runBlocking<Unit> {
+    suspend fun keepsBoxOwnersAlignedWithTheSerializedLightDom() {
         val html = """
             <div><template></template><template shadowrootmode=open>inside</template><template
             shadowrootmode=closed></template><a href="/ok">OK</a></div>
@@ -33,7 +32,7 @@ internal class DomPreviewTest {
     }
 
     @Test
-    fun keepsRunsInTreeOrderWithoutChangingThePage() = runBlocking<Unit> {
+    suspend fun keepsRunsInTreeOrderWithoutChangingThePage() {
         val html = """
             <style>p {font-size:20px;line-height:1.5} b {color:#135}</style>
             <p data-lab-text="mine">Hi <b>🍐:|</b><i hidden>secret</i><br>end</p>
@@ -60,7 +59,7 @@ internal class DomPreviewTest {
     }
 
     @Test
-    fun previewKeepsInheritedTypographyAndImageSizingOnTheRightBoxes() = runBlocking<Unit> {
+    suspend fun previewKeepsInheritedTypographyAndImageSizingOnTheRightBoxes() {
         val html = """
             <style>
               article { font-family: serif; font-weight: 700; font-style: italic; text-align: center }
@@ -89,7 +88,7 @@ internal class DomPreviewTest {
     }
 
     @Test
-    fun capturesOnlyTheRequestedExpressionAndBoundsText() = runBlocking<Unit> {
+    suspend fun capturesOnlyTheRequestedExpressionAndBoundsText() {
         DomPageSession("<p>${"a".repeat(70_000)}</p>").use { page ->
             expectThat(page.preview(read = "''").scriptResult).isEqualTo("")
             val frame = page.preview()
@@ -99,7 +98,7 @@ internal class DomPreviewTest {
     }
 
     @Test
-    fun capturesOnlyTheFinalDocumentAndItsExternalStylesheet() = runBlocking<Unit> {
+    suspend fun capturesOnlyTheFinalDocumentAndItsExternalStylesheet() {
         val root = "https://example.test/"
         val backend = DomBackend(BundledRenderer(), { request ->
             when (request.url) {
@@ -126,7 +125,7 @@ internal class DomPreviewTest {
     }
 
     @Test
-    fun resetRestoresValuesAndSubmitHandlersCanCancelNavigation() = runBlocking<Unit> {
+    suspend fun resetRestoresValuesAndSubmitHandlersCanCancelNavigation() {
         val html = """
             <form><input value=before><button type=reset>Reset</button><button id=go>Go</button></form>
             <script>document.querySelector('form').onsubmit = e => {
@@ -146,7 +145,7 @@ internal class DomPreviewTest {
     }
 
     @Test
-    fun plainRendersSkipStylesheetsAndPreviewsLimitDistinctRequests() = runBlocking<Unit> {
+    suspend fun plainRendersSkipStylesheetsAndPreviewsLimitDistinctRequests() {
         val root = "https://example.test/"
         val html = createHTML(prettyPrint = false).html {
             head {

@@ -4,7 +4,6 @@ import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
 import it.skrape.matchers.toHaveInnerHtml
 import it.skrape.matchers.toMatchHtml
-import kotlinx.coroutines.runBlocking
 import kotlinx.html.a
 import kotlinx.html.b
 import kotlinx.html.h1
@@ -20,7 +19,7 @@ internal class HydrationTest {
     private val site = LocalPage()
 
     @Test
-    fun hydrationCanDeclareSvgNamespacesAndWriteQualifiedAttributes() = runBlocking<Unit> {
+    suspend fun hydrationCanDeclareSvgNamespacesAndWriteQualifiedAttributes() {
         val page = site.visit(
             """
             <body><script>
@@ -50,7 +49,7 @@ internal class HydrationTest {
     }
 
     @Test
-    fun preservesStyleTextAcrossHydrationAndEdits() = runBlocking<Unit> {
+    suspend fun preservesStyleTextAcrossHydrationAndEdits() {
         val page = site.visit(
             """
             <style>  a::before{content:"&amp;"}  </style>
@@ -75,7 +74,7 @@ internal class HydrationTest {
     }
 
     @Test
-    fun ordersNodesAfterHydrationAndReparenting() = runBlocking<Unit> {
+    suspend fun ordersNodesAfterHydrationAndReparenting() {
         val page = site.visit(
             """
             <main><b>a</b><i>b</i></main><aside>c</aside>
@@ -102,7 +101,7 @@ internal class HydrationTest {
     }
 
     @Test
-    fun keepsServerContentWhenTheClientTreeMatches() = runBlocking<Unit> {
+    suspend fun keepsServerContentWhenTheClientTreeMatches() {
         val page = site.visit(
             """
             <main><h1 lang="en" id="name">Book <b>shop</b><!--end--></h1></main>
@@ -141,7 +140,7 @@ internal class HydrationTest {
     }
 
     @Test
-    fun preservesDuplicateParametersWithoutLeakingMutableEntries() = runBlocking<Unit> {
+    suspend fun preservesDuplicateParametersWithoutLeakingMutableEntries() {
         val page = site.visitScript(
             """
             const url = new URL('https://scripts.test/?q=red&sort=asc&q=blue')
@@ -157,7 +156,7 @@ internal class HydrationTest {
     }
 
     @Test
-    fun reflectsDialogStateAndExposesIndependentStorageAreas() = runBlocking<Unit> {
+    suspend fun reflectsDialogStateAndExposesIndependentStorageAreas() {
         val page = site.visit(
             """
             <dialog open="initial"></dialog><video></video><template></template>
@@ -180,7 +179,7 @@ internal class HydrationTest {
     }
 
     @Test
-    fun hidesClosedShadowInternalsOutsideTheEventAndDiscardsThePath() = runBlocking<Unit> {
+    suspend fun hidesClosedShadowInternalsOutsideTheEventAndDiscardsThePath() {
         val page = site.visit(
             """
             <div></div>
@@ -201,7 +200,7 @@ internal class HydrationTest {
     }
 
     @Test
-    fun loadsRoutesLocallyWhenTheBrowserDoesNotSupportPrefetch() = runBlocking<Unit> {
+    suspend fun loadsRoutesLocallyWhenTheBrowserDoesNotSupportPrefetch() {
         val page = site.visit(
             """
             <h1>Overview</h1>
@@ -223,7 +222,7 @@ internal class HydrationTest {
     }
 
     @Test
-    fun upgradesCustomElementsWithPrivateRolesAndCommentMarkers() = runBlocking<Unit> {
+    suspend fun upgradesCustomElementsWithPrivateRolesAndCommentMarkers() {
         val page = site.visit(
             """
             <menu-panel><span><!--route--></span></menu-panel>
@@ -247,7 +246,7 @@ internal class HydrationTest {
     }
 
     @Test
-    fun keepsNativeSchedulingWhenAPageInstallsItsOwnPromise() = runBlocking<Unit> {
+    suspend fun keepsNativeSchedulingWhenAPageInstallsItsOwnPromise() {
         val page = site.visit(
             """
             <main></main>
@@ -266,7 +265,7 @@ internal class HydrationTest {
     }
 
     @Test
-    fun appendsRowsFromScriptAndFetchInSourceOrder() = runBlocking<Unit> {
+    suspend fun appendsRowsFromScriptAndFetchInSourceOrder() {
         val page = site.visit(
             """
             <main></main>

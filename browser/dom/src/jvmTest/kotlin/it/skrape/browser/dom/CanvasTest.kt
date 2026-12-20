@@ -3,7 +3,6 @@ package it.skrape.browser.dom
 import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
 import strikt.assertions.isEqualTo
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -13,7 +12,7 @@ internal class CanvasTest {
     private val site = LocalPage()
 
     @Test
-    fun samplesTheSamePixelCentersForDirectAndCompositeFillsAndRotatedClips() = runBlocking<Unit> {
+    suspend fun samplesTheSamePixelCentersForDirectAndCompositeFillsAndRotatedClips() {
         val page = site.visit(
             """
             <canvas width="4" height="1"></canvas>
@@ -48,7 +47,7 @@ internal class CanvasTest {
     }
 
     @Test
-    fun fractionalDashesAdvanceAcrossSegmentsWithoutExhaustingTheBudget() = runBlocking<Unit> {
+    suspend fun fractionalDashesAdvanceAcrossSegmentsWithoutExhaustingTheBudget() {
         val page = site.visit(
             """
             <canvas width="10" height="3"></canvas>
@@ -74,7 +73,7 @@ internal class CanvasTest {
     }
 
     @Test
-    fun blendsOverlappingRectanglesOncePerPathAndHonorsWinding() = runBlocking<Unit> {
+    suspend fun blendsOverlappingRectanglesOncePerPathAndHonorsWinding() {
         val page = site.visit(
             """
             <canvas width="3" height="1"></canvas>
@@ -101,7 +100,7 @@ internal class CanvasTest {
     }
 
     @Test
-    fun keepsOneContextPerCanvasAndResetsItEvenWhenTheSizeStaysTheSame() = runBlocking<Unit> {
+    suspend fun keepsOneContextPerCanvasAndResetsItEvenWhenTheSizeStaysTheSame() {
         val page = site.visit(
             """
             <canvas id="chart"></canvas>
@@ -129,7 +128,7 @@ internal class CanvasTest {
     }
 
     @Test
-    fun clipsFillsBlendsAlphaAndCopiesPixelsIndependently() = runBlocking<Unit> {
+    suspend fun clipsFillsBlendsAlphaAndCopiesPixelsIndependently() {
         val page = site.visitScript(
             """
             const surface = document.createElement('canvas')
@@ -160,7 +159,7 @@ internal class CanvasTest {
     }
 
     @Test
-    fun writesOnlyTheRequestedRegionAndRejectsAnEmptyRead() = runBlocking<Unit> {
+    suspend fun writesOnlyTheRequestedRegionAndRejectsAnEmptyRead() {
         val page = site.visit(
             """
             <canvas width="2" height="1"></canvas>
@@ -182,7 +181,7 @@ internal class CanvasTest {
     }
 
     @Test
-    fun limitsAllocationsAndLeavesUnsupportedContextsUnavailable() = runBlocking<Unit> {
+    suspend fun limitsAllocationsAndLeavesUnsupportedContextsUnavailable() {
         val page = site.visit(
             """
             <canvas width="65536" height="65536"></canvas>
@@ -208,7 +207,7 @@ internal class CanvasTest {
     }
 
     @Test
-    fun transformsRectanglesAndRestoresThePreviousClip() = runBlocking<Unit> {
+    suspend fun transformsRectanglesAndRestoresThePreviousClip() {
         val page = site.visit(
             """
             <canvas width="5" height="1"></canvas>
@@ -232,7 +231,7 @@ internal class CanvasTest {
     }
 
     @Test
-    fun strokesClippedDashedPathsAndBlendsCrossingsOnce() = runBlocking<Unit> {
+    suspend fun strokesClippedDashedPathsAndBlendsCrossingsOnce() {
         val page = site.visit(
             """
             <canvas width="10" height="10"></canvas>
@@ -268,7 +267,7 @@ internal class CanvasTest {
     }
 
     @Test
-    fun fillsTrianglesAndArcsAndKeepsTheCurrentPathAcrossTextDrawing() = runBlocking<Unit> {
+    suspend fun fillsTrianglesAndArcsAndKeepsTheCurrentPathAcrossTextDrawing() {
         val page = site.visit(
             """
             <canvas width="40" height="40"></canvas>
@@ -302,7 +301,7 @@ internal class CanvasTest {
     }
 
     @Test
-    fun boundsPathAndDashWorkEvenForTinyCanvases() = runBlocking<Unit> {
+    suspend fun boundsPathAndDashWorkEvenForTinyCanvases() {
         val page = site.visit(
             """
             <canvas width="1" height="1"></canvas>

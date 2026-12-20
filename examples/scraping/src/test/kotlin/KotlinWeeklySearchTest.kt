@@ -3,7 +3,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -12,7 +12,7 @@ import strikt.assertions.isEqualTo
 
 class KotlinWeeklySearchTest {
     @Test
-    fun `limits concurrent requests and preserves issue order`() = runBlocking<Unit> {
+    fun `limits concurrent requests and preserves issue order`() = runTest {
         var active = 0
         var peak = 0
         val issues = 1..6
@@ -30,7 +30,7 @@ class KotlinWeeklySearchTest {
 
     @Test
     @Timeout(10)
-    fun `cancelling the search stops active requests and skips queued issues`() = runBlocking<Unit> {
+    fun `cancelling the search stops active requests and skips queued issues`() = runTest {
         val started = CompletableDeferred<Unit>()
         var calls = 0
         var stopped = 0

@@ -33,8 +33,14 @@ kotlin {
         commonMain.dependencies {
             implementation("it.skrape:skrapeit-html-parser:$version")
         }
+        jvmTest.dependencies {
+            implementation(libs.junit.jupiter)
+            runtimeOnly(libs.junit.platform.launcher)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
     }
 }
+
+tasks.withType<Test>().configureEach { useJUnitPlatform() }
