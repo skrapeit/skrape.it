@@ -197,9 +197,20 @@ count against the session output limits.
   resource policy and dispatch `load` or `error`. Scripts in `innerHTML` stay inert.
 * The host implements a subset of DOM queries, mutations, events, promises,
   virtual timers and GET requests. It supports template cloning, custom element
-  upgrades, structural node equality, mutation observers, capture and bubbling
-  through composed events. `composedPath()` hides closed shadow trees from
+  upgrades, structural node equality, document order via
+  [`compareDocumentPosition`](https://dom.spec.whatwg.org/#dom-node-comparedocumentposition),
+  mutation observers, capture and bubbling through composed events.
+  [Nested timers](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timer-initialisation-steps)
+  use a four-millisecond minimum delay after six levels on the virtual clock.
+  Independent timers keep their requested delay within the existing work limits.
+  `composedPath()` hides closed shadow trees from
   outside listeners. Storage areas are isolated per page.
+  `structuredClone` supports primitives except symbols, plain objects (including
+  null-prototype records) and arrays. It preserves cycles, shared references and
+  sparse slots. Each call accepts up to 32 nested containers and 10,000 enumerable
+  string keys in total, counting each array at least as much as its length.
+  Unsupported values such as proxies, DOM nodes, maps and buffers, nonempty
+  transfer lists and over-budget copies raise `DataCloneError`.
   `fetch` and `XMLHttpRequest` support text, JSON, blobs and array buffers.
   Successful GETs expose the final HTTP status and URL through `Response.status`,
   `Response.url`, `XMLHttpRequest.status` and `XMLHttpRequest.responseURL`.
@@ -228,6 +239,9 @@ count against the session output limits.
   after 16 ms of virtual time. A render returns one snapshot and does
   not wait for an animation loop to stop. Page script errors can leave a
   partial DOM. Failed explicit actions fail the call.
+* For SVG hydration, the namespace-aware attribute methods support plain names,
+  `xmlns` declarations and the standard `xml:` and `xlink:` prefixes. They store
+  qualified HTML attribute names. Custom XML namespace mappings are unsupported.
 * Fill, click, press Enter and JavaScript use the existing actions DSL. Navigation
   supports same-origin links, simple GET forms and script-driven location changes.
   Browser mode can also navigate to another origin when the URL policy permits it.

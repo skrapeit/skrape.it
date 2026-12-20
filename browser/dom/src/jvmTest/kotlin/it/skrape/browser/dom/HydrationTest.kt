@@ -12,6 +12,86 @@ internal class HydrationTest {
     private val site = LocalPage()
 
     @Test
+    fun hydrationCanDeclareSvgNamespacesAndWriteQualifiedAttributes() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <body><script>
+              const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+              const xmlns = 'http://www.w3.org/2000/xmlns/'
+              const link = 'http://www.w3.org/1999/xlink'
+              const xml = 'http://www.w3.org/XML/1998/namespace'
+              svg.setAttributeNS(xmlns, 'xmlns', svg.namespaceURI)
+              svg.setAttributeNS(xmlns, 'xmlns:xlink', link)
+              svg.setAttributeNS(link, 'xlink:href', '#mark')
+              svg.setAttributeNS(xml, 'xml:lang', 'de')
+              svg.setAttributeNS(null, 'id', 'mark')
+              const values = [svg.getAttribute('xmlns') === svg.namespaceURI,
+                svg.getAttributeNS(xmlns, 'xlink') === link, svg.getAttributeNS(link, 'href'),
+                svg.getAttributeNS(null, 'href'), svg.getAttributeNS(xml, 'lang'), svg.id]
+              svg.removeAttributeNS(link, 'href')
+              values.push(svg.hasAttribute('xlink:href'))
+              document.body.appendChild(svg)
+              document.title = values.join('/')
+            </script></body>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>true/true/#mark//de/mark/false</title>")
+        expectThat(page.html).contains("xmlns:xlink=\"http://www.w3.org/1999/xlink\"")
+    }
+
+    @Test
+    fun preservesStyleTextAcrossHydrationAndEdits() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <style>  a::before{content:"&amp;"}  </style>
+            <script>
+              const style = document.querySelector('style')
+              const css = '  a::before{content:"&amp;"}  '
+              const matches = [style.textContent === css]
+              const original = style.firstChild
+              style.insertBefore(document.createTextNode('b{}'), original)
+              style.appendChild(document.createComment('ignored'))
+              style.appendChild(document.createTextNode('c{}'))
+              matches.push(style.textContent === 'b{}' + css + 'c{}')
+              original.data = 'd{}'
+              matches.push(style.textContent === 'b{}d{}c{}')
+              style.textContent = 'e{}'
+              matches.push(style.textContent === 'e{}')
+              document.title = matches.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>true/true/true/true</title>")
+    }
+
+    @Test
+    fun ordersNodesAfterHydrationAndReparenting() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <main><b>a</b><i>b</i></main><aside>c</aside>
+            <script>
+              const [main, b, i, aside] = document.querySelectorAll('main,b,i,aside')
+              const a = b.firstChild, c = aside.firstChild
+              const order = () => [c, i, a].sort((x, y) =>
+                x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+              ).map(n => n.textContent).join('')
+              const result = [order(), a.compareDocumentPosition(a), a.compareDocumentPosition(main),
+                main.compareDocumentPosition(a), i.compareDocumentPosition(b), b.compareDocumentPosition(i)]
+              main.insertBefore(aside, b)
+              result.push(order())
+              aside.remove()
+              const detached = a.compareDocumentPosition(c)
+              result.push(detached === b.compareDocumentPosition(aside),
+                detached === (c.compareDocumentPosition(a) ^ 6), detached & 33)
+              try { b.compareDocumentPosition(null) } catch (e) { result.push(e.name) }
+              document.title = result.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>abc/0/10/20/2/4/cab/true/true/33/TypeError</title>")
+    }
+
+    @Test
     fun keepsServerContentWhenTheClientTreeMatches() = runBlocking<Unit> {
         val page = site.visit(
             """
@@ -154,6 +234,9 @@ internal class HydrationTest {
             <script>
               const list = document.querySelector('main')
               new MutationObserver(() => { document.title = list.textContent }).observe(list, { childList: true })
+              Promise.prototype.constructor = {
+                get [Symbol.species]() { throw Error('replaced species') }
+              }
               window.Promise = { resolve() { throw Error('replaced') } }
               queueMicrotask(() => list.appendChild(document.createTextNode('ready')))
             </script>

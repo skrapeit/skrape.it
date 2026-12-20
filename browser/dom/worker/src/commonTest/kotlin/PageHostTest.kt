@@ -102,6 +102,24 @@ class PageHostTest {
     }
 
     @Test
+    fun comparesTreeOrderAcrossDifferentDepthsAfterMovingAnAncestor() {
+        val fixture = Fixture { src ->
+            if (src == "move") {
+                val section = call("first", 0, "section", "").toInt()
+                val article = call("first", section, "article", "")
+                val link = call("first", section, "a", "").toInt()
+                val canvas = call("first", section, "canvas", "").removePrefix("v")
+                assertEquals("4", call("position", link, canvas, ""))
+                call("append", section, article, "")
+                assertEquals("2", call("position", link, canvas, ""))
+                assertEquals("20", call("position", section, article, ""))
+                assertEquals("10", call("position", link, section.toString(), ""))
+            }
+        }
+        fixture.parse("<section><article><p><a>link</a></p></article><canvas></canvas></section><script>move</script>")
+    }
+
+    @Test
     fun catchingAQuotaErrorCannotResumeThePage() {
         val fixture = Fixture(PageBudget(calls = 1)) { source ->
             if (source == "limit") {

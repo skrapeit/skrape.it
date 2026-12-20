@@ -12,6 +12,63 @@ internal class PageEnvironmentTest {
     private val site = LocalPage()
 
     @Test
+    fun keepsListenerOrderAndSkipsReplacementRegistrationsDuringDispatch() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <button></button>
+            <script>
+              const target = document.querySelector('button')
+              const calls = []
+              const later = { handleEvent(event) { calls.push('later') } }
+              function first() {
+                calls.push(this === target ? 'first' : 'wrong')
+                if (calls.length === 1) {
+                  target.removeEventListener('tick', later)
+                  target.addEventListener('tick', later)
+                }
+              }
+              target.addEventListener('tick', first)
+              target.addEventListener('tick', first, { once: true })
+              target.addEventListener('tick', later)
+              target.addEventListener('tick', () => calls.push('once'), { once: true })
+              target.dispatchEvent(new Event('tick'))
+              target.dispatchEvent(new Event('tick'))
+              for (const type of ['__proto__', 'constructor', 'toString']) {
+                const fn = () => calls.push(type)
+                target.addEventListener(type, fn)
+                target.dispatchEvent(new Event(type))
+                target.removeEventListener(type, fn)
+                target.dispatchEvent(new Event(type))
+              }
+              document.title = calls.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>first/once/first/later/__proto__/constructor/toString</title>")
+    }
+
+    @Test
+    fun skipsUnchangedStyleDeclarationsButStillReportsAttributeWrites() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <div style="width:10px"></div>
+            <script>
+              const el = document.querySelector('div')
+              const observer = new MutationObserver(() => {})
+              observer.observe(el, { attributes: true, attributeOldValue: true })
+              el.style.width = '10px'
+              const initial = el.getAttribute('style')
+              el.style.setProperty('width', '20px')
+              el.style.setProperty('width', '20px')
+              el.setAttribute('style', el.getAttribute('style'))
+              document.title = [initial, ...observer.takeRecords().map(record => record.oldValue)].join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>width:10px/width:10px/width: 20px;</title>")
+    }
+
+    @Test
     fun roundsAxisLabelsAtDecimalTiesAndCarriesScientificExponents() = runBlocking<Unit> {
         val page = site.visit(
             """
@@ -24,6 +81,32 @@ internal class PageEnvironmentTest {
             """.trimIndent(),
         )
         expectThat(page.html).contains("<title>1.01/-2.68/1,000/0/0.01/1E1/2,5E0</title>")
+    }
+
+    @Test
+    fun clampsNestedTimersWithoutDelayingIndependentCallbacks() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <script>
+              const chain = [], siblings = [], repeated = []
+              function tick() {
+                chain.push(performance.now())
+                if (chain.length < 8) setTimeout(tick, 0)
+                else requestAnimationFrame(() => setTimeout(() => chain.push(performance.now())))
+              }
+              setTimeout(tick)
+              for (let i = 0; i < 10; i++) setTimeout(() => siblings.push(performance.now()))
+              let conversions = 0
+              const handle = setInterval(() => {
+                repeated.push(performance.now())
+                if (repeated.length === 8) clearInterval(handle)
+              }, { valueOf() { return ++conversions } })
+              if (conversions !== 1) throw Error('Interval converted its delay more than once')
+              setTimeout(() => document.title = [chain, siblings, repeated].join('/'), 26)
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>0,0,0,0,0,0,4,8,24/0,0,0,0,0,0,0,0,0,0/1,2,3,4,5,6,10,14</title>")
     }
 
     @Test
