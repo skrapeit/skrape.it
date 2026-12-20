@@ -73,7 +73,7 @@ internal class PageHost(
     private val exchange: ((String, String) -> String)? = null,
     animationRead: String? = null,
 ) : HostBridge, AutoCloseable {
-    private class Pending(val element: Element, val script: Script?)
+    private class Pending(val element: Element, val script: Script?, val cachedModule: String? = null)
     private enum class Phase { PARSING, FINISHING, FINISHED, CLOSED }
 
     private val readFrame = animationRead?.let {
@@ -88,8 +88,7 @@ internal class PageHost(
         dom.beforePolicyChange(element)
         if (rules.meta(element)) realm?.applyPolicy()
     }
-    private val entries = mutableSetOf<String>()
-    private val imports = mutableMapOf<String, String>()
+    private val modules = PageModules(url)
     private val dynamic = ArrayDeque<Pending>()
     private val late = mutableListOf<Pending>()
     private val writes = StringBuilder()
@@ -111,7 +110,7 @@ internal class PageHost(
         (resource(address, request) as? Resource.Text)?.body
 
     private fun resource(address: String, request: ResourceRequest): Resource? {
-        if (address.any { it <= ' ' } || address.length > WorkerWire.URL_BYTES) return null
+        if (address.any { it <= ' ' } || !WorkerWire.fitsUrl(address)) return null
         budget.request()
         return resources.get(address, request)
     }
@@ -137,12 +136,12 @@ internal class PageHost(
             } catch (_: IllegalArgumentException) {
                 return ""
             }
-            if (module && !entries.add(name)) return ""
-            val kind = if (module) Destination.MODULE else Destination.SCRIPT
-            Script(response(name, element.resourceRequest(kind)) ?: return "", name, module)
+            if (module && modules.registered(name)) return ""
+            externalScript(element, name, module, dynamic = false) ?: return ""
         } else {
             if (!rules.inline(element, element.data())) return ""
-            Script(element.data(), if (module) document.baseUri else "inline.js", module)
+            if (module) modules.inline(element.data(), document.baseUri, element.credentials())
+            else Script(element.data(), "inline.js")
         }
         if (source.source.isBlank()) return ""
         budget.script()
@@ -191,10 +190,11 @@ internal class PageHost(
     }
 
     private fun runScript(job: Pending): Boolean {
-        current = job.element.takeUnless { job.script?.module == true }
+        val script = job.script ?: return job.cachedModule?.let(modules::succeeded) == true
+        current = job.element.takeUnless { script.module }
         writes.clear()
         try {
-            return job.script?.let(::evaluate) ?: false
+            return if (script.module) modules.evaluate(script, ::evaluate) else evaluate(script)
         } finally {
             current = null
         }
@@ -210,48 +210,31 @@ internal class PageHost(
         }
     }
 
+    private fun externalScript(element: Element, address: String, module: Boolean, dynamic: Boolean): Script? {
+        val kind = if (module) Destination.MODULE else Destination.SCRIPT
+        val request = element.resourceRequest(kind).copy(dynamic = dynamic)
+        val text = response(address, request) ?: return null
+        if (module) modules.registerEntry(address, request.credentials, text)
+        return Script(text, address, module)
+    }
+
     private fun queueScript(node: Int, kind: String, value: String): String {
         budget.script()
         val element = dom.script(node)
+        val cached = value.takeIf { kind == "moduleSrc" && modules.registered(it) }
         val source = when (kind) {
             "module" -> if (rules.inline(element, value)) {
-                Script(value, element.baseUri.ifEmpty { url }, module = true)
+                modules.inline(value, element.baseUri.ifEmpty { url }, element.credentials())
             } else null
-            "src", "moduleSrc" -> value.takeIf(String::isNotEmpty)?.let { address ->
-                val module = kind == "moduleSrc"
-                val destination = if (module) Destination.MODULE else Destination.SCRIPT
-                val request = element.resourceRequest(destination).copy(dynamic = true)
-                response(address, request)?.let { text ->
-                    budget.charge(text.length)
-                    Script(text, address, module)
-                }
+            "src", "moduleSrc" -> if (cached != null || value.isEmpty()) null else {
+                externalScript(element, value, module = kind == "moduleSrc", dynamic = true)
+                    ?.also { budget.charge(it.source.length) }
             }
             else -> error("Invalid script type")
         }
-        dynamic.addLast(Pending(element, source))
+        dynamic.addLast(Pending(element, source, cached))
         return ""
     }
-
-    private fun moduleUrl(specifier: String, referrer: String): String {
-        require(specifier.length <= 8192)
-        val base = referrer.takeIf { it.isHttpUrl() } ?: url
-        val path = when {
-            specifier.isHttpUrl() || specifier.startsWith("/") || specifier.startsWith("./") ||
-                specifier.startsWith("../") -> resolveUrl(base, specifier)
-            else -> {
-                val key = imports.keys.asSequence().filter { it == specifier || it.endsWith('/') && specifier.startsWith(it) }
-                    .maxByOrNull(String::length) ?: error("Unknown module")
-                val target = imports.getValue(key)
-                if (specifier == key) target else resolveUrl(target, specifier.removePrefix(key)).also {
-                    require(it.startsWith(target)) { "Module escaped prefix" }
-                }
-            }
-        }
-        require(path.isHttpUrl() && path.length <= 8192 && path.none { it <= ' ' })
-        return path
-    }
-
-    private fun String.isHttpUrl(): Boolean = startsWith("https://") || startsWith("http://")
 
     private fun beginCall(argument: String, value: String) {
         check(phase == Phase.PARSING || phase == Phase.FINISHING)
@@ -301,12 +284,11 @@ internal class PageHost(
             "resolve" -> resolveUrl(value.ifEmpty { url }, argument)
             "current" -> dom.ref(current)
             "moduleMap" -> {
-                require(argument.length in 1..8192 && value.length <= 8192)
-                require(value.isHttpUrl() && imports.size < 512)
-                if (argument !in imports) imports[argument] = value
+                modules.registerImport(argument, value)
                 ""
             }
-            "moduleURL" -> moduleUrl(argument, value)
+            "moduleURL" -> modules.resolve(argument, value)
+            "moduleCompiled" -> modules.compiled(argument)
             "queueScript" -> queueScript(node, argument, value)
             "inlineScript" -> {
                 budget.script()
@@ -314,11 +296,11 @@ internal class PageHost(
             }
             "moduleSource" -> {
                 budget.script()
-                response(argument, ResourceRequest(Destination.MODULE, dynamic = true)) ?: error("Module unavailable")
+                modules.loadDependency(argument, ::response)
             }
             "stylesheet" -> {
                 val loaded = dom.stylesheet(node) { element ->
-                    response(argument, element.resourceRequest(Destination.STYLE))?.also { budget.charge(it.length) }
+                    loadStyle(argument, element.resourceRequest(Destination.STYLE))
                 }
                 if (loaded) "1" else ""
             }

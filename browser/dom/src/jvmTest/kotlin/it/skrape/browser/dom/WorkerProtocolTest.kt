@@ -1,6 +1,7 @@
 package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserFailure
+import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserStep
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayInputStream
@@ -40,7 +41,7 @@ class WorkerProtocolTest {
 
     @Test
     fun rejectsUnknownOperationsAndTrailingMessages() = runTest {
-        expectThrows<BrowserFailure> { exchange(frames("unknown", "value")) }
+        expectThrows<BrowserFailure> { exchange(frames("unknown")) }
         expectThrows<BrowserFailure> { exchange(frames("frame", "0", "", "https://example.test/", "", "")) }
         val completed = frames("done", "0", "", "https://example.test/", "🦊", "")
         expectThat(exchange(completed).html).isEqualTo("🦊")
@@ -70,6 +71,21 @@ class WorkerProtocolTest {
         for (invalid in listOf("0 p 0 0 0 5 5", "-1 body 0 0 NaN 0 0", "-1 a 1 1 1 -1 4", "-1")) {
             expectThrows<BrowserFailure> { capture.accept(page, invalid) }
         }
+    }
+
+    @Test
+    fun rejectsMalformedOrOversizedPreviewRecords() {
+        val capture = LayoutCapture()
+        capture.accept(RenderedDocument("", "https://example.test/"), "-1 body 0 0 0 640 480")
+        for (frame in listOf("", "1:.", "0:257:x.", "0000000000:", "0:-1:", "0:1:.")) {
+            expectThrows<BrowserFailure> { PreviewReader(frame).decode(capture.layout, null, null) }
+        }
+    }
+
+    @Test
+    fun rejectsPreviewBeforeLaunchingAWorkerWhenTheDestinationIsDenied() = runTest {
+        val browser = domBrowser(ResourcePolicy.BROWSER, allowUrl = { false })
+        expectThrows<BrowserFailure> { browser.renderWithPreview(BrowserRequest("https://denied.invalid/")) }
     }
 
     @Test

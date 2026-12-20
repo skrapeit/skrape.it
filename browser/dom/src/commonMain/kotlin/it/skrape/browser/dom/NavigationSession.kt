@@ -1,6 +1,7 @@
 package it.skrape.browser.dom
 
-import io.ktor.http.*
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.protocol.Destination
 import it.skrape.browser.protocol.ResourceRequest
@@ -11,92 +12,10 @@ import it.skrape.fetcher.SkrapeResponse
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
-internal fun resourceAddress(value: String): Url? = try {
-    address(value)
-} catch (_: BrowserFailure) {
-    null
-} catch (_: URLParserException) {
-    null
-} catch (_: IllegalArgumentException) {
-    null
-}
-
 private fun redirectAsGet(status: Int, method: Method): Boolean = when (status) {
     HttpStatusCode.SeeOther.value -> method != Method.HEAD
     HttpStatusCode.MovedPermanently.value, HttpStatusCode.Found.value -> method == Method.POST
     else -> false
-}
-
-internal fun address(value: String): Url {
-    val authority = value.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#')
-    requireBrowser(
-        value.length <= WorkerWire.URL_BYTES && (value.startsWith("http://") || value.startsWith("https://")) &&
-            value.none { it <= ' ' || it == '\\' } && authority.isNotEmpty() &&
-            authority.none { it == '@' || it == '%' } && !authority.startsWith(':'),
-        "Invalid HTTP address",
-    )
-    return URLBuilder(value).apply {
-        if ("/." in value || "/%" in value) resolveDotSegments()
-        preserveQueryOrder(value)
-    }.build()
-}
-
-// Ktor joins relative redirects without removing dot segments. Apply the URL policy to
-// the resolved path, preserving encoded slashes, empty segments and trailing slashes.
-private fun URLBuilder.resolveDotSegments() {
-    val decoded = pathSegments
-    val encoded = encodedPathSegments
-    encodedPathSegments = buildList {
-        decoded.forEachIndexed { index, segment ->
-            when (segment) {
-                "." -> Unit
-                ".." -> if (size > 1) removeLast()
-                else -> add(encoded[index])
-            }
-        }
-        if (decoded.lastOrNull() == "." || decoded.lastOrNull() == "..") add("")
-    }
-}
-
-// Ktor groups values by key and drops repeated flags. Keep the encoded query intact as HttpFetcher does.
-private fun URLBuilder.preserveQueryOrder(raw: String) {
-    val query = raw.substringBefore('#').substringAfter('?', "")
-    if ('&' !in query || query == build().encodedQuery) return
-    encodedParameters.clear()
-    encodedParameters.appendAll(query, emptyList())
-}
-
-internal fun Url.sameOrigin(other: Url): Boolean =
-    protocol == other.protocol && host.equals(other.host, true) && port == other.port
-
-internal val Url.networkUrl: String get() = toString().substringBefore('#')
-
-internal fun Url.pageUrl(): String {
-    if (encodedPath.isNotEmpty()) return toString()
-    val address = toString()
-    val authority = address.substringBefore('?').substringBefore('#')
-    return authority + "/" + address.removePrefix(authority)
-}
-
-private fun Url.redirect(location: String): Url {
-    val keepQuery = location.isEmpty() || location.startsWith('#')
-    val target = URLBuilder(this).apply {
-        if (!keepQuery) {
-            parameters.clear()
-            trailingQuery = false
-        }
-        takeFrom(location)
-        preserveQueryOrder(if (keepQuery) this@redirect.networkUrl else location)
-    }
-    return address(target.buildString())
-}
-
-private fun Url.redirect(location: String, body: String?, access: ResourceLoad?): Url? {
-    val target = redirect(location)
-    val next = access?.policy?.upgrade(target) ?: target
-    if (body == null || sameOrigin(next)) return next
-    if (access == null) throw BrowserFailure("Cannot redirect a request body to another origin")
-    return null
 }
 
 internal class DocumentResponse(
@@ -134,20 +53,23 @@ internal class NavigationSession(
     private var remainingRequests = MAX_REQUESTS
     private var remainingBytes = MAX_TOTAL_BYTES
 
-    fun services(document: Url, headers: List<String> = emptyList()): DocumentServices = object : ResourceServices {
+    fun services(document: Url, headers: List<String> = emptyList()): ResourceServices = object : ResourceServices {
         override val contentPolicy =
             if (policy == ResourcePolicy.SAME_ORIGIN) null else ContentPolicy(document, headers)
 
         override suspend fun loadResource(url: String, request: ResourceRequest): DocumentResponse? {
-            val target = resourceAddress(url)?.let { contentPolicy?.upgrade(it) ?: it }
+            val address = resourceAddress(url)
             val options = request.options(policy)
-            if (target == null || options == null) return null
-            val extended = policy == ResourcePolicy.BROWSER_WITH_REQUESTS
-            val access = contentPolicy?.let { ResourceLoad(document, request.copy(fetch = options), it, extended) }
-            val permitted = if (access == null) allowed(target, document)
-            else access.permits(target) && allowUrl(target.networkUrl)
-            return if (!permitted) null else {
-                load(target, Method.valueOf(options.method), options.body, document, access)?.takeIf {
+            if (address == null || options == null) return null
+            val target = contentPolicy?.upgrade(address) ?: address
+            val access = contentPolicy?.let {
+                val extended = policy == ResourcePolicy.BROWSER_WITH_REQUESTS
+                ResourceLoad(document, request.copy(fetch = options), it, extended)
+            }
+            return when {
+                access == null && !allowed(target, document) -> null
+                access != null && !permitted(access, target) -> null
+                else -> load(target, Method.valueOf(options.method), options.body, document, access)?.takeIf {
                     access?.usable(it.response) ?: (it.response.status.code in successful)
                 }
             }
@@ -168,6 +90,9 @@ internal class NavigationSession(
         return allowUrl(url) && (owner == null || owner.sameOrigin(target) || allowExternalResource(url))
     }
 
+    private fun permitted(access: ResourceLoad, target: Url, previous: Url? = null): Boolean =
+        access.permits(target, previous) && allowUrl(target.networkUrl)
+
     // The first target has already passed the document or resource policy. Check each redirect here.
     @Suppress("ReturnCount") // A denied hop must stop before following its Location.
     private suspend fun load(
@@ -182,7 +107,7 @@ internal class NavigationSession(
         var body = initialBody
         val trustedOwner = resourceOwner == null || origin.sameOrigin(resourceOwner)
         repeat(MAX_HOPS) { index ->
-            rejectProxyOrigin(url)
+            url.requireDistinctOrigin(initial.proxyConfig)
             if (access != null && !preflightAllowed(url, access, method)) return null
             val response = dispatch(hop(url, method, body, trustedOwner, access))
             val binary = response.binaryBody
@@ -207,7 +132,7 @@ internal class NavigationSession(
             val next = url.redirect(location, body, access) ?: return null
             if (access == null) {
                 requireBrowser(allowed(next, resourceOwner), "Redirect destination denied")
-            } else if (!access.permits(next, url) || !allowUrl(next.networkUrl)) {
+            } else if (!permitted(access, next, url)) {
                 return null
             }
             url = next
@@ -252,15 +177,6 @@ internal class NavigationSession(
         requireBrowser(bytes <= WorkerWire.DOCUMENT_BYTES && remainingBytes >= 0, "Response size limit exceeded")
     }
 
-    private fun rejectProxyOrigin(url: Url) {
-        initial.proxyConfig?.let { (val host, val port) ->
-            requireBrowser(
-                !host.equals(url.host.removeSurrounding("[", "]"), true) || port != url.port,
-                "Cannot use the proxy as a page origin",
-            )
-        }
-    }
-
     private fun hop(
         url: Url,
         method: Method,
@@ -302,7 +218,7 @@ internal class NavigationSession(
 }
 
 private fun MutableMap<String, String>.applyPageHeaders(access: ResourceLoad, method: Method) {
-    for ((name, value) in access.headers) {
+    for ([name, value] in access.headers) {
         keys.firstOrNull { it.equals(name, true) }?.let { remove(it) }
         put(name, value)
     }

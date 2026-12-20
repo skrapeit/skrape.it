@@ -36,20 +36,9 @@ internal fun DocumentResponse.intact(integrity: String): Boolean {
     return strongest != null && hashes.any { it.startsWith("$strongest-") && digests.matches(it) }
 }
 
-internal fun ContentPolicy.check(operation: String, payload: String): String {
-    return when (operation) {
-        "meta" -> {
-            add(payload, meta = true)
-            flags()
-        }
-        "base-uri", "form-action" -> if (allowsUrl(operation, payload)) "1" else ""
-        else -> inlineCheck(operation, payload)
-    }
-}
-
-private fun ContentPolicy.inlineCheck(operation: String, payload: String): String {
+internal fun ContentPolicy.allowsInlineSource(operation: String, payload: String): Boolean {
     val nonce = payload.substringBefore('\n')
     val text = payload.substringAfter('\n')
     val hashes by lazy { Digests(text.encodeToByteArray()) }
-    return if (allowsInline(operation, nonce) { hashes.matches(it) }) "1" else ""
+    return allowsInline(operation, nonce) { hashes.matches(it) }
 }

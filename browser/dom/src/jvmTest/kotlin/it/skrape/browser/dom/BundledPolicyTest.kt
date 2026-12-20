@@ -16,11 +16,14 @@ internal class BundledPolicyTest {
     private val url = "https://shop.example.org/"
     private val remote = "https://cdn.example.org/"
 
+    private fun integrity(script: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(script.encodeToByteArray())
+        return "sha256-${Base64.getEncoder().encodeToString(digest)}"
+    }
+
     @Test
     fun appliesHeaderAndMetaInOrderAndChecksGeneratedScripts() = runBlocking<Unit> {
         val script = "document.title+='hash'"
-        val digest = MessageDigest.getInstance("SHA-256").digest(script.encodeToByteArray())
-        val hash = Base64.getEncoder().encodeToString(digest)
         val markup = """
             <title>start</title>
             <script>$script</script>
@@ -40,7 +43,7 @@ internal class BundledPolicyTest {
               insert('abc')
             </script>
         """.trimIndent()
-        val policy = "script-src 'unsafe-inline' 'nonce-abc' 'sha256-$hash'"
+        val policy = "script-src 'unsafe-inline' 'nonce-abc' '${integrity(script)}'"
         val backend = DomBackend(BundledRenderer(), {
             response(markup, 200, "Content-Security-Policy" to policy)
         }).withResourcePolicy(ResourcePolicy.BROWSER)
@@ -73,8 +76,7 @@ internal class BundledPolicyTest {
     @Test
     fun onlyAllowedStylesAndScriptsAffectThePage() = runBlocking<Unit> {
         val script = "document.title += 'verified'"
-        val digest = MessageDigest.getInstance("SHA-256").digest(script.encodeToByteArray())
-        val hash = "sha256-" + Base64.getEncoder().encodeToString(digest)
+        val hash = integrity(script)
         val html = """
             <title>start</title><link rel="stylesheet" href="${remote}app.css">
             <link rel="stylesheet" href="/blocked.css">
@@ -148,6 +150,37 @@ internal class BundledPolicyTest {
         """.trimIndent()
         val backend = DomBackend(BundledRenderer(), { response(markup) }).withResourcePolicy(ResourcePolicy.BROWSER)
         expectThat(backend.render(BrowserRequest(url)).html).contains("<title>startredblocked</title>")
+    }
+
+    @Test
+    fun acceptsAMetaPolicyUpToTheDocumentPolicyLimit() = runBlocking<Unit> {
+        val policy = "script-src 'none';".padEnd(64 * 1024, ' ')
+        val html = """<title>ok</title><meta http-equiv="Content-Security-Policy" content="$policy">
+            <script>document.title = 'unexpected'</script>"""
+        val backend = DomBackend(BundledRenderer(), { response(html) }).withResourcePolicy(ResourcePolicy.BROWSER)
+        expectThat(backend.render(BrowserRequest(url)).html).contains("<title>ok</title>")
+    }
+
+    @Test
+    fun onlyFormsAllowedByTheDocumentPolicyCanNavigate() = runBlocking<Unit> {
+        val forms = """
+            <form action="${remote}submit"><button id="outside">Outside</button></form>
+            <form action="/search"><input name="q" value="pear"><button id="local">Search</button></form>
+        """.trimIndent()
+        val hits = mutableListOf<String>()
+        val browser = DomBackend(BundledRenderer(), {
+            hits.add(it.url)
+            if (it.url == url) response(forms, 200, "Content-Security-Policy" to "form-action 'self'")
+            else response("<title>results</title>")
+        }).withResourcePolicy(ResourcePolicy.BROWSER)
+        val result = browser.render(BrowserRequest(url).apply {
+            actions {
+                click("#outside")
+                click("#local")
+            }
+        })
+        expectThat(hits.toList()).isEqualTo(listOf(url, "${url}search?q=pear"))
+        expectThat(result.html).contains("<title>results</title>")
     }
 
     private fun resource(body: String, type: String) = SkrapeResponse(

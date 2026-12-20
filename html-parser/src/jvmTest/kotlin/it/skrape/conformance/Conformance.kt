@@ -1,6 +1,8 @@
 package it.skrape.conformance
 
 import it.skrape.internal.parser.*
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipFile
@@ -14,7 +16,13 @@ private const val SCRIPTING_TREES = 1939
 private const val HOST_TREES = 6
 internal const val ERROR_LIMIT = 10_000
 
-internal fun main() {
+@Tag("parser-conformance")
+internal class ParserConformanceTest {
+    @Test
+    fun pinnedTokenizerAndTreeCases() = verifyCorpus()
+}
+
+private fun verifyCorpus() {
     val tokens = mutableListOf<TokenCase>()
     val trees = mutableListOf<TreeCase>()
     readFixtures { suite, name, data ->

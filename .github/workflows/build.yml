@@ -28,6 +28,7 @@ concurrency:
 
 jobs:
   build:
+    needs: staged_publications
     strategy:
       matrix:
         test-java-version: ["17", "25"]
@@ -61,13 +62,31 @@ jobs:
         with:
           packages: "platform-tools platforms;android-37.0"
 
-      - name: Build with Gradle Wrapper
-        # Docker-backed tests are skipped on Windows, so its coverage is not comparable to Ubuntu.
-        run: ./gradlew build dokkaGenerate --stacktrace "-PtestJavaVersion=${{ matrix.test-java-version }}" "-Pkover.verify.warn=${{ runner.os == 'Windows' }}"
+      - name: Download the staged Linux worker for the measured test run
+        if: runner.os == 'Linux'
+        uses: actions/download-artifact@v8
+        with:
+          name: staged-maven-repository
+          path: build/maven-smoke-test
 
-      - name: Check HTML tokenizer, WPT trees and trusted script fixtures
-        if: matrix.os == 'ubuntu-latest' && matrix.test-java-version == '25'
-        run: ./gradlew :html-parser:parserConformance
+      - name: Install bundled renderers from the staged JVM artifact
+        if: runner.os == 'Linux'
+        run: |
+          jar=$(find build/maven-smoke-test -name 'skrapeit-browser-dom-jvm-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -1)
+          bundle=browser/dom/worker/build/bundle
+          mkdir -p "$bundle"
+          unzip -oq "$jar" 'it/skrape/dom/*' -x 'it/skrape/dom/native.sb' -d "$bundle"
+
+      - name: Build with Gradle Wrapper
+        env:
+          ORG_GRADLE_PROJECT_domTests: ${{ runner.os == 'Linux' }}
+        # Docker-backed tests are skipped on Windows, so its coverage is not comparable to Ubuntu.
+        run: >-
+          ./gradlew
+          ${{ runner.os == 'Linux' && matrix.test-java-version == '25' && ':html-parser:parserConformance' || '' }}
+          build dokkaGenerate --stacktrace
+          "-PtestJavaVersion=${{ matrix.test-java-version }}"
+          "-Pkover.verify.warn=${{ runner.os == 'Windows' }}"
 
       - name: Run Moli browser fixtures
         if: matrix.test-java-version == '17'
@@ -191,15 +210,6 @@ jobs:
         run: |
           ./gradlew -p examples/published-kmp "-PskrapeitVersion=$STAGED_VERSION" :jvmTest \
             --tests '*PublishedBrowserTest.keepsAnOfflineDocumentBetweenActions*' --stacktrace
-
-      - name: Run the browser contracts with the staged Linux worker
-        if: matrix.target == 'portable'
-        run: |
-          jar=$(find build/maven-smoke-test -name 'skrapeit-browser-dom-jvm-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -1)
-          bundle=browser/dom/worker/build/bundle
-          mkdir -p "$bundle"
-          unzip -oq "$jar" 'it/skrape/dom/*' -x 'it/skrape/dom/native.sb' -d "$bundle"
-          ./gradlew :browser:dom:jvmTest -PdomTests=true -PtestJavaVersion=17
 
       - name: Test the independent published library consumer
         if: matrix.target != 'linux-arm64'

@@ -19,10 +19,11 @@ private val safeResponseHeaders = setOf(
 /** Filter in the parent, before any metadata reaches a page. Cookies are never script-readable here. */
 internal fun DocumentResponse.visibleHeaders(credentials: Credentials): Map<String, String> {
     if (opaque) return emptyMap()
-    val exposed = response.tokens("Access-Control-Expose-Headers").map { it.lowercase() }.toSet()
+    // A malformed list invalidates the entire grant, including a wildcard.
+    val exposed = response.tokens("Access-Control-Expose-Headers").orEmpty().map { it.lowercase() }.toSet()
     val all = !cors || "*" in exposed && credentials != Credentials.INCLUDE
     return buildMap {
-        for ((key, values) in response.headers) {
+        for ([key, values] in response.headers) {
             val name = key.lowercase()
             if (!headerToken.matches(name) || name == "set-cookie" || name == "set-cookie2") continue
             if (all || name in safeResponseHeaders || name in exposed) {
@@ -53,12 +54,15 @@ private fun safeHeader(name: String, value: String): Boolean {
         "accept" -> value.none { it in UNSAFE }
         "accept-language", "content-language" -> languages.matches(value)
         "content-type" -> value.none { it in UNSAFE } && value.substringBefore(';').trim().lowercase() in simpleTypes
-        "range" -> range.matchEntire(value)?.destructured?.let { (start, end) ->
-            val from = start.toLongOrNull() ?: return@let false
-            end.isEmpty() || (end.toLongOrNull() ?: -1) >= from
-        } == true
+        "range" -> isSingleRange(value)
         else -> false
     }
+}
+
+private fun isSingleRange(value: String): Boolean {
+    val [start, end] = range.matchEntire(value)?.destructured ?: return false
+    val from = start.toLongOrNull()
+    return from != null && (end.isEmpty() || (end.toLongOrNull() ?: -1) >= from)
 }
 
 /** Enforce the transport boundary again in the parent, independent of the page's JS implementation. */
@@ -71,15 +75,18 @@ internal fun ResourceRequest.options(policy: ResourcePolicy): FetchOptions? = wh
 private fun ResourceRequest.pageOptions(): FetchOptions? {
     val opaque = mode == RequestMode.NO_CORS
     if (opaque && fetch.method !in simpleMethods) return null
-    val allowed = fetch.headers.filter { (name, value) ->
+    val allowed = fetch.headers.filter { [name, value] ->
         name !in forbidden && !name.startsWith("proxy-") && !name.startsWith("sec-") &&
             (!opaque || name != "range" && safeHeader(name, value))
     }
     return fetch.copy(headers = allowed)
 }
 
-private fun SkrapeResponse.tokens(header: String): List<String> =
-    headerValues(header).flatMap { it.split(',') }.map { it.trim(' ', '\t') }.filter(String::isNotEmpty)
+private fun SkrapeResponse.tokens(header: String): List<String>? = headerValues(header)
+    .flatMap { it.split(',') }
+    .map { it.trim(' ', '\t') }
+    .filter(String::isNotEmpty)
+    .takeIf { it.all(headerToken::matches) }
 
 /** Session-local only. Grants are keyed by URL, request origin and credentials mode. */
 internal class Preflights {
@@ -103,41 +110,36 @@ internal class Preflights {
         send: suspend (Map<String, String>) -> SkrapeResponse,
     ): Boolean {
         val origin = access.origin ?: return true
-        val unsafe = access.headers.filterNot { (name, value) -> safeHeader(name, value) }.keys.sorted()
+        val unsafe = access.headers.filterNot { [name, value] -> safeHeader(name, value) }.keys.sorted()
         if (method.name in simpleMethods && unsafe.isEmpty()) return true
         val key = Key(url, origin, access.request.credentials == Credentials.INCLUDE)
         val cached = cache[key]
-        if (cached != null && !cached.expiry.hasPassedNow() && cached.covers(method.name, unsafe, !key.credentials)) {
-            return true
-        }
+        fun Grant.permitsRequest() = covers(method.name, unsafe, wildcard = !key.credentials)
+        if (cached != null && !cached.expiry.hasPassedNow() && cached.permitsRequest()) return true
         val response = send(buildMap {
             put("Origin", origin)
             put("Access-Control-Request-Method", method.name)
             if (unsafe.isNotEmpty()) put("Access-Control-Request-Headers", unsafe.joinToString(","))
         })
-        return authorize(key, response, access, method, unsafe)
+        if (response.status.code !in successful || !access.accepts(response)) return false
+        val grant = response.grant() ?: return false
+        if (!grant.permitsRequest()) return false
+        if (!grant.expiry.hasPassedNow()) cache[key] = grant
+        return true
     }
 
-    private fun authorize(
-        key: Key,
-        response: SkrapeResponse,
-        access: ResourceLoad,
-        method: Method,
-        unsafe: List<String>,
-    ): Boolean {
-        val methods = response.tokens("Access-Control-Allow-Methods")
-        val headers = response.tokens("Access-Control-Allow-Headers")
-        val valid = methods.all(headerToken::matches) && headers.all(headerToken::matches)
-        if (!valid || response.status.code !in successful || !access.accepts(response)) return false
-        val maxAge = response.headerValues("Access-Control-Max-Age").singleOrNull()?.trim()?.toLongOrNull() ?: 5L
-        val expiry = TimeSource.Monotonic.markNow() + maxAge.coerceIn(0L, 7200L).seconds
-        val grant = Grant(methods.toSet(), headers.map { it.lowercase() }.toSet(), expiry)
-        val allowed = grant.covers(method.name, unsafe, !key.credentials)
-        if (allowed && maxAge > 0) cache[key] = grant
-        return allowed
+    private fun SkrapeResponse.grant(): Grant? {
+        val methods = tokens("Access-Control-Allow-Methods")
+        val headers = tokens("Access-Control-Allow-Headers")
+        if (methods == null || headers == null) return null
+        val maxAge = headerValues("Access-Control-Max-Age").singleOrNull()?.trim()?.toLongOrNull() ?: DEFAULT_AGE
+        val expiry = TimeSource.Monotonic.markNow() + maxAge.coerceIn(0L, MAX_AGE).seconds
+        return Grant(methods.toSet(), headers.map { it.lowercase() }.toSet(), expiry)
     }
 
     private companion object {
+        const val DEFAULT_AGE = 5L
+        const val MAX_AGE = 7200L
         val successful = 200..299
     }
 }

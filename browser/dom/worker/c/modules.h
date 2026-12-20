@@ -22,7 +22,12 @@ static JSValue compile_module(JSContext *ctx, const char *name, const char *src,
     JSValue code=JS_Eval(ctx,src,size,name,JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY);
     if (JS_IsException(code)) return code;
     JSValue meta=JS_GetImportMeta(ctx,JS_VALUE_GET_PTR(code));
-    int ok=!JS_IsException(meta) && JS_SetPropertyStr(ctx,meta,"url",JS_NewString(ctx,name))>=0;
+    if (JS_IsException(meta)) {
+        JS_FreeValue(ctx,code);
+        return JS_EXCEPTION;
+    }
+    JSValue url=module_call(ctx,"moduleCompiled",name,"");
+    int ok=!JS_IsException(url) && JS_SetPropertyStr(ctx,meta,"url",url)>=0;
     JS_FreeValue(ctx,meta);
     if (ok) return code;
     JS_FreeValue(ctx,code);

@@ -5,20 +5,22 @@ import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.decodeURLPart
 import it.skrape.browser.protocol.Destination
+import it.skrape.browser.protocol.PolicyFlag
 import it.skrape.browser.protocol.ResourceRequest
+import it.skrape.browser.protocol.WorkerWire
 
 /** A list of independently enforced policies. A later policy can only restrict an earlier one. */
 internal class ContentPolicy(document: Url, headers: List<String>) {
     private val sources = SourceMatcher(document)
     private val policies = mutableListOf<Map<String, List<String>>>()
-    private var remaining = 64 * 1024
+    private var remaining = WorkerWire.POLICY_BYTES
 
     init {
         headers.forEach { add(it) }
     }
 
     fun add(value: String, meta: Boolean = false) {
-        remaining -= value.length
+        remaining -= value.encodeToByteArray().size
         requireBrowser(remaining >= 0, "CSP size limit exceeded")
         for (raw in value.splitToSequence(',')) {
             val directives = mutableMapOf<String, List<String>>()
@@ -41,21 +43,21 @@ internal class ContentPolicy(document: Url, headers: List<String>) {
 
     // Only consult the parent for inline checks when a relevant policy exists.
     fun flags(): String = buildString {
-        if (policies.any { it.sources("script-src-elem") != null }) append('s')
-        if (policies.any { it.sources("style-src-elem") != null }) append('c')
+        if (policies.any { it.sources("script-src-elem") != null }) append(PolicyFlag.SCRIPT_ELEMENT)
+        if (policies.any { it.sources("style-src-elem") != null }) append(PolicyFlag.STYLE_ELEMENT)
         if (policies.any { it.sources("style-src-attr") != null }) {
             // A page may contain thousands of different style attributes. Only
             // hashes require the actual text to cross the worker boundary.
             val allowed = allowsInline("style-src-attr", "") { false }
             val hashes = allowsInline("style-src-attr", "") { true }
-            if (!allowed) append(if (hashes) 'a' else 'x')
+            if (!allowed) append(if (hashes) PolicyFlag.HASHED_STYLE_ATTRIBUTE else PolicyFlag.BLOCK_STYLE_ATTRIBUTES)
         }
-        if (policies.any { it.sources("script-src")?.contains("'unsafe-eval'") == false }) append('e')
+        if (policies.any { it.sources("script-src")?.contains("'unsafe-eval'") == false }) append(PolicyFlag.BLOCK_EVAL)
         if (policies.any { policy ->
                 policy.sources("script-src")?.none { it == "'unsafe-eval'" || it == "'wasm-unsafe-eval'" } == true
-            }) append('w')
-        if (policies.any { "form-action" in it || "sandbox" in it }) append('f')
-        if (policies.any { "base-uri" in it }) append('b')
+            }) append(PolicyFlag.BLOCK_WASM)
+        if (policies.any { "form-action" in it || "sandbox" in it }) append(PolicyFlag.FORM_ACTION)
+        if (policies.any { "base-uri" in it }) append(PolicyFlag.BASE_URI)
     }
 
     private fun Map<String, List<String>>.sources(name: String): List<String>? {
@@ -117,7 +119,7 @@ internal class ContentPolicy(document: Url, headers: List<String>) {
     }
 
     private fun List<String>.matchesNonce(nonce: String) =
-        nonce.isNotEmpty() && any { it.startsWith("'nonce-", true) && it.substring("'nonce-".length) == nonce + "'" }
+        nonce.isNotEmpty() && any { it.startsWith("'nonce-", true) && it.substring("'nonce-".length) == "$nonce'" }
 
     private fun String.isHash() = startsWith("'sha256-", true) || startsWith("'sha384-", true) ||
         startsWith("'sha512-", true)

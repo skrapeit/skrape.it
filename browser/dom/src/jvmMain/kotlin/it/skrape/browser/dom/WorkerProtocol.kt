@@ -27,7 +27,7 @@ private fun DocumentResponse.fetchHeader(requested: String, request: ResourceReq
         append(status).append(if (redirected) '1' else '0').append(destination)
         if (request != null) {
             append(if (cors) "\tcors" else "\tbasic")
-            for ((name, value) in visibleHeaders(request.credentials)) {
+            for ([name, value] in visibleHeaders(request.credentials)) {
                 if (length + name.length + value.length + 3 > WorkerWire.FETCH_HEADER_BYTES) break
                 append('\t').append(name).append(':').append(value)
             }
@@ -129,22 +129,30 @@ internal class WorkerProtocol(
     }
 
     private suspend fun respond(operation: String, services: DocumentServices) {
-        val policy = (services as? ResourceServices)?.contentPolicy
-        val payload = read(when (operation) {
-            "resource" -> WorkerWire.REQUEST_BYTES
-            "script-src-elem", "style-src-elem", "style-src-attr" -> WorkerWire.DOCUMENT_BYTES
-            else -> WorkerWire.URL_BYTES
-        })
+        fun policy() = (services as? ResourceServices)?.contentPolicy
+            ?: throw BrowserFailure("Unexpected policy request")
+
+        fun sendDecision(allowed: Boolean) = sendResponse(if (allowed) "1" else "")
+
         when (operation) {
             "resource" -> {
-                val (request, url) = ResourceRequest.decode(payload)
+                val [request, url] = ResourceRequest.decode(read(WorkerWire.REQUEST_BYTES))
                 sendResource(services, url, request)
             }
-            "meta", "script-src-elem", "style-src-elem", "style-src-attr", "base-uri", "form-action" ->
-                sendResponse(checkNotNull(policy).check(operation, payload))
-            "cookies" -> sendResponse(services.cookies())
+            "meta" -> {
+                val policy = policy()
+                policy.add(read(WorkerWire.POLICY_BYTES), meta = true)
+                sendResponse(policy.flags())
+            }
+            "script-src-elem", "style-src-elem", "style-src-attr" ->
+                sendDecision(policy().allowsInlineSource(operation, read(WorkerWire.DOCUMENT_BYTES)))
+            "base-uri", "form-action" -> sendDecision(policy().allowsUrl(operation, read()))
+            "cookies" -> {
+                requireBrowser(read().isEmpty(), "Unexpected cookie payload")
+                sendResponse(services.cookies())
+            }
             "setCookie" -> {
-                services.setCookie(payload)
+                services.setCookie(read())
                 sendResponse("")
             }
             else -> throw BrowserFailure("Invalid worker reply")
