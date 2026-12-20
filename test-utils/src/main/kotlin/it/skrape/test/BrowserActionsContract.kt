@@ -1,6 +1,9 @@
 package it.skrape.test
 
-import com.sun.net.httpserver.HttpServer
+import WireMockFixture
+import com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import com.github.tomakehurst.wiremock.client.WireMock.anyUrl
+import com.github.tomakehurst.wiremock.client.WireMock.get
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSupport
@@ -19,7 +22,6 @@ import strikt.assertions.isNotNull
 import strikt.assertions.isSameInstanceAs
 import strikt.assertions.isEqualTo
 import strikt.assertions.isNull
-import java.net.InetSocketAddress
 import kotlin.time.Duration.Companion.seconds
 
 private val SCRIPT_TEST_TIMEOUT = 15.seconds
@@ -148,21 +150,15 @@ public open class BrowserActionsContract(private val factory: LocalBrowserFactor
         html: String = "<!doctype html><html><body><input id='query'></body></html>",
         status: Int = 200,
         test: (String) -> Unit,
-    ) {
-        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/") { exchange ->
-            val body = html.toByteArray()
-            exchange.responseHeaders.set("Content-Type", "text/html; charset=UTF-8")
-            exchange.responseHeaders.add("X-Trace", "first")
-            exchange.responseHeaders.add("X-Trace", "second")
-            exchange.sendResponseHeaders(status, body.size.toLong())
-            exchange.responseBody.use { it.write(body) }
-        }
-        server.start()
-        try {
-            test("http://127.0.0.1:${server.address.port}/")
-        } finally {
-            server.stop(0)
-        }
+    ) = WireMockFixture().use { site ->
+        site.client.register(
+            get(anyUrl()).willReturn(
+                aResponse().withStatus(status)
+                    .withHeader("Content-Type", "text/html; charset=UTF-8")
+                    .withHeader("X-Trace", "first", "second")
+                    .withBody(html),
+            ),
+        )
+        test("${site.httpUrl}/")
     }
 }
