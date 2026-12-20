@@ -8,6 +8,8 @@ plugins {
     id("kotlin-multiplatform-library-convention")
 }
 
+val domTests = providers.gradleProperty("domTests").orNull == "true"
+
 kotlin {
     sourceSets {
         commonMain { kotlin.srcDir("protocol") }
@@ -23,16 +25,19 @@ kotlin {
             resources.srcDir("worker/build/bundle")
             dependencies { implementation(projects.fetcher.async) }
         }
-        jvmTest.dependencies {
-            implementation(projects.testUtils)
-            implementation(projects.browser.playwright)
+        jvmTest {
+            if (!domTests) kotlin.exclude("**/TodoMvcTest.kt")
+            dependencies {
+                implementation(projects.testUtils)
+                implementation(projects.browser.playwright)
+                if (domTests) implementation(libs.browser.fixtures)
+            }
         }
     }
 }
 
 // Use the original prebuilt applications and libraries only in the native compatibility suite.
 val chromiumTests = providers.gradleProperty("playwrightTests").orNull == "true"
-val domTests = providers.gradleProperty("domTests").orNull == "true"
 
 fun fixture(name: String, property: String, path: String, url: String, sha256: String) {
     val target = layout.buildDirectory.file(path).get().asFile

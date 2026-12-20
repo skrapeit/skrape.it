@@ -28,7 +28,9 @@ dependencyResolutionManagement {
                 content { includeGroup("org.mozilla.geckoview") }
             }
         }
-        if (providers.gradleProperty("browserPoc").orNull == "true") {
+        if (providers.gradleProperty("browserPoc").orNull == "true" ||
+            providers.gradleProperty("domTests").orNull == "true"
+        ) {
             exclusiveContent {
                 forRepository {
                     ivy("https://github.com/skrape-it/browser-fixtures/releases/download") {

@@ -58,9 +58,9 @@ HtmlUnit, Playwright, Lightpanda, direct CDP, Android WebView, WKWebView and Gec
 
 ## Run the desktop comparison
 
-The JVM example uses [browser-fixtures 0.1.0](https://github.com/skrape-it/browser-fixtures/releases/tag/v0.1.0)
-to serve deterministic pages on loopback. Only the opt-in example resolves its small JAR from
-GitHub Releases. After the first build the bundled server works offline.
+The JVM example uses [browser-fixtures 0.2.0](https://github.com/skrape-it/browser-fixtures/releases/tag/v0.2.0)
+to serve deterministic pages on loopback. The example and the opt-in domBrowser compatibility suite
+resolve the small test JAR from GitHub Releases. After the first build the bundled server works offline.
 
 From the repository root, build the JVM classpath and run the local fixtures.
 

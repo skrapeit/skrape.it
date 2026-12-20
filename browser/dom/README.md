@@ -562,9 +562,10 @@ The second flag also runs the Chromium comparison. Two loopback origins exercise
 real HTTP responses without request interception or synthetic CORS headers.
 
 The [TodoMVC tests](src/jvmTest/kotlin/it/skrape/browser/dom/TodoMvcTest.kt) run with
-`-PdomTests=true`. Gradle downloads the [pinned upstream archive](https://github.com/tastejs/todomvc/tree/ff43b02e59dfa604386bb382034b2cd07c2bcd8a/examples)
+`-PdomTests=true`. The opt-in JVM tests read the 13 application paths and assets through
+[browser-fixtures](https://github.com/skrape-it/browser-fixtures). Gradle downloads the [pinned upstream archive](https://github.com/tastejs/todomvc/tree/ff43b02e59dfa604386bb382034b2cd07c2bcd8a/examples)
 once per build directory and verifies its SHA-256 digest. Use `:browser:dom:prepareTodoMvc`
-to populate the cache before running offline. The test serves the original distributions
+to populate the archive cache. Run the JVM tests once online to resolve the fixture JAR. The test serves the original distributions
 directly from the ZIP. No fixture is packaged with the library.
 
 Each app must show the entered text exactly once, check and uncheck the item, and

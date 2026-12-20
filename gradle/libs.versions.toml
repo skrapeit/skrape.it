@@ -49,6 +49,7 @@ versionsFilterPlugin = { id = "se.ascp.gradle.gradle-versions-filter", version.r
 versionsPlugin = { id = "io.github.ben-manes.versions", version.ref = "versionsPlugin" }
 
 [libraries]
+browser-fixtures = { module = "it.skrape:browser-fixtures", version = "0.2.0" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidxAppcompat" }
 androidx-lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "androidxLifecycle" }

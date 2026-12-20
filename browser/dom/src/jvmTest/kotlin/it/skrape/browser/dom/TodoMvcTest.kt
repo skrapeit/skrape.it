@@ -2,8 +2,10 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.Key
+import it.skrape.fixtures.TodoMvc
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.TestFactory
@@ -11,7 +13,7 @@ import strikt.api.expectThat
 import strikt.assertions.contains
 import strikt.assertions.isEmpty
 import strikt.assertions.isNull
-import java.util.zip.ZipFile
+import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
 private const val ORIGIN = "https://todomvc.invalid"
@@ -19,22 +21,15 @@ private const val INPUT = """input.new-todo, input#new-todo, input[placeholder*=
 private const val TOGGLE = "input.toggle, .todo-list li input[type=checkbox], li input[type=checkbox]"
 private const val TASK = "Read skrape{it} docs"
 
-private val classic = listOf(
-    "backbone", "emberjs", "javascript-es5", "javascript-es6", "jquery", "preact", "react", "react-redux",
-)
-private val modules = listOf("angular", "lit", "svelte", "vue", "web-components")
-
 @Tag("dom-runtime")
 internal class TodoMvcTest {
+    @AutoClose
+    private val archive = TodoMvc(File(System.getProperty("todoMvc.archive")))
+
     @TestFactory
-    fun scenarios() = (classic + modules).map { app ->
+    fun scenarios() = TodoMvc.apps.map { (app, path) ->
         dynamicTest("$app creates, completes and reopens a todo") {
-            val path = when (app) {
-                "angular" -> "angular/dist/browser"
-                "emberjs" -> "emberjs/todomvc/dist"
-                else -> "$app/dist"
-            }
-            val request = BrowserRequest("$ORIGIN/examples/$path/").apply {
+            val request = BrowserRequest(ORIGIN + path).apply {
                 actions {
                     fill(INPUT, TASK)
                     press(Key.Enter)
@@ -46,18 +41,15 @@ internal class TodoMvcTest {
                     javascript("document.title = 'Reopened'")
                 }
             }
-            ZipFile(System.getProperty("todoMvc.archive")).use { archive ->
-                val files = TodoMvcFiles(archive)
-                val page = files.read(request.url + "index.html")
-                val result = runBlocking {
-                    withTimeout(5.seconds) {
-                        BundledRenderer().render(request.url, page, request.steps, files)
-                    }
+            val page = checkNotNull(archive.read(path)).decodeToString()
+            val result = runBlocking {
+                withTimeout(5.seconds) {
+                    BundledRenderer().render(request.url, page, request.steps, TodoMvcFiles(archive))
                 }
-                expectThat(result.scriptErrors).isEmpty()
-                expectThat(result.navigation).isNull()
-                expectThat(result.html).contains("<title>Reopened</title>")
             }
+            expectThat(result.scriptErrors).isEmpty()
+            expectThat(result.navigation).isNull()
+            expectThat(result.html).contains("<title>Reopened</title>")
         }
     }
 
@@ -78,19 +70,10 @@ internal class TodoMvcTest {
 }
 
 /** Resolve only entries of the pinned distribution. No network fallback, extraction or source rewriting. */
-private class TodoMvcFiles(private val archive: ZipFile) : DocumentServices {
-    private val root = archive.entries().nextElement().name.substringBefore('/')
+private class TodoMvcFiles(private val archive: TodoMvc) : DocumentServices {
+    override suspend fun resource(url: String): String? =
+        if (url.startsWith("$ORIGIN/")) archive.read(url.removePrefix(ORIGIN))?.decodeToString() else null
 
-    fun read(url: String): String = checkNotNull(lookup(url)) { "Missing TodoMVC fixture $url" }
-
-    private fun lookup(url: String): String? {
-        if (!url.startsWith("$ORIGIN/")) return null
-        return archive.getEntry("$root${url.removePrefix(ORIGIN)}")?.let { entry ->
-            archive.getInputStream(entry).bufferedReader().use { it.readText() }
-        }
-    }
-
-    override suspend fun resource(url: String): String? = lookup(url)
     override fun cookies(): String = ""
     override fun setCookie(value: String) = Unit
 }
