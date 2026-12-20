@@ -5,7 +5,6 @@ import it.skrape.browser.skrape
 import it.skrape.core.extractor
 import it.skrape.core.htmlDocument
 import it.skrape.selects.html5.time
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -14,7 +13,7 @@ import strikt.assertions.isEqualTo
 @Tag("dom-runtime")
 internal class ShowtimesTest {
     @Test
-    fun readsAvailableScreeningsAfterSelectingTomorrow() = runBlocking<Unit> {
+    suspend fun readsAvailableScreeningsAfterSelectingTomorrow() {
         val html = """
             <button id="tomorrow">Tomorrow</button>
             <ul id="shows"><li><time>14:00</time></li></ul>
