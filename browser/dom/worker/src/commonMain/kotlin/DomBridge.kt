@@ -190,6 +190,17 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         for (node in children) target.appendChild(node)
     }
 
+    // Parsed CSS lives in DataNodes. DOM edits can interleave them with ordinary text.
+    private fun Element.styleText(): String {
+        val first = firstChild() ?: return ""
+        if (childNodeSize() == 1 && (first is DataNode || first is TextNode)) return first.nodeValue()
+        return buildString {
+            traverse { node, _ ->
+                if (node is DataNode || node is TextNode) append(node.nodeValue())
+            }
+        }
+    }
+
     private fun createElement(tag: String, url: String, namespace: String = Parser.NAMESPACE_HTML): Element =
         if (namespace == Parser.NAMESPACE_HTML && tag.equals("template", ignoreCase = true)) {
             TemplateElement(Tag.valueOf("template", Parser.NAMESPACE_HTML), Attributes(), url)
@@ -312,7 +323,11 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
             "html" -> return el.html
             "adjacent" -> adjacent(el, key, value)
             "setHTML" -> replaceHtml(el, key)
-            "text" -> return if (el.normalName() == "script") el.data().ifEmpty { el.wholeText } else el.wholeText
+            "text" -> return when (el.normalName()) {
+                "style" -> el.styleText()
+                "script" -> el.data().ifEmpty { el.wholeText }
+                else -> el.wholeText
+            }
             "setText" -> {
                 if (el.firstElementChild() != null) invalidateTree()
                 else if (el.normalName() == "style") styles?.invalidate()

@@ -12,6 +12,31 @@ internal class HydrationTest {
     private val site = LocalPage()
 
     @Test
+    fun preservesStyleTextAcrossHydrationAndEdits() = runBlocking<Unit> {
+        val page = site.visit(
+            """
+            <style>  a::before{content:"&amp;"}  </style>
+            <script>
+              const style = document.querySelector('style')
+              const css = '  a::before{content:"&amp;"}  '
+              const matches = [style.textContent === css]
+              const original = style.firstChild
+              style.insertBefore(document.createTextNode('b{}'), original)
+              style.appendChild(document.createComment('ignored'))
+              style.appendChild(document.createTextNode('c{}'))
+              matches.push(style.textContent === 'b{}' + css + 'c{}')
+              original.data = 'd{}'
+              matches.push(style.textContent === 'b{}d{}c{}')
+              style.textContent = 'e{}'
+              matches.push(style.textContent === 'e{}')
+              document.title = matches.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        expectThat(page.html).contains("<title>true/true/true/true</title>")
+    }
+
+    @Test
     fun ordersNodesAfterHydrationAndReparenting() = runBlocking<Unit> {
         val page = site.visit(
             """
