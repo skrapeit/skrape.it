@@ -57,6 +57,34 @@ Detekt flags JUnit and `kotlin.test` assertion imports in the JVM test source se
 Use `kotlin.test` assertions in `commonTest` and on non-JVM targets because Strikt is JVM-only.
 Keep portable tests in `commonTest` so they also run on iOS and JavaScript.
 
+### Choosing HTML fixtures and assertions
+
+Choose the smallest input that reproduces the behaviour. Keep malformed HTML,
+whitespace, entities, namespace declarations and parser regressions literal.
+For repeated valid markup, a local `kotlinx.html` builder with `prettyPrint = false`
+can express variations once. Keep the dependency in the tests that use it.
+
+For browser tests, check what a scraper can select. A substring in the response
+can come from an inline script even if the script removed the element.
+
+```kotlin
+page.htmlDocument {
+    titleText toBe "Catalog"
+    findSingle("main > h1") toHaveInnerHtml { b { +"New arrivals" } }
+}
+```
+
+Use `wholeText` when whitespace matters and `toMatchHtml` when the selected tag
+and its attributes are part of the contract. Keep exact string checks for wire
+formats and serialization. Test the parser and the matchers with independent
+expectations so an error in a shared code path cannot make both sides agree.
+
+In domBrowser, use `LocalPage.visitScript` for one classic script. Keep script
+boundaries and surrounding markup explicit when they affect execution. Put long
+standalone pages in the module's test resources. Share a scenario through
+[browser-fixtures](https://github.com/skrape-it/browser-fixtures) when multiple
+projects need the same page. Keep browser actions and assertions with the caller.
+
 ### Reviewing public API changes
 
 All 18 published modules enable [Kotlin ABI validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
