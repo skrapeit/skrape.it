@@ -117,7 +117,9 @@ internal class FormDataTest {
                 () => data.append('x', 'overflow'),
                 () => data.set('y', 'overflow')
               ]) {
-                try { invalid() } catch (error) { results.push(error.name) }
+                try { invalid() } catch (error) {
+                  results.push(error instanceof DOMException ? error.name + error.code : error.name)
+                }
               }
               data.set('x', 'ok')
               document.title = [...results, data.getAll('x')].join('/')
@@ -125,7 +127,8 @@ internal class FormDataTest {
             """.trimIndent(),
         )
         expectThat(page.html).contains(
-            "<title>map.x/map.y/TypeError/TypeError/NotFoundError/TypeError/TypeError/RangeError/RangeError/ok</title>",
+            "<title>map.x/map.y/TypeError/TypeError/NotFoundError8/" +
+                "TypeError/TypeError/RangeError/RangeError/ok</title>",
         )
     }
 }

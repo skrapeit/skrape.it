@@ -184,7 +184,10 @@ class DOMException extends Error {
   }
   get code() {
     if (this.name === 'NotFoundError') return 8
-    return this.name === 'AbortError' ? 20 : this.name === 'TimeoutError' ? 23 : 0
+    if (this.name === 'AbortError') return 20
+    if (this.name === 'TimeoutError') return 23
+    if (this.name === 'DataCloneError') return 25
+    return 0
   }
   get [Symbol.toStringTag]() { return 'DOMException' }
 }
