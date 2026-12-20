@@ -2,6 +2,7 @@ package it.skrape.script.host
 
 import it.skrape.browser.protocol.Destination
 import it.skrape.browser.protocol.ResourceRequest
+import it.skrape.browser.protocol.WorkerWire
 import it.skrape.internal.parser.nodes.*
 import it.skrape.internal.parser.HtmlTreeBuilder
 import it.skrape.internal.parser.ParseSettings
@@ -45,13 +46,13 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         val rel = link.attr("rel").lowercase().split(Regex("""\s+"""))
         if ("stylesheet" !in rel || "alternate" in rel) return
         val href = link.attr("href").trim()
-        if (href.isEmpty() || href.length > 8192) return
+        if (href.isEmpty() || href.length > WorkerWire.URL_BYTES) return
         val url = try {
             resolveUrl(link.baseUri, href).substringBefore('#')
         } catch (_: IllegalArgumentException) {
             return
         }
-        if (url.length > 8192 || !url.startsWith("http://") && !url.startsWith("https://")) return
+        if (url.length > WorkerWire.URL_BYTES || !url.startsWith("http://") && !url.startsWith("https://")) return
         val request = link.resourceRequest(Destination.STYLE)
         val key = Triple(policyVersion, url, request)
         if (key !in fetched && fetched.size < 16) fetched[key] = load(url, request)

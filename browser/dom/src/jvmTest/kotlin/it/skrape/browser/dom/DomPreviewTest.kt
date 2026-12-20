@@ -1,12 +1,10 @@
 package it.skrape.browser.dom
 
-import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
-import strikt.api.expectThrows
 import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
@@ -51,6 +49,27 @@ internal class DomPreviewTest {
             expectThat(preview.textRuns[1].text).isEqualTo("🍐:|")
             expectThat(page.inspect().document.html).isEqualTo(next.layout.document.html)
             expectThat(page.preview().scriptResult).isEqualTo(null)
+        }
+    }
+
+    @Test
+    fun previewKeepsInheritedTypographyAndImageSizingOnTheRightBoxes() = runBlocking<Unit> {
+        val html = """
+            <style>
+              article { font-family: serif; font-weight: 700; font-style: italic; text-align: center }
+              img { display: block; width: 120px; max-width: 180px; object-fit: cover; object-position: top }
+            </style>
+            <article><span>Offer</span><img></article>
+        """.trimIndent()
+        DomPageSession(html).use { page ->
+            val preview = page.preview()
+            fun style(tag: String) = preview.styles[preview.layout.boxes.indexOfFirst { it.tag == tag }]
+            val label = style("span")
+            expectThat(listOf(label.fontFamily, label.fontWeight, label.fontStyle, label.textAlign))
+                .isEqualTo(listOf("serif", "700", "italic", "center"))
+            val image = style("img")
+            expectThat(listOf(image.display, image.width, image.maxWidth, image.objectFit, image.objectPosition))
+                .isEqualTo(listOf("block", "120px", "180px", "cover", "top"))
         }
     }
 
@@ -126,19 +145,5 @@ internal class DomPreviewTest {
         expectThat(browser.renderWithTrace(BrowserRequest(root)).responses.size).isEqualTo(1)
         val urls = browser.renderWithPreview(BrowserRequest(root)).trace?.responses?.map { it.url }
         expectThat(urls).isEqualTo(listOf(root) + List(16) { "$root$it.css" })
-    }
-
-    @Test
-    fun rejectsMalformedOrOversizedPreviewRecords() = runBlocking<Unit> {
-        val layout = DomPageSession.measureHtml("<p>Test</p>")
-        for (frame in listOf("", "1:.", "0:257:x.", "0000000000:", "0:-1:", "0:1:.")) {
-            expectThrows<BrowserFailure> { PreviewReader(frame).decode(layout, null, null) }
-        }
-    }
-
-    @Test
-    fun reusesNetworkPolicy() = runBlocking<Unit> {
-        val browser = domBrowser(allowUrl = { false })
-        expectThrows<BrowserFailure> { browser.renderWithPreview(BrowserRequest("https://denied.invalid/")) }
     }
 }

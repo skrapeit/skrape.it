@@ -3,11 +3,13 @@ package it.skrape.script.host
 import it.skrape.browser.protocol.*
 import it.skrape.internal.parser.nodes.*
 
+internal fun Element.credentials() =
+    if (attr("crossorigin").equals("use-credentials", true)) Credentials.INCLUDE else Credentials.SAME_ORIGIN
+
 internal fun Element.resourceRequest(destination: Destination): ResourceRequest {
     val mode = if (destination == Destination.MODULE || hasAttr("crossorigin")) RequestMode.CORS else RequestMode.NO_CORS
-    val credentials = if (attr("crossorigin").equals("use-credentials", true)) Credentials.INCLUDE else Credentials.SAME_ORIGIN
     return ResourceRequest(
-        destination, mode, credentials, nonce(), attr("integrity").replace('\r', ' ').replace('\n', ' '),
+        destination, mode, credentials(), nonce(), attr("integrity").replace('\r', ' ').replace('\n', ' '),
     )
 }
 

@@ -33,6 +33,9 @@ internal object WorkerWire {
     const val TEXT = '+'
     const val WASM = 'W'
     const val BINARY = 'B'
+
+    fun fitsUrl(value: String): Boolean =
+        value.length <= URL_BYTES && value.encodeToByteArray().size <= URL_BYTES
 }
 
 /** The host sends only the checks required by the active document policies. */

@@ -56,6 +56,50 @@ class ResourcePolicyTest {
     }
 
     @Test
+    fun scriptAndStyleMimeChecksFollowDestinationOriginAndNoSniff() {
+        val owner = address(page)
+        val policy = ContentPolicy(owner, emptyList())
+        val plain = response(type = "text/plain")
+        val strict = response("X-Content-Type-Options" to "nosniff", type = "text/plain")
+        for (request in listOf(embed, embed.copy(destination = Destination.STYLE))) {
+            val resource = ResourceLoad(owner, request, policy)
+            assertTrue(resource.usable(plain))
+            assertFalse(resource.usable(strict))
+            assertTrue(resource.permits(address(api)))
+            assertFalse(resource.usable(plain))
+            assertFalse(resource.usable(response(status = 404)))
+        }
+        assertFalse(ResourceLoad(owner, module, policy).usable(plain))
+        assertTrue(ResourceLoad(owner, read, policy).usable(response(status = 404)))
+    }
+
+    @Test
+    fun sandboxAllowsOnlyExplicitCapabilitiesAndCannotBeRelaxedByMeta() {
+        val owner = address(page)
+        assertFailsWith<BrowserFailure> { ContentPolicy(owner, listOf("sandbox allow-scripts")) }
+        val restricted = ContentPolicy(owner, listOf("sandbox allow-same-origin"))
+        restricted.add("sandbox allow-scripts allow-forms", meta = true)
+        assertFalse(restricted.allowsInline("script-src-elem", "") { true })
+        assertFalse(restricted.allowsUrl("form-action", page))
+        val enabled = ContentPolicy(owner, listOf("sandbox allow-same-origin allow-scripts allow-forms"))
+        assertTrue(enabled.allowsInline("script-src-elem", "") { false })
+        assertTrue(enabled.allowsUrl("form-action", page))
+    }
+
+    @Test
+    fun wildcardResponseHeadersDependOnCredentialsAndNeverExposeCookies() {
+        val response = response(
+            "Access-Control-Expose-Headers" to "*",
+            "X-Next-Page" to "2", "Content-Language" to "de", "Set-Cookie" to "session=value",
+        )
+        val result = DocumentResponse(address(api), response, null, redirected = false, cors = true)
+        val visible = result.visibleHeaders(Credentials.OMIT)
+        assertEquals("2", visible["x-next-page"])
+        assertFalse("set-cookie" in visible)
+        assertEquals(mapOf("content-language" to "de"), result.visibleHeaders(Credentials.INCLUDE))
+    }
+
+    @Test
     fun enforcesEveryRedirectAndDropsCredentialsAndCrossOriginCookies() = runTest {
         val last = "https://third.example.org/file"
         val seen = mutableListOf<String>()
@@ -87,6 +131,14 @@ class ResourcePolicyTest {
         ) { headers = mapOf("Authorization" to "private") }.withResourcePolicy(ResourcePolicy.BROWSER)
         browser.render(BrowserRequest(page))
         assertEquals(listOf(page, api, api, last, api, last), seen)
+    }
+
+    @Test
+    fun countsAddressBytesBeforeCallingTheTransport() {
+        val remaining = WorkerWire.URL_BYTES - page.length
+        val limit = page + "é".repeat(remaining / 2) + "x".repeat(remaining % 2)
+        assertEquals(WorkerWire.URL_BYTES, limit.encodeToByteArray().size)
+        assertNull(resourceAddress(limit + "x"))
     }
 
     @Test

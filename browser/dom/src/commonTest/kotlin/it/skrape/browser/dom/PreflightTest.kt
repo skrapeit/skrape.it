@@ -38,7 +38,7 @@ class PreflightTest {
             fetch = { fetch(it) },
             policy = policy,
             allowUrl = { true },
-        ).services(address(page)) as ResourceServices
+        ).services(address(page))
 
     @Test
     fun defaultsCannotEscalateToWritesOrForwardCustomHeaders() = runTest {
@@ -97,6 +97,39 @@ class PreflightTest {
     }
 
     @Test
+    fun formPostsAvoidPreflightWhileJsonNeedsAnExplicitContentTypeGrant() = runTest {
+        val requests = mutableListOf<Request>()
+        val service = services {
+            requests.add(it)
+            grant(headers = "content-type")
+        }
+        suspend fun post(type: String) {
+            val options = FetchOptions("POST", mapOf("content-type" to type, "accept-language" to "de"), "q=test")
+            assertNotNull(service.loadResource(api, read.copy(fetch = options)))
+        }
+
+        post("application/x-www-form-urlencoded;charset=UTF-8")
+        post("application/json")
+        assertEquals(listOf(Method.POST, Method.OPTIONS, Method.POST), requests.map { it.method })
+        assertEquals("content-type", requests[1].headers["Access-Control-Request-Headers"])
+        assertEquals("q=test", requests.last().body)
+    }
+
+    @Test
+    fun opaqueReadsDropHeadersAndExposeNeitherMetadataNorCookies() = runTest {
+        val service = services {
+            assertEquals(mapOf("accept" to "text/plain"), it.headers)
+            grant(extra = mapOf("X-Total" to "12", "Access-Control-Expose-Headers" to "*"))
+        }
+        val headers = mapOf("x-app" to "app", "range" to "bytes=0-8", "accept" to "text/plain")
+        val request = read.copy(mode = RequestMode.NO_CORS, fetch = FetchOptions(headers = headers))
+        val response = assertNotNull(service.loadResource(api, request))
+        assertTrue(response.opaque)
+        assertTrue(response.visibleHeaders(request.credentials).isEmpty())
+        assertNull(service.loadResource(api, request.copy(fetch = FetchOptions("DELETE"))))
+    }
+
+    @Test
     fun credentialedCookiesAreHostScopedAndNeverTravelOnPreflight() = runTest {
         val requests = mutableListOf<Request>()
         val service = services {
@@ -121,6 +154,29 @@ class PreflightTest {
             assertFalse(request.followRedirects)
             if (request.method == Method.OPTIONS) assertNull(request.body)
         }
+    }
+
+    @Test
+    fun crossOriginRedirectsDropPostMetadataOrStopBeforeForwardingABody() = runTest {
+        val requests = mutableListOf<Request>()
+        val post = read.copy(fetch = FetchOptions("POST", mapOf("content-type" to "text/plain"), "payload"))
+        for (status in listOf(303, 307)) {
+            val browser = services {
+                requests.add(it)
+                if (it.url == page) grant(status, extra = mapOf("Location" to api)) else grant()
+            }
+            val result = browser.loadResource(page, post)
+            if (status == 303) {
+                assertNotNull(result)
+                val redirected = requests.last()
+                assertEquals(Method.GET, redirected.method)
+                assertNull(redirected.body)
+                assertEquals(mapOf("Origin" to origin), redirected.headers)
+            } else {
+                assertNull(result)
+            }
+        }
+        assertEquals(listOf(page, api, page), requests.map { it.url })
     }
 
     @Test

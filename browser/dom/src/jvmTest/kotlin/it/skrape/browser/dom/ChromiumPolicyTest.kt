@@ -11,6 +11,7 @@ import strikt.api.expectThat
 import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 import java.net.InetSocketAddress
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -25,9 +26,8 @@ internal class ChromiumPolicyTest {
         withOrigins { page, remote ->
             val cdn = remote.origin
             fixtures(page, remote, cdn)
-            val request = BrowserRequest(page.origin + "/", timeout = 20.seconds).apply { actions { waitFor("#done") } }
-            for (engine in listOf(PlaywrightBackend(), domBrowser(ResourcePolicy.BROWSER))) {
-                val html = engine.render(request).html
+            page.compare { html ->
+                expectThat(html).contains("<title>local</title>")
                 expectThat(html).contains("""<b id="classic">classic</b><b id="module">module</b><b id="denied"></b>""")
                 val values = "data,blocked,opaque:0,blocked,blocked,data,blocked"
                 expectThat(html).contains("""<output id="done">$values</output>""")
@@ -38,15 +38,13 @@ internal class ChromiumPolicyTest {
     @Test
     fun compareCredentialedPreflightsWithChromium() = runBlocking<Unit> {
         withOrigins { page, remote ->
-            val requests = java.util.concurrent.ConcurrentLinkedQueue<String>()
+            val requests = ConcurrentLinkedQueue<String>()
             preflightFixture(page, remote, requests)
             page.createContext("/") { exchange ->
                 exchange.responseHeaders.add("Set-Cookie", "id=fixture; Path=/; HttpOnly")
                 exchange.send("text/html", preflightPage(remote.origin))
             }
-            val request = BrowserRequest(page.origin + "/", timeout = 20.seconds).apply { actions { waitFor("#done") } }
-            for (engine in listOf(PlaywrightBackend(), domBrowser(ResourcePolicy.BROWSER_WITH_REQUESTS))) {
-                val html = engine.render(request).html
+            page.compare(ResourcePolicy.BROWSER_WITH_REQUESTS) { html ->
                 expectThat(html).contains("""<output id="done">ok,ok,-,-,-,ok</output>""")
                 expectThat(requests.toList()).isEqualTo(listOf(
                     "OPTIONS /allow PUT authorization,x-app null null",
@@ -66,7 +64,7 @@ internal class ChromiumPolicyTest {
     @Test
     fun credentialedModuleGraphKeepsTheEntryCredentialsOnNestedImports() = runBlocking<Unit> {
         withOrigins { page, remote ->
-            val seen = java.util.concurrent.ConcurrentLinkedQueue<String>()
+            val seen = ConcurrentLinkedQueue<String>()
             page.createContext("/") { exchange ->
                 exchange.responseHeaders.add("Set-Cookie", "id=fixture; Path=/; HttpOnly")
                 exchange.send("text/html", """
@@ -89,19 +87,59 @@ internal class ChromiumPolicyTest {
                     """.trimIndent()
                     "/child.js" -> "import './nested.js'; export function finish() { return import('./last.js') }"
                     "/nested.js" -> "document.title = 'nested'"
-                    "/anonymous.js" -> "import { finish } from './child.js'; finish()"
+                    "/anonymous.js" -> """
+                        import { finish } from './child.js'
+                        const cached = document.createElement('script')
+                        cached.type = 'module'
+                        cached.src = '${remote.origin}/child.js'
+                        cached.onload = finish
+                        document.head.append(cached)
+                    """.trimIndent()
                     else -> "document.querySelector('output').id='done'"
                 }
                 exchange.send("text/javascript", code)
             }
-            val request = BrowserRequest(page.origin + "/", timeout = 20.seconds).apply { actions { waitFor("#done") } }
-            for (engine in listOf(PlaywrightBackend(), domBrowser(ResourcePolicy.BROWSER_WITH_REQUESTS))) {
-                engine.render(request)
+            page.compare(ResourcePolicy.BROWSER_WITH_REQUESTS) {
                 expectThat(seen.toList()).isEqualTo(listOf(
                     "/entry.js:id=fixture", "/child.js:id=fixture", "/nested.js:id=fixture",
                     "/anonymous.js:null", "/last.js:id=fixture",
                 ))
                 seen.clear()
+            }
+        }
+    }
+
+    @Test
+    fun inlineModulesShareTheBaseUrlButKeepTheirOwnCredentials() = runBlocking<Unit> {
+        withOrigins { page, remote ->
+            val cookies = ConcurrentLinkedQueue<String>()
+            page.createContext("/") { exchange ->
+                exchange.responseHeaders.add("Set-Cookie", "id=fixture; Path=/; HttpOnly")
+                exchange.send("text/html", """
+                    <!doctype html><body><output></output>
+                    <script type="module" crossorigin="use-credentials">
+                      window.loadFirst = () => import('${remote.origin}/first.js')
+                      window.firstUrl = import.meta.url
+                    </script>
+                    <script type="module">
+                      const out = document.querySelector('output')
+                      loadFirst().then(() => import('${remote.origin}/second.js')).then(() => {
+                        out.textContent = firstUrl === import.meta.url && firstUrl === location.href
+                        out.id = 'done'
+                      })
+                    </script>
+                """.trimIndent())
+            }
+            remote.createContext("/") { exchange ->
+                cookies.add("${exchange.requestURI.path}:${exchange.requestHeaders.getFirst("Cookie")}")
+                exchange.responseHeaders.add("Access-Control-Allow-Origin", page.origin)
+                exchange.responseHeaders.add("Access-Control-Allow-Credentials", "true")
+                exchange.send("text/javascript", "export default 1")
+            }
+            page.compare(ResourcePolicy.BROWSER_WITH_REQUESTS) { html ->
+                expectThat(html).contains("""<output id="done">true</output>""")
+                expectThat(cookies.toList()).isEqualTo(listOf("/first.js:id=fixture", "/second.js:null"))
+                cookies.clear()
             }
         }
     }
@@ -184,9 +222,7 @@ internal class ChromiumPolicyTest {
             page.createContext("/bad.js") { it.send("text/javascript", "document.title += 'bad'") }
             page.createContext("/entry.js") { it.send("text/javascript", "import './dep.js'") }
             page.createContext("/dep.js") { it.send("text/javascript", "document.title += 'dep'") }
-            val request = BrowserRequest(page.origin + "/", timeout = 20.seconds).apply { actions { waitFor("#done") } }
-            for (engine in listOf(PlaywrightBackend(), domBrowser(ResourcePolicy.BROWSER))) {
-                val html = engine.render(request).html
+            page.compare { html ->
                 expectThat(html).contains("<title>start:wasm:blocked:dep</title>")
             }
         }
@@ -232,13 +268,15 @@ internal class ChromiumPolicyTest {
             }
             exchange.send(if (path.endsWith(".js")) "text/javascript" else "text/plain", content)
         }
+        page.createContext("/local.js") { it.send("text/javascript", "document.title = 'local'") }
         page.createContext("/") { exchange ->
             exchange.responseHeaders.add(
                 "Content-Security-Policy",
-                "script-src 'nonce-abc' $cdn; connect-src $cdn; default-src 'none'",
+                "base-uri 'self'; script-src 'nonce-abc' 'self' $cdn; connect-src $cdn; default-src 'none'",
             )
             exchange.send("text/html", """
                 <!doctype html><head><meta http-equiv="Content-Security-Policy" content="connect-src $cdn"></head>
+                <base href="$cdn/"><script src="local.js"></script>
                 <body><b id="classic"></b><b id="module"></b><b id="denied"></b><output></output>
                 <script>document.querySelector('#denied').textContent='unexpected'</script>
                 <script src="$cdn/app.js"></script>
@@ -269,6 +307,14 @@ internal class ChromiumPolicyTest {
                 </script>
             """.trimIndent())
         }
+    }
+
+    private suspend fun HttpServer.compare(
+        policy: ResourcePolicy = ResourcePolicy.BROWSER,
+        verify: (String) -> Unit,
+    ) {
+        val request = BrowserRequest("$origin/", timeout = 20.seconds).apply { actions { waitFor("#done") } }
+        for (engine in listOf(PlaywrightBackend(), domBrowser(policy))) verify(engine.render(request).html)
     }
 
     private suspend fun withOrigins(test: suspend (HttpServer, HttpServer) -> Unit) {

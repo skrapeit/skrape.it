@@ -42,8 +42,11 @@ internal class ResourceLoad(
     var headers = request.fetch.headers
         private set
     val sendCredentials: Boolean
-        get() = !crossed && request.credentials != Credentials.OMIT ||
-            extended && request.credentials == Credentials.INCLUDE
+        get() = when (request.credentials) {
+            Credentials.OMIT -> false
+            Credentials.SAME_ORIGIN -> !crossed
+            Credentials.INCLUDE -> !crossed || extended
+        }
     val useInitialCredentials: Boolean get() = !crossed && sendCredentials
     var crossSite = false
         private set
@@ -81,32 +84,31 @@ internal class ResourceLoad(
             val corp = response.header("Cross-Origin-Resource-Policy")
             return corp != "same-origin" && corp != "same-site"
         }
-        return origin?.let { expected ->
-            val allowed = response.headerValues("Access-Control-Allow-Origin").singleOrNull()?.trim()
-            if (request.credentials != Credentials.INCLUDE) {
-                allowed == "*" || allowed == expected
-            } else {
-                allowed == expected &&
-                    response.headerValues("Access-Control-Allow-Credentials").singleOrNull()?.trim() == "true"
-            }
-        } ?: true
+        return origin?.let { response.grantsAccess(it) } ?: true
+    }
+
+    private fun SkrapeResponse.grantsAccess(expected: String): Boolean {
+        val allowed = headerValues("Access-Control-Allow-Origin").singleOrNull()?.trim()
+        return if (request.credentials == Credentials.INCLUDE) {
+            allowed == expected && headerValues("Access-Control-Allow-Credentials").singleOrNull()?.trim() == "true"
+        } else {
+            allowed == "*" || allowed == expected
+        }
     }
 
     fun usable(response: SkrapeResponse): Boolean {
+        // Fetch exposes HTTP errors. Embeddings also need successful status and usable bytes.
         if (request.destination == Destination.FETCH) return true
         val readable = !opaque || request.integrity.isEmpty()
         return readable && response.status.code in successful && validType(response)
     }
 
     private fun validType(response: SkrapeResponse): Boolean {
+        val strict = crossed || request.destination == Destination.MODULE ||
+            response.header("X-Content-Type-Options").equals("nosniff", true)
+        if (!strict) return true
         val mime = response.contentType?.substringBefore(';')?.trim()?.lowercase()
-        val strict = response.header("X-Content-Type-Options").equals("nosniff", true)
-        return when (request.destination) {
-            Destination.STYLE -> !crossed && !strict || mime == "text/css"
-            Destination.MODULE -> mime in scriptTypes
-            Destination.SCRIPT -> !crossed && !strict || mime in scriptTypes
-            Destination.FETCH -> true
-        }
+        return if (request.destination == Destination.STYLE) mime == "text/css" else mime in scriptTypes
     }
 
     private companion object {

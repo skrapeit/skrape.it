@@ -119,7 +119,7 @@ internal class ContentPolicy(document: Url, headers: List<String>) {
     }
 
     private fun List<String>.matchesNonce(nonce: String) =
-        nonce.isNotEmpty() && any { it.startsWith("'nonce-", true) && it.substring("'nonce-".length) == nonce + "'" }
+        nonce.isNotEmpty() && any { it.startsWith("'nonce-", true) && it.substring("'nonce-".length) == "$nonce'" }
 
     private fun String.isHash() = startsWith("'sha256-", true) || startsWith("'sha384-", true) ||
         startsWith("'sha512-", true)
