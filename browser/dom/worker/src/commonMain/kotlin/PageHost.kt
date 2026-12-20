@@ -84,7 +84,9 @@ internal class PageHost(
     private val dom = DomBridge(rules)
     fun allowBase(address: String) = rules.allowBase(address)
     fun meta(element: Element) {
-        if (rules.meta(element)) realm?.evaluate(restrictEval)
+        if (!element.attr("http-equiv").equals("Content-Security-Policy", true)) return
+        dom.beforePolicyChange(element)
+        if (rules.meta(element)) realm?.applyPolicy()
     }
     private val entries = mutableSetOf<String>()
     private val imports = mutableMapOf<String, String>()
@@ -157,13 +159,18 @@ internal class PageHost(
         return writes.toString()
     }
 
+    private fun JavaScriptRealm.applyPolicy() {
+        if (rules.restrictEval) evaluate(restrictEval)
+        if (rules.restrictWasm) evaluate(restrictWasm)
+    }
+
     private fun prepare(document: Document) {
         dom.attach(document)
         if (realm == null) {
             val instance = engine.open(this)
             realm = instance
             instance.bootstrap()
-            if (rules.restrictEval) instance.evaluate(restrictEval)
+            instance.applyPolicy()
             if (readFrame != null) instance.evaluate(Script("useFrameClock()", "frame-clock.js"))
             budget.check()
         }
@@ -210,10 +217,13 @@ internal class PageHost(
             "module" -> if (rules.inline(element, value)) {
                 Script(value, element.baseUri.ifEmpty { url }, module = true)
             } else null
-            "src" -> value.takeIf(String::isNotEmpty)?.let { address ->
-                response(address, element.resourceRequest(Destination.SCRIPT))?.let { text ->
+            "src", "moduleSrc" -> value.takeIf(String::isNotEmpty)?.let { address ->
+                val module = kind == "moduleSrc"
+                val destination = if (module) Destination.MODULE else Destination.SCRIPT
+                val request = element.resourceRequest(destination).copy(dynamic = true)
+                response(address, request)?.let { text ->
                     budget.charge(text.length)
-                    Script(text, address)
+                    Script(text, address, module)
                 }
             }
             else -> error("Invalid script type")
@@ -303,7 +313,7 @@ internal class PageHost(
             }
             "moduleSource" -> {
                 budget.script()
-                response(argument, ResourceRequest(Destination.MODULE)) ?: error("Module unavailable")
+                response(argument, ResourceRequest(Destination.MODULE, dynamic = true)) ?: error("Module unavailable")
             }
             "stylesheet" -> {
                 val loaded = dom.stylesheet(node) { element ->
@@ -438,6 +448,7 @@ internal class PageHost(
 
     private companion object {
         val classicTypes = setOf("", "text/javascript", "application/javascript", "text/ecmascript", "application/ecmascript")
+        val restrictWasm = Script("restrictWasmCompilation()", "policy.js")
         val restrictEval = Script("restrictCodeGeneration()", "policy.js")
         val registerImports = Script("registerImports()", "importmap.js")
         val interactive = Script("document.readyState='interactive'", "interactive.js")

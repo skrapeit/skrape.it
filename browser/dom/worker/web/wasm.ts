@@ -18,6 +18,11 @@ function installWasm(value: unknown) {
   Object.defineProperty(globalThis, 'WebAssembly', { configurable: true, writable: true, value })
 }
 
+let allowCompilation = true
+Object.defineProperty(globalThis, 'restrictWasmCompilation', {
+  value() { allowCompilation = false },
+})
+
 function wasmApi(api: WasmApi) {
   // Respect the offset and length even when a view shares a larger buffer.
   const bytes = (input: Bytes) => ArrayBuffer.isView(input)
@@ -26,7 +31,10 @@ function wasmApi(api: WasmApi) {
   const { validate } = api
   api.validate = input => validate(bytes(input))
   api.Module = class Module extends api.Module {
-    constructor(input: Bytes) { super(bytes(input)) }
+    constructor(input: Bytes) {
+      if (!allowCompilation) throw new EvalError('WebAssembly compilation blocked by Content Security Policy')
+      super(bytes(input))
+    }
   }
   const { Module, Instance } = api
   api.compile = async input => new Module(input)

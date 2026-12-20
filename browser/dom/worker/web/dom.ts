@@ -554,13 +554,9 @@ function startScript(script: Element) {
   const source = external ? script.src : script.textContent
   if (!source && !external) return
   pendingResources.delete(script)
-  if (module && external && source) {
-    import(source).then(
-      () => script.dispatchEvent(new Event('load')),
-      () => script.dispatchEvent(new Event('error')),
-    )
-  } else if (external || module) {
-    dom('queueScript', script._i, external ? 'src' : 'module', source)
+  if (external || module) {
+    const kind = !external ? 'module' : module ? 'moduleSrc' : 'src'
+    dom('queueScript', script._i, kind, source)
   } else {
     if (bridge('inlineScript', script._i, source, '') !== '1') return
     const previous = inlineScript

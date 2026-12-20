@@ -101,6 +101,55 @@ internal class BundledPolicyTest {
         expectThat(result.snapshot.html).contains("<title>startverifiedblue</title>")
     }
 
+    @Test
+    fun enforcesIntegrityOnDynamicModulesAndPropagatesStrictDynamic() = runBlocking<Unit> {
+        val markup = """
+            <title>start</title>
+            <script src="${remote}parser.js"></script>
+            <script nonce="abc">
+              for (const name of ['bad', 'good']) {
+                const s = document.createElement('script')
+                s.type = 'module'
+                s.src = '$remote' + name + '.js'
+                if (name === 'bad') s.integrity = 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+                s.onerror = () => document.title += 'blocked'
+                document.head.append(s)
+              }
+            </script>
+        """.trimIndent()
+        val hits = mutableListOf<String>()
+        val backend = DomBackend(BundledRenderer(), {
+            hits.add(it.url)
+            when (it.url) {
+                url -> response(markup, 200, "Content-Security-Policy" to "script-src 'nonce-abc' 'STRICT-DYNAMIC' *")
+                remote + "bad.js" -> resource("document.title += 'bad'", "text/javascript")
+                remote + "good.js" -> resource("import './dep.js'", "text/javascript")
+                remote + "dep.js" -> resource("document.title += 'ok'", "text/javascript")
+                else -> error(it.url)
+            }
+        }).withResourcePolicy(ResourcePolicy.BROWSER)
+        val result = backend.renderWithTrace(BrowserRequest(url))
+        expectThat(result.snapshot.html).contains("<title>startblockedok</title>")
+        expectThat(hits.toList()).isEqualTo(listOf(url, remote + "bad.js", remote + "good.js", remote + "dep.js"))
+    }
+
+    @Test
+    fun lateMetaPreservesEarlierStylesAndRestrictsWasmIndependently() = runBlocking<Unit> {
+        val markup = """
+            <title>start</title>
+            <style>body { color: red }</style>
+            <meta http-equiv="Content-Security-Policy" content="style-src 'none'; script-src 'nonce-abc'">
+            <style>body { color: blue }</style>
+            <body><script nonce="abc">
+              document.title += getComputedStyle(document.body).color
+              try { new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0])) }
+              catch { document.title += 'blocked' }
+            </script>
+        """.trimIndent()
+        val backend = DomBackend(BundledRenderer(), { response(markup) }).withResourcePolicy(ResourcePolicy.BROWSER)
+        expectThat(backend.render(BrowserRequest(url)).html).contains("<title>startredblocked</title>")
+    }
+
     private fun resource(body: String, type: String) = SkrapeResponse(
         body, SkrapeResponse.Status(200, "test"), type,
         mapOf("Access-Control-Allow-Origin" to listOf("*")), cookies = emptyList(),

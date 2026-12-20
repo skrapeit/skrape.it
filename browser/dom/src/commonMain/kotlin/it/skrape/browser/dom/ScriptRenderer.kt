@@ -20,8 +20,11 @@ public fun interface ScriptRenderer {
 /** Access to session state for the current document. No raw proxy credentials or client handles. */
 public interface DocumentServices {
     /**
-     * Load an absolute HTTP(S) URL. Invalid or denied initial URLs and non-2xx responses return null.
-     * Transport failures, forbidden redirects and exhausted session limits abort rendering.
+     * Load an absolute HTTP(S) URL. Invalid or denied initial URLs return null. By default,
+     * non-2xx responses return null and a denied redirect aborts rendering. Browser mode
+     * returns readable HTTP error bodies and null on a policy denial, including redirects.
+     * Browser-mode transports can report unavailable resources with status zero.
+     * Thrown transport failures and exhausted session limits abort rendering.
      */
     public suspend fun resource(url: String): String?
 
@@ -43,7 +46,7 @@ public class RenderedDocument(
     public val scriptErrors: List<String> = scriptErrors.toList()
 }
 
-/** Resume a same-origin GET after [completedSteps] actions. A page may navigate before the first action. */
+/** Resume a GET after [completedSteps] actions. Only browser mode allows a change of origin. */
 public class ScriptNavigation(public val destination: String, public val completedSteps: Int)
 
 internal fun requireBrowser(condition: Boolean, reason: String) {

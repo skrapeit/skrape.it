@@ -127,8 +127,11 @@ jobs:
       - name: Cross-compile bundled renderers and test scripted tree construction
         run: bash browser/dom/worker/build.sh
 
+      - name: Compare domBrowser with Chromium before starting parallel publication tasks
+        run: ./gradlew :browser:dom:jvmTest -PdomTests=true -PplaywrightTests=true --stacktrace
+
       - name: Check the public ABI on all targets and stage complete publications
-        run: ./gradlew :browser:dom:jvmTest -PdomTests=true -PplaywrightTests=true checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$STAGED_VERSION" -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
+        run: ./gradlew checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$STAGED_VERSION" -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
 
       - name: Verify artifact names, platform variants and optional dependencies
         run: ./gradlew :verification:verifyPublication "-PskrapeitVersion=$STAGED_VERSION"

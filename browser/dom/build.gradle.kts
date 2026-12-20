@@ -81,6 +81,9 @@ fixture(
 )
 
 tasks.named<Test>("jvmTest") {
+    // A renderer has a fixed per-script deadline. Keep real browser launches and
+    // CPU-heavy canvas fixtures from competing for the runner's cores.
+    if (domTests) systemProperty("junit.jupiter.execution.parallel.enabled", false)
     useJUnitPlatform {
         if (!domTests) excludeTags("dom-runtime")
         if (!chromiumTests) excludeTags("playwright-runtime")

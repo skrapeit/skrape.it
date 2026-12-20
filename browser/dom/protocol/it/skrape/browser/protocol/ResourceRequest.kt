@@ -13,21 +13,22 @@ internal data class ResourceRequest(
     val credentials: Credentials = Credentials.SAME_ORIGIN,
     val nonce: String = "",
     val integrity: String = "",
+    val dynamic: Boolean = false,
 ) {
     fun encode(url: String): String {
         require(listOf(nonce, integrity, url).none { '\n' in it || '\r' in it })
-        return listOf(destination.name, mode.name, credentials.name, nonce, integrity, url).joinToString("\n")
+        return listOf(destination.name, mode.name, credentials.name, nonce, integrity, dynamic.toString(), url).joinToString("\n")
     }
 
     companion object {
-        private const val FIELDS = 6
+        private const val FIELDS = 7
 
         fun decode(payload: String): Pair<ResourceRequest, String> {
             val parts = payload.split('\n', limit = FIELDS + 1)
             require(parts.size == FIELDS)
             val request = ResourceRequest(
                 Destination.valueOf(parts[0]), RequestMode.valueOf(parts[1]), Credentials.valueOf(parts[2]),
-                parts[3], parts[4],
+                parts[3], parts[4], parts[5].toBooleanStrict(),
             )
             require(request.destination != Destination.MODULE || request.mode == RequestMode.CORS)
             return request to parts.last()

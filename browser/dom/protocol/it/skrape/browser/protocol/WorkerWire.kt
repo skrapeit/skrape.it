@@ -26,7 +26,6 @@ internal object WorkerWire {
 
     // Only fetch/XHR carry a header after the resource kind. Three status digits,
     // a redirect flag, an optional changed network URL and LF, then the original body.
-    const val FETCH = "fetch"
     const val FETCH_HEADER_BYTES = URL_BYTES + 5
 
     const val TEXT = '+'

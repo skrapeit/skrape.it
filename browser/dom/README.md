@@ -415,9 +415,12 @@ Custom renderers are responsible for enforcing document execution policies.
   base URI and simple form destinations. Multiple policies must all allow the load.
   Integrity checks on decoded text use UTF-8. A restrictive script policy also
   disables the page's ordinary string evaluation and function constructors.
+  WebAssembly compilation requires an applicable evaluation grant. Under
+  `strict-dynamic`, dynamically loaded scripts and module imports can load
+  without an additional host grant. Parser-inserted scripts still need a nonce or hash.
 * Use Chromium for full web platform semantics. The worker does not implement
   preflights, custom Fetch headers, authenticated cross-origin requests, the full
-  SameSite model, CSP reporting or trust propagation under `strict-dynamic`.
+  SameSite model, CSP reporting or Trusted Types.
   It conservatively rejects cross-origin resources with same-site CORP and
   requires JavaScript MIME types for external scripts. CSP support covers the
   supported page APIs and is not an isolation boundary. Keep the process sandbox,

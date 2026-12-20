@@ -18,15 +18,23 @@ internal class PagePolicy(
     private var flags: String?,
     private val exchange: ((String, String) -> String)?,
 ) {
+    val restrictWasm: Boolean get() = 'w' in flags.orEmpty()
     val restrictEval: Boolean get() = 'e' in flags.orEmpty()
     private val styles = mutableMapOf<String, Boolean>()
 
     fun meta(element: Element): Boolean {
-        if (!element.attr("http-equiv").equals("Content-Security-Policy", true)) return false
-        val before = restrictEval
+        val before = restrictEval to restrictWasm
         flags = checkNotNull(exchange)("meta", element.attr("content"))
         styles.clear()
-        return !before && restrictEval
+        return before != (restrictEval to restrictWasm)
+    }
+
+    // A later head meta must not revoke styles already applied to the document.
+    private val earlierStyles = mutableMapOf<Element, Pair<String, Boolean>>()
+
+    fun preserveStyle(element: Element) {
+        val text = element.data().ifEmpty { element.wholeText }
+        earlierStyles[element] = text to inline(element, text)
     }
 
     fun allowForm(url: String) = 'f' !in flags.orEmpty() || checkNotNull(exchange)("form-action", url) == "1"
@@ -35,6 +43,10 @@ internal class PagePolicy(
     fun inline(element: Element, text: String, attribute: Boolean = false): Boolean {
         if (attribute && 'x' in flags.orEmpty()) return false
         val style = element.normalName() == "style"
+        if (style && !attribute) earlierStyles[element]?.let {
+            if (it.first == text) return it.second
+            earlierStyles.remove(element)
+        }
         val flag = if (attribute) 'a' else if (style) 'c' else 's'
         if (flag !in flags.orEmpty()) return true
         val directive = when (flag) {

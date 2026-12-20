@@ -27,7 +27,15 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         return styles().layout(document, preview, ShadowDeclarations())
     }
 
-    private val fetched = mutableMapOf<Pair<String, ResourceRequest>, String?>()
+    private val fetched = mutableMapOf<Triple<Int, String, ResourceRequest>, String?>()
+    private var policyVersion = 0
+
+    fun beforePolicyChange(meta: Element) {
+        policyVersion++
+        meta.ownerDocument()?.stream()?.forEach { element ->
+            if (element.normalName() == "style") policy?.preserveStyle(element)
+        }
+    }
 
     // Browser mode checks a stylesheet as the parser reaches it. Legacy previews
     // use the same bounded loader after parsing and skip already loaded sheets.
@@ -45,7 +53,7 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         }
         if (url.length > 8192 || !url.startsWith("http://") && !url.startsWith("https://")) return
         val request = link.resourceRequest(Destination.STYLE)
-        val key = url to request
+        val key = Triple(policyVersion, url, request)
         if (key !in fetched && fetched.size < 16) fetched[key] = load(url, request)
         sheets[link] = fetched[key] ?: return
         styles?.invalidate()

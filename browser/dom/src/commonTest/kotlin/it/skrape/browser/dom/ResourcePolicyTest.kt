@@ -34,6 +34,8 @@ class ResourcePolicyTest {
             val load = ResourceLoad(owner, request, ContentPolicy(owner, emptyList()))
             return load.permits(address(api)) && load.accepts(response) && load.usable(response)
         }
+        assertFalse(check(embed, response(status = 0)))
+        assertFalse(check(read, response(cors to "*", status = 0)))
         assertTrue(check(embed, response()))
         assertFalse(check(embed, response("Cross-Origin-Resource-Policy" to "same-origin")))
         for (request in listOf(module, read, embed.copy(mode = RequestMode.CORS))) {

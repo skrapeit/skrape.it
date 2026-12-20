@@ -48,6 +48,8 @@ internal class ResourceLoad(
     }
 
     fun accepts(response: SkrapeResponse): Boolean {
+        // A transport can return a network error (status zero) for an unavailable subresource.
+        if (response.status.code !in 200..599) return false
         if (opaque) {
             // Without a public suffix list, err on the side of isolation for same-site CORP.
             val corp = response.header("Cross-Origin-Resource-Policy")

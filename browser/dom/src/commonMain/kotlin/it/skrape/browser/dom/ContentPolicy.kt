@@ -23,7 +23,9 @@ internal class ContentPolicy(document: Url, headers: List<String>) {
                 val words = part.trim().split(space)
                 val name = words.first().lowercase()
                 if (name.isEmpty() || name in directives) continue
-                if (!meta || name != "sandbox") directives[name] = words.drop(1)
+                if (!meta || name != "sandbox") directives[name] = words.drop(1).map { token ->
+                    if (name == "sandbox" || token.lowercase() in keywords) token.lowercase() else token
+                }
             }
             if (directives.isEmpty()) continue
             requireBrowser(policies.size < MAX_POLICIES, "CSP policy limit exceeded")
@@ -46,7 +48,10 @@ internal class ContentPolicy(document: Url, headers: List<String>) {
             if (!allowed) append(if (hashes) 'a' else 'x')
         }
         if (policies.any { it.sources("script-src")?.contains("'unsafe-eval'") == false }) append('e')
-        if (policies.any { "form-action" in it }) append('f')
+        if (policies.any { policy ->
+                policy.sources("script-src")?.none { it == "'unsafe-eval'" || it == "'wasm-unsafe-eval'" } == true
+            }) append('w')
+        if (policies.any { "form-action" in it || "sandbox" in it }) append('f')
         if (policies.any { "base-uri" in it }) append('b')
     }
 
@@ -66,7 +71,7 @@ internal class ContentPolicy(document: Url, headers: List<String>) {
             when {
                 directive != "connect-src" && list.matchesNonce(request.nonce) -> true
                 directive == "script-src-elem" && list.matchesIntegrity(request.integrity) -> true
-                directive == "script-src-elem" && "'strict-dynamic'" in list -> false
+                directive == "script-src-elem" && "'strict-dynamic'" in list -> request.dynamic
                 else -> list.any { sources.matches(it, target, redirected) }
             }
         }
@@ -74,7 +79,10 @@ internal class ContentPolicy(document: Url, headers: List<String>) {
 
     fun allowsUrl(name: String, raw: String): Boolean {
         val target = resourceAddress(raw) ?: return false
-        return policies.all { it[name]?.any { source -> sources.matches(source, target, false) } != false }
+        return policies.all { policy ->
+            val sandboxed = name == "form-action" && policy["sandbox"]?.contains("allow-forms") == false
+            !sandboxed && policy[name]?.any { source -> sources.matches(source, target, false) } != false
+        }
     }
 
     fun allowsInline(name: String, nonce: String, hashMatches: (String) -> Boolean): Boolean =
@@ -104,6 +112,9 @@ internal class ContentPolicy(document: Url, headers: List<String>) {
 
     private companion object {
         const val MAX_POLICIES = 32
+        val keywords = setOf(
+            "'strict-dynamic'", "'unsafe-inline'", "'unsafe-eval'", "'wasm-unsafe-eval'", "'unsafe-hashes'",
+        )
         val space = Regex("""\s+""")
     }
 }
@@ -141,7 +152,8 @@ private class SourceMatcher(private val document: Url) {
         if (!matchesHost) return false
         val port = authority.substringAfter(':', "")
         val expectedPort = if (port.isEmpty()) target.protocol.defaultPort else port.toIntOrNull()
-        return matchesHost && (port == "*" || expectedPort == target.port)
+        return port == "*" || expectedPort == target.port ||
+            port == "80" && target.protocol.name == "https" && target.port == 443
     }
 
     private fun matchesPath(hostSource: String, target: Url): Boolean {
