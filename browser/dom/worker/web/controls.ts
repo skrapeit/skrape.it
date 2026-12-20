@@ -1,7 +1,8 @@
-import { Element, document } from './dom'
+import { Element, document, dom, element } from './dom'
 import { call } from './bridge'
-import { Event, KeyboardEvent } from './events'
-import { location, URL, URLSearchParams } from './url'
+import { DOMException, Event, KeyboardEvent } from './events'
+import { Blob } from './network'
+import { location, maxPairs, URL, URLSearchParams } from './url'
 
 for (const type of ['input', 'change', 'keydown', 'keypress', 'keyup', 'click', 'dblclick', 'submit', 'focus', 'blur']) {
   Reflect.set(Element.prototype, 'on' + type, null)
@@ -52,6 +53,18 @@ Object.assign(Element.prototype, {
 const selected = new WeakMap<Element, Element | null>()
 const fields = new WeakMap<Element, string>()
 const checked = new WeakMap<Element, boolean>()
+
+function enabled(option: Element) {
+  return !option.disabled && !option.closest('optgroup[disabled]')
+}
+
+function selectedIndex(select: Element, options: Element[]) {
+  if (selected.has(select)) return options.indexOf(selected.get(select)!)
+  if (select.hasAttribute('multiple')) return options.findIndex(option => option.hasAttribute('selected'))
+  for (let i = options.length - 1; i >= 0; i--) if (options[i].hasAttribute('selected')) return i
+  return Number(select.getAttribute('size')) > 1 ? -1 : options.findIndex(enabled)
+}
+
 // A user edit updates the native control before listeners run, bypassing page-defined setters.
 Object.assign(window, {
   fillControl(el: Element, value: string) {
@@ -90,10 +103,7 @@ Object.defineProperties(Element.prototype, {
   selectedIndex: {
     get() {
       const list = this.options
-      if (!list) return undefined
-      if (selected.has(this)) return list.indexOf(selected.get(this))
-      const i = list.findIndex((o: Element) => o.hasAttribute('selected'))
-      return i >= 0 ? i : list.length && !this.multiple ? 0 : -1
+      return list && selectedIndex(this, list)
     },
     set(i) {
       if (this.options) selected.set(this, this.options[Number(i)] ?? null)
@@ -149,13 +159,104 @@ for (const key of ['name', 'media', 'type', 'rel', 'target', 'lang', 'dir', 'alt
   })
 }
 Object.defineProperty(Element.prototype, 'form', {
-  get() {
+  get(this: Element) {
     const id = this.getAttribute('form')
-    if (id) return document.getElementById(id)
-    for (let p = this.parentElement; p; p = p.parentElement) if (p.tagName === 'FORM') return p
-    return null
+    if (id === null) return this.parentElement?.closest('form') ?? null
+    const owner = element(dom('id', this.getRootNode()._i, id))
+    return owner?.tagName === 'FORM' ? owner : null
   },
 })
+
+function isSubmitter(el: Element) {
+  return el.tagName === 'BUTTON' ? !/^(button|reset)$/i.test(el.type)
+    : el.tagName === 'INPUT' && /^(submit|image)$/i.test(el.type)
+}
+
+function excluded(field: Element, legends: Map<Element, Element | undefined>) {
+  if (field.disabled) return true
+  const selector = 'datalist,fieldset[disabled]'
+  for (let group = field.closest(selector); group; group = group.parentElement?.closest(selector) ?? null) {
+    if (group.tagName === 'DATALIST') return true
+    // Only the first legend is exempt. Scan a disabled fieldset's children once per snapshot.
+    if (!legends.has(group)) legends.set(group, group.children.find(child => child.tagName === 'LEGEND'))
+    if (!legends.get(group)?.contains(field)) return true
+  }
+  return false
+}
+
+// A single pass in tree order also includes controls associated by form="id".
+function* controls(form: Element, submitter?: Element | null): IterableIterator<[string, string]> {
+  const legends = new Map<Element, Element | undefined>()
+  const root = form.id ? form.getRootNode() as Element : form
+  for (const field of root.querySelectorAll('input,select[name],textarea[name],button[name]')) {
+    if (field.form !== form || excluded(field, legends)) continue
+    const name = field.getAttribute('name')
+    if (field === submitter && field.tagName === 'INPUT' && field.type.toLowerCase() === 'image') {
+      const prefix = name ? name + '.' : ''
+      yield [prefix + 'x', '0']
+      yield [prefix + 'y', '0']
+      continue
+    }
+    if (!name) continue
+    if (field === submitter) {
+      yield [name, field.value]
+    } else if (field.tagName === 'BUTTON') {
+      continue
+    } else if (field.tagName === 'SELECT') {
+      const options = field.querySelectorAll('option')
+      if (field.hasAttribute('multiple') && !selected.has(field)) {
+        for (const option of options) if (option.hasAttribute('selected') && enabled(option)) yield [name, option.value]
+      } else {
+        const option = options[selectedIndex(field, options)]
+        if (option && enabled(option)) yield [name, option.value]
+      }
+    } else if (field.tagName === 'INPUT' && /^(checkbox|radio)$/i.test(field.type)) {
+      if (field.checked) yield [name, fields.get(field) ?? field.getAttribute('value') ?? 'on']
+    } else if (field.tagName !== 'INPUT' || !/^(button|submit|reset|image|file)$/i.test(field.type)) {
+      yield [name, field.value]
+    }
+  }
+}
+
+class FormData {
+  readonly #params: URLSearchParams
+  constructor(form?: Element, submitter: Element | null = null) {
+    if (form === undefined) {
+      this.#params = new URLSearchParams()
+      return
+    }
+    if (!(form instanceof Element) || form.tagName !== 'FORM') throw TypeError('Expected form')
+    if (submitter !== null) {
+      if (!(submitter instanceof Element) || !isSubmitter(submitter)) throw TypeError('Expected submit button')
+      if (submitter.form !== form) throw new DOMException('Submitter belongs to another form', 'NotFoundError')
+    }
+    this.#params = new URLSearchParams(controls(form, submitter))
+  }
+  get [Symbol.toStringTag]() { return 'FormData' }
+  get(name: string) { return this.#params.get(String(name)) }
+  getAll(name: string) { return this.#params.getAll(name) }
+  has(name: string) { return this.#params.has(String(name)) }
+  delete(name: string) { this.#params.delete(String(name)) }
+  append(name: string, value: unknown) {
+    if (arguments.length !== 2 || value instanceof Blob) throw TypeError('Expected a name and a text value')
+    const key = String(name), text = String(value)
+    if (this.#params.size >= maxPairs) throw RangeError('FormData entry limit')
+    this.#params.append(key, text)
+  }
+  set(name: string, value: unknown) {
+    if (arguments.length !== 2 || value instanceof Blob) throw TypeError('Expected a name and a text value')
+    const key = String(name), text = String(value)
+    if (this.#params.size >= maxPairs && !this.#params.has(key)) throw RangeError('FormData entry limit')
+    this.#params.set(key, text)
+  }
+  keys() { return this.#params.keys() }
+  values() { return this.#params.values() }
+  entries() { return this.#params.entries() }
+  [Symbol.iterator]() { return this.entries() }
+  forEach(fn: (value: string, key: string, form: FormData) => void, receiver?: unknown) {
+    for (const [key, value] of this) fn.call(receiver, value, key, this)
+  }
+}
 
 function submit(form: Element, submitter?: Element) {
   const event = new Event('submit', { bubbles: true, cancelable: true })
@@ -165,23 +266,7 @@ function submit(form: Element, submitter?: Element) {
 
   const target = new URL(form.getAttribute('action') || location.href, document.baseURI)
   const params = new URLSearchParams()
-  for (const field of document.querySelectorAll('input[name],select[name],textarea[name],button[name]')) {
-    const name = field.getAttribute('name')
-    if (!name || field.disabled || field.form !== form) continue
-    if (field === submitter) {
-      params.append(name, field.value)
-    } else if (field.tagName === 'BUTTON') {
-      continue
-    } else if (field.tagName === 'SELECT') {
-      for (const option of field.querySelectorAll('option')) {
-        if (option.selected && !option.disabled && !option.closest('optgroup[disabled]')) params.append(name, option.value)
-      }
-    } else if (field.tagName === 'INPUT' && /^(checkbox|radio)$/i.test(field.type)) {
-      if (field.checked) params.append(name, field.getAttribute('value') ?? 'on')
-    } else if (!/^(button|submit|reset|image|file)$/i.test(field.type)) {
-      params.append(name, field.value.replace(/\r\n?|\n/g, '\r\n'))
-    }
-  }
+  for (const [name, value] of controls(form, submitter)) params.append(name, value.replace(/\r\n?|\n/g, '\r\n'))
   target.search = params.toString()
   call('navigate', target.href, 'form')
 }
@@ -196,4 +281,4 @@ function pressEnter() {
   key('keyup')
 }
 
-Object.assign(window, { pressEnter })
+Object.assign(window, { FormData, pressEnter })

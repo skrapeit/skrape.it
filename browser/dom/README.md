@@ -237,6 +237,12 @@ count against the session output limits.
   The returned HTML contains only the light DOM. To extract a shadow value, copy it
   into the light DOM in a `javascript` action. Navigation metadata is conditional on
   a matching document response.
+* In a submit listener, `new FormData(form, event.submitter)` snapshots the current
+  text values in tree order, including repeated names and the active submit button.
+  Omit the second argument to exclude buttons. Use `getAll(name)` to read duplicates
+  or pass the entries to `new URLSearchParams(data)`. A snapshot can hold up to
+  4,096 entries. File inputs are omitted. Blob values, the `formdata` event and
+  multipart request bodies are unsupported.
 * For visual previews, precise geometry, full form semantics, browser security policies,
   service workers or complex web applications, use [Chromium](../playwright/README.md).
   WebGL, WebGPU and video playback are unsupported. For example, a Three.js

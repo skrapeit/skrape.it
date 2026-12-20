@@ -51,11 +51,22 @@ class URL {
     return this.href
   }
 }
+export const maxPairs = 4096
+
 class URLSearchParams {
   declare owner: URL | null
   declare entriesList: [string, string][]
-  constructor(str = '', owner: URL | null = null) {
+  constructor(str: string | Iterable<[string, string]> = '', owner: URL | null = null) {
     this.owner = owner
+    if (str && typeof str === 'object' && Symbol.iterator in str) {
+      this.entriesList = []
+      for (const pair of str) {
+        if (!Array.isArray(pair) || pair.length !== 2) throw TypeError('Expected key-value pairs')
+        if (this.entriesList.length >= maxPairs) throw RangeError('Entry limit')
+        this.entriesList.push([String(pair[0]), String(pair[1])])
+      }
+      return
+    }
     this.entriesList = String(str)
       .replace(/^\?/, '')
       .split('&')
