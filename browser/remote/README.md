@@ -1,18 +1,19 @@
 # Remote browser backend
 
-Use the optional KMP module on JVM, Android, iOS, Kotlin/JS in the browser or Node.
-Rendering and browser binaries run on the server. The client uses skrape.it's existing HTTP transport.
+Keep your [extractor](../../docs/2.0/extractors.md) in JVM, Android, iOS or Kotlin/JS code. Send the URL and actions to a server and receive rendered HTML for local parsing. [Host your own renderer](#run-a-renderer) or use the [Cloud endpoint](https://docs.skrape.it/cloud) from a trusted server. Keep bearer tokens out of distributed apps.
+
+[Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
 
 ```kotlin
 commonMain.dependencies {
-    implementation("it.skrape:skrapeit-browser-remote:2.0.0-rc.2")
+    implementation("it.skrape:skrapeit-browser-remote:2.0.0-SNAPSHOT")
 }
 ```
 
 ```kotlin
 import kotlin.time.Duration.Companion.seconds
 import it.skrape.browser.Key
-import it.skrape.browser.htmlDocument
+import it.skrape.browser.extract
 import it.skrape.browser.remote.RemoteBackend
 import it.skrape.browser.skrape
 
@@ -27,7 +28,7 @@ suspend fun title(endpoint: String, token: String): String = skrape(RemoteBacken
             waitFor("#firstHeading")
         }
     }
-    response { htmlDocument { findFirst("#firstHeading").text } }
+    extract { "#firstHeading" { text } }
 }
 ```
 
@@ -89,7 +90,7 @@ val title = skrape(RemoteBackend(endpoint, token)) {
         url = "https://example.org/"
         proxyProfile = "residential-de"
     }
-    response { htmlDocument { titleText } }
+    extract { titleText }
 }
 ```
 

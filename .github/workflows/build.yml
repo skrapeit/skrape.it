@@ -226,12 +226,11 @@ jobs:
           else
             set -o pipefail
             cp -R docs/2.0/quickstart "$RUNNER_TEMP/quickstart"
-            ./gradlew -p "$RUNNER_TEMP/quickstart" run --args=http://127.0.0.1:18765/page \
+            ./gradlew -p "$RUNNER_TEMP/quickstart" run --args=http://127.0.0.1:18765/front-page \
               -PskrapeitRepository="$PWD/build/maven-smoke-test" "-PskrapeitVersion=$STAGED_VERSION" \
               --stacktrace | tee "$RUNNER_TEMP/quickstart.log"
-            grep -Fx "News by Anonymous" "$RUNNER_TEMP/quickstart.log"
-            grep -Fx "/news" "$RUNNER_TEMP/quickstart.log"
-            grep -Fx "Published library" "$RUNNER_TEMP/quickstart.log"
+            grep -Fx "Ask HN: What are you building? (HN)" "$RUNNER_TEMP/quickstart.log"
+            grep -Fx "http://127.0.0.1:18765/item?id=42" "$RUNNER_TEMP/quickstart.log"
             ./gradlew :verification:verifyReturnValues "-PskrapeitVersion=$STAGED_VERSION"
             CHROME_BIN=$(command -v google-chrome)
             export CHROME_BIN

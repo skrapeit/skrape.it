@@ -1,6 +1,17 @@
 # skrape{it} examples
 
-[Run the 1.x to 2.0 migration examples](../docs/2.0/migration.md).
+[Read five Hacker News stories](../docs/2.0/README.md) from a terminal with JDK 17 installed.
+Run from the repository root. Add `--args=sample` for saved HTML.
+
+```sh
+./gradlew -p docs/2.0/quickstart run
+```
+
+## More examples
+
+- [domBrowser](../browser/dom/README.md) clicks through a cinema schedule and filters sold-out shows.
+- [Chromium service](playwright-jvm/README.md) runs browser actions locally or behind a Remote endpoint.
+- [Migration](../docs/2.0/migration.md) compares 1.x with the current DSL.
 
 - [Published multiplatform consumer](published-kmp) uses skrape{it} from `commonMain`. Its tests parse HTML and fetch a loopback fixture on JVM, iOS Simulator, Kotlin/JS Node and browser. It also builds the Android consumer code and the iOS device framework.
 - [Android app](android) consumes the published Android library in a Jetpack Compose app. Its instrumentation tests exercise the minified release against loopback fixtures.
@@ -13,6 +24,7 @@ Use JDK 25 for the library build. Have the Android SDK and Platform 37 installed
 with Xcode to produce and test the Apple artifacts. From the repository root, stage publications:
 
 ```shell
+bash browser/dom/worker/build.sh
 ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test"
 ```
 

@@ -4,14 +4,16 @@ Use the optional JVM artifact with Java 17 or newer. The adapter runs the
 [Moli](https://github.com/lexmount/moli) headless browser to render pages before
 skrape{it} parses them.
 
+[Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
+
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-browser-moli:2.0.0-rc.2")
+    implementation("it.skrape:skrapeit-browser-moli:2.0.0-SNAPSHOT")
 }
 ```
 
 ```kotlin
-import it.skrape.browser.htmlDocument
+import it.skrape.browser.extract
 import it.skrape.browser.moli.MoliFetchBackend
 import it.skrape.browser.skrape
 
@@ -20,7 +22,7 @@ suspend fun articleTitle(pageUrl: String): String = skrape(MoliFetchBackend()) {
         url = pageUrl
         actions { waitFor("article h1") }
     }
-    response { htmlDocument { findFirst("article h1").text } }
+    extract { "article h1" { text } }
 }
 ```
 
@@ -59,7 +61,7 @@ Each render starts a separate Moli process and returns HTML, final URL, HTTP
 status and response headers, including repeated headers. It captures the DOM
 after `DOMContentLoaded` by default. Use one `waitFor` to capture a DOM change
 that happens later. For multiple actions, form interactions or arbitrary page
-JavaScript, use an interactive [browser backend](../../README.md#browser-rendering-on-jvm).
+JavaScript, use an interactive [browser backend](../../docs/2.0/browser.md).
 
 Use Moli on a JVM server with [`RemoteRenderer`](../remote/README.md#run-a-renderer)
 to render pages for Android, iOS or Kotlin/JS clients. The
