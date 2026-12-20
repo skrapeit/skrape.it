@@ -8,6 +8,40 @@ import kotlin.test.assertSame
 
 class DocumentStylesTest {
     @Test
+    fun filtersOnlyMandatorySubjectClassesAndPreservesCascadeOrder() {
+        val extra = (1..80).joinToString("") { ".unused$it{height:80px}" }
+        val document = Parser.parse(
+            """<style>
+                $extra
+                .outer div{width:50px}
+                .outer > div{height:20px}
+                .first + div{margin-top:5px}
+                .first ~ div{padding-top:2px}
+                div.row{height:32px}
+                .outer .row.other{height:40px}
+                .outer .row[data-key=".skip"]{height:42px}
+                .first{color:green}
+            </style>
+            <main class="outer"><div class="first"></div><div data-key=".skip"></div></main>""",
+            "",
+        )
+        val styles = DocumentStyles(document, emptyMap())
+        val row = document.select("div").last()
+        assertEquals("50px", styles[row, "width"])
+        assertEquals("20px", styles[row, "height"])
+        assertEquals("5px", styles[row, "margin-top"])
+        assertEquals("2px", styles[row, "padding-top"])
+        for (classes in listOf("other\tROW", "ü row other", "x".repeat(4097) + " other row")) {
+            row.attr("class", classes)
+            styles.attributeChanged(row, "class")
+            assertEquals("42px", styles[row, "height"])
+        }
+        row.attr("class", "other")
+        styles.attributeChanged(row, "class")
+        assertEquals("20px", styles[row, "height"])
+    }
+
+    @Test
     fun measuresExplicitSingleLineFlexItemsInDocumentOrder() {
         val document = Parser.parse(
             """<main style="display:flex;gap:4px 12px;width:430px">

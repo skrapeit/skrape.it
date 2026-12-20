@@ -314,8 +314,11 @@ source HTML, CSS imports and fonts cause no extra requests.
   viewport units, `em` and `rem`. Headings, paragraphs and the body get default margins
   unless overridden. The worker combines adjoining vertical margins of sibling blocks
   and first children in simple horizontal writing mode. It keeps flex item margins
-  separate. Text starts at 16 pixels (13 for the generic monospace default).
-  Unitless line heights scale with each descendant's font size. An ancestor with
+  separate. In normal block flow, an auto-height wrapper grows with its in-flow
+  child boxes, moving later siblings down. The worker checks up to 1,024 child
+  nodes and 32 nested blocks per subtree and can underestimate larger trees.
+  Text starts at 16 pixels (13 for the generic monospace default). Unitless
+  line heights scale with each descendant's font size. An ancestor with
   `display: none` removes descendant boxes. Resize and intersection observers
   report initial measurements. Flex rows use explicit widths, margins and
   column gaps. With `flex-wrap: wrap` a new row starts after the tallest item
