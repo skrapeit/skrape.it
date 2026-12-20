@@ -19,7 +19,9 @@ private val safeResponseHeaders = setOf(
 /** Filter in the parent, before any metadata reaches a page. Cookies are never script-readable here. */
 internal fun DocumentResponse.visibleHeaders(credentials: Credentials): Map<String, String> {
     if (opaque) return emptyMap()
-    val exposed = response.tokens("Access-Control-Expose-Headers").map { it.lowercase() }.toSet()
+    // A malformed list invalidates the entire grant, including a wildcard.
+    val exposed = response.tokens("Access-Control-Expose-Headers")
+        .takeIf { it.all(headerToken::matches) }.orEmpty().map { it.lowercase() }.toSet()
     val all = !cors || "*" in exposed && credentials != Credentials.INCLUDE
     return buildMap {
         for ((key, values) in response.headers) {

@@ -1,10 +1,13 @@
 package it.skrape.browser.dom
 
+import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.protocol.Credentials
 import it.skrape.browser.protocol.Destination
+import it.skrape.browser.protocol.PolicyFlag
 import it.skrape.browser.protocol.RequestMode
 import it.skrape.browser.protocol.ResourceRequest
+import it.skrape.browser.protocol.WorkerWire
 import it.skrape.fetcher.SkrapeResponse
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
@@ -100,6 +103,18 @@ class ResourcePolicyTest {
         assertFalse(policy.allows(read, address(api + "/v1"), false))
         assertTrue(policy.allows(read, address(api + "/v1"), true))
         assertEquals(8080, policy.upgrade(address("http://shop.example.org:8080/")).port)
+    }
+
+    @Test
+    fun serializesAllApplicablePolicyChecksAndCountsUtf8Bytes() {
+        val policy = ContentPolicy(address(page), listOf("default-src 'none'; form-action 'self'; base-uri 'self'"))
+        assertEquals(setOf(
+            PolicyFlag.SCRIPT_ELEMENT, PolicyFlag.STYLE_ELEMENT, PolicyFlag.BLOCK_STYLE_ATTRIBUTES,
+            PolicyFlag.BLOCK_EVAL, PolicyFlag.BLOCK_WASM, PolicyFlag.FORM_ACTION, PolicyFlag.BASE_URI,
+        ), policy.flags().toSet())
+        val large = ContentPolicy(address(page), emptyList())
+        large.add("é".repeat(WorkerWire.POLICY_BYTES / 2), meta = true)
+        assertFailsWith<BrowserFailure> { large.add("x", meta = true) }
     }
 
     @Test

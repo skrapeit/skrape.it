@@ -22,9 +22,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class ChromiumPolicyTest {
     @Test
     fun compareEmbeddingReadingAndExecutionWithChromium() = runBlocking<Unit> {
-        val page = server()
-        val remote = server()
-        try {
+        withOrigins { page, remote ->
             val cdn = remote.origin
             fixtures(page, remote, cdn)
             val request = BrowserRequest(page.origin + "/", timeout = 20.seconds).apply { actions { waitFor("#done") } }
@@ -34,18 +32,13 @@ internal class ChromiumPolicyTest {
                 val values = "data,blocked,opaque:0,blocked,blocked,data,blocked"
                 expectThat(html).contains("""<output id="done">$values</output>""")
             }
-        } finally {
-            page.stop(0)
-            remote.stop(0)
         }
     }
 
     @Test
     fun compareCredentialedPreflightsWithChromium() = runBlocking<Unit> {
-        val page = server()
-        val remote = server()
-        val requests = java.util.concurrent.ConcurrentLinkedQueue<String>()
-        try {
+        withOrigins { page, remote ->
+            val requests = java.util.concurrent.ConcurrentLinkedQueue<String>()
             preflightFixture(page, remote, requests)
             page.createContext("/") { exchange ->
                 exchange.responseHeaders.add("Set-Cookie", "id=fixture; Path=/; HttpOnly")
@@ -67,9 +60,49 @@ internal class ChromiumPolicyTest {
                 ))
                 requests.clear()
             }
-        } finally {
-            page.stop(0)
-            remote.stop(0)
+        }
+    }
+
+    @Test
+    fun credentialedModuleGraphKeepsTheEntryCredentialsOnNestedImports() = runBlocking<Unit> {
+        withOrigins { page, remote ->
+            val seen = java.util.concurrent.ConcurrentLinkedQueue<String>()
+            page.createContext("/") { exchange ->
+                exchange.responseHeaders.add("Set-Cookie", "id=fixture; Path=/; HttpOnly")
+                exchange.send("text/html", """
+                    <!doctype html><body><output></output>
+                    <script type="module" crossorigin="use-credentials" src="${remote.origin}/entry.js"></script>
+                """.trimIndent())
+            }
+            remote.createContext("/") { exchange ->
+                val path = exchange.requestURI.path
+                seen.add(path + ":" + exchange.requestHeaders.getFirst("Cookie"))
+                exchange.responseHeaders.add("Access-Control-Allow-Origin", page.origin)
+                exchange.responseHeaders.add("Access-Control-Allow-Credentials", "true")
+                val code = when (path) {
+                    "/entry.js" -> """
+                        import './child.js'
+                        const other = document.createElement('script')
+                        other.type = 'module'
+                        other.src = '${remote.origin}/anonymous.js'
+                        document.head.append(other)
+                    """.trimIndent()
+                    "/child.js" -> "import './nested.js'; export function finish() { return import('./last.js') }"
+                    "/nested.js" -> "document.title = 'nested'"
+                    "/anonymous.js" -> "import { finish } from './child.js'; finish()"
+                    else -> "document.querySelector('output').id='done'"
+                }
+                exchange.send("text/javascript", code)
+            }
+            val request = BrowserRequest(page.origin + "/", timeout = 20.seconds).apply { actions { waitFor("#done") } }
+            for (engine in listOf(PlaywrightBackend(), domBrowser(ResourcePolicy.BROWSER_WITH_REQUESTS))) {
+                engine.render(request)
+                expectThat(seen.toList()).isEqualTo(listOf(
+                    "/entry.js:id=fixture", "/child.js:id=fixture", "/nested.js:id=fixture",
+                    "/anonymous.js:null", "/last.js:id=fixture",
+                ))
+                seen.clear()
+            }
         }
     }
 
@@ -139,8 +172,7 @@ internal class ChromiumPolicyTest {
 
     @Test
     fun compareDynamicScriptIntegrityAndWasmWithChromium() = runBlocking<Unit> {
-        val page = server()
-        try {
+        withServer { page ->
             page.createContext("/") { exchange ->
                 exchange.responseHeaders.add(
                     "Content-Security-Policy",
@@ -157,8 +189,6 @@ internal class ChromiumPolicyTest {
                 val html = engine.render(request).html
                 expectThat(html).contains("<title>start:wasm:blocked:dep</title>")
             }
-        } finally {
-            page.stop(0)
         }
     }
 
@@ -190,6 +220,8 @@ internal class ChromiumPolicyTest {
             val origin = exchange.requestHeaders.getFirst("Origin")
             if (path == "/allow" && origin == page.origin) {
                 exchange.responseHeaders.add("Access-Control-Allow-Origin", origin)
+                exchange.responseHeaders.add("Access-Control-Expose-Headers", "X-Private, bad header, *")
+                exchange.responseHeaders.add("X-Private", "hidden")
             }
             if (path == "/module.js") exchange.responseHeaders.add("Access-Control-Allow-Origin", "*")
             val content = when (path) {
@@ -216,6 +248,7 @@ internal class ChromiumPolicyTest {
                   async function read(url, mode) {
                     try {
                       const r = await fetch(url, {mode})
+                      if (r.headers.has('x-private')) return 'exposed'
                       return r.type === 'opaque' ? 'opaque:' + r.status + await r.text() : await r.text()
                     } catch { return 'blocked' }
                   }
@@ -238,7 +271,19 @@ internal class ChromiumPolicyTest {
         }
     }
 
-    private fun server() = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply { start() }
+    private suspend fun withOrigins(test: suspend (HttpServer, HttpServer) -> Unit) {
+        withServer { page -> withServer { remote -> test(page, remote) } }
+    }
+
+    private suspend fun withServer(test: suspend (HttpServer) -> Unit) {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        try {
+            server.start()
+            test(server)
+        } finally {
+            server.stop(0)
+        }
+    }
 
     private val HttpServer.origin: String get() = "http://127.0.0.1:${address.port}"
 

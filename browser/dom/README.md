@@ -383,9 +383,19 @@ val site = domBrowser(
 
 ### Browser resource policy
 
-Use the opt-in policy for pages backed by CDNs and JSON APIs. The original factory
-and constructor retain their same-origin defaults. The destination check remains
-in force for the document, subresources and every redirect.
+Choose the permissions that page scripts need. All modes apply `allowUrl` to the
+document, subresources and every redirect. The two browser modes use the same
+CORS and CSP checks.
+
+| ResourcePolicy | Requests initiated by page scripts | When to use it |
+| --- | --- | --- |
+| `SAME_ORIGIN` (default) | Same-origin GETs plus explicit external read grants. No document CSP checks. | Existing feeds with a small, known set of resources. |
+| `BROWSER` | GETs with browser checks for cross-origin reads. No custom request headers or cross-origin cookies. | Pages backed by CDNs and public JSON APIs. Cloud Studio uses this policy. |
+| `BROWSER_WITH_REQUESTS` | Also permits custom headers, preflights, writes and credentialed reads. | Trusted pages with an explicit destination allowlist. |
+
+If your scraper already knows the API request, it can send it directly with
+`HttpFetcher`. For example, your code can post a GraphQL query for the next page
+while rendered third-party scripts retain GET-only access.
 
 ```kotlin
 import it.skrape.browser.dom.ResourcePolicy
@@ -410,7 +420,8 @@ Custom renderers are responsible for enforcing document execution policies.
   CORS-enabled elements, Fetch and XHR. It checks cross-origin grants on every hop.
   An opaque Fetch response has status zero, an empty URL and no readable bytes.
 * The bundled worker checks enforcing CSP headers and head meta policies in parse
-  order. It supports default, script, style and connection source lists, element
+  order. Headers and meta policies share a 64 KiB UTF-8 budget per document.
+  It supports default, script, style and connection source lists, element
   and style attribute overrides, nonces, inline hashes, subresource integrity,
   base URI and simple form destinations. Multiple policies must all allow the load.
   Integrity checks on decoded text use UTF-8. A restrictive script policy also
@@ -429,8 +440,9 @@ Custom renderers are responsible for enforcing document execution policies.
 
 ### Script requests for trusted pages
 
-`ResourcePolicy.BROWSER` keeps page requests to simple GETs. For a trusted page
-that needs custom request headers, cookies on cross-origin reads or writes,
+`ResourcePolicy.BROWSER` permits GET requests without page-supplied headers or
+bodies. Even an explicit `Accept` header requires the extended mode. For a trusted
+page that needs custom request headers, cookies on cross-origin reads or writes,
 choose `ResourcePolicy.BROWSER_WITH_REQUESTS` and restrict the destinations.
 
 ```kotlin
@@ -457,8 +469,10 @@ of origin strips Authorization and blocks redirects that would forward a body.
 The worker only receives exposed response headers. Set-Cookie is never exposed.
 
 Fetch with `credentials: "include"`, XHR with `withCredentials` and elements
-with `crossorigin="use-credentials"` can use host-scoped session cookies. For
-different hosts or schemes, only Secure cookies marked SameSite=None qualify.
+with `crossorigin="use-credentials"` can use host-scoped session cookies.
+Imported modules inherit the credentials mode of the loading module. A later
+import of a cached dependency keeps its original mode. For different hosts or
+schemes, only Secure cookies marked SameSite=None qualify.
 The original navigation credentials stay at the original origin. No persistent
 browser profile, client certificates or authentication prompt is available.
 

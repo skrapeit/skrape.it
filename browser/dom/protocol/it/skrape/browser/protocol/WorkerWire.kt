@@ -13,6 +13,7 @@ internal object WorkerWire {
     const val PREVIEW = INERT + 1
     const val ANIMATED = PREVIEW + 1
     const val TICK = ANIMATED + 1
+    const val POLICY_BYTES = 64 * 1024
     const val FLAGS_BYTES = 16
     const val POLICY = TICK + 1
     const val REQUEST_BYTES = URL_BYTES + 4096 + 80 * 1024
@@ -32,4 +33,16 @@ internal object WorkerWire {
     const val TEXT = '+'
     const val WASM = 'W'
     const val BINARY = 'B'
+}
+
+/** The host sends only the checks required by the active document policies. */
+internal object PolicyFlag {
+    const val SCRIPT_ELEMENT = 's'
+    const val STYLE_ELEMENT = 'c'
+    const val HASHED_STYLE_ATTRIBUTE = 'a'
+    const val BLOCK_STYLE_ATTRIBUTES = 'x'
+    const val BLOCK_EVAL = 'e'
+    const val BLOCK_WASM = 'w'
+    const val FORM_ACTION = 'f'
+    const val BASE_URI = 'b'
 }

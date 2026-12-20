@@ -18,8 +18,8 @@ internal class PagePolicy(
     private var flags: String?,
     private val exchange: ((String, String) -> String)?,
 ) {
-    val restrictWasm: Boolean get() = 'w' in flags.orEmpty()
-    val restrictEval: Boolean get() = 'e' in flags.orEmpty()
+    val restrictWasm: Boolean get() = PolicyFlag.BLOCK_WASM in flags.orEmpty()
+    val restrictEval: Boolean get() = PolicyFlag.BLOCK_EVAL in flags.orEmpty()
     private val styles = mutableMapOf<String, Boolean>()
 
     fun meta(element: Element): Boolean {
@@ -37,21 +37,27 @@ internal class PagePolicy(
         earlierStyles[element] = text to inline(element, text)
     }
 
-    fun allowForm(url: String) = 'f' !in flags.orEmpty() || checkNotNull(exchange)("form-action", url) == "1"
-    fun allowBase(url: String) = 'b' !in flags.orEmpty() || checkNotNull(exchange)("base-uri", url) == "1"
+    fun allowForm(url: String) =
+        PolicyFlag.FORM_ACTION !in flags.orEmpty() || checkNotNull(exchange)("form-action", url) == "1"
+    fun allowBase(url: String) =
+        PolicyFlag.BASE_URI !in flags.orEmpty() || checkNotNull(exchange)("base-uri", url) == "1"
 
     fun inline(element: Element, text: String, attribute: Boolean = false): Boolean {
-        if (attribute && 'x' in flags.orEmpty()) return false
+        if (attribute && PolicyFlag.BLOCK_STYLE_ATTRIBUTES in flags.orEmpty()) return false
         val style = element.normalName() == "style"
         if (style && !attribute) earlierStyles[element]?.let {
             if (it.first == text) return it.second
             earlierStyles.remove(element)
         }
-        val flag = if (attribute) 'a' else if (style) 'c' else 's'
+        val flag = when {
+            attribute -> PolicyFlag.HASHED_STYLE_ATTRIBUTE
+            style -> PolicyFlag.STYLE_ELEMENT
+            else -> PolicyFlag.SCRIPT_ELEMENT
+        }
         if (flag !in flags.orEmpty()) return true
         val directive = when (flag) {
-            'a' -> "style-src-attr"
-            'c' -> "style-src-elem"
+            PolicyFlag.HASHED_STYLE_ATTRIBUTE -> "style-src-attr"
+            PolicyFlag.STYLE_ELEMENT -> "style-src-elem"
             else -> "script-src-elem"
         }
         val payload = element.nonce() + "\n" + text

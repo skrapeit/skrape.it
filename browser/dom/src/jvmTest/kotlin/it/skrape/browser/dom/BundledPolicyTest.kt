@@ -150,6 +150,15 @@ internal class BundledPolicyTest {
         expectThat(backend.render(BrowserRequest(url)).html).contains("<title>startredblocked</title>")
     }
 
+    @Test
+    fun acceptsAMetaPolicyUpToTheDocumentPolicyLimit() = runBlocking<Unit> {
+        val policy = "script-src 'none';".padEnd(64 * 1024, ' ')
+        val html = """<title>ok</title><meta http-equiv="Content-Security-Policy" content="$policy">
+            <script>document.title = 'unexpected'</script>"""
+        val backend = DomBackend(BundledRenderer(), { response(html) }).withResourcePolicy(ResourcePolicy.BROWSER)
+        expectThat(backend.render(BrowserRequest(url)).html).contains("<title>ok</title>")
+    }
+
     private fun resource(body: String, type: String) = SkrapeResponse(
         body, SkrapeResponse.Status(200, "test"), type,
         mapOf("Access-Control-Allow-Origin" to listOf("*")), cookies = emptyList(),

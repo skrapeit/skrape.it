@@ -73,7 +73,9 @@ internal class PageHost(
     private val exchange: ((String, String) -> String)? = null,
     animationRead: String? = null,
 ) : HostBridge, AutoCloseable {
-    private class Pending(val element: Element, val script: Script?)
+    private class Pending(val element: Element, val script: Script?) {
+        val credentials = if (script?.module == true) element.resourceRequest(Destination.MODULE).credentials else null
+    }
     private enum class Phase { PARSING, FINISHING, FINISHED, CLOSED }
 
     private val readFrame = animationRead?.let {
@@ -89,6 +91,7 @@ internal class PageHost(
         if (rules.meta(element)) realm?.applyPolicy()
     }
     private val entries = mutableSetOf<String>()
+    private val moduleCredentials = mutableMapOf<String, Credentials>()
     private val imports = mutableMapOf<String, String>()
     private val dynamic = ArrayDeque<Pending>()
     private val late = mutableListOf<Pending>()
@@ -191,10 +194,12 @@ internal class PageHost(
     }
 
     private fun runScript(job: Pending): Boolean {
-        current = job.element.takeUnless { job.script?.module == true }
+        val script = job.script ?: return false
+        job.credentials?.let { moduleCredentials[script.name] = it }
+        current = job.element.takeUnless { script.module }
         writes.clear()
         try {
-            return job.script?.let(::evaluate) ?: false
+            return evaluate(script)
         } finally {
             current = null
         }
@@ -248,6 +253,11 @@ internal class PageHost(
             }
         }
         require(path.isHttpUrl() && path.length <= 8192 && path.none { it <= ' ' })
+        // QuickJS also normalizes cache hits. A later importer must not change
+        // the credentials that the first load established for this module.
+        if (path !in moduleCredentials) {
+            moduleCredentials[path] = moduleCredentials[referrer] ?: Credentials.SAME_ORIGIN
+        }
         return path
     }
 
@@ -314,7 +324,12 @@ internal class PageHost(
             }
             "moduleSource" -> {
                 budget.script()
-                response(argument, ResourceRequest(Destination.MODULE, dynamic = true)) ?: error("Module unavailable")
+                val credentials = moduleCredentials[argument] ?: Credentials.SAME_ORIGIN
+                val request = ResourceRequest(Destination.MODULE, credentials = credentials, dynamic = true)
+                response(argument, request) ?: run {
+                    moduleCredentials.remove(argument)
+                    error("Module unavailable")
+                }
             }
             "stylesheet" -> {
                 val loaded = dom.stylesheet(node) { element ->

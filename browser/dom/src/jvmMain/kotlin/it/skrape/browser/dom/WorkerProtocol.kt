@@ -132,6 +132,7 @@ internal class WorkerProtocol(
         val policy = (services as? ResourceServices)?.contentPolicy
         val payload = read(when (operation) {
             "resource" -> WorkerWire.REQUEST_BYTES
+            "meta" -> WorkerWire.POLICY_BYTES
             "script-src-elem", "style-src-elem", "style-src-attr" -> WorkerWire.DOCUMENT_BYTES
             else -> WorkerWire.URL_BYTES
         })
