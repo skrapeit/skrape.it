@@ -162,6 +162,25 @@ internal class PageEnvironmentTest {
     }
 
     @Test
+    suspend fun readsOnlyLiveObjectUrlsFromTheCurrentRealmWithoutNetworkTraffic() {
+        val page = site.visitScript(
+            """
+            const blob = new Blob(['café'], {type: 'text/plain'})
+            const url = URL.createObjectURL(blob)
+            fetch(url + '#fragment').then(async response => {
+              URL.revokeObjectURL(url)
+              const text = await response.text()
+              try { await fetch(url) } catch (error) {
+                document.title = [text, response.headers.get('content-length'), error.name].join('/')
+              }
+            })
+            """,
+        )
+        page.htmlDocument { titleText } toBe "café/5/TypeError"
+        expectThat(site.requests.toList()).isEqualTo(listOf("/"))
+    }
+
+    @Test
     suspend fun readsSearchIndexAsUtf8BlobFromXhrAndFetch() {
         val page = site.visit(
             """

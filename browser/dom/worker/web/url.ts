@@ -28,6 +28,7 @@ class URL {
     this.port = port ? this.host.slice(split + 1) : ''
     this._authority = m[2] === undefined ? '' : '//' + this.host
     this.origin = network ? this.protocol + this._authority : 'null'
+    if (this.protocol === 'blob:' && /^https?:\/\//i.test(m[3])) this.origin = new URL(m[3]).origin
     this.pathname = m[3] || (network ? '/' : '')
     this._search = m[4] || ''
     this._hash = m[5] || ''

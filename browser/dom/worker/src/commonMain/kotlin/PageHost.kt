@@ -266,7 +266,7 @@ internal class PageHost(
             "decode" -> argument.binaryBytes().decodeToString()
             "atob" -> Base64.decode(argument).binaryString()
             "btoa" -> Base64.encode(argument.binaryBytes())
-            "randomUUID" -> Uuid.random().toString()
+            "randomUUID", "blobId" -> Uuid.random().toString()
             "cookies", "setCookie" -> checkNotNull(exchange)(operation, argument)
             "navigate" -> {
                 check(exchange != null)

@@ -76,4 +76,48 @@ class WebPlatformTest {
         )
         assertContains(html, "<title>abcd</title>")
     }
+
+    @Test
+    fun queuesClonedMessagesUntilTheReceiverStartsAndDropsClosedPortTasks() {
+        val html = browser.renderHtml(
+            """
+            <p></p><script>
+              const {port1, port2} = new MessageChannel()
+              const payload = {label: 'before'}
+              port1.postMessage(payload)
+              payload.label = 'after'
+              port2.onmessage = event => {
+                const out = document.querySelector('p')
+                out.textContent += event.data.label
+                port2.close()
+              }
+              port1.postMessage(payload)
+              if (document.querySelector('p').textContent) throw Error('synchronous delivery')
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<p>before</p>")
+    }
+
+    @Test
+    fun keepsBlobUrlsInMemoryAndRejectsReadsAfterRevocation() {
+        val html = browser.renderHtml(
+            """
+            <p></p><script>
+              const file = new File(['hello'], 'message', {type: 'text/plain', lastModified: 1})
+              const url = URL.createObjectURL(file)
+              const read = () => {
+                const xhr = new XMLHttpRequest()
+                xhr.open('GET', url, false)
+                xhr.send()
+                return xhr.responseText
+              }
+              const text = read()
+              URL.revokeObjectURL(url)
+              document.querySelector('p').textContent = [file.name, text, read()].join('/')
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<p>message/hello/</p>")
+    }
 }
