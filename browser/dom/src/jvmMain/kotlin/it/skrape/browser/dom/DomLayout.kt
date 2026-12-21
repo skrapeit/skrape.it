@@ -7,6 +7,7 @@ import it.skrape.browser.protocol.WorkerWire
  * One document and its first 1024 body elements in tree order, including the body.
  * Indices belong to this frame only. [truncated] means more elements followed.
  */
+@ExperimentalDomBrowserApi
 public class DomLayout internal constructor(
     public val document: RenderedDocument,
     public val boxes: List<DomBox>,
@@ -18,6 +19,7 @@ public class DomLayout internal constructor(
  * in [DomLayout.boxes], or is -1 for the root. Inline content can have zero dimensions.
  * [hidden] reports missing layout or hidden visibility, without accounting for occlusion.
  */
+@ExperimentalDomBrowserApi
 public class DomBox internal constructor(
     public val parent: Int,
     public val tag: String,
@@ -32,6 +34,7 @@ public class DomBox internal constructor(
 
 internal class BoxBounds(val left: Double, val top: Double, val width: Double, val height: Double)
 
+@OptIn(ExperimentalDomBrowserApi::class)
 internal class LayoutCapture(
     val inert: Boolean = false,
     val preview: Boolean = false,
@@ -70,6 +73,7 @@ internal class LayoutCapture(
 private const val BOX_FIELDS = 7
 private val tagName = Regex("[a-z0-9:_?-]{1,64}")
 
+@OptIn(ExperimentalDomBrowserApi::class)
 private fun parseBox(line: String, index: Int): DomBox {
     val fields = line.split(' ', limit = BOX_FIELDS + 1)
     requireBrowser(fields.size == BOX_FIELDS, "Invalid layout record")

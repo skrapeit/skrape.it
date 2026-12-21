@@ -12,6 +12,7 @@ import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 
 @Tag("dom-runtime")
+@OptIn(ExperimentalDomBrowserApi::class)
 internal class DomPageSessionTest {
     private val html = """
         <button id="inc">0</button>

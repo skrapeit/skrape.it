@@ -90,6 +90,7 @@ class WorkerProtocolTest {
     }
 
     @Test
+    @OptIn(ExperimentalDomBrowserApi::class)
     fun rejectsMalformedOrOversizedPreviewRecords() {
         val capture = LayoutCapture()
         capture.accept(RenderedDocument("", "https://example.test/"), "-1 body 0 0 0 640 480")
@@ -99,6 +100,7 @@ class WorkerProtocolTest {
     }
 
     @Test
+    @OptIn(ExperimentalDomBrowserApi::class)
     fun rejectsPreviewBeforeLaunchingAWorkerWhenTheDestinationIsDenied() = runTest {
         val browser = domBrowser(ResourcePolicy.BROWSER, allowUrl = { false })
         expectThrows<BrowserFailure> { browser.renderWithPreview(BrowserRequest("https://denied.invalid/")) }

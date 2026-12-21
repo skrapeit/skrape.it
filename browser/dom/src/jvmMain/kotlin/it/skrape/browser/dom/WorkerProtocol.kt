@@ -74,6 +74,7 @@ internal class WorkerProtocol(
         }
     }
 
+    @OptIn(ExperimentalDomBrowserApi::class)
     suspend fun animationFrame(elapsed: Int, services: DocumentServices): DomAnimationFrame {
         sink.sendTick(elapsed)
         requireBrowser(receive(services) == "tick", "Expected animation tick")

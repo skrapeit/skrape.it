@@ -39,6 +39,7 @@ public class DomPageSession(
     public suspend fun snapshot(actions: BrowserActions.() -> Unit = {}): RenderedDocument = run(actions, null)
 
     /** Apply new actions and measure the resulting live document without injecting a script or attributes. */
+    @ExperimentalDomBrowserApi
     public suspend fun inspect(actions: BrowserActions.() -> Unit = {}): DomLayout {
         val capture = LayoutCapture()
         run(actions, capture)
@@ -51,6 +52,7 @@ public class DomPageSession(
      * string result is page-controlled and may contain sensitive data. It shares the action,
      * script and output budgets. Omit it for a read-only measurement after [actions].
      */
+    @ExperimentalDomBrowserApi
     public suspend fun preview(read: String? = null, actions: BrowserActions.() -> Unit = {}): DomPreview {
         val capture = LayoutCapture(preview = true, readResult = read != null)
         run({
@@ -65,6 +67,7 @@ public class DomPageSession(
      * Start with [snapshot], [inspect] or [preview]. A tick returns only the read expression
      * and whether timers or callbacks remain. Navigation during a tick closes the session.
      */
+    @ExperimentalDomBrowserApi
     public suspend fun animationFrame(elapsedMillis: Int): DomAnimationFrame = exchanges.withLock {
         checkOpen()
         check(animationRead != null && protocol != null) { "Start an animated page before advancing its clock" }
@@ -81,6 +84,7 @@ public class DomPageSession(
          * Its result is untrusted. At most 7,200 ticks share the document's CPU, bridge and output
          * limits. A tick does not consume an action or a snapshot.
          */
+        @ExperimentalDomBrowserApi
         public fun animated(
             html: String,
             read: String,
@@ -91,6 +95,7 @@ public class DomPageSession(
         }
 
         /** Measure static HTML in an isolated worker. No scripts run and no resources are loaded. */
+        @ExperimentalDomBrowserApi
         public suspend fun measureHtml(html: String): DomLayout = DomPageSession(html).use { page ->
             val capture = LayoutCapture(inert = true)
             page.run({}, capture)
@@ -180,4 +185,5 @@ public class DomPageSession(
 }
 
 /** A bounded, page-controlled string and the state of the frame and timer queues. */
+@ExperimentalDomBrowserApi
 public class DomAnimationFrame internal constructor(public val result: String, public val pending: Boolean)

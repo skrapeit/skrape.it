@@ -8,6 +8,7 @@ import it.skrape.browser.protocol.PreviewWire
  * [truncated] also covers omitted style values or text. All data, including [scriptResult], is
  * untrusted page content. A network [trace] may contain sensitive response data.
  */
+@ExperimentalDomBrowserApi
 public class DomPreview internal constructor(
     public val layout: DomLayout,
     public val styles: List<DomStyle>,
@@ -19,9 +20,11 @@ public class DomPreview internal constructor(
 
 /** Visible text in tree order, before whitespace processing. [owner] indexes the direct
  * parent in [DomLayout.boxes]. A line break belongs to the br element itself. */
+@ExperimentalDomBrowserApi
 public class DomTextRun internal constructor(public val owner: Int, public val text: String)
 
 /** A bounded subset of computed CSS values. An unavailable value is the empty string. */
+@ExperimentalDomBrowserApi
 public class DomStyle internal constructor(private val values: Map<String, String>) {
     public val display: String get() = values.getValue("display")
     public val position: String get() = values.getValue("position")
@@ -53,6 +56,7 @@ public class DomStyle internal constructor(private val values: Map<String, Strin
  * Uses the bundled renderer, the backend's normal network policy and the same limits as
  * [DomBackend.renderWithTrace]. Fails for a custom renderer or a non-HTML final response.
  */
+@ExperimentalDomBrowserApi
 public suspend fun DomBackend.renderWithPreview(request: BrowserRequest): DomPreview {
     val capture = LayoutCapture(preview = true)
     val backend = withRenderer { renderer ->
@@ -67,6 +71,7 @@ public suspend fun DomBackend.renderWithPreview(request: BrowserRequest): DomPre
 
 private const val MAX_NUMBER_DIGITS = 7
 
+@OptIn(ExperimentalDomBrowserApi::class)
 internal class PreviewReader(private val source: String) {
     private var cursor = 0
 
