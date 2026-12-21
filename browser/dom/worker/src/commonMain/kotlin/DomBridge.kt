@@ -111,6 +111,22 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         else -> "t" + ref(node)
     }
 
+    // NodeFilter bits follow the same node types as typed handles. Skipped nodes need no JS wrappers.
+    private fun Node.nextMatching(root: Node, whatToShow: Int): Node? {
+        var next = nextInTree(root)
+        while (next != null) {
+            val mask = when (next) {
+                is Element -> 1
+                is Comment -> 0x80
+                is DocumentType -> 0x200
+                else -> 4 // Text, including raw script and style data.
+            }
+            if (whatToShow and mask != 0) return next
+            next = next.nextInTree(root)
+        }
+        return null
+    }
+
     private inline fun <T> query(css: String, run: (Evaluator) -> T): T {
         require(css.length <= 8192) { "Selector length limit" }
         val evaluator = selectors[css] ?: QueryParser.parse(css).also {
@@ -278,6 +294,7 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
             "next" -> return typed(node.nextSibling())
             "previousElement" -> return ref(node.previousElementSibling())
             "nextElement" -> return ref(node.nextElementSibling())
+            "walk" -> return typed(node.nextMatching(nodes[key.toInt()], value.toInt()))
             "firstNode" -> return typed(node.firstChild())
             "lastNode" -> return typed(if (node.childNodeSize() == 0) null else node.childNode(node.childNodeSize() - 1))
             "childNodes" -> return node.childNodes().joinToString(",", transform = ::typed)

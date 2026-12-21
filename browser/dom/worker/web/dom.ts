@@ -527,20 +527,9 @@ class Document extends Element {
     return {
       currentNode: root,
       nextNode(): Node | null {
-        let current: Node = this.currentNode
-        while (true) {
-          const child = current.firstChild
-          if (child) current = child
-          else {
-            while (current !== root && !current.nextSibling) {
-              if (!current.parentNode) return null
-              current = current.parentNode
-            }
-            if (current === root) return null
-            current = current.nextSibling!
-          }
-          if (whatToShow & (1 << (current.nodeType - 1))) return (this.currentNode = current)
-        }
+        const next = get(dom('walk', this.currentNode._i, root._i, whatToShow | 0))
+        if (next) this.currentNode = next
+        return next
       },
     }
   }

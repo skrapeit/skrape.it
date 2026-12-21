@@ -36,6 +36,26 @@ class PortableTest {
     }
 
     @Test
+    fun walksOnlyMatchingDescendantsOfTheLiveTree() {
+        val html = browser.renderHtml(
+            """
+            <section><i>one</i><!--end--></section><p>outside</p>
+            <script>
+              const root = document.querySelector('section')
+              const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT)
+              const first = walker.nextNode()
+              if (first !== root.firstChild.firstChild) throw Error('text identity')
+              root.firstChild.append('two')
+              const labels = [first.data, walker.nextNode().data, walker.nextNode().data]
+              if (walker.nextNode() !== null || walker.currentNode !== root.lastChild) throw Error('scope')
+              document.querySelector('p').textContent = labels.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<p>one/two/end</p>")
+    }
+
+    @Test
     fun comparesFragmentsByStructureAndVisibleAttributes() {
         val html = browser.renderHtml(
             """
