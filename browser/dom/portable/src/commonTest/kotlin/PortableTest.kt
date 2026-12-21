@@ -19,6 +19,23 @@ class PortableTest {
     }
 
     @Test
+    fun sharesMediaQueriesAndStyleParsingWithTheLayoutHost() {
+        val html = browser.renderHtml(
+            """
+            <style media="screen and (min-height: 45em)">p[data-output] { width: 25vw }</style>
+            <p data-output></p><script>
+              const p = document.querySelector('p')
+              p.style.cssText = '--text: "a;b"'
+              p.style.height = '20px'
+              p.textContent = [matchMedia('(min-height: 720px)').matches, p.offsetWidth,
+                p.style.getPropertyValue('--text')].join('/')
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, """true/320/"a;b"</p>""")
+    }
+
+    @Test
     fun preservesQuotedTextAndIsolatesDocuments() {
         browser.renderHtml("<script>globalThis.leaked = 1</script>")
         val result = browser.renderHtml("<p>'); throw 42;//</p><b></b><script>document.querySelector('b').textContent = typeof leaked</script>")

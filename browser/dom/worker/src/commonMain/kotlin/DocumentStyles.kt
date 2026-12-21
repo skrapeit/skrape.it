@@ -79,7 +79,7 @@ internal class DocumentStyles(
         fun amount(length: Int, scale: Double) =
             value.dropLast(length).toDoubleOrNull()?.times(scale)?.takeIf(Double::isFinite)
         return when {
-            value.endsWith("rem") -> amount(3, fontSizes[document.children.firstOrNull()]?.px ?: DEFAULT_FONT)
+            value.endsWith("rem") -> amount(3, fontSizes[document.children.firstOrNull()]?.px ?: Viewport.DEFAULT_FONT)
             value.endsWith("em") -> amount(2, em)
             value.endsWith('%') -> amount(1, em / 100)
             value.endsWith("px") -> amount(2, 1.0)
@@ -97,7 +97,7 @@ internal class DocumentStyles(
             path.addFirst(node)
             node = node.parentRef ?: break
         }
-        var size = fontSizes[node] ?: FontSize(DEFAULT_FONT, DEFAULT_FONT)
+        var size = fontSizes[node] ?: FontSize(Viewport.DEFAULT_FONT, Viewport.DEFAULT_FONT)
         for (child in path) {
             val declarations = declarationsOf(child)
             val raw = declarations["font-size"]
@@ -116,13 +116,13 @@ internal class DocumentStyles(
         val basis = when (family?.substringBefore(',')?.trim()) {
             null, "inherit", "unset" -> parent.basis
             "monospace" -> 13.0
-            else -> DEFAULT_FONT
+            else -> Viewport.DEFAULT_FONT
         }
         val em = if (parent.basis == null || basis == null) parent.px else parent.px * basis / parent.basis
         val relative = if (parent.basis == null) null else basis
         return when (value) {
             null, "inherit", "unset" -> if (em == parent.px) parent else FontSize(em, relative)
-            "initial", "medium" -> FontSize(basis ?: DEFAULT_FONT, basis ?: DEFAULT_FONT)
+            "initial", "medium" -> FontSize(basis ?: Viewport.DEFAULT_FONT, basis ?: Viewport.DEFAULT_FONT)
             else -> {
                 val pixels = fontLength(value, em)?.takeIf { it >= 0.0 } ?: return parent
                 val fixed = value.endsWith("px") || value.endsWith("rem") || value == "0"
@@ -210,7 +210,7 @@ internal class DocumentStyles(
                 "link" -> sheets[element] ?: continue
                 else -> continue
             }
-            if (element.hasAttr("disabled") || element.attr("media").trim().lowercase() !in screenMedia) continue
+            if (element.hasAttr("disabled") || !Viewport.matches(element.attr("media"))) continue
             if (element.attr("type").ifBlank { "text/css" }.lowercase() != "text/css") continue
             remaining -= css.length
             if (remaining < 0) break
@@ -231,7 +231,6 @@ internal class DocumentStyles(
     }
 
     private companion object {
-        const val DEFAULT_FONT = 16.0
         val inheritedProperties = setOf(
             "color", "visibility", "font-size", "font-weight", "font-family", "font-style", "line-height", "text-align",
         )
@@ -240,7 +239,6 @@ internal class DocumentStyles(
             "html", "body", "main", "div", "p", "article", "aside", "section", "header", "footer", "nav", "form",
             "h1", "h2", "h3", "h4", "h5", "h6", "pre", "blockquote", "ul", "ol", "li", "hr", "figure",
         )
-        val screenMedia = setOf("", "all", "screen")
         val variableReference = Regex("""var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)""")
     }
 }
@@ -260,10 +258,11 @@ private fun candidateClasses(value: String): Set<String>? = when {
 }
 
 private const val MAX_RULES = 2048
+private const val MAX_DECLARATIONS = 2048
 
 // Restrict this grammar to simple CSS selectors and combinators. In particular, never
 // interpret a page's CSS as a parser-specific regex or text query.
-private val selectorToken = Regex("""[.#]?[\w-]+|\[[\w-]+(?:=(?:[\w-]+|"[^"]*"|'[^']*'))?]|:(?:root|first-child|last-child)\b|[\s*>+~]""")
+private val selectorToken = Regex("""[.#]?[\w-]+|\[[\w-]+(?:=(?:[\w-]+|"[^"]*"|'[^']*'))?\]|:(?:root|first-child|last-child)\b|[\s*>+~]""")
 
 private fun parseRule(selector: String, declarations: List<Declaration>): Rule? {
     if (selector.length !in 1..256) return null
@@ -340,7 +339,7 @@ private fun stripComments(source: String): String {
 private val spaces = Regex("""\s+""")
 private val sides = listOf("top", "right", "bottom", "left")
 
-private fun declarations(css: String): List<Declaration> = buildList {
+private inline fun forEachDeclaration(css: String, visit: (String, String) -> Unit) {
     var start = 0
     scanCss(css) { end, char ->
         if (char != ';') return@scanCss
@@ -349,18 +348,52 @@ private fun declarations(css: String): List<Declaration> = buildList {
         val colon = part.indexOf(':')
         if (colon < 1) return@scanCss
         val property = part.take(colon).trim()
-        val key = when (val name = if (property.startsWith("--")) property else property.lowercase()) {
+        if (property.isEmpty()) return@scanCss
+        val raw = part.substring(colon + 1).trim()
+        if (raw.isNotEmpty()) visit(property.cssName(), raw)
+    }
+}
+
+private fun String.cssName() = if (startsWith("--")) this else lowercase()
+
+// CSSOM keeps the original shorthand. Only the cascade expands it into physical sides.
+internal fun inlineProperty(css: String, name: String): String {
+    val key = name.cssName()
+    var result = ""
+    forEachDeclaration(css) { property, value -> if (property == key) result = value }
+    return result
+}
+
+// null skips the attribute mutation. An empty string removes the final declaration.
+internal fun editStyle(css: String, name: String, value: String): String? {
+    val replace = name == "css-text"
+    val properties = mutableMapOf<String, String>()
+    forEachDeclaration(if (replace) value else css) { key, text ->
+        // Never replace a long attribute with just the prefix the layout engine understands.
+        if (properties.size >= MAX_DECLARATIONS && key !in properties) return null
+        properties[key] = text
+    }
+    if (!replace) {
+        val key = name.cssName()
+        val previous = if (value.isEmpty()) properties.remove(key) else properties.put(key, value)
+        if (previous.orEmpty() == value || properties.size > MAX_DECLARATIONS) return null
+    }
+    return properties.entries.joinToString(" ") { (key, text) -> "$key: $text;" }
+}
+
+private fun declarations(css: String): List<Declaration> = buildList {
+    forEachDeclaration(css) { name, raw ->
+        val key = when (name) {
             "margin-block-start" -> "margin-top"
             "margin-block-end" -> "margin-bottom"
             "padding-block-start" -> "padding-top"
             "padding-block-end" -> "padding-bottom"
             else -> name
         }
-        val raw = part.substring(colon + 1).trim()
         val important = raw.endsWith("!important", ignoreCase = true)
         val value = if (important) raw.dropLast("!important".length).trimEnd() else raw
-        if (value.isEmpty()) return@scanCss
-        if (size >= 2048) return@buildList
+        if (value.isEmpty()) return@forEachDeclaration
+        if (size >= MAX_DECLARATIONS) return@buildList
         add(Declaration(key, value, important))
         if (key == "flex") {
             val parts = value.split(spaces, limit = 4)
@@ -368,13 +401,13 @@ private fun declarations(css: String): List<Declaration> = buildList {
                 "auto" -> "1"
                 "none", "initial" -> "0"
                 else -> parts.first().takeIf { it.toDoubleOrNull()?.let { n -> n.isFinite() && n >= 0 } == true }
-                    ?: return@scanCss
+                    ?: return@forEachDeclaration
             }
             val basis = when {
                 value == "auto" || value == "none" || value == "initial" -> "auto"
                 parts.size == 3 || parts.size == 2 && parts.last().toDoubleOrNull() == null -> parts.last()
                 parts.size <= 2 -> "0%"
-                else -> return@scanCss
+                else -> return@forEachDeclaration
             }
             add(Declaration("flex-grow", grow, important))
             add(Declaration("flex-basis", basis, important))
@@ -382,13 +415,13 @@ private fun declarations(css: String): List<Declaration> = buildList {
         if (key == "margin-block" || key == "padding-block") {
             val prefix = key.substringBefore('-')
             val parts = value.split(spaces, limit = 3)
-            if (parts.size > 2) return@scanCss
+            if (parts.size > 2) return@forEachDeclaration
             add(Declaration("$prefix-top", parts.first(), important))
             add(Declaration("$prefix-bottom", parts.last(), important))
         }
         if (key == "margin" || key == "padding" || key == "border-width" || key == "border") {
             val parts = value.split(spaces, limit = 5)
-            if (parts.size > 4) return@scanCss
+            if (parts.size > 4) return@forEachDeclaration
             val border = key.startsWith("border")
             val widths = if (key == "border") listOf(parts.first()) else parts
             val top = widths[0]

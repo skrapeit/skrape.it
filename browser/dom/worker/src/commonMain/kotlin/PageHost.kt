@@ -260,6 +260,8 @@ internal class PageHost(
         beginCall(argument, value)
         val result = when (operation) {
             "url" -> url
+            "viewport" -> "${Viewport.WIDTH},${Viewport.HEIGHT}"
+            "matchMedia" -> if (Viewport.matches(argument)) "1" else "0"
             "encode" -> argument.encodeToByteArray().binaryString()
             "decode" -> argument.binaryBytes().decodeToString()
             "atob" -> Base64.decode(argument).binaryString()

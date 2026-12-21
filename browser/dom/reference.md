@@ -320,6 +320,12 @@ source HTML, CSS imports and fonts cause no extra requests.
   simple attribute selectors, combinators, specificity, source order and `!important`.
   Common text properties and CSS variables inherit. A single `var()` can have a literal
   fallback. Values such as color names may retain their original spelling.
+* `matchMedia()` and the `media` attribute on styles and links use the same fixed
+  viewport. They support screen queries, comma-separated alternatives and
+  `and` with minimum or maximum width and height in px, em or rem. Queries
+  longer than 4,096 characters and nested `@media` blocks are unsupported.
+* Inline style edits preserve quoted text and function arguments. An edit that
+  would require more than 2,048 properties leaves the attribute unchanged.
 * The viewport is 1280 × 720 CSS pixels. The worker estimates vertical flow, explicit
   sizes, margins, padding, borders and offsets. It handles pixels, percentages,
   viewport units, `em` and `rem`. Headings, paragraphs and the body get default margins

@@ -42,7 +42,7 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
     // use the same bounded loader after parsing and skip already loaded sheets.
     fun loadStylesheet(link: Element, load: (String, ResourceRequest) -> String?) {
         if (link in sheets || link.hasAttr("disabled")) return
-        if (link.attr("media").trim().lowercase() !in setOf("", "all", "screen")) return
+        if (!Viewport.matches(link.attr("media"))) return
         val rel = link.attr("rel").lowercase().split(Regex("""\s+"""))
         if ("stylesheet" !in rel || "alternate" in rel) return
         val href = link.attr("href").trim()
@@ -334,6 +334,8 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
                 el.empty()
                 if (key.isNotEmpty()) el.appendChild(TextNode(key))
             }
+            "inlineStyle" -> return inlineProperty(el.attr("style"), key)
+            "editStyle" -> return editStyle(el.attr("style"), key, value)?.let { "+$it" }.orEmpty()
             "computed" -> return styles().computed(el, key)
             "box" -> return styles().box(el).let { if (it === BoxLayout.hidden) "" else it.serialize() }
             else -> throw IllegalArgumentException("Unknown DOM operation")
