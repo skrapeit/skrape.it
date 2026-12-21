@@ -14,14 +14,14 @@ process executes page scripts. No browser needs to be running or listening on a 
 
 ## Interact with an offline page
 
-For a JVM preview of supplied HTML, keep one document open with `DomPageSession`.
+On the JVM, keep one document open with `DomPageSession`.
 The worker parses the document once and runs load events once. Later snapshots
 share JavaScript closures, DOM nodes and canvas state. Only new actions run.
 
 ```kotlin
 import it.skrape.browser.dom.DomPageSession
 
-suspend fun preview(): String {
+suspend fun clickTwice(): String {
     val html = """
         <button id="add">Add</button><output></output>
         <script>
@@ -50,6 +50,20 @@ five-second exchange deadline. Up to 64 snapshots and 64 actions share a single
 document's quotas, including 7 MiB total worker output. Timers advance on actions.
 A snapshot contains the entire serialized light DOM.
 
+## Experimental JVM APIs
+
+Ordinary `domBrowser()` calls, `renderWithTrace` and `DomPageSession(...).snapshot()`
+are stable. The following APIs and their layout, preview and animation result types
+may change between releases.
+
+- `inspect` and `measureHtml` measure geometry.
+- `preview` and `renderWithPreview` add styles and text runs.
+- `animated` and `animationFrame` let the caller drive the clock.
+
+Kotlin warns on use unless you add `@OptIn(ExperimentalDomBrowserApi::class)`
+to the consuming declaration. If your own API exposes an experimental type,
+mark that declaration with `@ExperimentalDomBrowserApi` so your callers see the warning.
+
 ### Drive an animation from a display clock
 
 Use `DomPageSession.animated` for offline JVM previews. Start with a snapshot,
@@ -59,6 +73,10 @@ with a shared timestamp. Callbacks scheduled inside that batch await the next
 tick. Each tick returns a small string instead of serializing the document.
 
 ```kotlin
+import it.skrape.browser.dom.DomPageSession
+import it.skrape.browser.dom.ExperimentalDomBrowserApi
+
+@OptIn(ExperimentalDomBrowserApi::class)
 suspend fun firstFrame(): String {
     val html = "<script>requestAnimationFrame(t => window.at = t)</script>"
     return DomPageSession.animated(html, read = "window.at").use { page ->
@@ -89,7 +107,9 @@ measurement attributes or loads resources.
 
 ```kotlin
 import it.skrape.browser.dom.DomPageSession
+import it.skrape.browser.dom.ExperimentalDomBrowserApi
 
+@OptIn(ExperimentalDomBrowserApi::class)
 suspend fun positions(html: String) = DomPageSession(html).use { page ->
     val frame = page.inspect()
     check(!frame.truncated)
@@ -103,7 +123,9 @@ DOM and computed styles without inserting attributes or modifying the page.
 
 ```kotlin
 import it.skrape.browser.dom.DomPageSession
+import it.skrape.browser.dom.ExperimentalDomBrowserApi
 
+@OptIn(ExperimentalDomBrowserApi::class)
 suspend fun lines(html: String) = DomPageSession(html).use { page ->
     val frame = page.preview()
     check(!frame.truncated)
@@ -549,15 +571,16 @@ bundles the modules into one script and the pinned QuickJS-NG compiler turns tha
 script into bytecode. Page scripts always enter the engine as source. Consumers
 need neither Node.js nor npm.
 
-Gradle resolves the three native SDK classifiers of `it.skrape:quickjs-ng-kt:0.18.0-1-SNAPSHOT`
-from Sonatype's snapshot repository. Only the worker build needs that repository.
-Each archive is checked against its SHA-256 pin before extraction. Kotlin/Native
+The worker build resolves three native SDK classifiers of `it.skrape:quickjs-ng-kt`.
+Release candidates and stable builds use `0.18.0-2` from Maven Central. For a local
+[rehearsal](../../CONTRIBUTE.md#rehearse-a-release), `ORG_GRADLE_PROJECT_quickJsRepository`
+selects the same version from a staged repository. Development builds without a
+release version still use `0.18.0-1-SNAPSHOT` from Sonatype. This build dependency
+never enters the consumer's POM or Gradle module metadata.
+
+Each SDK archive is checked against its SHA-256 pin before extraction. Kotlin/Native
 compiles the worker bridge during C interop and links the SDK's static library.
-There is no separate C toolchain setup for this project. A local staging repository
-can be selected with `ORG_GRADLE_PROJECT_quickJsRepository`. Build the workers with the
-same SDK version on every architecture so the embedded bytecode matches the runtime.
-[Sonatype removes snapshots](https://central.sonatype.org/publish/publish-portal-snapshots/)
-after a retention period. Use an immutable release and Maven Central before shipping a stable version.
+Build every architecture with the same SDK so the bytecode matches the runtime.
 
 See the [QuickJS license](worker/QUICKJS-LICENSE), [polywasm license](worker/POLYWASM-LICENSE),
 [WPT license](worker/WPT-LICENSE.md) and [parser notices](../../html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt).

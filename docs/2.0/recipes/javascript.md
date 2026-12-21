@@ -11,8 +11,8 @@ Unzip it, open the folder and run `gradle run` with Gradle 9.9.4 and JDK 17.
 You should see `[18:30]`. The project includes the sample page and its script.
 Once Gradle has the dependencies, try `gradle --offline run`.
 
-Using your own project? [Configure the snapshot repository](../install.md#gradle), add
-`implementation("it.skrape:skrapeit-browser-dom:2.0.0-SNAPSHOT")` and use this `Main.kt`.
+Using your own project? [Configure Maven Central](../install.md#gradle), add
+`implementation("it.skrape:skrapeit-browser-dom:2.0.0-rc.3")` and use this `Main.kt`.
 The browser and parser come with that one dependency.
 
 ```kotlin

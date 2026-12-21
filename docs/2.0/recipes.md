@@ -2,7 +2,7 @@
 
 Start with the result you want. Each recipe shows the input, the extraction and a way to check the output.
 
-[New to scraping?](basics.md) · [How it works](architecture.md) · [Install the latest snapshot](install.md)
+[New to scraping?](basics.md) · [How it works](architecture.md) · [Install the release candidate](install.md)
 
 ## Read a website
 
@@ -22,5 +22,5 @@ Start with the result you want. Each recipe shows the input, the extraction and 
 | [An Android and iOS scraper](recipes/mobile.md) | Share one extractor and use each device’s browser. |
 | [A test for an HTML response](recipes/webtests.md) | Check what users see in Ktor and Spring MockMvc. |
 
-The Kotlin examples use [the current snapshot](install.md). You can run the local examples
+The Kotlin examples use [the release candidate](install.md). You can run the local examples
 without an account. The hosted recipes explain which steps require [Cloud access](https://docs.skrape.it/cloud).

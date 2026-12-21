@@ -34,7 +34,7 @@ HTTP cleartext is allowed only for localhost. The release is
 minified and resource-shrunk, and uses the debug signing key to allow installation of this example.
 The instrumentation entry point is kept while R8 processes the library code.
 
-For an application using the snapshot, [configure the repository](../../docs/2.0/install.md) and add the dependency.
+For an application, [configure Maven Central](../../docs/2.0/install.md) and add the dependency.
 
 ```kotlin
 android {
@@ -45,7 +45,7 @@ android {
 }
 
 dependencies {
-    implementation("it.skrape:skrapeit:2.0.0-SNAPSHOT")
+    implementation("it.skrape:skrapeit:2.0.0-rc.3")
 }
 ```
 

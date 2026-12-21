@@ -7,11 +7,11 @@ and send it the same actions from your JVM, Android, iOS or JavaScript client.
 
 Keep your [extractor](../../docs/2.0/extractors.md) in JVM, Android, iOS or Kotlin/JS code. Send the URL and actions to a server and receive rendered HTML for local parsing. [Host your own renderer](#run-a-renderer) or use the [Cloud endpoint](https://docs.skrape.it/cloud) from a trusted server. Keep bearer tokens out of distributed apps.
 
-[Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
+[Configure Maven Central](../../docs/2.0/install.md) and keep all modules on the same version.
 
 ```kotlin
 commonMain.dependencies {
-    implementation("it.skrape:skrapeit-browser-remote:2.0.0-SNAPSHOT")
+    implementation("it.skrape:skrapeit-browser-remote:2.0.0-rc.3")
 }
 ```
 

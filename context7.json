@@ -4,7 +4,7 @@
   "description": "Kotlin Multiplatform web scraping with a standalone HTML/XML parser, typed extractors, HTTP, assertions and pluggable headless browsers including skrape{it} Browser (domBrowser).",
   "folders": ["docs/2.0", "html-parser", "browser", "extension"],
   "rules": [
-    "These guides follow 2.0.0-SNAPSHOT from Sonatype. Match examples and imports to the installed skrape{it} version and target. Keep all skrape{it} artifacts on the same version.",
+    "These guides follow 2.0.0-rc.3. Check availability on Maven Central before using it. Match examples and imports to the installed skrape{it} version and target. Keep all skrape{it} artifacts on the same version.",
     "Use it.skrape:skrapeit for 2.0 Gradle consumers and it.skrape:skrapeit-jvm for 2.0 JVM Maven consumers.",
     "Use the 2.0 migration guide for BrowserFetcher, the relaxed flag, and changed artifact coordinates."
   ],

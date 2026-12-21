@@ -43,8 +43,12 @@ tests are disabled on Windows. To use the same coverage behavior locally, pass
 ```
 
 Dokka 2 generates Kotlin HTML documentation. The root documentation at `build/dokka/html/index.html`
-combines all published modules. Maven publications include sources and this HTML documentation
-in their `-sources.jar` and `-javadoc.jar` artifacts, respectively.
+combines all published modules. Each module ships its complete Dokka reference once at
+`it.skrape:<module>:<version>:javadoc@jar`. Each KMP target retains its sources and a
+[Central-compatible](https://central.sonatype.org/publish/requirements/#supply-javadoc-and-sources)
+Javadoc JAR containing `index.html` and `README.md` with the exact reference coordinates.
+JVM-only adapters retain their full documentation. The publication verifier checks these
+archives, licenses and Android API 26 manifests and reports unsigned sizes.
 
 Shared production code lives in `commonMain`. Use `commonTest` for portable behavior and
 `jvmTest` for tests that require the JVM or Docker. The optional HtmlUnit renderer
@@ -155,43 +159,49 @@ staging and its dependent jobs. Snapshot publication waits for all these checks.
 
 ## Release
 
-### Rehearse 2.0.0-rc.2
+### Rehearse a release
 
-After reviewing the intended commit on `master`, copy its full SHA. In **CI**, choose
-**Run workflow** on `master` and enter that SHA in `candidate_commit`. An empty field
-runs the ordinary snapshot checks. The candidate run verifies the checkout and exact
-version before staging. Its separate concurrency group keeps the regular push build running.
-Manual CI never tags a commit or uploads to Maven Central.
+Use the exact intended version for the worker build, staged repository and consumers.
+Release builds require `it.skrape:quickjs-ng-kt:0.18.0-2` from Central.
+For a local rehearsal before it is published, set `ORG_GRADLE_PROJECT_quickJsRepository`
+to the absolute path of the wrapper's verified `build/stable` directory. Release CI uses
+Central. The pins for all three SDKs are checked in both cases.
 
-Check the run named `Rehearse 2.0.0-rc.2 at <sha>` and the staging summary. The isolated
-repository contains `it.skrape:skrapeit:2.0.0-rc.2`, `it.skrape:skrapeit-jvm:2.0.0-rc.2`
-and all module variants at the same version. The regular CI checks use that repository
-for the JVM quickstart, Gradle and Maven consumers, Android R8 app and emulators,
-iOS device link and simulator, Node.js, Chrome, HtmlUnit, Remote and Playwright.
-Record the SHA, run URL, results and remaining blockers in [#315](https://github.com/skrapeit/skrape.it/issues/315).
-If master advances, run the rehearsal again for the new commit.
+```sh
+version=2.0.0-rc.3
+repo="$PWD/build/rehearsal/$version"
+bash browser/dom/worker/build.sh "-PVERSION_NAME=$version"
+./gradlew checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$version" "-Dmaven.repo.local=$repo"
+./gradlew :verification:verifyPublication :verification:verifyReturnValues \
+  "-PskrapeitRepository=$repo" "-PskrapeitVersion=$version"
+./gradlew -p docs/2.0/quickstart run --args=sample \
+  "-PskrapeitRepository=$repo" "-PskrapeitVersion=$version"
+```
 
-Publishing a candidate requires a separate decision. Only then select **Release**,
-choose the exact `2.0.0-rc.2` option and supply the same SHA. The release workflow
-checks the matching successful manual CI run, stages again, publishes and tags the
-selected commit. Use the exact version so the intended release is independent of tag order.
+On GitHub, run **CI** on `master` with both `candidate_version` and the full
+`candidate_commit` SHA. Leave both blank for an ordinary snapshot check. Manual CI
+does not publish or tag anything. The run named `Rehearse <version> at <sha>` stages a single
+repository for all [consumer jobs](#publication-checks-in-ci). Review the test results,
+the staging summary and [migration guide](docs/2.0/migration.md). An earlier
+[rc.1 report](https://github.com/skrapeit/skrape.it/issues/315) illustrates the review.
 
-While 2.0.0 is a release candidate, keep publishing `2.0.0-SNAPSHOT`. With
-`2.0.0-rc.1` as the previous tag, the `rc` increment gives `2.0.0-rc.2`, `stable` gives
-`2.0.0` and `minor` gives `2.1.0`. After the final release, the next minor snapshot
-is `2.1.0-SNAPSHOT`.
+### Publish a candidate or final release
 
-### Publish the final release
+1. Confirm the [Central usage](https://central.sonatype.com/publishing/usage?org=skrape)
+   allows the upload. The staging counts exclude signatures and checksums. If the KMP
+   matrix needs more capacity, [request a limit review](https://central.sonatype.org/publish/maven-central-publishing-limits/)
+   with the namespace, publication count, size and release schedule.
+2. Run **Release** on `master`. Select `2.0.0-rc.3` or `2.0.0` and supply the full SHA
+   of the successful rehearsal. Version increments must also match a rehearsal for the
+   resolved version. The workflow rechecks the publication and the current master SHA
+   before upload. A version or commit change needs its own rehearsal.
+3. After Central syncs, verify resolution from a clean consumer without a local repository.
+   Check the quickstart and the two example downloads. Publish the matching guide.
+4. Before final, review feedback on the candidate. Update the [release notes](docs/releases/2.0.0.md),
+   user guides and downloadable projects to the final version and repeat the rehearsal.
 
-Review the [recorded candidate results](https://github.com/skrapeit/skrape.it/issues/315)
-and resolve any blockers before deciding to publish the final release. This is a manual
-review, including when using the `stable` increment after an RC. Only the exact candidate
-publication enforces the matching rehearsal and checks the current master SHA automatically.
-
-Run the **Release** GitHub Actions workflow on `master` and select `2.0.0` for the first
-multiplatform release. Later releases can derive their version from conventional commits or use a
-selected release type. The workflow requires successful CI for the selected commit, stages the
-exact version for validation, publishes every target from macOS, and tags the published commit.
+Until the stable tag, the push workflow publishes `2.0.0-SNAPSHOT`. After the final tag
+the next minor snapshot is `2.1.0-SNAPSHOT`.
 
 Local builds default to `2.0.0-SNAPSHOT`. Set `-PVERSION_NAME` to stage a particular version.
 
@@ -228,18 +238,6 @@ The `it.skrape` namespace must be available in the Central Portal, with snapshot
 Snapshots use `https://central.sonatype.com/repository/maven-snapshots/`. Until 2.0.0, CI publishes
 `2.0.0-SNAPSHOT`. The CI job summary shows the version actually published. Consumer tests resolve
 locally staged artifacts and use local HTTP fixtures.
-
-### publish to Maven Central:
-
-```shell
-./gradlew publishToMavenCentral -PVERSION_NAME=2.0.0 -PsignAllPublications=true
-```
-
-### publish a snapshot to Maven Central:
-
-```shell
-./gradlew publishToMavenCentral -PVERSION_NAME=2.0.0-SNAPSHOT -PsignAllPublications=true
-```
 
 ### install project into local maven repository
 

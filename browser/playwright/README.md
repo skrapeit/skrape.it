@@ -4,11 +4,11 @@ Use Playwright on JVM 17+ when the page depends on Chromium’s layout or JavaSc
 The adapter provisions [Headless Chromium](https://playwright.dev/java/docs/browsers) on first use.
 For a bundled renderer with no separate browser download, try [skrape{it} Browser](../dom/README.md).
 
-[Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
+[Configure Maven Central](../../docs/2.0/install.md) and keep all modules on the same version.
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-browser-playwright:2.0.0-SNAPSHOT")
+    implementation("it.skrape:skrapeit-browser-playwright:2.0.0-rc.3")
 }
 ```
 

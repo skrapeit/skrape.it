@@ -4,11 +4,11 @@ Use the optional JVM artifact with Java 17 or newer. The adapter runs the
 [Moli](https://github.com/lexmount/moli) headless browser to render pages before
 skrape{it} parses them.
 
-[Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
+[Configure Maven Central](../../docs/2.0/install.md) and keep all modules on the same version.
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-browser-moli:2.0.0-SNAPSHOT")
+    implementation("it.skrape:skrapeit-browser-moli:2.0.0-rc.3")
 }
 ```
 
