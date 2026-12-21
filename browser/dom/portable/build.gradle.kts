@@ -5,6 +5,8 @@ import java.util.HexFormat
 import org.jetbrains.kotlin.gradle.internal.testing.TCServiceMessagesTestExecutionSpec
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTestFramework
+import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin
+import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension
 import org.jetbrains.kotlin.gradle.utils.processes.ProcessLaunchOptions
 
 plugins {
@@ -13,6 +15,16 @@ plugins {
 }
 
 group = "it.skrape"
+
+// Kotlin 2.5 supplies Mocha's manifest. Apply fixed transitive versions before generating the test lock.
+plugins.withType<YarnPlugin> {
+    extensions.configure<YarnRootExtension> {
+        resolution("diff", "8.0.3")
+        resolution("glob", "14.0.6")
+        resolution("minimatch", "11.0.20")
+        resolution("serialize-javascript", "7.1.5")
+    }
+}
 
 val engine = "it.skrape:quickjs-ng-kt:0.18.0-3"
 repositories {
