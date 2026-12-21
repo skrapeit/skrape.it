@@ -43,7 +43,9 @@ private class Repository(private val group: File, private val version: String) {
     private val publications = mutableListOf<File>()
 
     fun reportSize() {
-        val files = publications.flatMap { it.listFiles().orEmpty().filter(File::isFile) }
+        val files = publications.flatMap { directory ->
+            directory.listFiles().orEmpty().filter { it.isFile && it.extension != "asc" }
+        }
         val docs = files.filter { it.name.endsWith("-javadoc.jar") }
         check(docs.size == publications.size) { "Expected one Javadoc archive per publication" }
         println("Staged ${publications.size} publications, ${files.size} files, ${files.sumOf(File::length)} bytes")

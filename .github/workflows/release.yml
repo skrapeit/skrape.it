@@ -121,16 +121,33 @@ jobs:
         with:
           packages: "platform-tools platforms;android-37.0"
 
-      - name: Verify the exact release version has a complete publication
+      - name: Build the release workers
         if: steps.release_version.outputs.version != ''
         env:
           RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
+        run: bash browser/dom/worker/build.sh "-PVERSION_NAME=$RELEASE_VERSION"
+
+      - name: Sign and stage the exact release version
+        if: steps.release_version.outputs.version != ''
+        env:
+          RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEYID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGPASSWORD }}
         run: |
-          bash browser/dom/worker/build.sh "-PVERSION_NAME=$RELEASE_VERSION"
-          ./gradlew publishToMavenLocal "-PVERSION_NAME=$RELEASE_VERSION" \
-            -Dmaven.repo.local="$RUNNER_TEMP/skrapeit-release-repository" --stacktrace
+          if [[ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]]; then unset ORG_GRADLE_PROJECT_signingInMemoryKeyId; fi
+          ./gradlew publishToMavenLocal "-PVERSION_NAME=$RELEASE_VERSION" -PsignAllPublications=true \
+            -Dmaven.repo.local="$RUNNER_TEMP/skrapeit-release-repository" --no-configuration-cache --stacktrace
+
+      - name: Check publication and signatures using the public key
+        if: steps.release_version.outputs.version != ''
+        env:
+          RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
+          SIGNER: ${{ vars.SIGNING_KEY_FINGERPRINT || 'FFD161FE197E526DBA8701A52B56C3778A9834C7' }}
+        run: |
           ./gradlew :verification:verifyPublication "-PskrapeitVersion=$RELEASE_VERSION" \
             "-PskrapeitRepository=$RUNNER_TEMP/skrapeit-release-repository"
+          bash .github/scripts/verify-signatures.sh "$RUNNER_TEMP/skrapeit-release-repository"
 
       - name: Confirm master still points at the rehearsed commit
         if: steps.release_version.outputs.version != ''
@@ -151,7 +168,9 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEYID }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGPASSWORD }}
-        run: ./gradlew publishToMavenCentral "-PVERSION_NAME=$RELEASE_VERSION" -PsignAllPublications=true --no-configuration-cache --stacktrace
+        run: |
+          if [[ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]]; then unset ORG_GRADLE_PROJECT_signingInMemoryKeyId; fi
+          ./gradlew publishToMavenCentral "-PVERSION_NAME=$RELEASE_VERSION" -PsignAllPublications=true --no-configuration-cache --stacktrace
 
       - name: Tag the published commit
         if: steps.release_version.outputs.version != ''

@@ -193,8 +193,8 @@ the staging summary and [migration guide](docs/2.0/migration.md). An earlier
    with the namespace, publication count, size and release schedule.
 2. Run **Release** on `master`. Select `2.0.0-rc.3` or `2.0.0` and supply the full SHA
    of the successful rehearsal. Version increments must also match a rehearsal for the
-   resolved version. The workflow rechecks the publication and the current master SHA
-   before upload. A version or commit change needs its own rehearsal.
+   resolved version. The workflow verifies every staged signature with GnuPG and
+   rechecks the master SHA before upload. A version or commit change needs its own rehearsal.
 3. After Central syncs, verify resolution from a clean consumer without a local repository.
    Check the quickstart and the two example downloads. Publish the matching guide.
 4. Before final, review feedback on the candidate. Update the [release notes](docs/releases/2.0.0.md),
@@ -229,10 +229,13 @@ property names expected by the Maven Central publishing plugin:
 | `ORG_GRADLE_PROJECT_SIGNINGPASSWORD` | `ORG_GRADLE_PROJECT_signingInMemoryKeyPassword` |
 
 The Sonatype username/password secrets must contain a **Central Portal user token**. Legacy
-OSSRH tokens do not work with the Central Portal; replace their values in the same existing
-secrets if necessary. The existing ASCII-armored private signing key and its password are reused;
-the signing subkey ID is optional. Local publishing uses the Gradle environment variables in the
-right column (or the corresponding properties in `~/.gradle/gradle.properties`).
+OSSRH tokens do not work with the Central Portal. Use an ASCII-armored signing key and passphrase.
+For a [signing subkey](https://docs.gradle.org/current/userguide/signing_plugin.html#sec:in-memory-keys),
+set its ID and confirm that the published key lists signing capability (`S`).
+The release workflow pins the primary fingerprint. On rotation, set the repository variable
+`SIGNING_KEY_FINGERPRINT` to the new public primary fingerprint and publish the public
+key before releasing. Local publishing uses the Gradle environment variables in the right column
+or the corresponding properties in `~/.gradle/gradle.properties`.
 
 The `it.skrape` namespace must be available in the Central Portal, with snapshots enabled.
 Snapshots use `https://central.sonatype.com/repository/maven-snapshots/`. Until 2.0.0, CI publishes
