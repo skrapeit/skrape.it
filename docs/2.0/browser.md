@@ -7,6 +7,10 @@ Chromium installation, driver, browser download at startup or remote service.
 
 [Try a JavaScript page offline](recipes/javascript.md) · [How browsers fit in](architecture.md) · [Share actions across mobile apps](recipes/mobile.md)
 
+For trusted offline fixtures, the [experimental portable renderer](../../browser/dom/portable/README.md)
+builds from source for all 17 QuickJS targets, including WasmWASI. It executes
+inline scripts and actions in process. Keep untrusted sites in the isolated worker.
+
 ## When to use Chromium
 
 For a cinema schedule, a click and a wait may be all you need. A seat map that

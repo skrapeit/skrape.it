@@ -7,6 +7,10 @@ No Chromium, driver or browser download on first run.
 
 [Supported hosts](#supported-hosts) · [Try a click](../../docs/2.0/recipes/javascript.md) · [Compare engines](../../docs/2.0/browser.md) · [Browser reference](reference.md)
 
+For trusted HTML across all 17 QuickJS targets, see the separate
+[portable source build](portable/README.md). It supports offline DOM changes
+and actions. It does not provide the JVM worker’s process isolation.
+
 ## Run JavaScript offline
 
 On a [supported Linux server or Apple Silicon Mac](#supported-hosts), configure
