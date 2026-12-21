@@ -146,6 +146,11 @@ jobs:
       - name: Cross-compile bundled renderers and test scripted tree construction
         run: bash browser/dom/worker/build.sh
 
+      - name: Exercise the opt-in offline renderer and link every native target
+        run: >-
+          ./gradlew -p browser/dom/portable jvmTest jsNodeTest wasmJsNodeTest wasmWasiWasmtimeTest
+          macosArm64Test assembleAndroidMain linkNativeTests
+
       - name: Compare domBrowser with Chromium before starting parallel publication tasks
         run: ./gradlew :browser:dom:jvmTest -PdomTests=true -PplaywrightTests=true --stacktrace
 
