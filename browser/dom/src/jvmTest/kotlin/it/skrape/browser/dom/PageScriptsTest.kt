@@ -43,6 +43,28 @@ internal class PageScriptsTest {
     }
 
     @Test
+    suspend fun restoresTheCurrentScriptAfterACustomElementRunsAnInlineScript() {
+        val page = site.visit(
+            """
+            <book-card></book-card>
+            <script id="outer">
+              const card = document.querySelector('book-card')
+              customElements.define('book-card', class extends HTMLElement {
+                connectedCallback() {
+                  const script = document.createElement('script')
+                  script.id = 'inner'
+                  script.text = 'document.title += document.currentScript.id'
+                  this.append(script)
+                }
+              })
+              if (card === document.querySelector('book-card')) document.title += '/' + document.currentScript.id
+            </script>
+            """.trimIndent(),
+        )
+        page.htmlDocument { titleText } toBe "inner/outer"
+    }
+
+    @Test
     suspend fun supportsInlineCustomPropertiesBeforeDecidingWhetherToNavigate() {
         val page = site.visit("""
             <body style="--brand: red"><b style="color: var(--brand); opacity: var(--alpha, 0.5)"></b>
