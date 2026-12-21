@@ -64,6 +64,29 @@ class PortableTest {
     }
 
     @Test
+    fun tracksTreeRootsAcrossShadowBoundariesAndMoves() {
+        val html = browser.renderHtml(
+            """
+            <section></section><p></p>
+            <script>
+              const host = document.querySelector('section')
+              const root = host.attachShadow({mode: 'closed'})
+              const text = root.appendChild(new Text('leaf'))
+              const composed = () => text.getRootNode({composed: true})
+              if (!text.isConnected || composed() !== document) throw Error('connected shadow')
+              if (text.getRootNode() !== root || !root.contains(text) || host.contains(text)) throw Error('scope')
+              host.remove()
+              if (text.isConnected || composed() !== host) throw Error('detached host')
+              text.remove()
+              if (text.getRootNode() !== text || root.contains(text)) throw Error('detached text')
+              document.querySelector('p').append(text)
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<p>leaf</p>")
+    }
+
+    @Test
     fun preservesQuotedTextAndIsolatesDocuments() {
         browser.renderHtml("<script>globalThis.leaked = 1</script>")
         val result = browser.renderHtml("<p>'); throw 42;//</p><b></b><script>document.querySelector('b').textContent = typeof leaked</script>")

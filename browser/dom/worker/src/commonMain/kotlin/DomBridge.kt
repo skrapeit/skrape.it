@@ -152,14 +152,19 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         return index.find(id)
     }
 
+    private fun Node.isWithin(root: Node): Boolean {
+        var node: Node? = this
+        while (node != null) {
+            if (node === root) return true
+            node = node.parentRef
+        }
+        return false
+    }
+
     private fun insert(parent: Element, child: Node, before: Node? = null) {
         require(before == null || before.parent() === parent) { "Not a child" }
         require(child !is Document && child !is DocumentType)
-        var ancestor: Element? = parent
-        while (ancestor != null) {
-            require(ancestor !== child) { "DOM cycle" }
-            ancestor = ancestor.parent()
-        }
+        require(!parent.isWithin(child)) { "DOM cycle" }
         if (child === before) return
         invalidateTree()
         if (before == null) parent.appendChild(child) else before.before(child)
@@ -266,6 +271,8 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
             "newDoc" -> return ref(Parser.parse("<!doctype html><html><head></head><body></body></html>", url))
             "equal" -> return if (node.sameSubtree(nodes[key.toInt()], childrenOnly = value == "children")) "1" else "0"
             "position" -> return node.positionRelativeTo(nodes[key.toInt()]).toString()
+            "treeRoot" -> return typed(node.parentRef?.treeRoot() ?: node)
+            "contains" -> return if (nodes[key.toInt()].isWithin(node)) "1" else "0"
             "parent" -> return ref(node.parent())
             "previous" -> return typed(node.previousSibling())
             "next" -> return typed(node.nextSibling())

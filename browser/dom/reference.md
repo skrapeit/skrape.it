@@ -532,6 +532,13 @@ private modules have no Maven coordinates.
 | [Runtime](worker/runtime) | A QuickJS realm per active page, native callbacks and process I/O |
 | [Web APIs](worker/web) | Page-facing TypeScript modules for events, controls, layout, networking, canvas and WebAssembly |
 
+[DomBridge](worker/src/commonMain/kotlin/DomBridge.kt) walks the parser tree in
+Kotlin. For example, `isEqualNode` compares two subtrees in one host call.
+The [DOM adapter](worker/web/dom.ts) preserves JavaScript object identity and
+crosses shadow boundaries for composed root queries. [Custom elements](worker/web/custom-elements.ts)
+own their prototypes and lifecycle callbacks. The [resource loader](worker/web/resources.ts)
+tracks dynamically inserted scripts and stylesheets, including nested `document.currentScript` changes.
+
 The page host runs on the JVM with a fake realm for portable tests. The native
 suite runs the six scripted WPT tree-construction cases on QuickJS-NG. The JVM
 browser contracts also run against HtmlUnit.

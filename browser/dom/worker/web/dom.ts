@@ -95,6 +95,16 @@ class Window {
     return value === globalThis
   }
 }
+
+// Only the page knows which detached tree roots belong to shadow hosts.
+function treeRoot(node: Node, composed: boolean): Node {
+  while (true) {
+    const root = get(dom('treeRoot', node._i))!
+    if (!composed || !(root instanceof ShadowRoot)) return root
+    node = root.host!
+  }
+}
+
 class Node extends EventTarget {
   [extendPath](path: EventPath, composed: boolean) {
     let target: Node = this
@@ -162,13 +172,10 @@ class Node extends EventTarget {
     return n
   }
   getRootNode(options: { composed?: boolean } = {}): Node {
-    let top: Node = this
-    for (let parent = top.parentNode; parent; parent = top.parentNode) top = parent
-    return options.composed && top.host ? top.host.getRootNode(options) : top
+    return treeRoot(this, !!options.composed)
   }
-  get isConnected() {
-    for (let el: Node | undefined = this; el; el = el.parentNode || el.host) if (el === document) return true
-    return false
+  get isConnected(): boolean {
+    return treeRoot(this, true) === document
   }
   get nodeValue(): string | null {
     return null
@@ -362,8 +369,7 @@ class Element extends Node {
     return copy
   }
   contains(el: Node | null) {
-    for (let p = el; p; p = p.parentNode) if (p === this) return true
-    return false
+    return el === this || (el instanceof Node && dom('contains', this._i, el._i) === '1')
   }
   removeChild(el: Node) {
     if (el.parentNode !== this) throw Error('not a child')
