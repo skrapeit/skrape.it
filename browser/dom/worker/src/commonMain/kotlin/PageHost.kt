@@ -206,7 +206,7 @@ internal class PageHost(
         while (destination == null && dynamic.isNotEmpty()) {
             val job = dynamic.removeFirst()
             val event = if (runScript(job)) "load" else "error"
-            evaluate(Script("scriptEvent(${dom.ref(job.element)},'$event')", "script-event.js"))
+            evaluate(Script("scriptEvent(${dom.scriptId(job.element)},'$event')", "script-event.js"))
         }
     }
 

@@ -3,7 +3,7 @@ import { mutationObservers } from './mutations'
 import type { DOMRect } from './layout'
 import { dynamicResources } from './resources'
 import { CanvasRenderingContext2D } from './canvas'
-import { DOMException, EventTarget, extendPath, type EventPath } from './events'
+import { CustomEvent, DOMException, Event, EventTarget, extendPath, type EventPath } from './events'
 import { URL } from './url'
 
 Object.defineProperty(globalThis, Symbol.toStringTag, { value: 'Window', configurable: true })
@@ -66,10 +66,11 @@ function element(handle: string) {
 function get(handle: string): Node | null {
   const type = handle[0]
   const leaf = type === 'c' || type === 't' || type === 'd'
-  const i = leaf || type === 'v' ? Number(handle.slice(1)) : Number(handle)
+  const i = leaf || type === 'v' || type === 's' ? Number(handle.slice(1)) : Number(handle)
   if (i < 0) return null
   if (!cache[i]) {
     if (type === 'v') cache[i] = new HTMLCanvasElement(i)
+    else if (type === 's') cache[i] = new SVGElement(i)
     else if (!leaf) cache[i] = new Element(i)
     else {
       const proto = type === 'c' ? Comment.prototype : type === 't' ? Text.prototype : Node.prototype
@@ -378,6 +379,25 @@ class Element extends Node {
     el.remove()
     return el
   }
+  replaceChild<T extends Node>(child: Node, old: T): T {
+    if (!(child instanceof Node) || !(old instanceof Node)) throw TypeError('Expected Node')
+    if (old.parentNode !== this) throw new DOMException('Not a child', 'NotFoundError')
+    if (child === old) return old
+    if (child.nodeType === 9 || child.nodeType === 10 || (child instanceof Element && child.contains(this))) {
+      throw new DOMException('Invalid replacement', 'HierarchyRequestError')
+    }
+    const fragment = child._fragment ? child : undefined
+    const added = fragment ? fragment.childNodes : [child]
+    const notify = observers.size && observeReplacement(this, added, old, fragment)
+    // Complete the replacement before callbacks see the new tree.
+    roots.delete(document)
+    for (const node of added) bridge('insert', this._i, String(node._i), String(old._i))
+    bridge('remove', old._i, '', '')
+    if (notify) notify()
+    if (registry.active && old instanceof Element) registry.visitCustom(old, false)
+    for (const node of added) inserted(this, node)
+    return old
+  }
   insertBefore<T extends Node>(el: T, ref?: Node | null): T {
     if (!ref) return this.appendChild(el)
     if (el._fragment) {
@@ -432,7 +452,7 @@ class Element extends Node {
     if (removed) for (const el of removed) registry.visitCustom(el, false)
   }
   get innerText() {
-    return this.textContent
+    return dom('innerText', this._i)
   }
   set innerText(v) {
     this.textContent = v
@@ -536,6 +556,15 @@ class Document extends Element {
       },
     }
   }
+  createEvent(type: string) {
+    switch (String(type).toLowerCase()) {
+      case 'event':
+      case 'events':
+      case 'htmlevents': return new Event('')
+      case 'customevent': return new CustomEvent('')
+      default: throw new DOMException('Unknown event interface', 'NotSupportedError')
+    }
+  }
   createDocumentFragment() {
     return asFragment(this.createElement('div'))
   }
@@ -598,11 +627,44 @@ class HTMLCanvasElement extends Element {
   }
 }
 
-class SVGElement extends Element {
-  static [Symbol.hasInstance](node: unknown) {
-    return node instanceof Element && node.namespaceURI === 'http://www.w3.org/2000/svg'
+// Static SVG has no animation timeline. Both values track the live attribute.
+class SVGAnimatedString {
+  readonly #owner: Element
+  readonly #name: string
+  constructor(owner: Element, name: string) {
+    if (!(owner instanceof Element)) throw TypeError('Illegal constructor')
+    this.#owner = owner
+    this.#name = name
+  }
+  get baseVal() {
+    const value = this.#owner.getAttribute(this.#name)
+    return value ?? (this.#name === 'href' ? this.#owner.getAttribute('xlink:href') : null) ?? ''
+  }
+  set baseVal(value: string) {
+    this.#owner.setAttribute(this.#name, value)
+  }
+  get animVal() {
+    return this.baseVal
   }
 }
+class SVGElement extends Element {}
+const svgClasses = new WeakMap<Element, SVGAnimatedString>()
+const svgLinks = new WeakMap<Element, SVGAnimatedString>()
+function animatedString(cache: WeakMap<Element, SVGAnimatedString>, owner: Element, name: string) {
+  let value = cache.get(owner)
+  if (!value) cache.set(owner, value = new SVGAnimatedString(owner, name))
+  return value
+}
+Object.defineProperties(SVGElement.prototype, {
+  className: { get() { return animatedString(svgClasses, this, 'class') } },
+  href: {
+    get() {
+      if (/^(a|use|image|script|pattern|textpath|lineargradient|radialgradient)$/.test(this.localName)) {
+        return animatedString(svgLinks, this, 'href')
+      }
+    },
+  },
+})
 class SVGAElement extends SVGElement {
   static override [Symbol.hasInstance](node: unknown) {
     return node instanceof SVGElement && node.localName === 'a'
@@ -623,7 +685,7 @@ class ShadowRoot extends DocumentFragment {
   declare mode: 'open' | 'closed'
 }
 
-const { MutationObserver, observers, observeMutation } = mutationObservers(Node, Element, cache)
+const { MutationObserver, observers, observeMutation, observeReplacement } = mutationObservers(Node, Element, cache)
 
 class CSSStyleSheet {
   cssRules: { cssText: string }[] = []
@@ -682,6 +744,7 @@ Object.assign(globalThis, {
   registerImports: resources.registerImports,
   scriptEvent: resources.scriptEvent,
   HTMLCanvasElement,
+  SVGAnimatedString,
   SVGElement,
   SVGAElement,
   MathMLElement,

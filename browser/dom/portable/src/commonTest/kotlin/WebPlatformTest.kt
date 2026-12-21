@@ -1,0 +1,79 @@
+import it.skrape.browser.dom.portable.domBrowser
+import kotlin.test.Test
+import kotlin.test.assertContains
+
+class WebPlatformTest {
+    private val browser = domBrowser()
+
+    @Test
+    fun reflectsLiveSvgAttributesWithoutChangingHtmlLinks() {
+        val html = browser.renderHtml(
+            """
+            <a href="/news">HTML</a><svg><a class="icon" xlink:href="#one"/></svg>
+            <script>
+              const [link, icon] = document.querySelectorAll('a')
+              const ref = icon.href
+              if (typeof link.href !== 'string' || !(ref instanceof SVGAnimatedString)) throw Error('link')
+              if (ref.baseVal !== '#one' || ref !== icon.href) throw Error('identity')
+              icon.setAttribute('href', '#two')
+              icon.className.baseVal = 'active'
+              const copy = icon.cloneNode(true)
+              copy.href.baseVal = '#three'
+              document.title = [ref.animVal, icon.getAttribute('class'), copy.href.animVal].join('/')
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>#two/active/#three</title>")
+    }
+
+    @Test
+    fun replacesAChildWithOneObservedFragmentAndPreservesBreaksOnlyInInnerText() {
+        val html = browser.renderHtml(
+            """
+            <main><i>old</i></main>
+            <script>
+              const root = document.querySelector('main'), old = root.firstChild
+              const fragment = document.createDocumentFragment()
+              fragment.append('a', document.createElement('br'), 'b')
+              const observer = new MutationObserver(() => {})
+              observer.observe(root, {childList:true})
+              if (root.replaceChild(fragment, old) !== old || old.parentNode || fragment.firstChild) throw Error('move')
+              const records = observer.takeRecords()
+              if (records.length !== 1 || records[0].removedNodes[0] !== old ||
+                  records[0].addedNodes.length !== 3) throw Error('records')
+              try { root.replaceChild(old, old) } catch (e) {
+                if (e.name !== 'NotFoundError') throw e
+                document.title = root.textContent + '/' + root.innerText.replace('\n', '-')
+              }
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>ab/a-b</title>")
+    }
+
+    @Test
+    fun dispatchesInitializedEventsAndInsertsSelectOptionsInOrder() {
+        val html = browser.renderHtml(
+            """
+            <select><optgroup><option value="c">C</option></optgroup></select><input type="file">
+            <script>
+              const select = document.querySelector('select'), input = document.querySelector('input')
+              if (!(input.files instanceof FileList) || input.files.length || input.files.item(0)) throw Error('files')
+              for (const name of ['a','b','d']) {
+                const option = document.createElement('option')
+                option.value = name
+                select.add(option, name === 'a' ? 0 : name === 'b' ? select.options[1] : null)
+              }
+              const event = document.createEvent('CustomEvent')
+              document.addEventListener('done', e => {
+                e.initEvent('ignored')
+                if (e.type === 'done') document.title = e.detail
+              })
+              event.initCustomEvent('done', true, true, Array.from(select.options, o => o.value).join(''))
+              select.dispatchEvent(event)
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>abcd</title>")
+    }
+}

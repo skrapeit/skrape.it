@@ -6,7 +6,7 @@ type DomOperation =
   | 'previousElement' | 'nextElement' | 'childElementCount'
   | 'base' | 'data' | 'setData' | 'remove' | 'root' | 'last' | 'children' | 'attrs'
   | 'insert' | 'append' | 'tag' | 'id' | 'closest' | 'matches' | 'first' | 'all'
-  | 'set' | 'delete' | 'attribute' | 'html' | 'adjacent' | 'adjacentNodes' | 'setHTML' | 'text' | 'setText'
+  | 'set' | 'delete' | 'attribute' | 'html' | 'adjacent' | 'adjacentNodes' | 'setHTML' | 'text' | 'innerText' | 'setText'
   | 'current' | 'queueScript' | 'write' | 'inlineStyle' | 'editStyle' | 'computed' | 'box' | 'stylesheet'
 type PageOperation =
   | 'atob' | 'btoa' | 'encode' | 'decode' | 'inlineScript' | 'moduleMap'

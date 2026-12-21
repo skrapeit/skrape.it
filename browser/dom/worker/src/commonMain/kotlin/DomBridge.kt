@@ -95,6 +95,8 @@ internal class DomBridge(
 
     fun script(id: Int): Element = (nodes[id] as Element).also { require(it.normalName() == "script") }
 
+    fun scriptId(element: Element): String = ref(element).removePrefix("s")
+
     fun ref(node: Node?): String {
         if (node == null) return "-1"
         return handles.getOrPut(node) {
@@ -102,8 +104,12 @@ internal class DomBridge(
             nodes.add(node)
             val id = nodes.lastIndex.toString()
             // A typed handle avoids a tag lookup on every node in the JS adapter.
-            val canvas = node is Element && node.elementIs("canvas", Parser.NAMESPACE_HTML)
-            if (canvas) "v$id" else id
+            when {
+                node !is Element -> id
+                node.tag.namespace == Parser.NAMESPACE_SVG -> "s$id"
+                node.elementIs("canvas", Parser.NAMESPACE_HTML) -> "v$id"
+                else -> id
+            }
         }
     }
 
@@ -214,17 +220,6 @@ internal class DomBridge(
         invalidateTree()
         target.empty()
         for (node in children) target.appendChild(node)
-    }
-
-    // Parsed CSS lives in DataNodes. DOM edits can interleave them with ordinary text.
-    private fun Element.styleText(): String {
-        val first = firstChild() ?: return ""
-        if (childNodeSize() == 1 && (first is DataNode || first is TextNode)) return first.nodeValue()
-        return buildString {
-            traverse { node, _ ->
-                if (node is DataNode || node is TextNode) append(node.nodeValue())
-            }
-        }
     }
 
     private fun createElement(tag: String, url: String, namespace: String = Parser.NAMESPACE_HTML): Element =
@@ -387,9 +382,9 @@ internal class DomBridge(
             "adjacent" -> adjacent(el, key, value)
             "adjacentNodes" -> return adjacent(el, key, value).joinToString(",", transform = ::typed)
             "setHTML" -> replaceHtml(el, key)
-            "text" -> return when (el.normalName()) {
-                "style" -> el.styleText()
-                "script" -> el.data().ifEmpty { el.wholeText }
+            "text" -> return el.textContent()
+            "innerText" -> return when (el.normalName()) {
+                "style", "script" -> el.textContent()
                 else -> el.wholeText
             }
             "setText" -> {
@@ -459,5 +454,16 @@ private class DocumentIds(private val root: Element) {
 
     private companion object {
         const val MAX_INDEXED_IDS = 8192
+    }
+}
+
+// Raw text includes script and style data, but no synthetic line breaks for <br>.
+internal fun Element.textContent(): String {
+    val first = firstChild() ?: return ""
+    if (childNodeSize() == 1 && (first is DataNode || first is TextNode)) return first.nodeValue()
+    return buildString {
+        traverse { node, _ ->
+            if (node is DataNode || node is TextNode) append(node.nodeValue())
+        }
     }
 }
