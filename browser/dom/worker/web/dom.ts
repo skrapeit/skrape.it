@@ -385,19 +385,15 @@ class Element extends Node {
   }
   replaceChild<T extends Node>(child: Node, old: T): T {
     if (!(child instanceof Node) || !(old instanceof Node)) throw TypeError('Expected Node')
-    if (old.parentNode !== this) throw new DOMException('Not a child', 'NotFoundError')
-    if (child === old) return old
-    if (child.nodeType === 9 || child.nodeType === 10 || (child instanceof Element && child.contains(this))) {
-      throw new DOMException('Invalid replacement', 'HierarchyRequestError')
-    }
     const fragment = child._fragment ? child : undefined
     const added = fragment ? fragment.childNodes : [child]
     const notify = observers.size && observeReplacement(this, added, old, fragment)
-    // Complete the replacement before callbacks see the new tree.
+    const op = fragment ? 'replaceFragment' : 'replace'
+    const error = bridge(op, this._i, String(child._i), String(old._i))
+    if (error) throw new DOMException('Invalid replacement', error)
+    if (child === old) return old
     roots.delete(document)
     mutationVersion++
-    for (const node of added) bridge('insert', this._i, String(node._i), String(old._i))
-    bridge('remove', old._i, '', '')
     if (notify) notify()
     if (registry.active && old instanceof Element) registry.visitCustom(old, false)
     for (const node of added) inserted(this, node)

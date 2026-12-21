@@ -53,6 +53,31 @@ class WebPlatformTest {
     }
 
     @Test
+    fun replacingSiblingsAndFragmentsPreservesOrderAndRejectsCyclesBeforeMutation() {
+        val html = browser.renderHtml(
+            """
+            <main><i>A</i><b>B</b><i>C</i><b>D</b></main>
+            <script>
+              const root = document.querySelector('main')
+              const [a, b, c, d] = root.children
+              root.replaceChild(a, c)
+              if (root.firstChild !== b || b.nextSibling !== a || a.nextSibling !== d) throw Error('order')
+              root.replaceChild(a, a)
+              const fragment = document.createDocumentFragment()
+              for (let i = 0; i < 10; i++) fragment.append(String(i))
+              root.replaceChild(fragment, a)
+              root.replaceChild(fragment, b)
+              try { root.replaceChild(document.body, d) } catch (e) {
+                if (e.name !== 'HierarchyRequestError' || d.parentNode !== root) throw e
+                document.title = root.textContent
+              }
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>0123456789D</title>")
+    }
+
+    @Test
     fun replacesAChildWithOneObservedFragmentAndPreservesBreaksOnlyInInnerText() {
         val html = browser.renderHtml(
             """

@@ -197,6 +197,28 @@ internal class DomBridge(
         if (before == null) parent.appendChild(child) else before.before(child)
     }
 
+    private fun replace(parent: Element, child: Node, old: Node, fragment: Boolean): String {
+        if (old.parentRef !== parent) return "NotFoundError"
+        if (old === child) return ""
+        if (child is Document || child is DocumentType || parent.isWithin(child)) return "HierarchyRequestError"
+
+        val added = if (fragment) {
+            require(child is Element)
+            // Charge the same per-node work before moving any children.
+            repeat(child.childNodeSize()) { budget.call() }
+            child.childNodes().also { child.empty() }
+        } else {
+            // Moving an earlier sibling changes the index of the node being replaced.
+            child.remove()
+            listOf(child)
+        }
+        parent.ensureChildNodes().replaceAt(old.siblingIndex(), added)
+        old.parentRef = null
+        added.forEach { it.parentRef = parent }
+        invalidateTree()
+        return ""
+    }
+
     private fun adjacent(element: Element, position: String, html: String): List<Node> {
         val outside = position == "beforebegin" || position == "afterend"
         val parent = if (outside) requireNotNull(element.parent()) else element
@@ -359,6 +381,7 @@ internal class DomBridge(
             "attrs" -> return el.attributes?.joinToString(" ") { it.key }.orEmpty()
             "insert" -> insert(el, nodes[key.toInt()], nodes[value.toInt()])
             "append" -> insert(el, nodes[key.toInt()])
+            "replace", "replaceFragment" -> return replace(el, nodes[key.toInt()], nodes[value.toInt()], op == "replaceFragment")
             "namespace" -> return el.tag.namespace
             "tag" -> return el.tagName.uppercase()
             "id" -> return ref(el.byId(key))
