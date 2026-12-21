@@ -350,12 +350,11 @@ class Element extends Node {
     this.setAttribute('src', v)
   }
   cloneNode(deep = false): Element {
-    // Serializing and reparsing changes whitespace, comments and adjacent text nodes.
-    const copy = this._fragment
-      ? document.createDocumentFragment()
-      : element(dom('createNS', 0, this.localName, this.namespaceURI))!
-    for (const { name, value } of this.attributes) copy.setAttribute(name, value)
-    if (deep) {
+    // Registered elements can run page code on each insertion. Preserve that order.
+    const callbacks = deep && registry.active
+    const copy = element(dom('clone', this._i, deep && !callbacks ? 'deep' : ''))!
+    if (this._fragment) asFragment(copy)
+    if (callbacks) {
       const source = this.tagName === 'TEMPLATE' ? this.content as Element : this
       const target = copy.tagName === 'TEMPLATE' ? copy.content as Element : copy
       for (const child of source.childNodes) {
@@ -399,10 +398,7 @@ class Element extends Node {
   }
   get content(): string | Element {
     if (this.tagName !== 'TEMPLATE') return this.getAttribute('content') || ''
-    const fragment = element(dom('template', this._i))!
-    Object.setPrototypeOf(fragment, DocumentFragment.prototype)
-    fragment._fragment = true
-    return fragment
+    return asFragment(element(dom('template', this._i))!)
   }
   set content(v: string) {
     if (this.tagName !== 'TEMPLATE') this.setAttribute('content', v)
@@ -534,10 +530,7 @@ class Document extends Element {
     }
   }
   createDocumentFragment() {
-    const f = this.createElement('div')
-    Object.setPrototypeOf(f, DocumentFragment.prototype)
-    f._fragment = true
-    return f
+    return asFragment(this.createElement('div'))
   }
   get documentElement(): Element | null {
     if (this !== document || this.readyState === 'loading') return element(dom('root', this._i))
@@ -614,6 +607,11 @@ class MathMLElement extends Element {
   }
 }
 class DocumentFragment extends Element {}
+function asFragment(element: Element): DocumentFragment {
+  Object.setPrototypeOf(element, DocumentFragment.prototype)
+  element._fragment = true
+  return element
+}
 class ShadowRoot extends DocumentFragment {
   declare mode: 'open' | 'closed'
 }

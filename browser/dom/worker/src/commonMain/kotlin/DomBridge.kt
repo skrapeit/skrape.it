@@ -12,7 +12,10 @@ import it.skrape.internal.parser.select.Evaluator
 import it.skrape.internal.parser.select.QueryParser
 
 /** Handles are local to one document. Moving a node must preserve its JS identity. */
-internal class DomBridge(private val policy: PagePolicy? = null) {
+internal class DomBridge(
+    private val policy: PagePolicy? = null,
+    private val budget: PageBudget = PageBudget(),
+) {
     private val handles = HashMap<Node, String>()
     private val nodes = mutableListOf<Node>()
     private val selectors = mutableMapOf<String, Evaluator>()
@@ -229,6 +232,35 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
             Element(tag.lowercase(), namespace)
         }
 
+    private fun Element.cloneNode(deep: Boolean, url: String): Element {
+        val target = copyElement(url)
+        if (deep) copyChildrenTo(target, Element::insertionTarget) { child ->
+            // The subtree crosses the bridge once. Charge for its contents before copying each node.
+            budget.call()
+            when (child) {
+                is Element -> child.copyElement(url)
+                is DocumentType -> null
+                else -> {
+                    val text = child.nodeValue()
+                    budget.charge(text.length)
+                    if (child is Comment) Comment(text) else TextNode(text)
+                }
+            }
+        }
+        return target
+    }
+
+    private fun Element.copyElement(url: String): Element {
+        val copy = if (this is TemplateContent) Element("div") else createElement(normalName(), url, tag.namespace)
+        // The script-visible iterator omits parser metadata such as the base URL.
+        attributes?.forEach { attr ->
+            budget.call()
+            budget.charge(attr.key.length + attr.value.length)
+            copy.attributes().add(attr.key, attr.value)
+        }
+        return copy
+    }
+
     // Align depths, then compare the first distinct children below the common ancestor.
     // Keep this walk on the host so sorting a list needs one bridge call per comparison.
     private fun Node.positionRelativeTo(other: Node): Int {
@@ -280,6 +312,7 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         when (op) {
             "create" -> return ref(createElement(key, url))
             "createNS" -> return ref(createElement(key, url, value))
+            "clone" -> return ref((node as Element).cloneNode(key == "deep", url))
             "template" -> return ref((node as TemplateElement).content)
             "newText" -> return ref(TextNode(key))
             "newComment" -> return ref(Comment(key))

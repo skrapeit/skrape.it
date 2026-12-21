@@ -56,6 +56,52 @@ class PortableTest {
     }
 
     @Test
+    fun clonesNestedTemplateContentsWithoutSharingNodesOrAttributes() {
+        val html = browser.renderHtml(
+            """
+            <template><div id="source"><template><b>book</b></template><!--end--></div></template><p></p>
+            <script>
+              const source = document.querySelector('template').content
+              const copy = document.importNode(source, true)
+              if (!(copy instanceof DocumentFragment) || copy.cloneNode().firstChild) throw Error('fragment')
+              const child = copy.firstChild
+              child.id = 'copy'
+              child.firstChild.content.firstChild.textContent = 'sale'
+              child.lastChild.data = 'done'
+              const original = source.firstChild
+              document.querySelector('p').textContent = [
+                original.id, original.firstChild.content.firstChild.textContent, original.lastChild.data,
+                child.id, child.firstChild.content.firstChild.textContent, child.lastChild.data
+              ].join('/')
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<p>source/book/end/copy/sale/done</p>")
+    }
+
+    @Test
+    fun upgradesClonedCustomElementsBeforeConnectingThem() {
+        val html = browser.renderHtml(
+            """
+            <main><book-card>sale</book-card></main><p></p>
+            <script>
+              const calls = []
+              customElements.define('book-card', class extends HTMLElement {
+                constructor() { super(); calls.push(this.textContent) }
+                connectedCallback() { calls.push('connected') }
+              })
+              calls.length = 0
+              const copy = document.querySelector('main').cloneNode(true)
+              calls.push('copied')
+              document.body.append(copy)
+              document.querySelector('p').textContent = calls.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<p>sale/copied/connected</p>")
+    }
+
+    @Test
     fun comparesFragmentsByStructureAndVisibleAttributes() {
         val html = browser.renderHtml(
             """

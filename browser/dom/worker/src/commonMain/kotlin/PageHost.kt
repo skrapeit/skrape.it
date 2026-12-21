@@ -81,7 +81,7 @@ internal class PageHost(
     }
     private val afterAction = if (readFrame == null) sessionTimers else Script("drainTasks(0)", "timers.js")
     private val rules = PagePolicy(resources.policy, exchange)
-    private val dom = DomBridge(rules)
+    private val dom = DomBridge(rules, budget)
     fun allowBase(address: String) = rules.allowBase(address)
     fun meta(element: Element) {
         if (!element.attr("http-equiv").equals("Content-Security-Policy", true)) return

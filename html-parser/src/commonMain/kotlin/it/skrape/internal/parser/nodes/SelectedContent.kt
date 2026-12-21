@@ -54,24 +54,13 @@ private fun Element.fillTargets(
     return remaining
 }
 
-private data class CopyFrame(val from: Element, val to: Element)
-
 private fun copyOption(source: Element, target: Element, doc: Document, budget: Int): Int {
     var remaining = budget
-    val stack = ArrayDeque<CopyFrame>()
-    stack.addLast(CopyFrame(source, target))
-    while (stack.isNotEmpty()) {
-        val (from, to) = stack.removeLast()
-        for (i in 0 until from.childNodeSize()) {
-            val child = from.childNode(i)
-            val clone = child.cloneForOption(doc) ?: continue
-            remaining -= 1 + ((child as? Element)?.attributes?.size ?: 0)
-            require(remaining >= 0) { "Selected content exceeds the document copy budget" }
-            to.appendChild(clone)
-            if (child is Element && clone is Element) {
-                stack.addLast(CopyFrame(child.serializationTarget(), clone.insertionTarget()))
-            }
-        }
+    source.copyChildrenTo(target, Element::serializationTarget) { child ->
+        val clone = child.cloneForOption(doc) ?: return@copyChildrenTo null
+        remaining -= 1 + ((child as? Element)?.attributes?.size ?: 0)
+        require(remaining >= 0) { "Selected content exceeds the document copy budget" }
+        clone
     }
     return remaining
 }
