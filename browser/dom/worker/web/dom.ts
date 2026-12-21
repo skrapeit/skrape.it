@@ -565,6 +565,9 @@ class Document extends Element {
       default: throw new DOMException('Unknown event interface', 'NotSupportedError')
     }
   }
+  get scrollingElement() {
+    return this.documentElement
+  }
   createDocumentFragment() {
     return asFragment(this.createElement('div'))
   }
@@ -687,16 +690,6 @@ class ShadowRoot extends DocumentFragment {
 
 const { MutationObserver, observers, observeMutation, observeReplacement } = mutationObservers(Node, Element, cache)
 
-class CSSStyleSheet {
-  cssRules: { cssText: string }[] = []
-  replaceSync(text: string) {
-    this.cssRules = [{ cssText: text }]
-  }
-  async replace(text: string) {
-    this.replaceSync(text)
-    return this
-  }
-}
 const document = new Document(0)
 cache[0] = document
 const registry = customElementRegistry(Element, ShadowRoot, document)
@@ -734,7 +727,6 @@ Object.assign(globalThis, {
     SHOW_DOCUMENT: 256, SHOW_DOCUMENT_TYPE: 512, SHOW_DOCUMENT_FRAGMENT: 1024, SHOW_NOTATION: 2048,
     FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3,
   }),
-  CSSStyleSheet,
   MutationObserver,
   Document,
   DocumentFragment,

@@ -45,6 +45,7 @@ internal class BoxLayout(
 ) {
     private val viewport = Box(0.0, 0.0, Viewport.WIDTH.toDouble(), Viewport.HEIGHT.toDouble())
     private val boxes = mutableMapOf<Element, Box>()
+    private val scrollHeights = mutableMapOf<Element, Double>()
     private val flows = mutableMapOf<Element, Flow>()
     private val joined = mutableSetOf<Element>()
 
@@ -83,6 +84,7 @@ internal class BoxLayout(
 
     fun clear() {
         boxes.clear()
+        scrollHeights.clear()
         flows.clear()
         joined.clear()
     }
@@ -108,6 +110,26 @@ internal class BoxLayout(
             node = child
         }
         return parent
+    }
+
+    // Resolve overflow only when requested. A document scroll read must not
+    // change the viewport that percentage heights are measured against.
+    fun scrollHeight(element: Element): Double = scrollHeights.getOrPut(element) {
+        val bounds = box(element)
+        if (bounds === hidden) return@getOrPut 0.0
+        val top = bounds.y + bounds.border.top
+        var bottom = bounds.y + bounds.height - bounds.border.bottom
+        for (child in element.children) {
+            val childBox = box(child)
+            if (childBox === hidden || childBox.fixed != bounds.fixed) continue
+            val height = if (element.normalName() == "html" && child.normalName() == "body") {
+                scrollHeight(child) + childBox.border.vertical
+            } else {
+                childBox.height
+            }
+            bottom = maxOf(bottom, childBox.y + height + bounds.padding.bottom)
+        }
+        bottom - top
     }
 
     private fun flow(element: Element, box: Box): Flow {

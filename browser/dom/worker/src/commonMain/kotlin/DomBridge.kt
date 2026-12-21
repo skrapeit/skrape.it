@@ -331,7 +331,7 @@ internal class DomBridge(
             "data" -> return node.nodeValue()
             "setData" -> {
                 require(node is TextNode || node is DataNode || node is Comment)
-                if (node.parentRef?.normalName() == "style") styles?.invalidate()
+                node.parentRef?.let { if (it.normalName() == "style") styles?.styleTextChanged(it) }
                 node.coreValue(key)
                 return ""
             }
@@ -389,13 +389,21 @@ internal class DomBridge(
             }
             "setText" -> {
                 if (el.firstElementChild() != null) invalidateTree()
-                else if (el.normalName() == "style") styles?.invalidate()
+                if (el.normalName() == "style") styles?.styleTextChanged(el)
                 el.empty()
                 if (key.isNotEmpty()) el.appendChild(TextNode(key))
             }
             "inlineStyle" -> return inlineProperty(el.attr("style"), key)
             "editStyle" -> return editStyle(el.attr("style"), key, value)?.let { "+$it" }.orEmpty()
-            "computed" -> return styles().computed(el, key)
+            "sheetRules" -> return styles().inlineSheet(el).rules.joinToString("\u0000")
+            "insertRule", "deleteRule" -> {
+                val sheet = styles().inlineSheet(el)
+                val error = sheet.edit(key.toIntOrNull() ?: return "IndexSizeError", value.takeIf { op == "insertRule" })
+                if (error != null) return error
+                styles().invalidate()
+            }
+            "computed" -> return styles().computed(el, key, value)
+            "scrollHeight" -> return styles().scrollHeight(el).toString()
             "box" -> return styles().box(el).let { if (it === BoxLayout.hidden) "" else it.serialize() }
             else -> throw IllegalArgumentException("Unknown DOM operation")
         }

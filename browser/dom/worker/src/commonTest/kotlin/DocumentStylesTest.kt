@@ -9,6 +9,43 @@ import kotlin.test.assertSame
 
 class DocumentStylesTest {
     @Test
+    fun keepsPseudoRulesScopedAcrossMediaQueriesAndEdits() {
+        val document = Parser.parse(
+            """
+            <style media="not print">
+              p::after { content: "small" }
+              @media screen and (min-width: 60em) { p:after { content: "wide" } }
+              @media print { p::after { content: "paper" } }
+            </style>
+            <p style="color: green">result</p>
+            """.trimIndent(),
+            "",
+        )
+        val styles = DocumentStyles(document, emptyMap())
+        val p = document.select("p").first()
+        assertEquals("\"wide\"", styles.computed(p, "content", "after"))
+        assertEquals("none", styles.computed(p, "content", "before"))
+        assertEquals("green", styles.computed(p, "color", "after"))
+        assertEquals("", styles.computed(p, "content"))
+        val sheet = styles.inlineSheet(document.select("style").first())
+        assertNull(sheet.edit(1, null))
+        styles.invalidate()
+        assertEquals("\"small\"", styles.computed(p, "content", "after"))
+    }
+
+    @Test
+    fun rejectsInvalidStyleEditsWithoutChangingExistingRules() {
+        val original = """p { content: "}" }"""
+        val sheet = InlineSheet(original)
+        assertEquals("IndexSizeError", sheet.edit(1, null))
+        assertEquals("SyntaxError", sheet.edit(0, "a{}b{}"))
+        assertEquals("SyntaxError", sheet.edit(0, "a{"))
+        assertEquals("QuotaExceededError", sheet.edit(0, "a".repeat(512 * 1024)))
+        assertEquals(original, sheet.css)
+        assertEquals(1, sheet.rules.size)
+    }
+
+    @Test
     fun keepsShorthandsAndCaseSensitiveVariablesDuringStyleEdits() {
         val css = """margin:1px 2px; --Key:"a;b"; WIDTH:4px; width:8px"""
         assertEquals("8px", inlineProperty(css, "Width"))

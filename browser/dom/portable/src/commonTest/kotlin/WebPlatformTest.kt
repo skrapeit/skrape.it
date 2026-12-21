@@ -120,4 +120,47 @@ class WebPlatformTest {
         )
         assertContains(html, "<p>message/hello/</p>")
     }
+
+    @Test
+    fun tracksViewportOverflowAndTheCurrentScrollOffset() {
+        val html = browser.renderHtml(
+            """
+            <style>body { margin: 0 } main {height: 1200px}</style>
+            <main></main>
+            <script>
+              const root = document.scrollingElement
+              const before = root.scrollHeight
+              root.scrollTop = 90
+              const top = window.scrollY
+              window.scrollTo(0, 0)
+              document.querySelector('main').remove()
+              document.title = [before, top, root.scrollTop, root.scrollHeight].join('/')
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>1200/90/0/720</title>")
+    }
+
+    @Test
+    fun mutatesInlineRulesWithoutEditingMarkupOrLeakingPseudoStyles() {
+        val html = browser.renderHtml(
+            """
+            <style>@media (min-width: 60em) { p:after { content: "wide" } }</style>
+            <p></p><script>
+              const style = document.querySelector('style'), sheet = style.sheet
+              const p = document.querySelector('p'), css = getComputedStyle(p), text = style.textContent
+              const after = getComputedStyle(p, '::after')
+              sheet.insertRule('p {opacity:0.5}', 1)
+              const values = [sheet.cssRules.length, after.content, css.opacity]
+              if (style.textContent !== text || css.content === after.content) throw Error('isolation')
+              sheet.deleteRule(1)
+              values.push(css.opacity)
+              style.textContent = 'p::after { content: "narrow" }'
+              values.push(after.content, sheet.cssRules.length)
+              document.title = values.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, """<title>2/"wide"/0.5/1/"narrow"/1</title>""")
+    }
 }
