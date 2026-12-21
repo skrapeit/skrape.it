@@ -571,12 +571,12 @@ bundles the modules into one script and the pinned QuickJS-NG compiler turns tha
 script into bytecode. Page scripts always enter the engine as source. Consumers
 need neither Node.js nor npm.
 
-The worker build resolves three native SDK classifiers of `it.skrape:quickjs-ng-kt`.
-Release candidates and stable builds use `0.18.0-2` from Maven Central. For a local
-[rehearsal](../../CONTRIBUTE.md#rehearse-a-release), `ORG_GRADLE_PROJECT_quickJsRepository`
-selects the same version from a staged repository. Development builds without a
-release version still use `0.18.0-1-SNAPSHOT` from Sonatype. This build dependency
-never enters the consumer's POM or Gradle module metadata.
+The worker build resolves three native SDK classifiers of
+`it.skrape:quickjs-ng-kt:0.18.0-3` from Maven Central for development and releases.
+For a local [rehearsal](../../CONTRIBUTE.md#rehearse-a-release),
+`ORG_GRADLE_PROJECT_quickJsRepository` redirects just this module to a staged
+repository. The version and hashes remain fixed. This build dependency never
+enters the consumer's POM or Gradle module metadata.
 
 Each SDK archive is checked against its SHA-256 pin before extraction. Kotlin/Native
 compiles the worker bridge during C interop and links the SDK's static library.

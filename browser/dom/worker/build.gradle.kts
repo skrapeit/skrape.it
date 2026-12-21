@@ -5,19 +5,11 @@ import java.util.HexFormat
 
 plugins { kotlin("multiplatform") version "2.5.0" }
 
-val localSdk = providers.gradleProperty("quickJsRepository").orNull
-val development = localSdk == null && providers.gradleProperty("VERSION_NAME")
-    .map { it.endsWith("-SNAPSHOT") }.getOrElse(true)
-val sdkVersion = if (development) "0.18.0-1-SNAPSHOT" else "0.18.0-2"
-
 repositories {
-    if (development || localSdk != null) {
+    val localSdk = providers.gradleProperty("quickJsRepository").orNull
+    if (localSdk != null) {
         exclusiveContent {
-            forRepository {
-                maven(localSdk ?: "https://central.sonatype.com/repository/maven-snapshots/") {
-                    mavenContent { if (development) snapshotsOnly() else releasesOnly() }
-                }
-            }
+            forRepository { maven(localSdk) { mavenContent { releasesOnly() } } }
             filter { includeModule("it.skrape", "quickjs-ng-kt") }
         }
     }
@@ -25,6 +17,7 @@ repositories {
 }
 
 // Pin every archive before extracting native code, including the host bytecode compiler.
+val quickJs = "it.skrape:quickjs-ng-kt:0.18.0-3"
 val sdkHashes = mapOf(
     "macosArm64" to "85c6f4ac1eb2ca912186b888a1c9cbb1e9097fbf5154adc4292eef8af79b5282",
     "linuxArm64" to "a63432afc28c865c27ac8359de53d3ae22816a6ee0bc1c92ea454e88f4233404",
@@ -33,7 +26,7 @@ val sdkHashes = mapOf(
 val resolveQuickJs by tasks.registering
 for ((target, hash) in sdkHashes) {
     val sdk = configurations.create("quickJs" + target.replaceFirstChar(Char::uppercase))
-    dependencies.add(sdk.name, "it.skrape:quickjs-ng-kt:$sdkVersion:$target@zip")
+    dependencies.add(sdk.name, "$quickJs:$target@zip")
     val unpack = tasks.register<Sync>(sdk.name) {
         from(provider {
             val archive = sdk.singleFile

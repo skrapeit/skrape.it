@@ -162,8 +162,8 @@ staging and its dependent jobs. Snapshot publication waits for all these checks.
 ### Rehearse a release
 
 Use the exact intended version for the worker build, staged repository and consumers.
-Release builds require `it.skrape:quickjs-ng-kt:0.18.0-2` from Central.
-For a local rehearsal before it is published, set `ORG_GRADLE_PROJECT_quickJsRepository`
+Development and release builds use `it.skrape:quickjs-ng-kt:0.18.0-3` from Maven Central.
+To rehearse a wrapper upgrade locally, set `ORG_GRADLE_PROJECT_quickJsRepository`
 to the absolute path of the wrapper's verified `build/stable` directory. Release CI uses
 Central. The pins for all three SDKs are checked in both cases.
 
