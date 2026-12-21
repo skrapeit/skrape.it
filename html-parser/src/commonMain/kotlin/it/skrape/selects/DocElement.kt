@@ -37,6 +37,13 @@ public class DocElement internal constructor(
     public val wholeText: String get() = details.wholeText
 
     /**
+     * Concatenates descendant text in tree order, as in the DOM's `Element.textContent`.
+     * Preserves whitespace and script and style data, skips comments and, unlike [wholeText],
+     * inserts no line breaks for `<br>`.
+     */
+    public val textContent: String get() = element.textContent
+
+    /**
      * Get all the element's attributes.
      * @return Map<String, String>> of attribute key value pairs
      */

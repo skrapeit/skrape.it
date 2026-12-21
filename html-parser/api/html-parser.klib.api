@@ -135,6 +135,8 @@ final class it.skrape.selects/DocElement : it.skrape.selects/DomTreeElement { //
         final fun <get-siblings>(): kotlin.collections/List<it.skrape.selects/DocElement> // it.skrape.selects/DocElement.siblings.<get-siblings>|<get-siblings>(){}[0]
     final val tagName // it.skrape.selects/DocElement.tagName|{}tagName[0]
         final fun <get-tagName>(): kotlin/String // it.skrape.selects/DocElement.tagName.<get-tagName>|<get-tagName>(){}[0]
+    final val textContent // it.skrape.selects/DocElement.textContent|{}textContent[0]
+        final fun <get-textContent>(): kotlin/String // it.skrape.selects/DocElement.textContent.<get-textContent>|<get-textContent>(){}[0]
     final val toCssSelector // it.skrape.selects/DocElement.toCssSelector|{}toCssSelector[0]
         final fun <get-toCssSelector>(): kotlin/String // it.skrape.selects/DocElement.toCssSelector.<get-toCssSelector>|<get-toCssSelector>(){}[0]
     final val wholeText // it.skrape.selects/DocElement.wholeText|{}wholeText[0]

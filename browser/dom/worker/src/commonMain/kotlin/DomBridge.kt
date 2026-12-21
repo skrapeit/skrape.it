@@ -415,9 +415,9 @@ internal class DomBridge(
             "adjacent" -> adjacent(el, key, value)
             "adjacentNodes" -> return adjacent(el, key, value).joinToString(",", transform = ::typed)
             "setHTML" -> replaceHtml(el, key)
-            "text" -> return el.textContent()
+            "text" -> return el.textContent
             "innerText" -> return when (el.normalName()) {
-                "style", "script" -> el.textContent()
+                "style", "script" -> el.textContent
                 else -> el.wholeText
             }
             "setText" -> {
@@ -495,16 +495,5 @@ private class DocumentIds(private val root: Element) {
 
     private companion object {
         const val MAX_INDEXED_IDS = 8192
-    }
-}
-
-// Raw text includes script and style data, but no synthetic line breaks for <br>.
-internal fun Element.textContent(): String {
-    val first = firstChild() ?: return ""
-    if (childNodeSize() == 1 && (first is DataNode || first is TextNode)) return first.nodeValue()
-    return buildString {
-        traverse { node, _ ->
-            if (node is DataNode || node is TextNode) append(node.nodeValue())
-        }
     }
 }

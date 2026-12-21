@@ -24,6 +24,20 @@ suspend fun main() {
 `>` selects the direct child and skips the nested site link. `eachText` collects the text
 in page order. `take(5)` limits the printed list. The request still fetches the whole page.
 
+## Choose the text to extract
+
+Use `text` for normalized prose and `wholeText` to preserve whitespace and
+explicit breaks. To reproduce a browser's `element.textContent`, use
+`textContent`. It includes script and style data and skips comments.
+
+```kotlin
+import it.skrape.core.htmlDocument
+
+val label = htmlDocument("<span>AB<br>12</span>").findSingle("span")
+check(label.wholeText == "AB\n12")
+check(label.textContent == "AB12")
+```
+
 ## Develop against saved HTML
 
 Start a fresh file with this simplified sample. It has the same structure as the live page

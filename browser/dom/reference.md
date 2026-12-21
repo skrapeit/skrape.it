@@ -175,7 +175,8 @@ For inline styles, `sheet.cssRules` returns a snapshot. `insertRule` and
 * Sites see a small browser environment installed by [bootstrap.ts](worker/bootstrap.ts).
   For example, `document.getElementById("price")` asks the Kotlin parser for a node handle.
   Assigning `textContent` through that handle updates the same tree that the DSL receives
-  as HTML. Reading `textContent` concatenates descendant text. For a line break
+  as HTML. Reading `textContent` in a script or `DocElement.textContent` in Kotlin
+  concatenates descendant text. For a line break
   between `a` and `b`, `textContent` yields `ab` while `innerText` and the
   skrape{it} parser's `wholeText` include a newline. Without executable scripts
   or actions, the worker skips JavaScript initialization.

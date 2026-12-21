@@ -54,7 +54,7 @@ internal class DocumentStyles(
 
     fun inlineSheet(element: Element): InlineSheet {
         require(element.normalName() == "style")
-        val source = element.textContent()
+        val source = element.textContent
         return inlineSheets[element]?.takeIf { it.source == source }
             ?: InlineSheet(source).also { inlineSheets[element] = it }
     }
@@ -238,7 +238,7 @@ internal class DocumentStyles(
         for (element in document.stream()) {
             val css = when (element.normalName()) {
                 "style" -> {
-                    val source = element.textContent()
+                    val source = element.textContent
                     if (policy?.inline(element, source) == false) continue
                     inlineSheets[element]?.takeIf { it.source == source }?.css ?: source
                 }

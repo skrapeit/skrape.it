@@ -98,6 +98,7 @@ private class Fixture(
 
     override val ownText get() = text
     override val wholeText get() = text
+    override val textContent get() = text
     override val html get() = text
     override val outerHtml get() = "<$tagName>$html</$tagName>"
     override val cssSelector get() = tagName

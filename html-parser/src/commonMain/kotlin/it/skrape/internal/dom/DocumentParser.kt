@@ -22,6 +22,7 @@ internal interface DomElement {
     val text: String
     val ownText: String
     val wholeText: String
+    val textContent: String
     val html: String
     val outerHtml: String
     val cssSelector: String

@@ -11,6 +11,18 @@ import kotlin.test.assertTrue
 
 class ParserRegressionTest {
     @Test
+    fun readsDomTextWithoutAddingLayoutOrDecodingScriptData() {
+        val page = htmlDocument(
+            """<main>a<br>b  <b>&amp;</b><!--skip--><style>i{}</style><script>"&amp;"</script></main>""",
+        )
+
+        assertEquals("""ab  &i{}"&amp;"""", page.findSingle("main").textContent)
+        assertEquals("", page.findSingle("br").textContent)
+        assertEquals("&", page.findSingle("b").textContent)
+        assertEquals("a\nb  &", page.findSingle("main").wholeText)
+    }
+
+    @Test
     fun resolvesColonsInPathsQueriesAndNetworkReferences() {
         val base = "https://shop.test/a/b?old"
         assertEquals("https://cdn.test:8080/a", resolve(base, "//cdn.test:8080/a"))
