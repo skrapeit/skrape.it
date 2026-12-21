@@ -9,7 +9,7 @@ on:
         required: true
         default: automatic
         options:
-          - "2.0.0-rc.2"
+          - "2.0.0-rc.3"
           - "2.0.0"
           - automatic
           - major
@@ -21,9 +21,9 @@ on:
           - rc
           - stable
       candidate_commit:
-        description: "For 2.0.0-rc.2 only, enter the full master SHA from the successful CI rehearsal."
+        description: "Full master SHA of the successful CI rehearsal for this exact release version."
         type: string
-        required: false
+        required: true
 
 concurrency:
   group: release
@@ -62,7 +62,7 @@ jobs:
           fallbackTag: 0.0.0
 
       - name: Get next version from selected release type
-        if: inputs.release_type != 'automatic' && inputs.release_type != '2.0.0' && inputs.release_type != '2.0.0-rc.2'
+        if: inputs.release_type != 'automatic' && inputs.release_type != '2.0.0' && inputs.release_type != '2.0.0-rc.3'
         id: version_by_fragment
         uses: christian-draeger/increment-semantic-version@1.2.3
         with:
@@ -72,14 +72,9 @@ jobs:
       - name: Validate release version before publishing
         id: release_version
         env:
-          CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
           PREVIOUS_VERSION: ${{ steps.previous_tag.outputs.tag }}
-          NEXT_VERSION: ${{ (inputs.release_type == '2.0.0' || inputs.release_type == '2.0.0-rc.2') && inputs.release_type || steps.version_by_conventional_commit.outputs.nextStrict || steps.version_by_fragment.outputs.next-version }}
+          NEXT_VERSION: ${{ (inputs.release_type == '2.0.0' || inputs.release_type == '2.0.0-rc.3') && inputs.release_type || steps.version_by_conventional_commit.outputs.nextStrict || steps.version_by_fragment.outputs.next-version }}
         run: |
-          if [[ -n "$CANDIDATE_COMMIT" && "$NEXT_VERSION" != 2.0.0-rc.2 ]]; then
-            echo "A candidate SHA can only be used with 2.0.0-rc.2." >&2
-            exit 1
-          fi
           if [[ -z "$NEXT_VERSION" || "$NEXT_VERSION" == "${PREVIOUS_VERSION#v}" ]]; then
             echo "No new release version; nothing will be published." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -96,7 +91,7 @@ jobs:
           echo "Release $NEXT_VERSION from commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Require a successful rehearsal for exactly this candidate
-        if: steps.release_version.outputs.version == '2.0.0-rc.2'
+        if: steps.release_version.outputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
@@ -105,21 +100,9 @@ jobs:
           bash .github/scripts/check-candidate.sh
           set -o pipefail
           title="Rehearse $CANDIDATE_VERSION at $GITHUB_SHA"
-          gh run list --workflow build.yml --event workflow_dispatch --branch master --commit "$GITHUB_SHA" \
+          gh run list --workflow build.yml --event workflow_dispatch --branch master --limit 100 --commit "$GITHUB_SHA" \
             --json displayTitle,conclusion | jq -e --arg title "$title" \
             '[.[] | select(.displayTitle == $title)][0].conclusion == "success"'
-
-      - name: Require successful CI for the selected commit
-        if: steps.release_version.outputs.version != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          ci_run_id=$(gh run list --workflow build.yml --branch master --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          if [[ -z "$ci_run_id" ]]; then
-            echo "No CI run exists for $GITHUB_SHA. Run CI before releasing this commit." >&2
-            exit 1
-          fi
-          gh run watch "$ci_run_id" --exit-status --interval 15
 
       - name: Set up JDK
         if: steps.release_version.outputs.version != ''
@@ -143,14 +126,14 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
         run: |
-          bash browser/dom/worker/build.sh
+          bash browser/dom/worker/build.sh "-PVERSION_NAME=$RELEASE_VERSION"
           ./gradlew publishToMavenLocal "-PVERSION_NAME=$RELEASE_VERSION" \
             -Dmaven.repo.local="$RUNNER_TEMP/skrapeit-release-repository" --stacktrace
           ./gradlew :verification:verifyPublication "-PskrapeitVersion=$RELEASE_VERSION" \
             "-PskrapeitRepository=$RUNNER_TEMP/skrapeit-release-repository"
 
       - name: Confirm master still points at the rehearsed commit
-        if: steps.release_version.outputs.version == '2.0.0-rc.2'
+        if: steps.release_version.outputs.version != ''
         run: |
           set -o pipefail
           current=$(git ls-remote --exit-code origin refs/heads/master | cut -f1)

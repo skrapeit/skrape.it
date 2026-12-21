@@ -1,11 +1,15 @@
 name: CI
-run-name: ${{ inputs.candidate_commit && format('Rehearse 2.0.0-rc.2 at {0}', github.sha) || github.event.pull_request.title || github.event.head_commit.message || 'CI' }}
+run-name: ${{ inputs.candidate_commit && format('Rehearse {0} at {1}', inputs.candidate_version, github.sha) || github.event.pull_request.title || github.event.head_commit.message || 'CI' }}
 
 on:
   workflow_dispatch:
     inputs:
+      candidate_version:
+        description: "Exact version to rehearse, e.g. 2.0.0-rc.3 or 2.0.0. Leave both fields empty for snapshots."
+        type: string
+        required: false
       candidate_commit:
-        description: "Full master SHA to rehearse 2.0.0-rc.2 locally in CI. Leave blank for snapshot checks."
+        description: "Full master SHA to rehearse with the selected version."
         type: string
         required: false
   push:
@@ -20,7 +24,7 @@ on:
       - "LICENSE"
 
 env:
-  STAGED_VERSION: ${{ inputs.candidate_commit && '2.0.0-rc.2' || '2.0.0-SNAPSHOT' }}
+  STAGED_VERSION: ${{ inputs.candidate_version || '2.0.0-SNAPSHOT' }}
 
 concurrency:
   group: "${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}${{ inputs.candidate_commit && ' / RC' || '' }}"
@@ -124,10 +128,10 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Verify the selected candidate before staging
-        if: inputs.candidate_commit != ''
+        if: inputs.candidate_commit != '' || inputs.candidate_version != ''
         env:
           CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
-          CANDIDATE_VERSION: ${{ env.STAGED_VERSION }}
+          CANDIDATE_VERSION: ${{ inputs.candidate_version }}
         run: bash .github/scripts/check-candidate.sh
 
       - name: Set up build JDK
@@ -144,7 +148,7 @@ jobs:
           packages: "platform-tools platforms;android-37.0"
 
       - name: Cross-compile bundled renderers and test scripted tree construction
-        run: bash browser/dom/worker/build.sh
+        run: bash browser/dom/worker/build.sh "-PVERSION_NAME=$STAGED_VERSION"
 
       - name: Compare domBrowser with Chromium before starting parallel publication tasks
         run: ./gradlew :browser:dom:jvmTest -PdomTests=true -PplaywrightTests=true --stacktrace
@@ -153,7 +157,10 @@ jobs:
         run: ./gradlew checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$STAGED_VERSION" -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
 
       - name: Verify artifact names, platform variants and optional dependencies
-        run: ./gradlew :verification:verifyPublication "-PskrapeitVersion=$STAGED_VERSION"
+        run: |
+          set -o pipefail
+          ./gradlew :verification:verifyPublication "-PskrapeitVersion=$STAGED_VERSION" | tee "$RUNNER_TEMP/publication.log"
+          grep -E '^(Staged |Javadoc accounts for )' "$RUNNER_TEMP/publication.log" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Share the staged Maven repository with all consumers
         uses: actions/upload-artifact@v7
