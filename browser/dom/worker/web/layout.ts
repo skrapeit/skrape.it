@@ -32,6 +32,8 @@ function tokenList(element: Element, attribute: 'class' | 'rel') {
   return api
 }
 
+const inlineStyles = new WeakMap<Element, object>()
+
 Object.defineProperties(Element.prototype, {
   classList: {
     get() { return tokenList(this, 'class') },
@@ -58,21 +60,20 @@ Object.defineProperties(Element.prototype, {
     },
   },
   style: {
+    set(this: Element, value: string) {
+      this.style.cssText = value
+    },
     get() {
+      const current = inlineStyles.get(this)
+      if (current) return current
       const css = (k: string) => k.startsWith('--') ? k : k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
       const getPropertyValue = (key: string) => dom('inlineStyle', this._i, key)
       const setProperty = (k: string, v: string) => {
-        if (
-          /^(?:min-|max-)?(?:width|height)$/.test(k) &&
-          /^-\d*(?:\.\d+)?(?:px|%|em|rem)$/.test(v) &&
-          parseFloat(v) < 0
-        )
-          return
         // Keep attribute callbacks and mutation records in the page realm.
         const change = dom('editStyle', this._i, k, v ?? '')
         if (change) this.setAttribute('style', change.slice(1))
       }
-      return new Proxy(
+      const style = new Proxy(
         {
           setProperty,
           removeProperty: (k: string) => setProperty(k, ''),
@@ -90,6 +91,8 @@ Object.defineProperties(Element.prototype, {
           },
         },
       )
+      inlineStyles.set(this, style)
+      return style
     },
   },
 })

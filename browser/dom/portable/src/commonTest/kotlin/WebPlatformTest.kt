@@ -6,6 +6,27 @@ class WebPlatformTest {
     private val browser = domBrowser()
 
     @Test
+    fun assigningInlineStyleUpdatesTheSameLiveDeclaration() {
+        val html = browser.renderHtml(
+            """
+            <main style="width: 2px"></main>
+            <script>
+              'use strict'
+              const menu = document.querySelector('main')
+              const style = menu.style
+              menu.style = ''
+              if (menu.style !== style || style.width || menu.getAttribute('style')) throw Error('reset')
+              menu.style = 'width: 12px'
+              style.width = '-1px'
+              style.marginTop = '-2px'
+              document.title = style.width + '/' + style.marginTop
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>12px/-2px</title>")
+    }
+
+    @Test
     fun sharesUrlResolutionAndDefaultPortsAcrossPlatforms() {
         val html = browser.renderHtml(
             """

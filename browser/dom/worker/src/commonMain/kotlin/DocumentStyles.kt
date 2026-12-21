@@ -459,6 +459,7 @@ internal fun inlineProperty(css: String, name: String): String {
 
 // null skips the attribute mutation. An empty string removes the final declaration.
 internal fun editStyle(css: String, name: String, value: String): String? {
+    if (rejectsNegativeSize(name, value)) return null
     val replace = name == "css-text"
     val properties = mutableMapOf<String, String>()
     forEachDeclaration(if (replace) value else css) { key, text ->

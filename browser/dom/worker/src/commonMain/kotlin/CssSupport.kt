@@ -6,6 +6,12 @@ private val displays = setOf("none", "block", "inline", "inline-block", "flex", 
 private val positions = setOf("static", "relative", "absolute", "fixed")
 private val dimension = Regex("""(?:\d+|\d*\.\d+)(?:px|%|rem|vw|vh)""")
 
+private val sizes = setOf("width", "min-width", "max-width", "height", "min-height", "max-height")
+private val negativeLength = Regex("""-(?:\d+|\d*\.\d+)(?:px|%|em|rem)""")
+
+internal fun rejectsNegativeSize(name: String, value: String): Boolean =
+    value.startsWith('-') && name in sizes && negativeLength.matches(value) && value.any { it in '1'..'9' }
+
 /** Match the declaration subset supported by the style and layout host. */
 internal fun supportsCss(condition: String): Boolean {
     val declaration = condition.trim().removeSurrounding("(", ")")
