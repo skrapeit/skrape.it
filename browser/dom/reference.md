@@ -533,10 +533,15 @@ private modules have no Maven coordinates.
 | [Web APIs](worker/web) | Page-facing TypeScript modules for events, controls, layout, networking, canvas and WebAssembly |
 
 [DomBridge](worker/src/commonMain/kotlin/DomBridge.kt) walks the parser tree in
-Kotlin. For example, `isEqualNode` compares two subtrees in one host call.
+Kotlin. `isEqualNode` compares two subtrees in one host call. `TreeWalker` only
+needs handles for matching nodes. When a mutation observer watches
+`insertAdjacentHTML`, the parser returns the inserted nodes in document order.
+
 The [DOM adapter](worker/web/dom.ts) preserves JavaScript object identity and
-crosses shadow boundaries for composed root queries. [Custom elements](worker/web/custom-elements.ts)
-own their prototypes and lifecycle callbacks. The [resource loader](worker/web/resources.ts)
+crosses shadow boundaries for composed root queries. Kotlin copies subtrees
+iteratively within the page budget. When [custom elements](worker/web/custom-elements.ts)
+are registered, the adapter inserts cloned children individually so their
+constructors can run in order. The [resource loader](worker/web/resources.ts)
 tracks dynamically inserted scripts and stylesheets, including nested `document.currentScript` changes.
 
 The page host runs on the JVM with a fake realm for portable tests. The native

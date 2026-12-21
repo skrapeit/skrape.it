@@ -66,16 +66,19 @@ export function mutationObservers(
 
   function recipients(target: Node, type: MutationType, name: string | null = null) {
     const matches = new Map<MutationObserver, boolean>()
+    let needsOldValue = false
     for (const observer of observers) {
       for (const [root, options] of observer.targets) {
         if (!options[type] || (name && options.attributeFilter && !options.attributeFilter.includes(name))) continue
         if (root !== target && !(options.subtree && root instanceof Element && root.contains(target))) continue
-        const old = type === 'attributes' ? options.attributeOldValue : options.characterDataOldValue
+        const old = type === 'attributes' ? options.attributeOldValue :
+          type === 'characterData' && options.characterDataOldValue
+        if (old) needsOldValue = true
         matches.set(observer, !!old || !!matches.get(observer))
       }
     }
     if (!matches.size) return
-    const old = name && target instanceof Element ? target.getAttribute(name) : target.nodeValue
+    const old = !needsOldValue ? null : name && target instanceof Element ? target.getAttribute(name) : target.nodeValue
     return (addedNodes: Node[] = [], removedNodes: Node[] = []) => {
       for (const [observer, keepOld] of matches) {
         observer.enqueue({ target, type, attributeName: name, oldValue: keepOld ? old : null, addedNodes, removedNodes })
@@ -113,15 +116,12 @@ export function mutationObservers(
     const target = outside ? node.parentNode : node
     if (!target) return
     const notify = recipients(target, 'childList')
-    if (!notify) return
+    // The parser already has the exact insertion list, including text and comment nodes.
+    if (!notify || op === 'adjacent') return notify
     const previous = target.childNodes
     return () => {
       const current = target.childNodes
-      if (op === 'adjacent') {
-        const before = new Set(previous)
-        const added = current.filter(child => !before.has(child))
-        if (added.length) notify(added, [])
-      } else if (current.length || previous.length) notify(current, previous)
+      if (current.length || previous.length) notify(current, previous)
     }
   }
 

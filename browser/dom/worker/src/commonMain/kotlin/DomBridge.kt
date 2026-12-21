@@ -189,7 +189,7 @@ internal class DomBridge(
         if (before == null) parent.appendChild(child) else before.before(child)
     }
 
-    private fun adjacent(element: Element, position: String, html: String) {
+    private fun adjacent(element: Element, position: String, html: String): List<Node> {
         val outside = position == "beforebegin" || position == "afterend"
         val parent = if (outside) requireNotNull(element.parent()) else element
         val before = when (position) {
@@ -199,7 +199,9 @@ internal class DomBridge(
             "beforeend" -> null
             else -> error("Invalid insertion position")
         }
-        for (node in parent.fragment(html)) insert(parent, node, before)
+        val added = parent.fragment(html)
+        for (node in added) insert(parent, node, before)
+        return added
     }
 
     // Detach the list before reparenting nodes changes the fragment's children.
@@ -383,6 +385,7 @@ internal class DomBridge(
             }
             "html" -> return el.html
             "adjacent" -> adjacent(el, key, value)
+            "adjacentNodes" -> return adjacent(el, key, value).joinToString(",", transform = ::typed)
             "setHTML" -> replaceHtml(el, key)
             "text" -> return when (el.normalName()) {
                 "style" -> el.styleText()

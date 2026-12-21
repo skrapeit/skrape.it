@@ -44,6 +44,11 @@ function dom(op: DomOperation, id = 0, a: unknown = '', b: unknown = '') {
   const value = String(b)
   if (observers.size && (structural || op === 'set' || op === 'delete' || op === 'setData')) {
     const notify = observeMutation(op, cache[id], key, value)
+    if (notify && op === 'adjacent') {
+      const added = bridge('adjacentNodes', id, key, value)
+      if (added) notify(nodeList(added))
+      return ''
+    }
     const result = bridge(op, id, key, value)
     notify?.()
     return result
@@ -81,6 +86,9 @@ class NodeList<T extends Node> extends Array<T> {
   item(index: number) {
     return this[index] ?? null
   }
+}
+function nodeList(handles: string) {
+  return NodeList.from(handles ? handles.split(',') : [], h => get(h)!) as NodeList<Node>
 }
 class HTMLCollection extends NodeList<Element> {
   namedItem(name: string) {
@@ -158,8 +166,7 @@ class Node extends EventTarget {
     return get(dom('lastNode', this._i))
   }
   get childNodes() {
-    const s = dom('childNodes', this._i)
-    return NodeList.from(s ? s.split(',') : [], h => get(h)!) as NodeList<Node>
+    return nodeList(dom('childNodes', this._i))
   }
   get nextElementSibling() {
     return element(dom('nextElement', this._i))
