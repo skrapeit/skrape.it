@@ -162,14 +162,10 @@ class Node extends EventTarget {
     return NodeList.from(s ? s.split(',') : [], h => get(h)!) as NodeList<Node>
   }
   get nextElementSibling() {
-    let n = this.nextSibling
-    while (n && n.nodeType !== 1) n = n.nextSibling
-    return n
+    return element(dom('nextElement', this._i))
   }
   get previousElementSibling() {
-    let n = this.previousSibling
-    while (n && n.nodeType !== 1) n = n.previousSibling
-    return n
+    return element(dom('previousElement', this._i))
   }
   getRootNode(options: { composed?: boolean } = {}): Node {
     return treeRoot(this, !!options.composed)
@@ -313,7 +309,7 @@ class Element extends Node {
     return element(dom('last', this._i))
   }
   get childElementCount() {
-    return this.children.length
+    return Number(dom('childElementCount', this._i))
   }
   get children() {
     const s = dom('children', this._i)

@@ -3,6 +3,7 @@ type DomOperation =
   | 'create' | 'createNS' | 'namespace' | 'template' | 'newText' | 'newComment' | 'parseDoc' | 'newDoc'
   | 'equal' | 'position' | 'treeRoot' | 'contains'
   | 'parent' | 'previous' | 'next' | 'firstNode' | 'lastNode' | 'childNodes'
+  | 'previousElement' | 'nextElement' | 'childElementCount'
   | 'base' | 'data' | 'setData' | 'remove' | 'root' | 'last' | 'children' | 'attrs'
   | 'insert' | 'append' | 'tag' | 'id' | 'closest' | 'matches' | 'first' | 'all'
   | 'set' | 'delete' | 'attribute' | 'html' | 'adjacent' | 'setHTML' | 'text' | 'setText'

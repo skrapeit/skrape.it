@@ -87,6 +87,24 @@ class PortableTest {
     }
 
     @Test
+    fun skipsTextAndCommentsWhenCountingAndFindingElements() {
+        val html = browser.renderHtml(
+            """
+            <main><i></i>text<!--gap--><b></b></main><p></p>
+            <script>
+              const parent = document.querySelector('main')
+              const first = parent.firstChild, last = parent.lastChild
+              if (first.nextElementSibling !== last || last.previousElementSibling !== first) throw Error('gap')
+              if (parent.childElementCount !== 2) throw Error('count')
+              last.remove()
+              if (first.nextElementSibling === null) document.querySelector('p').textContent = parent.childElementCount
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<p>1</p>")
+    }
+
+    @Test
     fun preservesQuotedTextAndIsolatesDocuments() {
         browser.renderHtml("<script>globalThis.leaked = 1</script>")
         val result = browser.renderHtml("<p>'); throw 42;//</p><b></b><script>document.querySelector('b').textContent = typeof leaked</script>")

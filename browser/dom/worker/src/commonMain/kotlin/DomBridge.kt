@@ -276,6 +276,8 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
             "parent" -> return ref(node.parent())
             "previous" -> return typed(node.previousSibling())
             "next" -> return typed(node.nextSibling())
+            "previousElement" -> return ref(node.previousElementSibling())
+            "nextElement" -> return ref(node.nextElementSibling())
             "firstNode" -> return typed(node.firstChild())
             "lastNode" -> return typed(if (node.childNodeSize() == 0) null else node.childNode(node.childNodeSize() - 1))
             "childNodes" -> return node.childNodes().joinToString(",", transform = ::typed)
@@ -303,6 +305,7 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
                 .orEmpty().also { baseHref = it }
             "root" -> return ref(el.firstElementChild())
             "last" -> return ref(el.lastElementChild())
+            "childElementCount" -> return el.childrenSize().toString()
             "children" -> return el.children.joinToString(",", transform = ::ref)
             "attrs" -> return el.attributes?.joinToString(" ") { it.key }.orEmpty()
             "insert" -> insert(el, nodes[key.toInt()], nodes[value.toInt()])
