@@ -119,7 +119,7 @@ docker run --rm -it -v $(pwd)/:/data/project/ -v $(pwd)/qodana/results:/data/res
 ### verify Android compatibility
 
 The [Android consumer](examples/android/README.md) resolves locally published Maven artifacts,
-builds a minified release and tests parsing and HTTP on API 28 and 36 emulators in CI.
+builds a minified release and tests parsing and HTTP on API 26 and 36 emulators in CI.
 The [published KMP consumer](examples/published-kmp/README.md) runs against the same staged
 publication and checks JVM, Android host tests, iOS and Kotlin/JS.
 

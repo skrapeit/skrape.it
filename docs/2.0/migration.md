@@ -33,9 +33,6 @@ element names and decodes `&#128;` as U+0080. HTML maps that reference to the eu
 
 ## Kotlin 2.5 and changes in the current 2.0 source build
 
-Android consumers upgrading from rc.2 need `minSdk = 28` (Android 9) or higher across
-all modules. Apps still supporting Android 8.0 or 8.1 can stay on rc.2.
-
 On the JVM, keep `MoliFetchBackend()` for the original render and selector-wait contract.
 To run scripts and interact with forms, switch to
 [`it.skrape.browser.moli.MoliBackend()`](../../browser/moli/README.md) in the same artifact.

@@ -39,7 +39,7 @@ The caller handles transport and character decoding. Neither entry point fetches
 
 | Runtime | Gradle targets |
 |---|---|
-| JVM 17+ and Android API 28+ | `jvm`, `android` |
+| JVM 17+ and Android API 26+ | `jvm`, `android` |
 | JavaScript in browsers and Node | `js` |
 | WebAssembly | `wasmJs`, `wasmWasi` |
 | Linux and Windows | `linuxX64`, `linuxArm64`, `mingwX64` |

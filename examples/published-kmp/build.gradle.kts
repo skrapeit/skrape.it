@@ -19,7 +19,7 @@ kotlin {
     android {
         namespace = "it.skrape.consumer"
         compileSdk = 37
-        minSdk = 28
+        minSdk = 26
         compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
         withHostTestBuilder {
             sourceSetTreeName = "test"

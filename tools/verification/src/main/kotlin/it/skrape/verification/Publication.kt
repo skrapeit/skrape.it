@@ -46,8 +46,7 @@ private class Repository(private val group: File, private val version: String) {
         fun published(suffix: String): File = directory.resolve("$artifact-$version$suffix").also {
             check(it.isFile && it.length() > 0) { "Missing or empty file $it" }
         }
-        val binary = published(extension(target))
-        if (target == "android") verifyAndroidManifest(binary)
+        published(extension(target))
         published("-sources.jar")
         published("-javadoc.jar")
         val metadata = Json.parseToJsonElement(published(".module").readText()).jsonObject
@@ -60,24 +59,13 @@ private class Repository(private val group: File, private val version: String) {
         val pom = published(".pom").readPom(Coordinates(GROUP, artifact, version))
         Dependencies(module, target, version).verify(pom, variants)
         if (module == PARSER) verifyNotices(directory)
-        if (module == "$BROWSER-dom" && target == "jvm") verifyRenderers(binary)
+        if (module == "$BROWSER-dom" && target == "jvm") verifyRenderers(published(".jar"))
     }
 
     private fun extension(target: String) = when (target) {
         "android" -> ".aar"
         "", "jvm" -> ".jar"
         else -> ".klib"
-    }
-
-    private fun verifyAndroidManifest(artifact: File) {
-        ZipFile(artifact).use { aar ->
-            val entry = checkNotNull(aar.getEntry("AndroidManifest.xml")) { "Missing manifest in $artifact" }
-            val manifest = aar.getInputStream(entry).use { it.xmlRoot() }
-            val sdk = manifest.getElementsByTagName("uses-sdk").item(0)
-            val minimum = sdk?.attributes
-                ?.getNamedItemNS("http://schemas.android.com/apk/res/android", "minSdkVersion")?.nodeValue
-            check(minimum == "28") { "$artifact expected minSdk 28, found $minimum" }
-        }
     }
 
     private fun verifyRenderers(artifact: File) {

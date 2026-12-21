@@ -6,7 +6,7 @@ Use **2.0.0-SNAPSHOT** for every `it.skrape` module. Start with `skrapeit` for H
 
 ## Packages and targets
 
-The table lists Gradle artifacts. **JVM** requires Java 17+, **Android** API 28+,
+The table lists Gradle artifacts. **JVM** requires Java 17+, **Android** API 26+,
 **iOS** covers `iosArm64` and `iosSimulatorArm64`, and **JS** runs on Node and in browsers.
 The [standalone parser and DSL](../../html-parser/README.md#platforms) add 12 more targets.
 

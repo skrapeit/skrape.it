@@ -6,7 +6,7 @@ verifies the published Android variant in an R8-optimized build. The [profile ex
 reads one name and role per row with `"#profiles > li" { each(profile) }`.
 
 Use JDK 25, Android SDK Platform 37.2 and an API 36 emulator. The app uses AGP 9.5.3 with built-in
-Kotlin, targets Java 17 bytecode and has `minSdk = 28`. Set `ANDROID_HOME` to your SDK
+Kotlin, targets Java 17 bytecode and has `minSdk = 26`. Set `ANDROID_HOME` to your SDK
 or create `examples/android/local.properties` with `sdk.dir=/absolute/path/to/your/sdk`.
 
 From the repository root:

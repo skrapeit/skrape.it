@@ -9,7 +9,7 @@ kotlin {
     android {
         namespace = "it.skrape.parser.consumer"
         compileSdk = 37
-        minSdk = 28
+        minSdk = 26
     }
     js { nodejs() }
     wasmJs { nodejs() }

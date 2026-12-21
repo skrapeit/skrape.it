@@ -19,7 +19,7 @@ kotlin {
                 minorApiLevel = 2
             }
         }
-        minSdk = 28
+        minSdk = 26
         androidResources.enable = geckoEnabled
         withDeviceTestBuilder {
             sourceSetTreeName = "test"

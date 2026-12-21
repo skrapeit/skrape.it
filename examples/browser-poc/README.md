@@ -90,9 +90,6 @@ To run CDP with no Playwright driver files on the JVM classpath, use the smaller
 
 ## Compare Moli through CDP and fetch
 
-See the [Moli Headless preview results](moli-headless.md) for the separate
-Kotlin Multiplatform packaging and runtime tests on Android, iOS, JVM and JavaScript.
-
 On Linux or macOS, run the automatic [Moli backend](../../browser/moli/README.md).
 It prepares the pinned executable on first use.
 
