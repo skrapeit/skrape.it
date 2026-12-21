@@ -203,7 +203,9 @@ For inline styles, `sheet.cssRules` returns a snapshot. `insertRule` and
   [`compareDocumentPosition`](https://dom.spec.whatwg.org/#dom-node-comparedocumentposition),
   mutation observers, capture and bubbling through composed events. Scripts
   can replace a child with a fragment, add options to a select and initialize
-  legacy events with `createEvent`.
+  legacy events with `createEvent`. The live `attributes` map supports indexed
+  and named access, iteration and replacement. Attribute nodes retain their last
+  value after removal. Namespace-aware attribute node methods are unavailable.
   [Nested timers](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timer-initialisation-steps)
   use a four-millisecond minimum delay after six levels on the virtual clock.
   Independent timers keep their requested delay within the existing work limits.
@@ -288,6 +290,7 @@ For inline styles, `sheet.cssRules` returns a snapshot. `insertRule` and
 Use `canvas.getContext("2d")` for script-driven pixel operations. The context
 supports `ImageData`, drawing state, affine transforms, clipping paths,
 rectangle and polygon fills, solid and dashed strokes, arcs and Bézier curves.
+`roundRect` accepts one to four numeric corner radii. Elliptical radii are unsupported.
 Use `Path2D` with SVG path data to reuse shapes for fill, stroke and clip.
 Paints include common named, hex and comma-separated RGB(A) colors and linear
 gradients. `drawImage` can composite an unscaled region of another 2D canvas

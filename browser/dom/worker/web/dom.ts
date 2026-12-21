@@ -1,3 +1,4 @@
+import { Attr, NamedNodeMap, attributeMap, invalidateAttributes } from './attributes'
 import { customElementRegistry } from './custom-elements'
 import { mutationObservers } from './mutations'
 import type { DOMRect } from './layout'
@@ -341,11 +342,13 @@ class Element extends Node {
     if (this.tagName === 'DIALOG' || this.tagName === 'DETAILS') this.toggleAttribute('open', value)
     else Object.defineProperty(this, 'open', { value, writable: true, enumerable: true, configurable: true })
   }
-  get attributes() {
-    const s = dom('attrs', this._i)
-    const a = s ? s.split(' ').map((name) => ({ name, value: this.getAttribute(name), specified: true })) : []
-    for (const attr of a) if (!(attr.name in a)) Reflect.set(a, attr.name, attr)
-    return a
+  get attributes() { return attributeMap(this) }
+  getAttributeNode(name: string) { return this.attributes.getNamedItem(name) }
+  setAttributeNode(node: Attr) { return this.attributes.setNamedItem(node) }
+  removeAttributeNode(node: Attr) {
+    if (!(node instanceof Attr)) throw TypeError('Expected Attr')
+    if (node.ownerElement !== this) throw new DOMException('Not an attribute of this element', 'NotFoundError')
+    return this.attributes.removeNamedItem(node.name)
   }
   get src(): string {
     const value = this.getAttribute('src')
@@ -463,6 +466,7 @@ class Element extends Node {
   }
   setAttribute(k: string, v: unknown) {
     const change = registry.observedChange(this, k)
+    invalidateAttributes(this, k)
     dom('set', this._i, k, v)
     attributes[this._i] = undefined
     if (change) change(String(v))
@@ -500,6 +504,7 @@ class Element extends Node {
   }
   removeAttribute(k: string) {
     const change = registry.observedChange(this, k)
+    invalidateAttributes(this, k, true)
     dom('delete', this._i, k)
     attributes[this._i] = undefined
     if (change) change(null)
@@ -539,6 +544,11 @@ class Element extends Node {
 }
 
 class Document extends Element {
+  createAttribute(name: string) {
+    name = String(name)
+    if (!name || /[\0\t\n\f\r />=]/.test(name)) throw new DOMException('Invalid attribute', 'InvalidCharacterError')
+    return new Attr(name.toLowerCase())
+  }
   declare readyState: 'loading' | 'interactive' | 'complete'
   declare activeElement: Element | null
   declare implementation: { createHTMLDocument(title?: string): Document }
@@ -742,6 +752,8 @@ Object.assign(globalThis, {
   SVGAElement,
   MathMLElement,
   NodeList,
+  Attr,
+  NamedNodeMap,
   HTMLCollection,
   EventTarget,
   Element,

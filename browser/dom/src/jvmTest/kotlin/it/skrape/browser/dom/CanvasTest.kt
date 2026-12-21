@@ -12,6 +12,50 @@ internal class CanvasTest {
     private val site = LocalPage()
 
     @Test
+    suspend fun mirrorsAndScalesRoundedCornersAndRejectsInvalidRadii() {
+        val page = site.visit(
+            """
+            <canvas width="16" height="8"></canvas>
+            <script>
+              const ctx = document.querySelector('canvas').getContext('2d')
+              const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3]
+              ctx.roundRect(0, 0, 8, 8, 20)
+              ctx.roundRect(16, 0, -8, 8, [4, 0, 0, 0])
+              ctx.fill()
+              const values = [alpha(0, 0), alpha(3, 0), alpha(8, 0), alpha(15, 0), alpha(15, 7)]
+              for (const radii of [-1, [], [1, 2, 3, 4, 5]]) {
+                try { ctx.roundRect(0, 0, 1, 1, radii) } catch (e) { values.push(e.name) }
+              }
+              document.title = values.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        page.htmlDocument { titleText } toBe "0/255/255/0/255/RangeError/RangeError/RangeError"
+    }
+
+    @Test
+    suspend fun fitsAHalftoneGridInOneBoundedCanvasPath() {
+        val page = site.visit(
+            """
+            <canvas width="168" height="84"></canvas>
+            <script>
+              const ctx = document.querySelector('canvas').getContext('2d')
+              for (let y = 2; y < 84; y += 4) {
+                for (let x = 2; x < 168; x += 4) {
+                  ctx.moveTo(x + 1.4, y)
+                  ctx.arc(x, y, 1.4, 0, 2 * Math.PI)
+                }
+              }
+              ctx.fill()
+              const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3]
+              document.title = [alpha(2, 2), alpha(4, 4), alpha(166, 82)].join('/')
+            </script>
+            """.trimIndent(),
+        )
+        page.htmlDocument { titleText } toBe "255/0/255"
+    }
+
+    @Test
     suspend fun samplesTheSamePixelCentersForDirectAndCompositeFillsAndRotatedClips() {
         val page = site.visit(
             """
