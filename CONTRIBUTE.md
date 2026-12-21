@@ -26,7 +26,7 @@ Detekt uses 2.0.0-alpha.8 because the 1.x series does not support the new Kotlin
 The full Ubuntu CI test run enforces at least 80% line coverage. Both Ubuntu JDKs
 run the DOM contracts with the staged renderer. The JDK 25 build supplies the
 aggregate Kover report for pull requests and Codecov. To reproduce it on a supported
-Mac, run `bash browser/dom/worker/build.sh`, then
+Mac, run `./gradlew -p browser/dom/worker bundleWorkers`, then
 `./gradlew :html-parser:parserConformance build -PdomTests=true` with Node.js available.
 Kover measures JVM code, including the host and shared protocol. The separate
 native worker and Chromium comparison suites also run on macOS.
@@ -170,7 +170,7 @@ Central. The pins for all three SDKs are checked in both cases.
 ```sh
 version=2.0.0-rc.3
 repo="$PWD/build/rehearsal/$version"
-bash browser/dom/worker/build.sh "-PVERSION_NAME=$version"
+./gradlew -p browser/dom/worker bundleWorkers "-PVERSION_NAME=$version"
 ./gradlew checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$version" "-Dmaven.repo.local=$repo"
 ./gradlew :verification:verifyPublication :verification:verifyReturnValues \
   "-PskrapeitRepository=$repo" "-PskrapeitVersion=$version"
@@ -254,7 +254,7 @@ The opt-in JVM tests also use the [browser-fixtures](https://github.com/skrape-i
 JAR from GitHub Releases. Run the following tests once online to warm the dependency cache.
 
 ```shell
-bash browser/dom/worker/build.sh
+./gradlew -p browser/dom/worker bundleWorkers
 ./gradlew :browser:dom:jvmTest -PdomTests=true
 ```
 

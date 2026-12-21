@@ -12,7 +12,7 @@ or create `examples/android/local.properties` with `sdk.dir=/absolute/path/to/yo
 From the repository root:
 
 ```shell
-bash browser/dom/worker/build.sh
+./gradlew -p browser/dom/worker bundleWorkers
 ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test"
 ./gradlew -p examples/android :app:assembleRelease :app:lintRelease
 ```

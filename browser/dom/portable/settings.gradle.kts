@@ -8,3 +8,4 @@ pluginManagement {
 }
 rootProject.name = "skrapeit-dom-portable"
 include(":host")
+includeBuild("../worker/tools") { name = "dom-web" }

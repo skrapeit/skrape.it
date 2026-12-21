@@ -9,3 +9,4 @@ pluginManagement {
 rootProject.name = "dom-worker"
 
 include(":runtime")
+includeBuild("tools") { name = "dom-web" }

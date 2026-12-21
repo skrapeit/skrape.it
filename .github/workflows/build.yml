@@ -148,7 +148,7 @@ jobs:
           packages: "platform-tools platforms;android-37.0"
 
       - name: Cross-compile bundled renderers and test scripted tree construction
-        run: bash browser/dom/worker/build.sh "-PVERSION_NAME=$STAGED_VERSION"
+        run: ./gradlew -p browser/dom/worker bundleWorkers "-PVERSION_NAME=$STAGED_VERSION"
 
       - name: Exercise the opt-in offline renderer and link every native target
         run: >-
@@ -463,7 +463,7 @@ jobs:
           packages: "platform-tools platforms;android-37.0"
 
       - name: Cross-compile bundled renderers and test scripted tree construction
-        run: bash browser/dom/worker/build.sh
+        run: ./gradlew -p browser/dom/worker bundleWorkers
 
       - name: Publish snapshot to Maven Central
         env:

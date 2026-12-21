@@ -107,7 +107,7 @@ val verifyWorkers = tasks.register("verifyWorkers") {
         )
         for (name in required) {
             check(directory.file(name).asFile.length() > 0) {
-                "Missing $name. Run bash browser/dom/worker/build.sh before publishing"
+                "Missing $name. Run ./gradlew -p browser/dom/worker bundleWorkers before publishing"
             }
         }
     }

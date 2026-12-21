@@ -535,7 +535,7 @@ browser contracts also run against HtmlUnit.
 ./gradlew :browser:dom:jvmTest :browser:dom:jsNodeTest
 
 # Release builders on Apple Silicon with Xcode, JDK 25, the Android SDK, Node.js and npm
-bash browser/dom/worker/build.sh
+./gradlew -p browser/dom/worker bundleWorkers
 ./gradlew :browser:dom:jvmTest -PdomTests=true -PplaywrightTests=true
 ```
 
@@ -565,11 +565,13 @@ Run `:browser:dom:prepareChartJs` and `:browser:dom:prepareXxHash` to cache the
 SHA-256-verified scripts for offline testing. The tests serve them locally.
 A loopback HTTP test checks a binary WebAssembly module and opaque bytes over XHR.
 
-The release build uses the locked TypeScript compiler to check the adapter in strict
-mode against ES2022 without browser globals from `lib.dom`. At build time esbuild
+The [shared web build](worker/tools/build.gradle.kts) installs the locked npm tools
+once for both renderers. It checks the page adapters in strict TypeScript mode
+against ES2022 without browser globals from `lib.dom`. At build time esbuild
 bundles the modules into one script and the pinned QuickJS-NG compiler turns that
-script into bytecode. Page scripts always enter the engine as source. Consumers
-need neither Node.js nor npm.
+script into bytecode. The portable build embeds a minified version of the same
+entry point with its Kotlin/JS host. Page scripts always enter the engine as source.
+Consumers need neither Node.js nor npm.
 
 The worker build resolves three native SDK classifiers of
 `it.skrape:quickjs-ng-kt:0.18.0-3` from Maven Central for development and releases.
