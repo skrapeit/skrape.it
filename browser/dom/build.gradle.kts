@@ -1,3 +1,4 @@
+import dev.detekt.gradle.Detekt
 import java.io.OutputStream
 import java.net.URI
 import java.security.DigestInputStream
@@ -35,6 +36,11 @@ kotlin {
             }
         }
     }
+}
+
+// Detekt reads the source directories even when the Kotlin compilation excludes an optional fixture.
+tasks.withType<Detekt>().configureEach {
+    if (name == "detektTestJvm") exclude(kotlin.sourceSets.jvmTest.get().kotlin.excludes)
 }
 
 // Use the original prebuilt applications and libraries only in the native compatibility suite.
