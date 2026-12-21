@@ -4,6 +4,8 @@
 
 Use the parser wherever you already have the page as a string. It needs no HTTP client, browser, JavaScript engine or platform DOM. The parser core uses the Kotlin standard library. The published module also brings in our tiny `skrapeit-dsl` artifact for shared annotations and exception types.
 
+[Read a cinema listing](../docs/2.0/basics.md) · [Monitor a price](../docs/2.0/recipes/prices.md) · [How the parser fits in](../docs/2.0/architecture.md)
+
 On the [pinned conformance suite](../tools/parser-conformance/README.md), the parser matched all 7,046 tokenizer cases and all 1,959 static trees. The [JVM measurements](#measurements) cover ten saved pages and exclude CSS selection and extraction.
 
 ## Use it on its own

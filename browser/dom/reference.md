@@ -1,6 +1,16 @@
-# domBrowser reference
+# skrape{it} Browser reference
 
 [Get started](README.md) · [Network policies](#browser-resource-policy) · [Engine support](#what-runs) · [Build and test](#adapters-and-testing)
+
+## How a document runs
+
+`domBrowser()` runs locally. The JVM coordinates the request and a separate native
+process executes page scripts. No browser needs to be running or listening on a port.
+
+1. **Prepare the executable.** On first use per class loader, [BundledWorker](src/jvmMain/kotlin/it/skrape/browser/dom/BundledWorker.kt) selects the binary for the [host](README.md#supported-hosts) from the JAR, verifies its SHA-256 checksum and writes it to a private directory under `java.io.tmpdir`. The JVM schedules the files for deletion on exit.
+2. **Load the page.** For a URL, the JVM uses the HTTP fetcher and coroutines. For supplied HTML, `renderHtml` runs offline.
+3. **Run the scripts.** [BundledRenderer](src/jvmMain/kotlin/it/skrape/browser/dom/BundledRenderer.kt) starts a fresh, isolated child process for each document. The worker combines the skrape{it} parser, a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.18.0. It communicates with the JVM over local pipes. The JVM handles permitted network requests.
+4. **Read the result.** The worker returns the updated HTML and exits. A navigation to a new document starts a new worker. Use [DomPageSession](#interact-with-an-offline-page) to keep one offline document alive across several calls.
 
 ## Interact with an offline page
 

@@ -1,11 +1,23 @@
 # Choose a browser engine
 
-Start with HTTP when the response already contains the data. For content added by
-JavaScript, try [domBrowser](../../browser/dom/README.md) on a supported JVM host.
-Use HtmlUnit for simple interactions when you need a pure JVM runtime. Choose
-Playwright or CDP with Chromium when the result depends on layout, graphics or
-browser APIs the lighter engines lack. Check the actual values your selectors
-return on representative pages before changing engines.
+Start with [HTTP](fetch.md) if the first response contains your data. When a
+script or a click reveals it, try [skrape{it} Browser](../../browser/dom/README.md).
+The JVM package contains its own headless browser. It runs locally without a
+Chromium installation, driver, browser download at startup or remote service.
+
+[Try a JavaScript page offline](recipes/javascript.md) · [How browsers fit in](architecture.md) · [Share actions across mobile apps](recipes/mobile.md)
+
+## When to use Chromium
+
+For a cinema schedule, a click and a wait may be all you need. A seat map that
+depends on precise layout, WebGL or browser APIs [outside our coverage](../../browser/dom/reference.md#what-runs)
+may need Chromium. Choose how you want to run it.
+
+- **[Playwright](../../browser/playwright/README.md)** manages Headless Chromium for you. The adapter prepares it on first use unless you provision it ahead of time.
+- **[Direct CDP](../../browser/cdp/README.md)** launches the Chromium Headless Shell you supply. CDP is the Chrome DevTools Protocol that skrape{it} uses to control it.
+
+You choose the backend explicitly. Keep the same extraction rules and check the
+result on a representative page. A different browser can change what the site returns.
 
 ## Where the page runs
 
@@ -14,7 +26,7 @@ return on representative pages before changing engines.
 
 | Backend | Artifact | Runtime |
 | --- | --- | --- |
-| [domBrowser](../../browser/dom/README.md) | `it.skrape:skrapeit-browser-dom` | Bundled QuickJS-NG on glibc Linux x64/ARM64 or macOS 14+ ARM64. Runs scripts in a fresh process per document. |
+| [skrape{it} Browser](../../browser/dom/README.md) | `it.skrape:skrapeit-browser-dom` | Bundled JVM renderer on [glibc Linux x64/ARM64 or macOS 14+ ARM64](../../browser/dom/README.md#supported-hosts). One isolated process per document. |
 | [WebView](../../browser/webview/README.md) | `it.skrape:skrapeit-browser-webview` | On-device Android WebView or WKWebView. |
 | [Remote](../../browser/remote/README.md) | `it.skrape:skrapeit-browser-remote` | JVM, Android, iOS or JS client. Run a server with your choice of engine or use [Cloud](https://docs.skrape.it/cloud). |
 | Playwright | `it.skrape:skrapeit-browser-playwright` | Automatically prepares Headless Chromium on first use. [Setup and container example](../../browser/playwright/README.md) |
@@ -49,8 +61,9 @@ suspend fun tomorrow(browser: BrowserBackend, listing: String) = skrape(browser)
 }
 ```
 
-[Run this example with domBrowser](../../browser/dom/README.md) or supply another backend with click
-and wait support. For a service you control, the [container example](../../examples/playwright-jvm/README.md)
+Pass `domBrowser()` as the first argument to `tomorrow` for [skrape{it} Browser](../../browser/dom/README.md).
+Switch to `PlaywrightBackend()` or `CdpBackend(pathToShell)` with the corresponding dependency.
+All three support the same click and wait. For a service you control, the [container example](../../examples/playwright-jvm/README.md)
 serves Remote requests with Chromium. A [custom renderer](custom.md) can implement the same contract.
 
 ## Choose a browser before rendering
@@ -81,7 +94,7 @@ fun keyboardBackend(engines: List<BrowserBackend>): BrowserBackend? {
 | `MoliBackend` over CDP on Linux and macOS | All other sequences, including form actions | Conditional on a matching document response |
 | Lightpanda with no action or one CSS wait | Render or wait | Guaranteed |
 | Lightpanda with other actions | All five actions | Unsupported |
-| DOM, HtmlUnit, Playwright, direct CDP | Wait, fill, click, press and JavaScript | Conditional on a matching document response |
+| skrape{it} Browser, HtmlUnit, Playwright, direct CDP | Wait, fill, click, press and JavaScript | Conditional on a matching document response |
 | Android WebView | All except press | Conditional on a main-document HTTP error |
 | WKWebView | All except press | Conditional on a matching WebKit response |
 | Remote or custom backend without a declaration | Unknown | Unknown |

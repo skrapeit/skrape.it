@@ -33,12 +33,6 @@ element names and decodes `&#128;` as U+0080. HTML maps that reference to the eu
 
 ## Kotlin 2.5 and changes in the current 2.0 source build
 
-On the JVM, keep `MoliFetchBackend()` for the original render and selector-wait contract.
-To run scripts and interact with forms, switch to
-[`it.skrape.browser.moli.MoliBackend()`](../../browser/moli/README.md) in the same artifact.
-The adapter selects a mode before navigation. Check `capabilities(steps)` for the exact
-sequence, especially on Windows and when HTTP metadata is required.
-
 These changes require no new compiler flags or opt-ins in consumer projects. Kotlin 2.5's default
 [return value checker](https://kotlinlang.org/docs/unused-return-value-checker.html)
 warns when you discard a nested JSON object, credentials from `basic` or `bearer`, a map
@@ -384,6 +378,12 @@ val title = skrapeBlocking(HtmlUnitBackend()) {
 For shared code, the [Remote example](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTest.kt) sends actions
 to a local fixture. Check [backend capabilities](browser.md#choose-a-browser-before-rendering)
 before relying on individual actions or navigation metadata.
+
+On the JVM, keep `MoliFetchBackend()` for rendering with one optional CSS wait.
+To run scripts and interact with forms, use
+[`it.skrape.browser.moli.MoliBackend()`](../../browser/moli/README.md) in the same artifact.
+The adapter selects a mode before navigation. Check `capabilities(steps)` for the exact
+sequence, especially on Windows and when HTTP metadata is required.
 
 ## Earlier snapshot imports
 

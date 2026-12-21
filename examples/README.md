@@ -7,12 +7,15 @@ Run from the repository root. Add `--args=sample` for saved HTML.
 ./gradlew -p docs/2.0/quickstart run
 ```
 
+## Pick a project
+
+[All recipes](../docs/2.0/recipes.md) · [Price monitoring](../docs/2.0/recipes/prices.md) · [Job aggregation](../docs/2.0/recipes/jobs.md) · [Share code across phones](../docs/2.0/recipes/mobile.md) · [A scheduled API](../docs/2.0/recipes/feedapi.md)
+
 ## More examples
 
-- [domBrowser](../browser/dom/README.md) clicks through a cinema schedule and filters sold-out shows.
+- [skrape{it} Browser](../docs/2.0/recipes/javascript.md) clicks through a cinema schedule and filters sold-out shows.
 - [Chromium service](playwright-jvm/README.md) runs browser actions locally or behind a Remote endpoint.
 - [Migration](../docs/2.0/migration.md) compares 1.x with the current DSL.
-
 - [Published multiplatform consumer](published-kmp) uses skrape{it} from `commonMain`. Its tests parse HTML and fetch a loopback fixture on JVM, iOS Simulator, Kotlin/JS Node and browser. It also builds the Android consumer code and the iOS device framework.
 - [Android app](android) consumes the published Android library in a Jetpack Compose app. Its instrumentation tests exercise the minified release against loopback fixtures.
 - [Scraping](scraping) uses coroutines to fetch Kotlin Weekly issues concurrently, collects

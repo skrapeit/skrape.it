@@ -5,10 +5,13 @@ uses **2.0.0-SNAPSHOT**. It also runs against saved HTML so you can change selec
 repeatedly contacting the site.
 
 The HTTP client loads the page. The parser builds the DOM. Your extractor turns each result
-into a Kotlin object. When a site needs JavaScript, [domBrowser](../../browser/dom/README.md)
+into a Kotlin object. When a site needs JavaScript, [skrape{it} Browser](../../browser/dom/README.md)
 can run the scripts before the same extractor reads the page.
 
 [All packages and targets](install.md) · [Extractor guide](extractors.md) · [Migration](migration.md) · [1.x archive](https://github.com/skrapeit/skrapeit-docs)
+
+New to this? A selector picks the links you care about. An extractor turns each match
+into a value. [Learn the basics](basics.md) or [choose another recipe](recipes.md).
 
 ## Run the JVM quickstart
 

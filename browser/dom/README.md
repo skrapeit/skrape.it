@@ -1,36 +1,63 @@
-# domBrowser — a headless browser for Kotlin
+# skrape{it} Browser
 
-Run JavaScript, fill a form or click a button, then read the updated page with the same
-[extractors](../../docs/2.0/extractors.md) you use for saved HTML. skrape{it} bundles its
-HTML parser, a DOM implementation and QuickJS-NG in an isolated native worker.
-There is no browser to install or download at first use.
+**A headless browser in one Kotlin dependency.** skrape{it} Browser runs the page’s
+JavaScript, fills forms and clicks buttons on your machine or server. It renders
+the page itself, without driving an installed browser or connecting to a service.
+No Chromium, driver or browser download on first run.
 
-Use [HTTP](../../docs/2.0/fetch.md) if the response already contains your data. Use
-[Chromium](../playwright/README.md) for precise layout, WebGL or full browser compatibility.
-domBrowser returns HTML and optional style and geometry estimates. It does not paint screenshots.
+[Supported hosts](#supported-hosts) · [Try a click](../../docs/2.0/recipes/javascript.md) · [Compare engines](../../docs/2.0/browser.md) · [Browser reference](reference.md)
+
+## Run JavaScript offline
+
+On a [supported Linux server or Apple Silicon Mac](#supported-hosts), configure the
+[snapshot repository](../../docs/2.0/install.md#gradle) and add this to your JVM
+dependencies or KMP `jvmMain.dependencies`.
+
+```kotlin
+implementation("it.skrape:skrapeit-browser-dom:2.0.0-SNAPSHOT")
+```
+
+The cinema sends an empty list. Its script adds the screening. Paste this into
+`Main.kt` to read the time the script creates.
+
+```kotlin
+import it.skrape.browser.dom.domBrowser
+import it.skrape.core.htmlDocument
+
+suspend fun main() {
+    val page = domBrowser().renderHtml("""
+        <ul id="shows"></ul>
+        <script>
+          document.querySelector('#shows').innerHTML = '<li><time>18:30</time></li>'
+        </script>
+    """)
+    val times = htmlDocument(page) { "#shows time" { eachText } }
+    println(times) // [18:30]
+}
+```
+
+Once Gradle has resolved the dependency, even the first run works offline.
+The JVM package includes the native executable. skrape{it} starts it automatically
+in a separate, isolated process. [See how a document runs](reference.md#how-a-document-runs).
 
 ## Supported hosts
 
 | Target | Available implementation |
 | --- | --- |
-| JVM 17+ on glibc Linux x64 and ARM64 | Bundled QuickJS-NG. Requires Linux seccomp with thread synchronization. |
-| JVM 17+ on macOS 14+ ARM64 | Bundled QuickJS-NG. Requires `/usr/bin/sandbox-exec`. |
+| JVM 17+ on glibc Linux x64 and ARM64 | Bundled browser. Requires Linux seccomp with thread synchronization. |
+| JVM 17+ on macOS 14+ ARM64 | Bundled browser. Requires `/usr/bin/sandbox-exec`. |
 | Other JVMs, Android, iOS ARM64 and simulator ARM64, Kotlin/JS | Shared session, policies and ports. Provide a renderer and single-hop transport. For on-device browser rendering see [WebView](../webview/README.md). |
 
-The factory extracts a checksum-verified executable into an owner-only directory
-under `java.io.tmpdir`. That filesystem must allow execution. Missing platform support
-or failed isolation aborts rendering. There is no fallback to unsandboxed evaluation.
-The JVM uses the existing HTTP fetcher and coroutines. The worker contains Kotlin/Native,
-a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.18.0.
+The JVM needs a writable `java.io.tmpdir` that allows execution. Rendering stops if
+the host cannot isolate the process. For Android and iOS, use [on-device WebViews](../webview/README.md)
+or [run the browser on your server](../remote/README.md). [Compare KMP targets](../../docs/2.0/install.md#packages-and-targets).
+
+Use [HTTP](../../docs/2.0/fetch.md) when the initial response includes the data.
+For pages that rely on precise layout, WebGL or other [unsupported APIs](reference.md#what-runs),
+keep the extractor and choose Chromium through [Playwright](../playwright/README.md)
+or [direct CDP](../cdp/README.md).
 
 ## Read tomorrow’s showtimes
-
-[Configure the snapshot repository](../../docs/2.0/install.md) and add the dependency to
-your JVM project or KMP `jvmMain.dependencies`.
-
-```kotlin
-implementation("it.skrape:skrapeit-browser-dom:2.0.0-SNAPSHOT")
-```
 
 This cinema initially shows today’s times. A click changes the list. Waiting for the
 new day avoids reading stale times. The last selector skips sold-out screenings.
@@ -65,9 +92,13 @@ The extractor returns `[18:30]`. From a checkout with [workers built](reference.
 
 ## Sessions and network access
 
-Reuse the backend to share the concurrency limit. Each render starts with a fresh session.
+### Sharing a domBrowser() instance
+
+Create one backend to share the concurrency limit across requests. Each render starts with a fresh session.
 `response` and `extract` share a snapshot. Explicitly calling `render()` repeats the actions.
 Actions can reach open shadow roots. Extraction sees the serialized light DOM.
+
+### Control scripts and inspect requests
 
 - For supplied HTML, `browser.renderHtml(html)` runs scripts offline. Use
   [`DomPageSession`](reference.md#interact-with-an-offline-page) to keep one document open across clicks.

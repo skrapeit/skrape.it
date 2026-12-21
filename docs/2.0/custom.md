@@ -9,7 +9,7 @@ covers what you want to change. You can ship any of these in your own module.
 | Keep your Ktor configuration | `HttpFetcher.withClient(client)` | `skrapeit` |
 | Use a cache, test fixture or other transport | `Fetcher<T>` | `skrapeit-fetcher-base`, included in `skrapeit` |
 | Use your own browser | `BrowserBackend` | `skrapeit-browser` |
-| Replace one part of domBrowser | `ScriptRenderer` and a single-hop transport | `skrapeit-browser-dom` |
+| Replace one part of skrape{it} Browser | `ScriptRenderer` and a single-hop transport | `skrapeit-browser-dom` |
 
 ## Name a selection
 
@@ -85,5 +85,5 @@ In production, pass the deadline to the engine, close owned resources on cancell
 declare [capabilities](browser.md#choose-a-browser-before-rendering) when known.
 Validate unsupported actions before navigation. Report HTTP metadata only for the matching
 document. See the [complete browser contract](../../browser/src/commonMain/kotlin/it/skrape/browser/BrowserBackend.kt),
-[domBrowser adapters](../../browser/dom/reference.md#adapters-and-testing) and
+[skrape{it} Browser adapters](../../browser/dom/reference.md#adapters-and-testing) and
 [public extension points](../decisions/0001-kmp-first-release.md#supported-extension-points).
