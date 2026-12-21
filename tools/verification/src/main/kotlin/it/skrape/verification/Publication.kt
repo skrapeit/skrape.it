@@ -44,7 +44,9 @@ private class Repository(private val group: File, private val version: String) {
 
     fun reportSize() {
         val files = publications.flatMap { directory ->
-            directory.listFiles().orEmpty().filter { it.isFile && it.extension != "asc" }
+            directory.listFiles().orEmpty().filter {
+                it.isFile && it.name != "maven-metadata-local.xml" && it.extension != "asc"
+            }
         }
         val docs = files.filter { it.name.endsWith("-javadoc.jar") }
         check(docs.size == publications.size) { "Expected one Javadoc archive per publication" }
