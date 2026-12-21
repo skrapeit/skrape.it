@@ -37,12 +37,16 @@ const changesTree = new Set<DomOperation>([
   'setHTML',
   'setText',
 ])
+export let mutationVersion = 0
+
 function dom(op: DomOperation, id = 0, a: unknown = '', b: unknown = '') {
   const structural = changesTree.has(op)
   if (structural) roots.delete(document)
   const key = String(a)
   const value = String(b)
-  if (observers.size && (structural || op === 'set' || op === 'delete' || op === 'setData')) {
+  const mutates = structural || op === 'set' || op === 'delete' || op === 'setData'
+  if (mutates) mutationVersion++
+  if (observers.size && mutates) {
     const notify = observeMutation(op, cache[id], key, value)
     if (notify && op === 'adjacent') {
       const added = bridge('adjacentNodes', id, key, value)
@@ -391,6 +395,7 @@ class Element extends Node {
     const notify = observers.size && observeReplacement(this, added, old, fragment)
     // Complete the replacement before callbacks see the new tree.
     roots.delete(document)
+    mutationVersion++
     for (const node of added) bridge('insert', this._i, String(node._i), String(old._i))
     bridge('remove', old._i, '', '')
     if (notify) notify()
@@ -799,4 +804,4 @@ export function upgradeDocument() {
   if (registry.active) registry.visitCustom(document, true)
 }
 
-export { dom, document, element, Node, Text, Comment, Element, ShadowRoot }
+export { dom, document, element, nodeList, Node, Text, Comment, Element, ShadowRoot }

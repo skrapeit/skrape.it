@@ -274,7 +274,6 @@ internal class DocumentStyles(
             "html", "body", "main", "div", "p", "article", "aside", "section", "header", "footer", "nav", "form",
             "h1", "h2", "h3", "h4", "h5", "h6", "pre", "blockquote", "ul", "ol", "li", "hr", "figure",
         )
-        val variableReference = Regex("""var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)""")
     }
 }
 

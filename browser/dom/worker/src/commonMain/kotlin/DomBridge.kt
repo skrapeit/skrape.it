@@ -18,6 +18,7 @@ internal class DomBridge(
 ) {
     private val handles = HashMap<Node, String>()
     private val nodes = mutableListOf<Node>()
+    private val paths = mutableMapOf<String, DescendantPath>()
     private val selectors = mutableMapOf<String, Evaluator>()
     private var ids: DocumentIds? = null
     private var baseHref: String? = null
@@ -87,6 +88,7 @@ internal class DomBridge(
         nodes.clear()
         handles.clear()
         selectors.clear()
+        paths.clear()
         sheets.clear()
         fetched.clear()
         styles = null
@@ -362,6 +364,14 @@ internal class DomBridge(
             "id" -> return ref(el.byId(key))
             "closest" -> return ref(closest(el, key, false))
             "matches" -> return if (closest(el, key, true) === el) "1" else "0"
+            "xpath" -> {
+                val path = paths[key] ?: DescendantPath.compile(key)?.also {
+                    if (paths.size < 64) paths[key] = it
+                } ?: return "?"
+                if (value == "compile") return ""
+                val root = if (key.startsWith('/')) el.treeRoot() else el
+                return path.select(root).joinToString(",", transform = ::ref)
+            }
             "first" -> return select(el, key, true)
             "all" -> return select(el, key, false)
             "set", "delete" -> {

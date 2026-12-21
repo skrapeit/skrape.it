@@ -1,3 +1,4 @@
+import { call } from './bridge'
 import { Element, document, dom } from './dom'
 import { DOMException } from './events'
 import { queueMeasurement } from './timers'
@@ -323,35 +324,11 @@ class ResizeObserver extends ElementObserver {
     this.#callback(this.entries(), this)
   }
 }
-// Feature detection covers the declaration forms the layout code understands.
-const variable = /^var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)$/
-function supports(property: string, value?: string): boolean {
-  if (value === undefined) {
-    let condition = String(property).trim()
-    if (condition.startsWith('(') && condition.endsWith(')')) condition = condition.slice(1, -1)
-    const colon = condition.indexOf(':')
-    return colon > 0 && supports(condition.slice(0, colon).trim(), condition.slice(colon + 1))
-  }
-  const token = String(value).trim()
-  if (/^--[\w-]+$/.test(property)) return !!token && !/[;{}]/.test(token)
-  switch (property.toLowerCase()) {
-    case 'display': return /^(none|block|inline|inline-block|flex|grid)$/.test(token) || variable.test(token)
-    case 'position': return /^(static|relative|absolute|fixed)$/.test(token) || variable.test(token)
-    case 'box-sizing': return /^(content-box|border-box)$/.test(token) || variable.test(token)
-    case 'height':
-    case 'width': return /^(auto|0|\d*\.?\d+(px|%|rem|vw|vh))$/.test(token) || variable.test(token)
-    default: return /^(color|background-color|visibility|opacity)$/i.test(property) && variable.test(token)
-  }
-}
-
-function escapeIdentifier(value: string) {
-  const input = String(value)
-  return input.replace(/[\x00-\x1f\x7f]|^-?\d|^-$|[^\w\x80-\uffff-]/g, token => {
-    if (token === '\0') return '\ufffd'
-    const char = token.slice(-1)
-    if (/[\x01-\x1f\x7f\d]/.test(char)) return token.slice(0, -1) + '\\' + char.charCodeAt(0).toString(16) + ' '
-    return '\\' + char
-  })
+const CSS = {
+  escape: (value: string) => call('cssEscape', String(value)),
+  supports(property: string, value?: string) {
+    return (value === undefined ? call('cssCondition', property) : call('cssSupports', property, value)) === '1'
+  },
 }
 
 const sheets = new WeakMap<Element, CSSStyleSheet>()
@@ -406,4 +383,4 @@ function getComputedStyle(el: Element, pseudo?: string | null) {
     set: readOnly,
   })
 }
-Object.assign(window, { CSSStyleSheet, CSS: { supports, escape: escapeIdentifier }, IntersectionObserver, ResizeObserver, DOMRect, getComputedStyle })
+Object.assign(window, { CSSStyleSheet, CSS, IntersectionObserver, ResizeObserver, DOMRect, getComputedStyle })

@@ -179,6 +179,11 @@ For inline styles, `sheet.cssRules` returns a snapshot. `insertRule` and
   between `a` and `b`, `textContent` yields `ab` while `innerText` and the
   skrape{it} parser's `wholeText` include a newline. Without executable scripts
   or actions, the worker skips JavaScript initialization.
+* `document.evaluate` and `XPathEvaluator` support descendant queries such as
+  `.//a[@href]`, `//input[@type='text']` and attribute name prefixes using
+  `@*[starts-with(name(), 'data-')]`. Results can be iterators, snapshots or
+  single nodes. The adapter conservatively invalidates iterators on DOM writes.
+  Other axes, namespace resolvers and scalar results are unsupported.
 * The parser suspends for scripts, applies DOM changes and resumes at the insertion
   point. This supports nested `document.write`, external scripts and
   static and dynamic module imports. Inline import maps can resolve bare names and

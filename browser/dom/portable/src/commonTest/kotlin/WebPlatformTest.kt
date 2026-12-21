@@ -6,6 +6,32 @@ class WebPlatformTest {
     private val browser = domBrowser()
 
     @Test
+    fun reusesXPathExpressionsAndInvalidatesOnlyIteratorsAfterMutation() {
+        val html = browser.renderHtml(
+            """
+            <aside data-on-load></aside><main><i on-click></i><b data-on-click></b></main>
+            <script>
+              const root = document.querySelector('main')
+              const expr = new XPathEvaluator().createExpression(
+                ".//*[@*[starts-with(name(), 'on-') or starts-with(name(), 'data-on-')]]")
+              const iter = expr.evaluate(root)
+              const copy = expr.evaluate(root, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE)
+              if (iter.iterateNext() !== root.firstChild || copy.snapshotLength !== 2) throw Error('scope')
+              const first = document.evaluate('//aside', root, null, XPathResult.FIRST_ORDERED_NODE_TYPE)
+              if (first.singleNodeValue !== document.querySelector('aside')) throw Error('absolute')
+              root.lastChild.removeAttribute('data-on-click')
+              try { iter.iterateNext() } catch (e) {
+                if (e.name !== 'InvalidStateError' || copy.invalidIteratorState) throw e
+                const fresh = expr.evaluate(root, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE)
+                document.title = copy.snapshotItem(1).tagName + '/' + fresh.snapshotLength
+              }
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>B/1</title>")
+    }
+
+    @Test
     fun reflectsLiveSvgAttributesWithoutChangingHtmlLinks() {
         val html = browser.renderHtml(
             """
