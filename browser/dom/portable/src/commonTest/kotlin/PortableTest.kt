@@ -36,6 +36,34 @@ class PortableTest {
     }
 
     @Test
+    fun comparesFragmentsByStructureAndVisibleAttributes() {
+        val html = browser.renderHtml(
+            """
+            <template><b hidden>one</b><!--two--></template><p></p>
+            <script>
+              const fragment = document.querySelector('template').content
+              const copy = document.createDocumentFragment()
+              if (copy.isEqualNode(document.createElement('div'))) throw Error('node type')
+              const bold = document.createElement('b')
+              bold.setAttribute('hidden', '')
+              bold.textContent = 'one'
+              copy.append(bold, new Comment('two'))
+              if (!fragment.isEqualNode(copy)) throw Error('template content')
+              copy.lastChild.replaceWith('two')
+              if (fragment.isEqualNode(copy)) throw Error('comment vs text')
+              bold.removeAttribute('hidden')
+              bold.setAttribute('other', '')
+              if (fragment.firstChild.isEqualNode(bold)) throw Error('missing vs empty attribute')
+              const svg = document.createElementNS('http://www.w3.org/2000/svg', 'a')
+              if (svg.isEqualNode(document.createElement('a'))) throw Error('namespace')
+              document.querySelector('p').textContent = 'matched'
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<p>matched</p>")
+    }
+
+    @Test
     fun preservesQuotedTextAndIsolatesDocuments() {
         browser.renderHtml("<script>globalThis.leaked = 1</script>")
         val result = browser.renderHtml("<p>'); throw 42;//</p><b></b><script>document.querySelector('b').textContent = typeof leaked</script>")

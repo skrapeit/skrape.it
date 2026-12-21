@@ -120,27 +120,9 @@ class Node extends EventTarget {
     if (other === this) return true
     if (other == null) return false
     if (!(other instanceof Node)) throw TypeError('Expected a Node')
-    // Compare nodes, not markup. Attribute order is immaterial, child order is not.
-    const pending: Node[] = [this, other]
-    while (pending.length) {
-      const right = pending.pop()!, left = pending.pop()!
-      if (left.nodeType !== right.nodeType) return false
-      if (left instanceof CharacterData) {
-        if (left.data !== (right as CharacterData).data) return false
-        continue
-      }
-      if (!(left instanceof Element && right instanceof Element)) continue
-      if (left.nodeType === 1) {
-        if (left.localName !== right.localName || left.namespaceURI !== right.namespaceURI) return false
-        const attributes = left.getAttributeNames()
-        if (attributes.length !== right.getAttributeNames().length) return false
-        for (const name of attributes) if (left.getAttribute(name) !== right.getAttribute(name)) return false
-      }
-      const a = left.childNodes, b = right.childNodes
-      if (a.length !== b.length) return false
-      for (let i = a.length - 1; i >= 0; i--) pending.push(a[i], b[i])
-    }
-    return true
+    const type = this.nodeType
+    if (type !== other.nodeType) return false
+    return dom('equal', this._i, other._i, type === 9 || type === 11 ? 'children' : '') === '1'
   }
   get parentNode(): Element | null {
     return element(dom('parent', this._i))

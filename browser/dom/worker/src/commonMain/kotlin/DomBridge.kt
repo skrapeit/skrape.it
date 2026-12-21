@@ -264,6 +264,7 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
             "newComment" -> return ref(Comment(key))
             "parseDoc" -> return ref(if (value == "text/html") Parser.parse(key, url) else Parser.xmlParser().parseInput(key, url))
             "newDoc" -> return ref(Parser.parse("<!doctype html><html><head></head><body></body></html>", url))
+            "equal" -> return if (node.sameSubtree(nodes[key.toInt()], childrenOnly = value == "children")) "1" else "0"
             "position" -> return node.positionRelativeTo(nodes[key.toInt()]).toString()
             "parent" -> return ref(node.parent())
             "previous" -> return typed(node.previousSibling())
@@ -343,6 +344,35 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         return ""
     }
 
+}
+
+// Matching child counts keep the two pre-order traversals in sync, even for deep trees.
+// Documents and fragments have JS wrappers whose backing elements are not part of the comparison.
+private fun Node.sameSubtree(other: Node, childrenOnly: Boolean): Boolean {
+    val peers = other.nodeStream().iterator()
+    return nodeStream().all { node ->
+        val peer = peers.next()
+        when {
+            node.childNodeSize() != peer.childNodeSize() -> false
+            childrenOnly && node === this -> true
+            else -> node.sameContent(peer)
+        }
+    }
+}
+
+private fun Node.sameContent(other: Node): Boolean = when {
+    this is Element && other is Element ->
+        normalName() == other.normalName() && tag.namespace == other.tag.namespace && sameAttributes(other)
+    this is Element || other is Element -> false
+    this is DocumentType || other is DocumentType -> this is DocumentType && other is DocumentType
+    // Data nodes and ordinary text share the JS Text prototype.
+    else -> (this is Comment) == (other is Comment) && nodeValue() == other.nodeValue()
+}
+
+private fun Element.sameAttributes(other: Element): Boolean {
+    val visible = attributes
+    if ((visible?.size ?: 0) != (other.attributes?.size ?: 0)) return false
+    return visible == null || visible.all { other.attributeOrNull(it.key) == it.value }
 }
 
 /** Scan only as far as the first match. Later lookups reuse the prefix in document order. */

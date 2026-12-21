@@ -1,7 +1,7 @@
 // Only the embedded engine and this synchronous host function exist at startup.
 type DomOperation =
   | 'create' | 'createNS' | 'namespace' | 'template' | 'newText' | 'newComment' | 'parseDoc' | 'newDoc'
-  | 'position' | 'parent' | 'previous' | 'next' | 'firstNode' | 'lastNode' | 'childNodes'
+  | 'equal' | 'position' | 'parent' | 'previous' | 'next' | 'firstNode' | 'lastNode' | 'childNodes'
   | 'base' | 'data' | 'setData' | 'remove' | 'root' | 'last' | 'children' | 'attrs'
   | 'insert' | 'append' | 'tag' | 'id' | 'closest' | 'matches' | 'first' | 'all'
   | 'set' | 'delete' | 'attribute' | 'html' | 'adjacent' | 'setHTML' | 'text' | 'setText'
