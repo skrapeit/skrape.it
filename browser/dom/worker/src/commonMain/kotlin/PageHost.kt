@@ -287,6 +287,7 @@ internal class PageHost(
                 snapshotUrl = argument
                 ""
             }
+            "urlParts" -> urlParts(value.ifEmpty { url }, argument).orEmpty()
             "resolve" -> resolveUrl(value.ifEmpty { url }, argument)
             "current" -> dom.ref(current)
             "moduleMap" -> {

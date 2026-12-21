@@ -12,7 +12,7 @@ type DomOperation =
 type PageOperation =
   | 'cssEscape' | 'cssSupports' | 'cssCondition'
   | 'atob' | 'btoa' | 'encode' | 'decode' | 'inlineScript' | 'moduleMap'
-  | 'viewport' | 'matchMedia' | 'randomUUID' | 'blobId' | 'resolve' | 'url' | 'error' | 'blocked' | 'cookies' | 'setCookie' | 'navigate'
+  | 'viewport' | 'matchMedia' | 'randomUUID' | 'blobId' | 'resolve' | 'urlParts' | 'url' | 'error' | 'blocked' | 'cookies' | 'setCookie' | 'navigate'
 declare function bridge(op: 'net', node: 0, url: string, value: string): string | Uint8Array
 declare function bridge(op: DomOperation | PageOperation, node: number, argument: string, value: string): string
 

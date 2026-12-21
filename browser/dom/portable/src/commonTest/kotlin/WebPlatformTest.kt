@@ -6,6 +6,21 @@ class WebPlatformTest {
     private val browser = domBrowser()
 
     @Test
+    fun sharesUrlResolutionAndDefaultPortsAcrossPlatforms() {
+        val html = browser.renderHtml(
+            """
+            <script>
+              const url = new URL('../item?q=1#id', 'https://Shop.Test:443/a/b')
+              const blob = new URL('blob:' + url.origin + '/file')
+              if (url.port || url.hostname !== 'shop.test' || url.origin !== blob.origin) throw Error('origin')
+              document.title = url.href
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>https://shop.test/item?q=1#id</title>")
+    }
+
+    @Test
     fun reusesXPathExpressionsAndInvalidatesOnlyIteratorsAfterMutation() {
         val html = browser.renderHtml(
             """
