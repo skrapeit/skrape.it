@@ -15,6 +15,7 @@ import strikt.api.expectThat
 import strikt.assertions.isEqualTo
 
 @Tag("dom-runtime")
+@OptIn(ExperimentalDomBrowserApi::class)
 internal class DomPreviewTest {
     @Test
     suspend fun keepsBoxOwnersAlignedWithTheSerializedLightDom() {

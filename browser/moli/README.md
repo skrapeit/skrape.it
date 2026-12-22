@@ -1,12 +1,12 @@
 # Moli browser backend
 
-The optional JVM module runs [Moli](https://github.com/lexmount/moli) on Java 17+.
-Use a locally staged build or a [snapshot](../../docs/2.0/install.md) containing
-`MoliBackend()`. Keep all modules on the same version.
+The optional JVM module runs the [Moli](https://github.com/lexmount/moli)
+headless browser on Java 17 or newer. [Configure Maven Central](../../docs/2.0/install.md)
+and keep all skrape{it} modules on the same version.
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-browser-moli:2.0.0-SNAPSHOT")
+    implementation("it.skrape:skrapeit-browser-moli:2.0.0-rc.3")
 }
 ```
 

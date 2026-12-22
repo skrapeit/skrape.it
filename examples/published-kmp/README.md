@@ -48,7 +48,7 @@ assertions and presence checks must stay free of unused-result warnings.
 On an Apple Silicon Mac with JDK 17, JDK 25, Xcode with an iOS simulator runtime, Android SDK 37 and Chrome, run these commands from the repository root:
 
 ```sh
-bash browser/dom/worker/build.sh
+./gradlew -p browser/dom/worker bundleWorkers
 ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test"
 ./gradlew :verification:verifyPublication :verification:verifyReturnValues
 ./gradlew :verification:run

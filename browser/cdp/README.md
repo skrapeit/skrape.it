@@ -5,7 +5,7 @@ on Linux or macOS (JVM 17+). Choose this when you manage the executable and need
 keyboard and mouse input. [Playwright](../playwright/README.md) can provision Chromium
 for you. [skrape{it} Browser](../dom/README.md) ships with its own renderer.
 
-[Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
+[Configure Maven Central](../../docs/2.0/install.md) and keep all modules on the same version.
 
 The current source build also supports `CdpBackend.forMoli(executable)` for a supplied
 Moli binary. This starts `moli serve` over the private pipe with lazy layout. For automatic
@@ -14,7 +14,7 @@ The Chromium settings below apply to the regular `CdpBackend(executable)` constr
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-browser-cdp:2.0.0-SNAPSHOT")
+    implementation("it.skrape:skrapeit-browser-cdp:2.0.0-rc.3")
 }
 ```
 

@@ -35,10 +35,24 @@ internal fun main(args: Array<String>) {
     }
     jvmOnly.forEach { repository.verify(it) }
     println("Verified ${jvmOnly.size} JVM backends and extensions")
+    repository.reportSize()
 }
 
 private class Repository(private val group: File, private val version: String) {
     private val notice = File("html-parser/src/commonMain/resources", NOTICE).readBytes()
+    private val publications = mutableListOf<File>()
+
+    fun reportSize() {
+        val files = publications.flatMap { directory ->
+            directory.listFiles().orEmpty().filter {
+                it.isFile && it.name != "maven-metadata-local.xml" && it.extension != "asc"
+            }
+        }
+        val docs = files.filter { it.name.endsWith("-javadoc.jar") }
+        check(docs.size == publications.size) { "Expected one Javadoc archive per publication" }
+        println("Staged ${publications.size} publications, ${files.size} files, ${files.sumOf(File::length)} bytes")
+        println("Javadoc accounts for ${docs.sumOf(File::length)} bytes before signing")
+    }
 
     fun verify(module: String, target: String = "", targets: Set<String> = emptySet()) {
         val artifact = if (target.isEmpty()) module else "$module-$target"
@@ -46,9 +60,10 @@ private class Repository(private val group: File, private val version: String) {
         fun published(suffix: String): File = directory.resolve("$artifact-$version$suffix").also {
             check(it.isFile && it.length() > 0) { "Missing or empty file $it" }
         }
-        published(extension(target))
+        val binary = published(extension(target))
+        if (target == "android") verifyAndroidManifest(binary)
         published("-sources.jar")
-        published("-javadoc.jar")
+        verifyDocumentation(published("-javadoc.jar"), module, target)
         val metadata = Json.parseToJsonElement(published(".module").readText()).jsonObject
         val component = metadata.getValue("component").jsonObject
         check(component.coordinates() == Coordinates(GROUP, module, version)) { "Wrong component for $artifact" }
@@ -59,13 +74,47 @@ private class Repository(private val group: File, private val version: String) {
         val pom = published(".pom").readPom(Coordinates(GROUP, artifact, version))
         Dependencies(module, target, version).verify(pom, variants)
         if (module == PARSER) verifyNotices(directory)
-        if (module == "$BROWSER-dom" && target == "jvm") verifyRenderers(published(".jar"))
+        if (module == "$BROWSER-dom" && target == "jvm") verifyRenderers(binary)
+        publications += directory
+    }
+
+    private fun verifyDocumentation(artifact: File, module: String, target: String) {
+        ZipFile(artifact).use { jar ->
+            val index = checkNotNull(jar.getEntry("index.html")) { "Missing API index in $artifact" }
+            if (target.isEmpty()) {
+                checkNotNull(jar.getEntry("scripts/pages.json")) { "Missing Dokka reference in $artifact" }
+            } else {
+                check(jar.getEntry("scripts/pages.json") == null) { "Duplicated Dokka reference in $artifact" }
+                val readme = checkNotNull(jar.getEntry("README.md")) { "Missing documentation link in $artifact" }
+                val coordinate = "$GROUP:$module:$version"
+                for (entry in listOf(index, readme)) {
+                    val content = jar.getInputStream(entry).bufferedReader().use { it.readText() }
+                    check(coordinate in content) { "Expected $coordinate in $artifact!/${entry.name}" }
+                    if (!version.endsWith("-SNAPSHOT")) {
+                        check("/it/skrape/$module/$version/$module-$version-javadoc.jar" in content) {
+                            "Wrong reference link in $artifact!/${entry.name}"
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun extension(target: String) = when (target) {
         "android" -> ".aar"
         "", "jvm" -> ".jar"
         else -> ".klib"
+    }
+
+    private fun verifyAndroidManifest(artifact: File) {
+        ZipFile(artifact).use { aar ->
+            val entry = checkNotNull(aar.getEntry("AndroidManifest.xml")) { "Missing manifest in $artifact" }
+            val manifest = aar.getInputStream(entry).use { it.xmlRoot() }
+            val sdk = manifest.getElementsByTagName("uses-sdk").item(0)
+            val minimum = sdk?.attributes
+                ?.getNamedItemNS("http://schemas.android.com/apk/res/android", "minSdkVersion")?.nodeValue
+            check(minimum == "26") { "$artifact expected minSdk 26, found $minimum" }
+        }
     }
 
     private fun verifyRenderers(artifact: File) {

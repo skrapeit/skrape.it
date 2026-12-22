@@ -7,14 +7,18 @@ No Chromium, driver or browser download on first run.
 
 [Supported hosts](#supported-hosts) · [Try a click](../../docs/2.0/recipes/javascript.md) · [Compare engines](../../docs/2.0/browser.md) · [Browser reference](reference.md)
 
+For trusted HTML across all 17 QuickJS targets, see the separate
+[portable source build](portable/README.md). It supports offline DOM changes
+and actions. It does not provide the JVM worker’s process isolation.
+
 ## Run JavaScript offline
 
-On a [supported Linux server or Apple Silicon Mac](#supported-hosts), configure the
-[snapshot repository](../../docs/2.0/install.md#gradle) and add this to your JVM
+On a [supported Linux server or Apple Silicon Mac](#supported-hosts), configure
+[Maven Central](../../docs/2.0/install.md#gradle) and add this to your JVM
 dependencies or KMP `jvmMain.dependencies`.
 
 ```kotlin
-implementation("it.skrape:skrapeit-browser-dom:2.0.0-SNAPSHOT")
+implementation("it.skrape:skrapeit-browser-dom:2.0.0-rc.3")
 ```
 
 The cinema sends an empty list. Its script adds the screening. Paste this into
@@ -102,6 +106,8 @@ Actions can reach open shadow roots. Extraction sees the serialized light DOM.
 
 - For supplied HTML, `browser.renderHtml(html)` runs scripts offline. Use
   [`DomPageSession`](reference.md#interact-with-an-offline-page) to keep one document open across clicks.
+  Snapshots are stable. [Visual previews, layout and animation](reference.md#experimental-jvm-apis)
+  use `@ExperimentalDomBrowserApi`.
 - By default page scripts get same-origin GET access. For CDNs and cross-origin APIs,
   [review the resource policies](reference.md#browser-resource-policy). Only trusted pages
   should get write access. Restrict destinations with `allowUrl` and network controls.

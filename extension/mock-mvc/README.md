@@ -3,12 +3,12 @@
 Use skrape{it}'s HTML assertions in Spring MockMvc tests on the JVM.
 The integration uses Spring Framework 7.1 and Jakarta Servlet 6.1.
 
-[Test a cinema schedule](../../docs/2.0/recipes/webtests.md) · [Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
+[Test a cinema schedule](../../docs/2.0/recipes/webtests.md) · [Configure Maven Central](../../docs/2.0/install.md) and keep all modules on the same version.
 
 ```kotlin
 dependencies {
-    testImplementation("it.skrape:skrapeit:2.0.0-SNAPSHOT")
-    testImplementation("it.skrape:skrapeit-extension-mock-mvc:2.0.0-SNAPSHOT")
+    testImplementation("it.skrape:skrapeit:2.0.0-rc.3")
+    testImplementation("it.skrape:skrapeit-extension-mock-mvc:2.0.0-rc.3")
 }
 ```
 

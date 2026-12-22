@@ -14,14 +14,14 @@ process executes page scripts. No browser needs to be running or listening on a 
 
 ## Interact with an offline page
 
-For a JVM preview of supplied HTML, keep one document open with `DomPageSession`.
+On the JVM, keep one document open with `DomPageSession`.
 The worker parses the document once and runs load events once. Later snapshots
 share JavaScript closures, DOM nodes and canvas state. Only new actions run.
 
 ```kotlin
 import it.skrape.browser.dom.DomPageSession
 
-suspend fun preview(): String {
+suspend fun clickTwice(): String {
     val html = """
         <button id="add">Add</button><output></output>
         <script>
@@ -50,6 +50,20 @@ five-second exchange deadline. Up to 64 snapshots and 64 actions share a single
 document's quotas, including 7 MiB total worker output. Timers advance on actions.
 A snapshot contains the entire serialized light DOM.
 
+## Experimental JVM APIs
+
+Ordinary `domBrowser()` calls, `renderWithTrace` and `DomPageSession(...).snapshot()`
+are stable. The following APIs and their layout, preview and animation result types
+may change between releases.
+
+- `inspect` and `measureHtml` measure geometry.
+- `preview` and `renderWithPreview` add styles and text runs.
+- `animated` and `animationFrame` let the caller drive the clock.
+
+Kotlin warns on use unless you add `@OptIn(ExperimentalDomBrowserApi::class)`
+to the consuming declaration. If your own API exposes an experimental type,
+mark that declaration with `@ExperimentalDomBrowserApi` so your callers see the warning.
+
 ### Drive an animation from a display clock
 
 Use `DomPageSession.animated` for offline JVM previews. Start with a snapshot,
@@ -59,6 +73,10 @@ with a shared timestamp. Callbacks scheduled inside that batch await the next
 tick. Each tick returns a small string instead of serializing the document.
 
 ```kotlin
+import it.skrape.browser.dom.DomPageSession
+import it.skrape.browser.dom.ExperimentalDomBrowserApi
+
+@OptIn(ExperimentalDomBrowserApi::class)
 suspend fun firstFrame(): String {
     val html = "<script>requestAnimationFrame(t => window.at = t)</script>"
     return DomPageSession.animated(html, read = "window.at").use { page ->
@@ -89,7 +107,9 @@ measurement attributes or loads resources.
 
 ```kotlin
 import it.skrape.browser.dom.DomPageSession
+import it.skrape.browser.dom.ExperimentalDomBrowserApi
 
+@OptIn(ExperimentalDomBrowserApi::class)
 suspend fun positions(html: String) = DomPageSession(html).use { page ->
     val frame = page.inspect()
     check(!frame.truncated)
@@ -103,7 +123,9 @@ DOM and computed styles without inserting attributes or modifying the page.
 
 ```kotlin
 import it.skrape.browser.dom.DomPageSession
+import it.skrape.browser.dom.ExperimentalDomBrowserApi
 
+@OptIn(ExperimentalDomBrowserApi::class)
 suspend fun lines(html: String) = DomPageSession(html).use { page ->
     val frame = page.preview()
     check(!frame.truncated)
@@ -298,6 +320,12 @@ source HTML, CSS imports and fonts cause no extra requests.
   simple attribute selectors, combinators, specificity, source order and `!important`.
   Common text properties and CSS variables inherit. A single `var()` can have a literal
   fallback. Values such as color names may retain their original spelling.
+* `matchMedia()` and the `media` attribute on styles and links use the same fixed
+  viewport. They support screen queries, comma-separated alternatives and
+  `and` with minimum or maximum width and height in px, em or rem. Queries
+  longer than 4,096 characters and nested `@media` blocks are unsupported.
+* Inline style edits preserve quoted text and function arguments. An edit that
+  would require more than 2,048 properties leaves the attribute unchanged.
 * The viewport is 1280 × 720 CSS pixels. The worker estimates vertical flow, explicit
   sizes, margins, padding, borders and offsets. It handles pixels, percentages,
   viewport units, `em` and `rem`. Headings, paragraphs and the body get default margins
@@ -504,6 +532,18 @@ private modules have no Maven coordinates.
 | [Runtime](worker/runtime) | A QuickJS realm per active page, native callbacks and process I/O |
 | [Web APIs](worker/web) | Page-facing TypeScript modules for events, controls, layout, networking, canvas and WebAssembly |
 
+[DomBridge](worker/src/commonMain/kotlin/DomBridge.kt) walks the parser tree in
+Kotlin. `isEqualNode` compares two subtrees in one host call. `TreeWalker` only
+needs handles for matching nodes. When a mutation observer watches
+`insertAdjacentHTML`, the parser returns the inserted nodes in document order.
+
+The [DOM adapter](worker/web/dom.ts) preserves JavaScript object identity and
+crosses shadow boundaries for composed root queries. Kotlin copies subtrees
+iteratively within the page budget. When [custom elements](worker/web/custom-elements.ts)
+are registered, the adapter inserts cloned children individually so their
+constructors can run in order. The [resource loader](worker/web/resources.ts)
+tracks dynamically inserted scripts and stylesheets, including nested `document.currentScript` changes.
+
 The page host runs on the JVM with a fake realm for portable tests. The native
 suite runs the six scripted WPT tree-construction cases on QuickJS-NG. The JVM
 browser contracts also run against HtmlUnit.
@@ -513,7 +553,7 @@ browser contracts also run against HtmlUnit.
 ./gradlew :browser:dom:jvmTest :browser:dom:jsNodeTest
 
 # Release builders on Apple Silicon with Xcode, JDK 25, the Android SDK, Node.js and npm
-bash browser/dom/worker/build.sh
+./gradlew -p browser/dom/worker bundleWorkers
 ./gradlew :browser:dom:jvmTest -PdomTests=true -PplaywrightTests=true
 ```
 
@@ -543,21 +583,24 @@ Run `:browser:dom:prepareChartJs` and `:browser:dom:prepareXxHash` to cache the
 SHA-256-verified scripts for offline testing. The tests serve them locally.
 A loopback HTTP test checks a binary WebAssembly module and opaque bytes over XHR.
 
-The release build uses the locked TypeScript compiler to check the adapter in strict
-mode against ES2022 without browser globals from `lib.dom`. At build time esbuild
+The [shared web build](worker/tools/build.gradle.kts) installs the locked npm tools
+once for both renderers. It checks the page adapters in strict TypeScript mode
+against ES2022 without browser globals from `lib.dom`. At build time esbuild
 bundles the modules into one script and the pinned QuickJS-NG compiler turns that
-script into bytecode. Page scripts always enter the engine as source. Consumers
-need neither Node.js nor npm.
+script into bytecode. The portable build embeds a minified version of the same
+entry point with its Kotlin/JS host. Page scripts always enter the engine as source.
+Consumers need neither Node.js nor npm.
 
-Gradle resolves the three native SDK classifiers of `it.skrape:quickjs-ng-kt:0.18.0-1-SNAPSHOT`
-from Sonatype's snapshot repository. Only the worker build needs that repository.
-Each archive is checked against its SHA-256 pin before extraction. Kotlin/Native
+The worker build resolves three native SDK classifiers of
+`it.skrape:quickjs-ng-kt:0.18.0-3` from Maven Central for development and releases.
+For a local [rehearsal](../../CONTRIBUTE.md#rehearse-a-release),
+`ORG_GRADLE_PROJECT_quickJsRepository` redirects just this module to a staged
+repository. The version and hashes remain fixed. This build dependency never
+enters the consumer's POM or Gradle module metadata.
+
+Each SDK archive is checked against its SHA-256 pin before extraction. Kotlin/Native
 compiles the worker bridge during C interop and links the SDK's static library.
-There is no separate C toolchain setup for this project. A local staging repository
-can be selected with `ORG_GRADLE_PROJECT_quickJsRepository`. Build the workers with the
-same SDK version on every architecture so the embedded bytecode matches the runtime.
-[Sonatype removes snapshots](https://central.sonatype.org/publish/publish-portal-snapshots/)
-after a retention period. Use an immutable release and Maven Central before shipping a stable version.
+Build every architecture with the same SDK so the bytecode matches the runtime.
 
 See the [QuickJS license](worker/QUICKJS-LICENSE), [polywasm license](worker/POLYWASM-LICENSE),
 [WPT license](worker/WPT-LICENSE.md) and [parser notices](../../html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt).

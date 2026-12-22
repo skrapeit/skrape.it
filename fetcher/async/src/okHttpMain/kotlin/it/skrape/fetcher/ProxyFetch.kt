@@ -61,7 +61,11 @@ internal class ProxyClients(
     private fun createClient(gateway: ProxyConfig, followsRedirects: Boolean) = HttpClient(OkHttp) {
         configureDefaultClient(followsRedirects)
         engine {
-            preconfigured = OkHttpClient.Builder().apply(configure).apply { routeVia(gateway) }.build()
+            preconfigured = OkHttpClient.Builder()
+                .dispatcher(daemonDispatcher())
+                .apply(configure)
+                .apply { routeVia(gateway) }
+                .build()
             config { retryOnConnectionFailure(false) }
         }
     }

@@ -1,6 +1,6 @@
 # Migrate to 2.0
 
-[1.x archive](https://github.com/skrapeit/skrapeit-docs) · [Install the latest snapshot](install.md)
+[1.x archive](https://github.com/skrapeit/skrapeit-docs) · [Install the release candidate](install.md)
 
 Moving from rc.2? Check HTML recovery, the Kotlin compiler warnings and [browser changes](#browser-rendering).
 
@@ -16,8 +16,10 @@ It resolves the published coordinates and serves its HTTP pages locally.
 The built-in [HTML parser](../../html-parser/README.md) replaces Ksoup and follows the HTML parsing rules for malformed markup.
 Review code that relies on whitespace at document boundaries, comments after the
 root, misnested formatting, table text, or child elements of `select`. For example,
-`htmlDocument("<table>loose<tr><td>cell").findFirst("table").text` returns `"cell"`.
-The text `loose` belongs before the table. The usual HTML and XML entry points keep
+`htmlDocument("<table>loose<tr><td>cell").findFirst("table").text` returned `"loose cell"`
+in 1.2.1 and rc.2. It now returns `"cell"` because the parser moves `loose` before the table.
+The [standalone parser test](../../examples/published-kmp/parser/src/commonTest/kotlin/it/skrape/consumer/ParserTest.kt)
+shows how to select rows under the implied `tbody`. The usual HTML and XML entry points keep
 their signatures. [XML character conversion](extractors.md#adapt-html-characters-for-xml)
 is opt-in. Very large expansions during formatting recovery or copying selected
 content can throw `IllegalArgumentException` to avoid returning an incomplete tree.
@@ -31,7 +33,7 @@ A non-empty selector searches its descendants. Markup comparisons include nested
 template contents. XML retains attributes on wide tags, preserves non-ASCII
 element names and decodes `&#128;` as U+0080. HTML maps that reference to the euro sign.
 
-## Kotlin 2.5 and changes in the current 2.0 source build
+## Kotlin 2.5 and changes in the 2.0 release candidate
 
 These changes require no new compiler flags or opt-ins in consumer projects. Kotlin 2.5's default
 [return value checker](https://kotlinlang.org/docs/unused-return-value-checker.html)
@@ -64,12 +66,16 @@ A parser block or an `extract` block can still just run assertions. A required l
 
 | 1.x | 2.0 |
 | --- | --- |
-| Gradle `implementation("it.skrape:skrapeit:1.2.1")` | [`implementation("it.skrape:skrapeit:2.0.0-SNAPSHOT")`](../../examples/published-kmp/build.gradle.kts) in `commonMain` or the JVM dependencies |
-| Maven `it.skrape:skrapeit:1.2.1` | [`it.skrape:skrapeit-jvm:2.0.0-SNAPSHOT`](../../examples/published-kmp/maven/pom.xml) |
+| Gradle `implementation("it.skrape:skrapeit:1.2.1")` | [`implementation("it.skrape:skrapeit:2.0.0-rc.3")`](../../examples/published-kmp/build.gradle.kts) in `commonMain` or the JVM dependencies |
+| Maven `it.skrape:skrapeit:1.2.1` | [`it.skrape:skrapeit-jvm:2.0.0-rc.3`](../../examples/published-kmp/maven/pom.xml) |
 | `import it.skrape.fetcher.AsyncFetcher` | Use the default [`it.skrape.fetcher.skrape`](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedImportsTest.kt) or pass `it.skrape.fetcher.HttpFetcher` |
-| `import it.skrape.fetcher.BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit:2.0.0-SNAPSHOT` and import `it.skrape.browser.htmlunit.HtmlUnitBackend` |
+| `import it.skrape.fetcher.BrowserFetcher` | Add `it.skrape:skrapeit-browser-htmlunit:2.0.0-rc.3` and import `it.skrape.browser.htmlunit.HtmlUnitBackend` |
 
-Keep every module on the same [snapshot](install.md).
+Keep every module on the same [version](install.md).
+
+For Java callers, replace `ParserKt.htmlDocument(html, StandardCharsets.UTF_8, false, baseUri)`
+with [`ParserKt.htmlDocument(html, baseUri)`](../../examples/published-kmp/maven/ParseTitle.java).
+The input is already a decoded string. For JavaScript, choose a [browser backend](#browser-rendering).
 
 ## HTTP and extraction from 1.x
 
@@ -104,9 +110,16 @@ The [fixture test](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/
 including the anonymous article where `author` is null. A missing required heading throws
 `ElementNotFoundException`.
 
+On the JVM, a redirect can change relative links after migration. With the default HTTP
+client, 1.2.1 could retain the requested URL as `baseUri`. In 2.0, a request to `/go`
+redirected to `/news/article` resolves `href="story"` to `/news/story`. Read
+[`headerValues("X-Trace")` and `cookies`](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedBlockingTest.kt)
+on the final response to keep repeated values. HTTP errors such as 404 still return a
+response. Check `status.code` before selecting required content from an error page.
+
 ## DSL changes after rc1
 
-These changes first shipped in `2.0.0-rc.2` and still apply to the latest snapshot.
+These changes first shipped in `2.0.0-rc.2` and still apply to the release candidate.
 The old signatures were removed without a deprecation period. Update imports, named
 constructor arguments and custom fetchers, then recompile all consumers.
 
@@ -162,7 +175,7 @@ to use before calling the filter. Pass one class per argument. See [dynamic filt
 
 ## Switch to extract
 
-The [extractor guide](extractors.md) uses the current snapshot.
+The [extractor guide](extractors.md) uses the release candidate.
 The factory overload of `extractIt` was removed without a deprecation period.
 This is a source and binary break. Update the imports and recompile code that used it.
 Both rc.1 and rc.2 support `response { htmlDocument { … } }`.
@@ -311,6 +324,11 @@ writes or authenticated requests. Custom transports must support single-hop
 OPTIONS requests for CORS preflights. Update exhaustive `when` expressions over
 `it.skrape.fetcher.Method` to handle the new `OPTIONS` value. The default policy
 and the GET-only `BROWSER` policy never initiate preflights.
+
+JVM layout, preview and animation APIs can evolve between releases. Put
+`@OptIn(it.skrape.browser.dom.ExperimentalDomBrowserApi::class)` on functions that
+inspect layout, capture styles or drive frames. Ordinary `domBrowser()` scraping,
+`DomPageSession(...).snapshot()` and `renderWithTrace` need no opt-in.
 
 For interactive previews of supplied HTML on a supported JVM, the optional
 [DomPageSession](../../browser/dom/reference.md#interact-with-an-offline-page) retains one offline

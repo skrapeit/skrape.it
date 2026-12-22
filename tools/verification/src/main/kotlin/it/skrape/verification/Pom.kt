@@ -2,6 +2,7 @@ package it.skrape.verification
 
 import org.w3c.dom.Element
 import java.io.File
+import java.io.InputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
 private const val DOCUMENTATION = "https://github.com/skrapeit/skrape.it/tree/master/docs/2.0"
@@ -9,8 +10,10 @@ private const val DOCUMENTATION = "https://github.com/skrapeit/skrape.it/tree/ma
 internal data class Coordinates(val group: String, val module: String, val version: String)
 internal data class Dependency(val coordinates: Coordinates, val scope: String = "compile")
 
-internal fun File.xmlRoot(): Element {
-    val factory = DocumentBuilderFactory.newInstance()
+internal fun File.xmlRoot(): Element = inputStream().use { it.xmlRoot() }
+
+internal fun InputStream.xmlRoot(): Element {
+    val factory = DocumentBuilderFactory.newNSInstance()
     factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
     return factory.newDocumentBuilder().parse(this).documentElement
 }

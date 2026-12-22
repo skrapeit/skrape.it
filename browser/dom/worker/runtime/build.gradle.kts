@@ -15,7 +15,10 @@ kotlin {
             val headers = rootProject.file("build/headers")
             includeDirs(sources, headers, sdk)
             extraOpts("-libraryPath", sdk.absolutePath)
-            tasks.named(interopProcessingTaskName) { inputs.files(sources, headers, sdk) }
+            tasks.named(interopProcessingTaskName) {
+                dependsOn(":compileBootstrap", ":compileWasm", ":quickJs${platform.name.replaceFirstChar(Char::uppercase)}")
+                inputs.files(sources, headers, sdk)
+            }
         }
     }
 }

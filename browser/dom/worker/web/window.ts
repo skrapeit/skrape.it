@@ -3,6 +3,7 @@ import { Element, document, upgradeDocument } from './dom'
 import { listeners, type Listener, Event, KeyboardEvent, CustomEvent, EventTarget, withEvents } from './events'
 import { URL, URLSearchParams, location, installHistory } from './url'
 
+const [innerWidth, innerHeight] = call('viewport').split(',').map(Number)
 withEvents(window)
 installHistory()
 const storageKey = Symbol()
@@ -54,31 +55,7 @@ Object.assign(window, {
   },
   matchMedia: (media: string) => ({
     media,
-    matches: String(media)
-      .split(',')
-      .some((query) => {
-        const rules = query
-          .trim()
-          .toLowerCase()
-          .replace(/^only +/, '')
-          .split(/ +and +/)
-        return rules.every((rule) => {
-          const size = /^\((min|max)-(width|height):\s*(\d+(?:\.\d+)?)(px|em|rem)\)$/.exec(rule)
-          if (size) {
-            const actual = size[2] === 'width' ? innerWidth : innerHeight
-            const limit = Number(size[3]) * (size[4] === 'px' ? 1 : 16)
-            return size[1] === 'min' ? actual >= limit : actual <= limit
-          }
-          return [
-            'all',
-            'screen',
-            '(pointer: fine)',
-            '(prefers-color-scheme)',
-            '(prefers-color-scheme: light)',
-            '(display-mode: browser)',
-          ].includes(rule)
-        })
-      }),
+    matches: call('matchMedia', media) === '1',
     ...listeners,
     addListener(fn: Listener) {
       this.addEventListener('change', fn)
@@ -122,8 +99,8 @@ Object.assign(globalThis, {
     call('blocked', 'dialog')
     return null
   },
-  innerWidth: 1280,
-  innerHeight: 720,
+  innerWidth,
+  innerHeight,
   devicePixelRatio: 1,
   scrollX: 0,
   scrollY: 0,
@@ -135,7 +112,7 @@ Object.assign(globalThis, {
     if (h) img.height = h
     return img
   },
-  screen: { width: 1280, height: 720 },
+  screen: { width: innerWidth, height: innerHeight },
   HTMLElement: Element,
 })
 window.scroll = window.scrollTo = function (x: number | { left?: number; top?: number }, y?: number) {

@@ -4,6 +4,7 @@ import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserSupport
 import it.skrape.browser.dom.DomPageSession
+import it.skrape.browser.dom.ExperimentalDomBrowserApi
 import it.skrape.browser.dom.ResourcePolicy
 import it.skrape.browser.dom.domBrowser
 import it.skrape.browser.extract
@@ -75,6 +76,7 @@ class PublishedBrowserTest {
     }
 
     @Test
+    @OptIn(ExperimentalDomBrowserApi::class)
     suspend fun keepsAnOfflineDocumentBetweenActions() {
         DomPageSession.animated("<script>requestAnimationFrame(t => window.at = t)</script>", read = "window.at").use {
             it.snapshot()

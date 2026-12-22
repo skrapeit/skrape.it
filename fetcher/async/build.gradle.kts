@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     id("kotlin-multiplatform-library-convention")
 }
@@ -5,15 +7,11 @@ plugins {
 kotlin {
     applyDefaultHierarchyTemplate()
     sourceSets {
-        val nonJsMain by creating {
-            dependsOn(commonMain.get())
-        }
         val okHttpMain by creating {
-            dependsOn(nonJsMain)
+            dependsOn(commonMain.get())
         }
         jvmMain.get().dependsOn(okHttpMain)
         named("androidMain") { dependsOn(okHttpMain) }
-        named("iosMain") { dependsOn(nonJsMain) }
 
         commonMain.dependencies {
             api(projects.fetcher.base)
@@ -25,3 +23,15 @@ kotlin {
         }
     }
 }
+
+val verifyHttpExit by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Verify that the shared HTTP clients let a standalone JVM exit promptly."
+    val tests = tasks.named<Test>("jvmTest").get()
+    classpath = tests.classpath
+    javaLauncher.set(tests.javaLauncher)
+    mainClass.set("it.skrape.fetcher.HttpFetcherExitKt")
+    timeout.set(Duration.ofSeconds(25))
+}
+
+tasks.named("check") { dependsOn(verifyHttpExit) }

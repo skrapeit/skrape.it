@@ -110,7 +110,7 @@ checking for empty inner markup.
 
 ## Match markup with kotlinx.html
 
-Add `it.skrape:skrapeit-assertions-kotlinx-html:2.0.0-SNAPSHOT` to your test dependencies.
+Add `it.skrape:skrapeit-assertions-kotlinx-html:2.0.0-rc.3` to your test dependencies.
 This optional module brings in the kotlinx.html DSL. Use `toMatchHtml` for the selected
 element or `toHaveInnerHtml` for its contents.
 

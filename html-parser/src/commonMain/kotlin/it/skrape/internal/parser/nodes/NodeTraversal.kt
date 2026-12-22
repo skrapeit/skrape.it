@@ -36,9 +36,9 @@ internal fun Node.previousElementSibling(): Element? {
 internal fun Node.traverse(visitor: NodeVisitor) = visitor.traverse(this)
 
 /** Pre-order traversal stops at this root even when it has siblings. */
-internal fun Node.nodeStream(): Sequence<Node> = generateSequence(this) { node ->
-    node.firstChild() ?: node.nextAfterSubtree(this)
-}
+internal fun Node.nodeStream(): Sequence<Node> = generateSequence(this) { it.nextInTree(this) }
+
+internal fun Node.nextInTree(root: Node): Node? = firstChild() ?: nextAfterSubtree(root)
 
 private fun Node.nextAfterSubtree(root: Node): Node? {
     var node: Node? = this

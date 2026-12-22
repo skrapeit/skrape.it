@@ -1,7 +1,7 @@
 # Scrape Hacker News with Kotlin
 
 Get five headlines, their source sites and links in a single request. The [example project](quickstart)
-uses **2.0.0-SNAPSHOT**. It also runs against saved HTML so you can change selectors without
+uses **2.0.0-rc.3**. It also runs against saved HTML so you can change selectors without
 repeatedly contacting the site.
 
 The HTTP client loads the page. The parser builds the DOM. Your extractor turns each result
@@ -18,13 +18,14 @@ into a value. [Learn the basics](basics.md) or [choose another recipe](recipes.m
 [Download the project](https://skrape.it/hacker-news.zip) and unzip it, or copy
 [settings.gradle.kts](quickstart/settings.gradle.kts), [build.gradle.kts](quickstart/build.gradle.kts)
 and [src/main/kotlin/Main.kt](quickstart/src/main/kotlin/Main.kt) into an empty directory.
-Use Gradle 9.9.4 and JDK 17. The project includes the Sonatype snapshot repository and Kotlin 2.5.0.
+Use Gradle 9.9.4 and JDK 17. The project uses Kotlin 2.5.0 and Maven Central.
 
 ```sh
 gradle run
 gradle run --args=sample
 ```
 
+For a candidate awaiting publication, [use the staged repository](install.md#test-a-local-candidate).
 In a checkout of the library, use `./gradlew -p docs/2.0/quickstart run` from the root.
 The first run downloads dependencies. The sample then works offline and prints these two stories.
 
@@ -35,8 +36,8 @@ Ask HN: What are you building? (HN)
 https://news.ycombinator.com/item?id=42
 ```
 
-The live run prints five stories as soon as the response arrives. On the JVM, Gradle
-can stay on `:run` for about a minute after printing while the HTTP client goes idle.
+The live run prints five stories as soon as the response arrives. The default HTTP client
+lets the JVM exit as soon as the application finishes.
 Use `--args=sample` for quick iterations on your selectors.
 
 ## How it works
@@ -65,5 +66,5 @@ The first anchor opens the story. A discussion can have a relative link and no e
 | A hosted workflow | [Remote rendering](../../browser/remote/README.md) returns HTML. [Cloud feeds](https://docs.skrape.it/feeds) return saved JSON rows |
 
 For a [local publication](../../examples/README.md#test-a-local-publication), pass
-`-PskrapeitRepository=/absolute/path/to/repo -PskrapeitVersion=2.0.0-SNAPSHOT` to Gradle.
+`-PskrapeitRepository=/absolute/path/to/repo -PskrapeitVersion=2.0.0-rc.3` to Gradle.
 CI supplies a loopback URL as the argument to test HTTP extraction without external traffic.

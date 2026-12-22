@@ -4,7 +4,7 @@ Build a reading list from [Hacker News](https://news.ycombinator.com/). Each hea
 have a second link that filters by site. Discussions may have only a relative link. Selecting
 every anchor would mix those links with votes, navigation and comments.
 
-[Run the JVM project](README.md) with `2.0.0-SNAPSHOT` or use the [parser alone](install.md)
+[Run the JVM project](README.md) with `2.0.0-rc.3` or use the [parser alone](install.md)
 for the offline examples. The [portable test](../../html-parser/src/commonTest/kotlin/it/skrape/examples/FrontPageTest.kt)
 checks the mapping, including missing and malformed rows.
 

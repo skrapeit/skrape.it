@@ -1,6 +1,6 @@
 # Installation
 
-Use **2.0.0-SNAPSHOT** for every `it.skrape` module. Start with `skrapeit` for HTTP,
+Use **2.0.0-rc.3** for every `it.skrape` module. Start with `skrapeit` for HTTP,
 `skrapeit-html-parser` for strings, or a browser adapter for JavaScript.
 [Choose a recipe](recipes.md) · [Run the JVM project](README.md) · [Gradle setup](#gradle) · [Maven setup](#maven)
 
@@ -38,16 +38,12 @@ The extra targets apply only to the parser and DSL. [Check the publication matri
 
 ## Gradle
 
-Add this repository alongside Maven Central where your build resolves dependencies.
+Use Maven Central where your build resolves dependencies.
 With centralized repositories, put it inside `dependencyResolutionManagement.repositories` in `settings.gradle.kts`.
 
 ```kotlin
 repositories {
     mavenCentral()
-    maven("https://central.sonatype.com/repository/maven-snapshots/") {
-        mavenContent { snapshotsOnly() }
-        content { includeGroup("it.skrape") }
-    }
 }
 ```
 
@@ -55,7 +51,7 @@ For a JVM project or Android app use the dependencies block in `build.gradle.kts
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit:2.0.0-SNAPSHOT")
+    implementation("it.skrape:skrapeit:2.0.0-rc.3")
 }
 ```
 
@@ -66,10 +62,10 @@ This example assumes all targets use the HTTP library and only the JVM needs loc
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("it.skrape:skrapeit:2.0.0-SNAPSHOT")
+            implementation("it.skrape:skrapeit:2.0.0-rc.3")
         }
         jvmMain.dependencies {
-            implementation("it.skrape:skrapeit-browser-dom:2.0.0-SNAPSHOT")
+            implementation("it.skrape:skrapeit-browser-dom:2.0.0-rc.3")
         }
     }
 }
@@ -89,26 +85,19 @@ JVM consumers use `-jvm` for multiplatform artifacts, including `skrapeit-jvm` a
 `skrapeit-html-parser-jvm`. JVM-only adapters keep the names in the table.
 
 ```xml
-<repositories>
-  <repository>
-    <id>central-snapshots</id>
-    <url>https://central.sonatype.com/repository/maven-snapshots/</url>
-    <releases><enabled>false</enabled></releases>
-    <snapshots><enabled>true</enabled></snapshots>
-  </repository>
-</repositories>
 <dependencies>
   <dependency>
     <groupId>it.skrape</groupId>
     <artifactId>skrapeit-jvm</artifactId>
-    <version>2.0.0-SNAPSHOT</version>
+    <version>2.0.0-rc.3</version>
   </dependency>
 </dependencies>
 ```
 
-## Refresh a snapshot
+## Test a local candidate
 
-The [snapshot job](https://github.com/skrapeit/skrape.it/actions/workflows/build.yml) publishes
-after CI passes. A snapshot can change under the same version. Use `--refresh-dependencies`
-with Gradle or `-U` with Maven to pick up a newer publication.
-The [consumer examples](../../examples/README.md) also accept a locally staged repository.
+Before the candidate reaches [Maven Central](https://central.sonatype.com/artifact/it.skrape/skrapeit),
+use a [staged repository](../../CONTRIBUTE.md#rehearse-a-release). Pass its absolute path as
+`-PskrapeitRepository=/path/to/repository` to the [quickstart](README.md) or
+[consumer projects](../../examples/README.md). For development builds see the
+[separate snapshot instructions](../releases/snapshot.md).

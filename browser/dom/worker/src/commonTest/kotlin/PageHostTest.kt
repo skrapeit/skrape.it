@@ -120,6 +120,17 @@ class PageHostTest {
     }
 
     @Test
+    fun deepCopiesShareThePageBudgetEvenWithoutChildHandles() {
+        val fixture = Fixture(PageBudget(calls = 3)) { source ->
+            if (source == "copy") {
+                val root = call("first", 0, "main", "").toInt()
+                assertFailsWith<QuotaExceeded> { call("clone", root, "deep", "") }
+            }
+        }
+        assertFailsWith<QuotaExceeded> { fixture.parse("<main><b>book</b></main><script>copy</script>") }
+    }
+
+    @Test
     fun catchingAQuotaErrorCannotResumeThePage() {
         val fixture = Fixture(PageBudget(calls = 1)) { source ->
             if (source == "limit") {

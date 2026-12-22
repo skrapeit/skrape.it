@@ -43,7 +43,7 @@ internal class BoxLayout(
     private val css: (Element, String) -> String,
     private val hasDeclarations: (Element) -> Boolean,
 ) {
-    private val viewport = Box(0.0, 0.0, 1280.0, 720.0)
+    private val viewport = Box(0.0, 0.0, Viewport.WIDTH.toDouble(), Viewport.HEIGHT.toDouble())
     private val boxes = mutableMapOf<Element, Box>()
     private val flows = mutableMapOf<Element, Flow>()
     private val joined = mutableSetOf<Element>()
@@ -192,7 +192,7 @@ internal class BoxLayout(
     }
 
     private fun lineHeight(el: Element): Double {
-        val font = pixels(css(el, "font-size"), 16.0) ?: 16.0
+        val font = pixels(css(el, "font-size"), Viewport.DEFAULT_FONT) ?: Viewport.DEFAULT_FONT
         val height = css(el, "line-height")
         val scale = height.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
         return (pixels(height, font) ?: font * (scale ?: 1.125)).coerceAtLeast(0.0)
@@ -387,8 +387,8 @@ internal class BoxLayout(
                 value == "0" -> 0.0
                 value.endsWith("px") -> amount("px")
                 value.endsWith("%") -> amount("%")?.times(reference / 100)
-                value.endsWith("vw") -> amount("vw")?.times(12.8)
-                value.endsWith("vh") -> amount("vh")?.times(7.2)
+                value.endsWith("vw") -> amount("vw")?.times(Viewport.WIDTH / 100.0)
+                value.endsWith("vh") -> amount("vh")?.times(Viewport.HEIGHT / 100.0)
                 else -> null
             }
         }

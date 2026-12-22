@@ -6,8 +6,8 @@ clicks, the wait and the extraction rules.
 
 ## Write the rule once
 
-Use [the snapshot repository](../install.md) and add
-`implementation("it.skrape:skrapeit-browser-webview:2.0.0-SNAPSHOT")` in
+Use [Maven Central](../install.md) and add
+`implementation("it.skrape:skrapeit-browser-webview:2.0.0-rc.3")` in
 `commonMain.dependencies`. Put this in `commonMain`, the directory compiled for both apps.
 
 ```kotlin

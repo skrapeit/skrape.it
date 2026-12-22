@@ -2,11 +2,11 @@
 
 Run JavaScript and interact with forms on Linux or macOS (JVM 17+). Lightpanda can report HTTP metadata for a render or a single wait. Interactive runs return HTML and the final URL.
 
-[Configure the snapshot repository](../../docs/2.0/install.md) and keep all modules on the same version.
+[Configure Maven Central](../../docs/2.0/install.md) and keep all modules on the same version.
 
 ```kotlin
 dependencies {
-    implementation("it.skrape:skrapeit-browser-lightpanda:2.0.0-SNAPSHOT")
+    implementation("it.skrape:skrapeit-browser-lightpanda:2.0.0-rc.3")
 }
 ```
 

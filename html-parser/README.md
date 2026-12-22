@@ -10,11 +10,11 @@ On the [pinned conformance suite](../tools/parser-conformance/README.md), the pa
 
 ## Use it on its own
 
-Add the [snapshot repository](../docs/2.0/install.md). For HTTP responses and assertions, the [main library](../docs/2.0/fetch.md) includes this parser.
+Add [Maven Central](../docs/2.0/install.md). For HTTP responses and assertions, the [main library](../docs/2.0/fetch.md) includes this parser.
 
 ```kotlin
 // In commonMain.dependencies or a Kotlin/JVM dependencies block
-implementation("it.skrape:skrapeit-html-parser:2.0.0-SNAPSHOT")
+implementation("it.skrape:skrapeit-html-parser:2.0.0-rc.3")
 ```
 
 Maven users on the JVM can depend on `it.skrape:skrapeit-html-parser-jvm`. See the [independent consumer](../examples/published-kmp/parser) for a build without the aggregate scraping library.

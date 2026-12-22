@@ -1,14 +1,16 @@
 // Only the embedded engine and this synchronous host function exist at startup.
 type DomOperation =
-  | 'create' | 'createNS' | 'namespace' | 'template' | 'newText' | 'newComment' | 'parseDoc' | 'newDoc'
-  | 'position' | 'parent' | 'previous' | 'next' | 'firstNode' | 'lastNode' | 'childNodes'
+  | 'create' | 'createNS' | 'namespace' | 'template' | 'clone' | 'newText' | 'newComment' | 'parseDoc' | 'newDoc'
+  | 'walk' | 'equal' | 'position' | 'treeRoot' | 'contains'
+  | 'parent' | 'previous' | 'next' | 'firstNode' | 'lastNode' | 'childNodes'
+  | 'previousElement' | 'nextElement' | 'childElementCount'
   | 'base' | 'data' | 'setData' | 'remove' | 'root' | 'last' | 'children' | 'attrs'
   | 'insert' | 'append' | 'tag' | 'id' | 'closest' | 'matches' | 'first' | 'all'
-  | 'set' | 'delete' | 'attribute' | 'html' | 'adjacent' | 'setHTML' | 'text' | 'setText'
-  | 'current' | 'queueScript' | 'write' | 'computed' | 'box' | 'stylesheet'
+  | 'set' | 'delete' | 'attribute' | 'html' | 'adjacent' | 'adjacentNodes' | 'setHTML' | 'text' | 'setText'
+  | 'current' | 'queueScript' | 'write' | 'inlineStyle' | 'editStyle' | 'computed' | 'box' | 'stylesheet'
 type PageOperation =
   | 'atob' | 'btoa' | 'encode' | 'decode' | 'inlineScript' | 'moduleMap'
-  | 'randomUUID' | 'resolve' | 'url' | 'error' | 'blocked' | 'cookies' | 'setCookie' | 'navigate'
+  | 'viewport' | 'matchMedia' | 'randomUUID' | 'resolve' | 'url' | 'error' | 'blocked' | 'cookies' | 'setCookie' | 'navigate'
 declare function bridge(op: 'net', node: 0, url: string, value: string): string | Uint8Array
 declare function bridge(op: DomOperation | PageOperation, node: number, argument: string, value: string): string
 

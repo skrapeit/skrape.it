@@ -1,8 +1,8 @@
 # HtmlUnit browser backend
 
-Run JavaScript in the JVM without a separate browser executable. Add the
-[snapshot repository](../../docs/2.0/install.md) and depend on
-`it.skrape:skrapeit-browser-htmlunit:2.0.0-SNAPSHOT`. For more complex sites,
+Run JavaScript in the JVM without a separate browser executable. Add
+[Maven Central](../../docs/2.0/install.md) and depend on
+`it.skrape:skrapeit-browser-htmlunit:2.0.0-rc.3`. For more complex sites,
 [compare browser engines](../../docs/2.0/browser.md).
 
 Use the JVM artifact `it.skrape:skrapeit-browser-htmlunit` for a fresh HtmlUnit

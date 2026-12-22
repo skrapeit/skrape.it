@@ -1,8 +1,9 @@
+import { customElementRegistry } from './custom-elements'
 import { mutationObservers } from './mutations'
 import type { DOMRect } from './layout'
-import { call } from './bridge'
+import { dynamicResources } from './resources'
 import { CanvasRenderingContext2D } from './canvas'
-import { DOMException, Event, EventTarget, extendPath, type EventPath } from './events'
+import { DOMException, EventTarget, extendPath, type EventPath } from './events'
 import { URL } from './url'
 
 Object.defineProperty(globalThis, Symbol.toStringTag, { value: 'Window', configurable: true })
@@ -43,6 +44,11 @@ function dom(op: DomOperation, id = 0, a: unknown = '', b: unknown = '') {
   const value = String(b)
   if (observers.size && (structural || op === 'set' || op === 'delete' || op === 'setData')) {
     const notify = observeMutation(op, cache[id], key, value)
+    if (notify && op === 'adjacent') {
+      const added = bridge('adjacentNodes', id, key, value)
+      if (added) notify(nodeList(added))
+      return ''
+    }
     const result = bridge(op, id, key, value)
     notify?.()
     return result
@@ -81,6 +87,9 @@ class NodeList<T extends Node> extends Array<T> {
     return this[index] ?? null
   }
 }
+function nodeList(handles: string) {
+  return NodeList.from(handles ? handles.split(',') : [], h => get(h)!) as NodeList<Node>
+}
 class HTMLCollection extends NodeList<Element> {
   namedItem(name: string) {
     return this.find(el => el.id === name || el.getAttribute('name') === name) ?? null
@@ -94,6 +103,16 @@ class Window {
     return value === globalThis
   }
 }
+
+// Only the page knows which detached tree roots belong to shadow hosts.
+function treeRoot(node: Node, composed: boolean): Node {
+  while (true) {
+    const root = get(dom('treeRoot', node._i))!
+    if (!composed || !(root instanceof ShadowRoot)) return root
+    node = root.host!
+  }
+}
+
 class Node extends EventTarget {
   [extendPath](path: EventPath, composed: boolean) {
     let target: Node = this
@@ -120,27 +139,9 @@ class Node extends EventTarget {
     if (other === this) return true
     if (other == null) return false
     if (!(other instanceof Node)) throw TypeError('Expected a Node')
-    // Compare nodes, not markup. Attribute order is immaterial, child order is not.
-    const pending: Node[] = [this, other]
-    while (pending.length) {
-      const right = pending.pop()!, left = pending.pop()!
-      if (left.nodeType !== right.nodeType) return false
-      if (left instanceof CharacterData) {
-        if (left.data !== (right as CharacterData).data) return false
-        continue
-      }
-      if (!(left instanceof Element && right instanceof Element)) continue
-      if (left.nodeType === 1) {
-        if (left.localName !== right.localName || left.namespaceURI !== right.namespaceURI) return false
-        const attributes = left.getAttributeNames()
-        if (attributes.length !== right.getAttributeNames().length) return false
-        for (const name of attributes) if (left.getAttribute(name) !== right.getAttribute(name)) return false
-      }
-      const a = left.childNodes, b = right.childNodes
-      if (a.length !== b.length) return false
-      for (let i = a.length - 1; i >= 0; i--) pending.push(a[i], b[i])
-    }
-    return true
+    const type = this.nodeType
+    if (type !== other.nodeType) return false
+    return dom('equal', this._i, other._i, type === 9 || type === 11 ? 'children' : '') === '1'
   }
   get parentNode(): Element | null {
     return element(dom('parent', this._i))
@@ -165,27 +166,19 @@ class Node extends EventTarget {
     return get(dom('lastNode', this._i))
   }
   get childNodes() {
-    const s = dom('childNodes', this._i)
-    return NodeList.from(s ? s.split(',') : [], h => get(h)!) as NodeList<Node>
+    return nodeList(dom('childNodes', this._i))
   }
   get nextElementSibling() {
-    let n = this.nextSibling
-    while (n && n.nodeType !== 1) n = n.nextSibling
-    return n
+    return element(dom('nextElement', this._i))
   }
   get previousElementSibling() {
-    let n = this.previousSibling
-    while (n && n.nodeType !== 1) n = n.previousSibling
-    return n
+    return element(dom('previousElement', this._i))
   }
   getRootNode(options: { composed?: boolean } = {}): Node {
-    let top: Node = this
-    for (let parent = top.parentNode; parent; parent = top.parentNode) top = parent
-    return options.composed && top.host ? top.host.getRootNode(options) : top
+    return treeRoot(this, !!options.composed)
   }
-  get isConnected() {
-    for (let el: Node | undefined = this; el; el = el.parentNode || el.host) if (el === document) return true
-    return false
+  get isConnected(): boolean {
+    return treeRoot(this, true) === document
   }
   get nodeValue(): string | null {
     return null
@@ -200,7 +193,7 @@ class Node extends EventTarget {
   }
   remove() {
     dom('remove', this._i)
-    if (definitions.size && this instanceof Element) visitCustom(this, false)
+    if (registry.active && this instanceof Element) registry.visitCustom(this, false)
   }
   after(...nodes: (Node | string)[]) {
     const parent = this.parentNode
@@ -275,6 +268,11 @@ function attributeKey(namespace: string | null, local: string) {
   }
 }
 
+function inserted(parent: Element, child: Node) {
+  if (registry.active && child instanceof Element) registry.visitCustom(child, parent.isConnected)
+  resources.inserted(parent, child)
+}
+
 interface Element {
   getBoundingClientRect(): DOMRect
 }
@@ -292,14 +290,9 @@ class Element extends Node {
   constructor(i?: number) {
     super()
     if (i === undefined) {
-      if (upgrading) {
-        const existing = upgrading
-        upgrading = undefined
-        return existing
-      }
-      const tag = customTags.get(new.target)
-      if (!tag) throw TypeError('Illegal constructor')
-      i = Number(dom('create', 0, tag))
+      const target = registry.constructionTarget(new.target)
+      if (typeof target !== 'string') return target
+      i = Number(dom('create', 0, target))
       cache[i] = this
     }
     this._i = i
@@ -323,7 +316,7 @@ class Element extends Node {
     return element(dom('last', this._i))
   }
   get childElementCount() {
-    return this.children.length
+    return Number(dom('childElementCount', this._i))
   }
   get children() {
     const s = dom('children', this._i)
@@ -364,12 +357,11 @@ class Element extends Node {
     this.setAttribute('src', v)
   }
   cloneNode(deep = false): Element {
-    // Serializing and reparsing changes whitespace, comments and adjacent text nodes.
-    const copy = this._fragment
-      ? document.createDocumentFragment()
-      : element(dom('createNS', 0, this.localName, this.namespaceURI))!
-    for (const { name, value } of this.attributes) copy.setAttribute(name, value)
-    if (deep) {
+    // Registered elements can run page code on each insertion. Preserve that order.
+    const callbacks = deep && registry.active
+    const copy = element(dom('clone', this._i, deep && !callbacks ? 'deep' : ''))!
+    if (this._fragment) asFragment(copy)
+    if (callbacks) {
       const source = this.tagName === 'TEMPLATE' ? this.content as Element : this
       const target = copy.tagName === 'TEMPLATE' ? copy.content as Element : copy
       for (const child of source.childNodes) {
@@ -379,8 +371,7 @@ class Element extends Node {
     return copy
   }
   contains(el: Node | null) {
-    for (let p = el; p; p = p.parentNode) if (p === this) return true
-    return false
+    return el === this || (el instanceof Node && dom('contains', this._i, el._i) === '1')
   }
   removeChild(el: Node) {
     if (el.parentNode !== this) throw Error('not a child')
@@ -393,8 +384,7 @@ class Element extends Node {
       for (const c of el.childNodes) this.insertBefore(c, ref)
     } else {
       dom('insert', this._i, el._i, ref._i)
-      if (definitions.size && el instanceof Element) visitCustom(el, this.isConnected)
-      if (pendingResources.size) insertedResource(this, el)
+      inserted(this, el)
     }
     return el
   }
@@ -415,10 +405,7 @@ class Element extends Node {
   }
   get content(): string | Element {
     if (this.tagName !== 'TEMPLATE') return this.getAttribute('content') || ''
-    const fragment = element(dom('template', this._i))!
-    Object.setPrototypeOf(fragment, DocumentFragment.prototype)
-    fragment._fragment = true
-    return fragment
+    return asFragment(element(dom('template', this._i))!)
   }
   set content(v: string) {
     if (this.tagName !== 'TEMPLATE') this.setAttribute('content', v)
@@ -427,10 +414,10 @@ class Element extends Node {
     return dom('html', this._i)
   }
   set innerHTML(v) {
-    const removed = definitions.size ? this.children : null
+    const removed = registry.active ? this.children : null
     dom('setHTML', this._i, v)
-    if (removed) for (const el of removed) visitCustom(el, false)
-    if (definitions.size) for (const el of this.children) visitCustom(el, this.isConnected)
+    if (removed) for (const el of removed) registry.visitCustom(el, false)
+    if (registry.active) for (const el of this.children) registry.visitCustom(el, this.isConnected)
   }
   insertAdjacentHTML(position: string, html: string) {
     dom('adjacent', this._i, String(position).toLowerCase(), String(html))
@@ -439,10 +426,10 @@ class Element extends Node {
     return dom('text', this._i)
   }
   set textContent(v) {
-    const removed = definitions.size ? this.children : null
+    const removed = registry.active ? this.children : null
     dom('setText', this._i, v ?? '')
-    if (pendingResources.has(this)) startResource(this)
-    if (removed) for (const el of removed) visitCustom(el, false)
+    resources.textChanged(this)
+    if (removed) for (const el of removed) registry.visitCustom(el, false)
   }
   get innerText() {
     return this.textContent
@@ -454,12 +441,11 @@ class Element extends Node {
     return readAttribute(this, k)
   }
   setAttribute(k: string, v: unknown) {
-    const change = definitions.size && observedChange(this, k)
+    const change = registry.observedChange(this, k)
     dom('set', this._i, k, v)
     attributes[this._i] = undefined
     if (change) change(String(v))
-    if (dynamicLinks.has(this) && /^(rel|href)$/i.test(k)) pendingResources.add(this)
-    if (pendingResources.has(this) && /^(src|rel|href)$/i.test(k)) startResource(this)
+    resources.attributeChanged(this, k)
   }
   setAttributeNS(ns: string | null, name: string, value: unknown) {
     const local = name.slice(name.indexOf(':') + 1)
@@ -492,7 +478,7 @@ class Element extends Node {
     return readAttribute(this, k) !== null
   }
   removeAttribute(k: string) {
-    const change = definitions.size && observedChange(this, k)
+    const change = registry.observedChange(this, k)
     dom('delete', this._i, k)
     attributes[this._i] = undefined
     if (change) change(null)
@@ -525,97 +511,9 @@ class Element extends Node {
       for (const c of el.childNodes) this.appendChild(c)
     } else {
       dom('append', this._i, el._i)
-      if (definitions.size && el instanceof Element) visitCustom(el, this.isConnected)
-      if (pendingResources.size) insertedResource(this, el)
+      inserted(this, el)
     }
     return el
-  }
-}
-// Only explicitly created scripts and stylesheet links can start requests.
-const dynamicLinks = new WeakSet<Element>()
-const queuedLinks = new WeakSet<Element>()
-const pendingResources = new Set<Element>()
-const resourceContainers = new WeakSet<Element>()
-let inlineScript: Element | undefined
-// This evaluator is only used after the host has checked the actual source and script element.
-const runInline = eval
-
-function insertedResource(parent: Element, child: Node) {
-  if (pendingResources.has(parent)) startResource(parent)
-  if (!(child instanceof Element)) return
-  // A framework may keep detached scripts for feature detection. Don't walk them
-  // on every unrelated DOM insertion. Only mark branches containing new scripts.
-  if (!pendingResources.has(child) && !resourceContainers.has(child)) return
-  if (!parent.isConnected) {
-    for (let node: Element | null = parent; node && !resourceContainers.has(node); node = node.parentElement) {
-      resourceContainers.add(node)
-    }
-    return
-  }
-  if (pendingResources.has(child)) startResource(child)
-  if (resourceContainers.delete(child)) {
-    for (const el of child.querySelectorAll('script,link')) if (pendingResources.has(el)) startResource(el)
-  }
-}
-
-function startResource(element: Element) {
-  if (!element.isConnected) return
-  if (element.tagName !== 'LINK') return startScript(element)
-  startStylesheet(element)
-}
-
-function startStylesheet(link: Element) {
-  const active = () => link.isConnected && /(^|\s)stylesheet(\s|$)/i.test(link.getAttribute('rel') || '')
-  if (!active() || !link.getAttribute('href')) return
-  pendingResources.delete(link)
-  if (queuedLinks.has(link)) return
-  queuedLinks.add(link)
-  setTimeout(() => {
-    queuedLinks.delete(link)
-    if (!active() || !link.getAttribute('href')) return
-    const loaded = dom('stylesheet', link._i, link.href) === '1'
-    link.dispatchEvent(new Event(loaded ? 'load' : 'error'))
-  }, 0)
-}
-
-function startScript(script: Element) {
-  const type = script.type.toLowerCase().split(';', 1)[0].trim()
-  const module = type === 'module'
-  if (!module && script.hasAttribute('nomodule')) return
-  if (!module && type && !/^(application|text)\/(java|ecma)script$/.test(type)) return
-  const external = script.hasAttribute('src')
-  const source = external ? script.src : script.textContent
-  if (!source && !external) return
-  pendingResources.delete(script)
-  if (external || module) {
-    const kind = !external ? 'module' : module ? 'moduleSrc' : 'src'
-    dom('queueScript', script._i, kind, source)
-  } else {
-    if (bridge('inlineScript', script._i, source, '') !== '1') return
-    const previous = inlineScript
-    inlineScript = script
-    try {
-      runInline(source)
-    } catch (error) {
-      reportError(error)
-    } finally {
-      inlineScript = previous
-    }
-  }
-}
-
-function scriptEvent(handle: number, type: string) {
-  cache[handle].dispatchEvent(new Event(type))
-}
-
-function registerImports() {
-  const { imports } = JSON.parse(document.currentScript!.textContent)
-  if (!imports || typeof imports !== 'object') return
-  const base = document.baseURI
-  for (const [name, path] of Object.entries(imports)) {
-    if (!name || typeof path !== 'string' || (name.endsWith('/') && !path.endsWith('/'))) continue
-    if (!/^(\.\.?\/|\/|https?:\/\/)/.test(path)) continue
-    call('moduleMap', name, new URL(path, base).href)
   }
 }
 
@@ -632,36 +530,22 @@ class Document extends Element {
     return {
       currentNode: root,
       nextNode(): Node | null {
-        let current: Node = this.currentNode
-        while (true) {
-          const child = current.firstChild
-          if (child) current = child
-          else {
-            while (current !== root && !current.nextSibling) {
-              if (!current.parentNode) return null
-              current = current.parentNode
-            }
-            if (current === root) return null
-            current = current.nextSibling!
-          }
-          if (whatToShow & (1 << (current.nodeType - 1))) return (this.currentNode = current)
-        }
+        const next = get(dom('walk', this.currentNode._i, root._i, whatToShow | 0))
+        if (next) this.currentNode = next
+        return next
       },
     }
   }
   createDocumentFragment() {
-    const f = this.createElement('div')
-    Object.setPrototypeOf(f, DocumentFragment.prototype)
-    f._fragment = true
-    return f
+    return asFragment(this.createElement('div'))
   }
   get documentElement(): Element | null {
     if (this !== document || this.readyState === 'loading') return element(dom('root', this._i))
     if (!roots.has(this)) roots.set(this, element(dom('root', this._i)))
     return roots.get(this)!
   }
-  get currentScript() {
-    return inlineScript ?? element(dom('current'))
+  get currentScript(): Element | null {
+    return resources.inlineScript ?? element(dom('current'))
   }
   get head(): Element | null {
     return this.querySelector('head')
@@ -674,10 +558,9 @@ class Document extends Element {
   }
   createElement(tag: string): Element {
     const name = tag.toLowerCase()
-    const ctor = definitions.size && definitions.get(name)
+    const ctor = registry.get(name)
     const created = ctor ? new ctor() : element(dom('create', 0, tag))!
-    if (name === 'script' || name === 'link') pendingResources.add(created)
-    if (name === 'link') dynamicLinks.add(created)
+    resources.track(created, name)
     return created
   }
   write(...str: unknown[]) {
@@ -731,113 +614,13 @@ class MathMLElement extends Element {
   }
 }
 class DocumentFragment extends Element {}
+function asFragment(element: Element): DocumentFragment {
+  Object.setPrototypeOf(element, DocumentFragment.prototype)
+  element._fragment = true
+  return element
+}
 class ShadowRoot extends DocumentFragment {
   declare mode: 'open' | 'closed'
-}
-interface CustomElement extends Element {
-  attributeChangedCallback?(name: string, previous: string | null, value: string | null): void
-  connectedCallback?(): void
-  disconnectedCallback?(): void
-}
-interface CustomConstructor {
-  new(): CustomElement
-  observedAttributes?: string[]
-}
-const definitions = new Map<string, CustomConstructor>()
-const customTags = new WeakMap<Function, string>()
-const connected = new WeakSet<Element>()
-const shadows = new WeakMap<Element, ShadowRoot>()
-const attached = new WeakSet<Element>()
-const internalsKey = Symbol()
-class ElementInternals {
-  readonly #host: Element
-  role: string | null = null
-  constructor(key: symbol, host: Element) {
-    if (key !== internalsKey) throw TypeError('Illegal constructor')
-    this.#host = host
-  }
-  get shadowRoot() { return shadows.get(this.#host) ?? null }
-}
-
-const whenDefined = new Map<string, ((ctor: CustomConstructor) => void)[]>()
-let upgrading: Element | undefined
-let hasOpenShadow = false
-
-function observedChange(el: CustomElement, key: string) {
-  const name = key.toLowerCase()
-  const ctor = el.constructor as CustomConstructor
-  if (!el.attributeChangedCallback || !ctor.observedAttributes?.includes(name)) return
-  const previous = el.getAttribute(name)
-  return (value: string | null) => {
-    if (value !== null || previous !== null) el.attributeChangedCallback!(name, previous, value)
-  }
-}
-
-function visitCustom(root: Element, attached: boolean) {
-  const pending = [root]
-  while (pending.length) {
-    const el: CustomElement = pending.pop()!
-    const ctor = definitions.get(el.localName)
-    if (ctor) {
-      if (!ctor.prototype.isPrototypeOf(el)) {
-        // A parsed element must keep its identity when its class is registered later.
-        Object.setPrototypeOf(el, ctor.prototype)
-        upgrading = el
-        try {
-          new ctor()
-        } finally {
-          upgrading = undefined
-        }
-        for (const name of ctor.observedAttributes ?? []) {
-          const value = el.getAttribute(name)
-          if (value !== null) el.attributeChangedCallback?.(name, null, value)
-        }
-      }
-      if (attached && !connected.has(el)) {
-        connected.add(el)
-        el.connectedCallback?.()
-      } else if (!attached && connected.delete(el)) el.disconnectedCallback?.()
-    }
-    const children = el.children
-    for (let i = children.length - 1; i >= 0; i--) pending.push(children[i])
-    const shadow = shadows.get(el)
-    if (shadow) pending.push(shadow)
-  }
-}
-const customElements = {
-  define(name: string, ctor: CustomConstructor) {
-    if (!/^[a-z][.0-9_a-z-]*-[.0-9_a-z-]*$/.test(name)) throw SyntaxError('Invalid custom element name')
-    if (definitions.has(name) || customTags.has(ctor)) throw Error('Already defined')
-    definitions.set(name, ctor)
-    customTags.set(ctor, name)
-    visitCustom(document, true)
-    for (const resolve of whenDefined.get(name) ?? []) resolve(ctor)
-    whenDefined.delete(name)
-  },
-  get: (name: string) => definitions.get(name),
-  upgrade: (root: Element) => visitCustom(root, root.isConnected),
-  whenDefined(name: string) {
-    return new Promise<CustomConstructor>(resolve => {
-      const ctor = definitions.get(name)
-      if (ctor) return resolve(ctor)
-      if (!whenDefined.has(name)) whenDefined.set(name, [])
-      whenDefined.get(name)!.push(resolve)
-    })
-  },
-}
-
-// Only automation traverses open shadow roots. Page selectors stay scoped to their root.
-function actionTarget(selector: string): Element | null {
-  const roots: Element[] = [document]
-  for (const root of roots) {
-    const item = root.querySelector(selector)
-    if (item) return item
-    if (hasOpenShadow) for (const el of root.querySelectorAll('*')) {
-      const shadow = shadows.get(el)
-      if (shadow?.mode === 'open') roots.push(shadow)
-    }
-  }
-  return null
 }
 
 const { MutationObserver, observers, observeMutation } = mutationObservers(Node, Element, cache)
@@ -854,6 +637,8 @@ class CSSStyleSheet {
 }
 const document = new Document(0)
 cache[0] = document
+const registry = customElementRegistry(Element, ShadowRoot, document)
+const resources = dynamicResources(Element, document, cache)
 class DOMParser {
   parseFromString(value: string, type: string) {
     if (!['text/html', 'text/xml', 'application/xml', 'application/xhtml+xml', 'image/svg+xml'].includes(type))
@@ -880,7 +665,7 @@ Object.assign(globalThis, {
   self: globalThis,
   document,
   DOMParser,
-  ElementInternals,
+  ElementInternals: registry.ElementInternals,
   NodeFilter: Object.freeze({
     SHOW_ALL: 0xffffffff, SHOW_ELEMENT: 1, SHOW_ATTRIBUTE: 2, SHOW_TEXT: 4, SHOW_CDATA_SECTION: 8,
     SHOW_ENTITY_REFERENCE: 16, SHOW_ENTITY: 32, SHOW_PROCESSING_INSTRUCTION: 64, SHOW_COMMENT: 128,
@@ -892,10 +677,10 @@ Object.assign(globalThis, {
   Document,
   DocumentFragment,
   ShadowRoot,
-  customElements,
-  actionTarget,
-  registerImports,
-  scriptEvent,
+  customElements: registry.customElements,
+  actionTarget: registry.actionTarget,
+  registerImports: resources.registerImports,
+  scriptEvent: resources.scriptEvent,
   HTMLCanvasElement,
   SVGElement,
   SVGAElement,
@@ -916,15 +701,6 @@ const nodeConstants = {
 }
 Object.assign(Node, nodeConstants)
 Object.assign(Node.prototype, nodeConstants)
-Object.defineProperties(Element.prototype, {
-  shadowRoot: {
-    get() {
-      const root = shadows.get(this)
-      return root?.mode === 'open' ? root : null
-    },
-  },
-})
-
 Object.assign(Element.prototype, {
   replaceChildren(this: Element, ...items: (string | Node)[]) {
     this.textContent = ''
@@ -954,26 +730,6 @@ Object.assign(Element.prototype, {
   hasChildNodes(this: Element) {
     return !!this.firstChild
   },
-})
-
-Object.assign(Element.prototype, {
-  attachInternals(this: Element) {
-    if (!definitions.has(this.localName) || attached.has(this)) {
-      throw new DOMException('Expected a custom element without internals', 'NotSupportedError')
-    }
-    attached.add(this)
-    return new ElementInternals(internalsKey, this)
-  },
-  attachShadow(this: Element, { mode }: { mode: string }) {
-    if (mode !== 'open' && mode !== 'closed') throw TypeError('Invalid shadow mode')
-    if (shadows.has(this)) throw Error('Shadow root already attached')
-    const fragment = document.createDocumentFragment()
-    Object.defineProperties(fragment, { host: { value: this }, mode: { value: mode } })
-    if (mode === 'open') hasOpenShadow = true
-    Object.setPrototypeOf(fragment, ShadowRoot.prototype)
-    shadows.set(this, fragment as ShadowRoot)
-    return fragment
-  },
   createTBody(this: Element) {
     if (this.tagName !== 'TABLE') throw TypeError('Expected a table')
     const body = document.createElement('tbody')
@@ -985,7 +741,7 @@ Object.assign(Element.prototype, {
 })
 
 export function upgradeDocument() {
-  if (definitions.size) visitCustom(document, true)
+  if (registry.active) registry.visitCustom(document, true)
 }
 
 export { dom, document, element, Node, Text, Comment, Element, ShadowRoot }

@@ -11,10 +11,6 @@ repositories {
         }
     }
     mavenCentral()
-    maven("https://central.sonatype.com/repository/maven-snapshots/") {
-        mavenContent { snapshotsOnly() }
-        content { includeGroup("it.skrape") }
-    }
 }
 
 kotlin {
@@ -22,7 +18,7 @@ kotlin {
 }
 
 dependencies {
-    val version = providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-SNAPSHOT")
+    val version = providers.gradleProperty("skrapeitVersion").getOrElse("2.0.0-rc.3")
     implementation("it.skrape:skrapeit:$version")
 }
 

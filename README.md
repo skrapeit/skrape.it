@@ -50,7 +50,7 @@ share the same rules and tests. When the page changes, fix the mapping in one pl
 
 ## Packages and targets
 
-**2.0.0-SNAPSHOT** · Group `it.skrape` · [Gradle and Maven setup](docs/2.0/install.md)
+[**2.0.0-rc.3**](docs/releases/2.0.0.md) · Group `it.skrape` · [Gradle and Maven setup](docs/2.0/install.md)
 
 | Gradle artifact | What you get | Targets |
 | --- | --- | --- |
@@ -67,19 +67,16 @@ share the same rules and tests. When the page changes, fix the mapping in one pl
 
 ## Installation
 
-Add Maven Central and the Sonatype snapshot repository. Use the same version for every module.
+Use the same version for every module. The examples target the upcoming release candidate.
+Until it reaches Maven Central, [use the staged repository](docs/2.0/install.md#test-a-local-candidate).
 
 ```kotlin
 repositories {
     mavenCentral()
-    maven("https://central.sonatype.com/repository/maven-snapshots/") {
-        mavenContent { snapshotsOnly() }
-        content { includeGroup("it.skrape") }
-    }
 }
 
 dependencies {
-    implementation("it.skrape:skrapeit:2.0.0-SNAPSHOT")
+    implementation("it.skrape:skrapeit:2.0.0-rc.3")
 }
 ```
 
