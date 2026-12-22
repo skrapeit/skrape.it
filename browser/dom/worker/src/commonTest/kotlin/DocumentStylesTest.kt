@@ -4,9 +4,48 @@ import it.skrape.internal.parser.Parser
 import it.skrape.internal.parser.nodes.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 class DocumentStylesTest {
+    @Test
+    fun keepsShorthandsAndCaseSensitiveVariablesDuringStyleEdits() {
+        val css = """margin:1px 2px; --Key:"a;b"; WIDTH:4px; width:8px"""
+        assertEquals("8px", inlineProperty(css, "Width"))
+        assertEquals("", inlineProperty(css, "--key"))
+        assertNull(editStyle(css, "width", "8px"))
+        assertEquals("""margin: 1px 2px; --Key: "a;b";""", editStyle(css, "width", ""))
+        assertEquals("", editStyle("margin:1px", "margin", ""))
+    }
+
+    @Test
+    fun neverWritesBackPartialStyleAttributes() {
+        val full = (1..2048).joinToString(";") { "--p$it: x" }
+        assertNull(editStyle(full, "width", "10px"))
+        assertNull(editStyle("$full; color: red", "--p1", "y"))
+    }
+
+    @Test
+    fun filtersLinkedStylesheetsBeforeRequestingTheirUrls() {
+        val document = Parser.parse(
+            """
+            <link rel="stylesheet" media="print, screen and (min-width: 80rem)" href="wide.css">
+            <link rel="stylesheet" media="(max-width: 1279px)" href="narrow.css">
+            <link rel="stylesheet" media="(unknown: true)" href="other.css">
+            """.trimIndent(),
+            "https://example.test/",
+        )
+        val requests = mutableListOf<String>()
+        val bridge = DomBridge()
+        document.select("link").forEach { link ->
+            bridge.loadStylesheet(link) { url, _ ->
+                requests += url
+                null
+            }
+        }
+        assertEquals(listOf("https://example.test/wide.css"), requests)
+    }
+
     @Test
     fun filtersOnlyMandatorySubjectClassesAndPreservesCascadeOrder() {
         val extra = (1..80).joinToString("") { ".unused$it{height:80px}" }

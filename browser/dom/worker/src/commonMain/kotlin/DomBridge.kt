@@ -12,7 +12,10 @@ import it.skrape.internal.parser.select.Evaluator
 import it.skrape.internal.parser.select.QueryParser
 
 /** Handles are local to one document. Moving a node must preserve its JS identity. */
-internal class DomBridge(private val policy: PagePolicy? = null) {
+internal class DomBridge(
+    private val policy: PagePolicy? = null,
+    private val budget: PageBudget = PageBudget(),
+) {
     private val handles = HashMap<Node, String>()
     private val nodes = mutableListOf<Node>()
     private val selectors = mutableMapOf<String, Evaluator>()
@@ -42,7 +45,7 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
     // use the same bounded loader after parsing and skip already loaded sheets.
     fun loadStylesheet(link: Element, load: (String, ResourceRequest) -> String?) {
         if (link in sheets || link.hasAttr("disabled")) return
-        if (link.attr("media").trim().lowercase() !in setOf("", "all", "screen")) return
+        if (!Viewport.matches(link.attr("media"))) return
         val rel = link.attr("rel").lowercase().split(Regex("""\s+"""))
         if ("stylesheet" !in rel || "alternate" in rel) return
         val href = link.attr("href").trim()
@@ -111,6 +114,22 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         else -> "t" + ref(node)
     }
 
+    // NodeFilter bits follow the same node types as typed handles. Skipped nodes need no JS wrappers.
+    private fun Node.nextMatching(root: Node, whatToShow: Int): Node? {
+        var next = nextInTree(root)
+        while (next != null) {
+            val mask = when (next) {
+                is Element -> 1
+                is Comment -> 0x80
+                is DocumentType -> 0x200
+                else -> 4 // Text, including raw script and style data.
+            }
+            if (whatToShow and mask != 0) return next
+            next = next.nextInTree(root)
+        }
+        return null
+    }
+
     private inline fun <T> query(css: String, run: (Evaluator) -> T): T {
         require(css.length <= 8192) { "Selector length limit" }
         val evaluator = selectors[css] ?: QueryParser.parse(css).also {
@@ -152,20 +171,25 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         return index.find(id)
     }
 
+    private fun Node.isWithin(root: Node): Boolean {
+        var node: Node? = this
+        while (node != null) {
+            if (node === root) return true
+            node = node.parentRef
+        }
+        return false
+    }
+
     private fun insert(parent: Element, child: Node, before: Node? = null) {
         require(before == null || before.parent() === parent) { "Not a child" }
         require(child !is Document && child !is DocumentType)
-        var ancestor: Element? = parent
-        while (ancestor != null) {
-            require(ancestor !== child) { "DOM cycle" }
-            ancestor = ancestor.parent()
-        }
+        require(!parent.isWithin(child)) { "DOM cycle" }
         if (child === before) return
         invalidateTree()
         if (before == null) parent.appendChild(child) else before.before(child)
     }
 
-    private fun adjacent(element: Element, position: String, html: String) {
+    private fun adjacent(element: Element, position: String, html: String): List<Node> {
         val outside = position == "beforebegin" || position == "afterend"
         val parent = if (outside) requireNotNull(element.parent()) else element
         val before = when (position) {
@@ -175,7 +199,9 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
             "beforeend" -> null
             else -> error("Invalid insertion position")
         }
-        for (node in parent.fragment(html)) insert(parent, node, before)
+        val added = parent.fragment(html)
+        for (node in added) insert(parent, node, before)
+        return added
     }
 
     // Detach the list before reparenting nodes changes the fragment's children.
@@ -207,6 +233,35 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         } else {
             Element(tag.lowercase(), namespace)
         }
+
+    private fun Element.cloneNode(deep: Boolean, url: String): Element {
+        val target = copyElement(url)
+        if (deep) copyChildrenTo(target, Element::insertionTarget) { child ->
+            // The subtree crosses the bridge once. Charge for its contents before copying each node.
+            budget.call()
+            when (child) {
+                is Element -> child.copyElement(url)
+                is DocumentType -> null
+                else -> {
+                    val text = child.nodeValue()
+                    budget.charge(text.length)
+                    if (child is Comment) Comment(text) else TextNode(text)
+                }
+            }
+        }
+        return target
+    }
+
+    private fun Element.copyElement(url: String): Element {
+        val copy = if (this is TemplateContent) Element("div") else createElement(normalName(), url, tag.namespace)
+        // The script-visible iterator omits parser metadata such as the base URL.
+        attributes?.forEach { attr ->
+            budget.call()
+            budget.charge(attr.key.length + attr.value.length)
+            copy.attributes().add(attr.key, attr.value)
+        }
+        return copy
+    }
 
     // Align depths, then compare the first distinct children below the common ancestor.
     // Keep this walk on the host so sorting a list needs one bridge call per comparison.
@@ -259,15 +314,22 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         when (op) {
             "create" -> return ref(createElement(key, url))
             "createNS" -> return ref(createElement(key, url, value))
+            "clone" -> return ref((node as Element).cloneNode(key == "deep", url))
             "template" -> return ref((node as TemplateElement).content)
             "newText" -> return ref(TextNode(key))
             "newComment" -> return ref(Comment(key))
             "parseDoc" -> return ref(if (value == "text/html") Parser.parse(key, url) else Parser.xmlParser().parseInput(key, url))
             "newDoc" -> return ref(Parser.parse("<!doctype html><html><head></head><body></body></html>", url))
+            "equal" -> return if (node.sameSubtree(nodes[key.toInt()], childrenOnly = value == "children")) "1" else "0"
             "position" -> return node.positionRelativeTo(nodes[key.toInt()]).toString()
+            "treeRoot" -> return typed(node.parentRef?.treeRoot() ?: node)
+            "contains" -> return if (nodes[key.toInt()].isWithin(node)) "1" else "0"
             "parent" -> return ref(node.parent())
             "previous" -> return typed(node.previousSibling())
             "next" -> return typed(node.nextSibling())
+            "previousElement" -> return ref(node.previousElementSibling())
+            "nextElement" -> return ref(node.nextElementSibling())
+            "walk" -> return typed(node.nextMatching(nodes[key.toInt()], value.toInt()))
             "firstNode" -> return typed(node.firstChild())
             "lastNode" -> return typed(if (node.childNodeSize() == 0) null else node.childNode(node.childNodeSize() - 1))
             "childNodes" -> return node.childNodes().joinToString(",", transform = ::typed)
@@ -295,6 +357,7 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
                 .orEmpty().also { baseHref = it }
             "root" -> return ref(el.firstElementChild())
             "last" -> return ref(el.lastElementChild())
+            "childElementCount" -> return el.childrenSize().toString()
             "children" -> return el.children.joinToString(",", transform = ::ref)
             "attrs" -> return el.attributes?.joinToString(" ") { it.key }.orEmpty()
             "insert" -> insert(el, nodes[key.toInt()], nodes[value.toInt()])
@@ -322,6 +385,7 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
             }
             "html" -> return el.html
             "adjacent" -> adjacent(el, key, value)
+            "adjacentNodes" -> return adjacent(el, key, value).joinToString(",", transform = ::typed)
             "setHTML" -> replaceHtml(el, key)
             "text" -> return when (el.normalName()) {
                 "style" -> el.styleText()
@@ -334,6 +398,8 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
                 el.empty()
                 if (key.isNotEmpty()) el.appendChild(TextNode(key))
             }
+            "inlineStyle" -> return inlineProperty(el.attr("style"), key)
+            "editStyle" -> return editStyle(el.attr("style"), key, value)?.let { "+$it" }.orEmpty()
             "computed" -> return styles().computed(el, key)
             "box" -> return styles().box(el).let { if (it === BoxLayout.hidden) "" else it.serialize() }
             else -> throw IllegalArgumentException("Unknown DOM operation")
@@ -341,6 +407,35 @@ internal class DomBridge(private val policy: PagePolicy? = null) {
         return ""
     }
 
+}
+
+// Matching child counts keep the two pre-order traversals in sync, even for deep trees.
+// Documents and fragments have JS wrappers whose backing elements are not part of the comparison.
+private fun Node.sameSubtree(other: Node, childrenOnly: Boolean): Boolean {
+    val peers = other.nodeStream().iterator()
+    return nodeStream().all { node ->
+        val peer = peers.next()
+        when {
+            node.childNodeSize() != peer.childNodeSize() -> false
+            childrenOnly && node === this -> true
+            else -> node.sameContent(peer)
+        }
+    }
+}
+
+private fun Node.sameContent(other: Node): Boolean = when {
+    this is Element && other is Element ->
+        normalName() == other.normalName() && tag.namespace == other.tag.namespace && sameAttributes(other)
+    this is Element || other is Element -> false
+    this is DocumentType || other is DocumentType -> this is DocumentType && other is DocumentType
+    // Data nodes and ordinary text share the JS Text prototype.
+    else -> (this is Comment) == (other is Comment) && nodeValue() == other.nodeValue()
+}
+
+private fun Element.sameAttributes(other: Element): Boolean {
+    val visible = attributes
+    if ((visible?.size ?: 0) != (other.attributes?.size ?: 0)) return false
+    return visible == null || visible.all { other.attributeOrNull(it.key) == it.value }
 }
 
 /** Scan only as far as the first match. Later lookups reuse the prefix in document order. */

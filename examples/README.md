@@ -27,7 +27,7 @@ Use JDK 25 for the library build. Have the Android SDK and Platform 37 installed
 with Xcode to produce and test the Apple artifacts. From the repository root, stage publications:
 
 ```shell
-bash browser/dom/worker/build.sh
+./gradlew -p browser/dom/worker bundleWorkers
 ./gradlew publishToMavenLocal -Dmaven.repo.local="$PWD/build/maven-smoke-test"
 ```
 

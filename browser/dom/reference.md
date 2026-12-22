@@ -320,6 +320,12 @@ source HTML, CSS imports and fonts cause no extra requests.
   simple attribute selectors, combinators, specificity, source order and `!important`.
   Common text properties and CSS variables inherit. A single `var()` can have a literal
   fallback. Values such as color names may retain their original spelling.
+* `matchMedia()` and the `media` attribute on styles and links use the same fixed
+  viewport. They support screen queries, comma-separated alternatives and
+  `and` with minimum or maximum width and height in px, em or rem. Queries
+  longer than 4,096 characters and nested `@media` blocks are unsupported.
+* Inline style edits preserve quoted text and function arguments. An edit that
+  would require more than 2,048 properties leaves the attribute unchanged.
 * The viewport is 1280 × 720 CSS pixels. The worker estimates vertical flow, explicit
   sizes, margins, padding, borders and offsets. It handles pixels, percentages,
   viewport units, `em` and `rem`. Headings, paragraphs and the body get default margins
@@ -526,6 +532,18 @@ private modules have no Maven coordinates.
 | [Runtime](worker/runtime) | A QuickJS realm per active page, native callbacks and process I/O |
 | [Web APIs](worker/web) | Page-facing TypeScript modules for events, controls, layout, networking, canvas and WebAssembly |
 
+[DomBridge](worker/src/commonMain/kotlin/DomBridge.kt) walks the parser tree in
+Kotlin. `isEqualNode` compares two subtrees in one host call. `TreeWalker` only
+needs handles for matching nodes. When a mutation observer watches
+`insertAdjacentHTML`, the parser returns the inserted nodes in document order.
+
+The [DOM adapter](worker/web/dom.ts) preserves JavaScript object identity and
+crosses shadow boundaries for composed root queries. Kotlin copies subtrees
+iteratively within the page budget. When [custom elements](worker/web/custom-elements.ts)
+are registered, the adapter inserts cloned children individually so their
+constructors can run in order. The [resource loader](worker/web/resources.ts)
+tracks dynamically inserted scripts and stylesheets, including nested `document.currentScript` changes.
+
 The page host runs on the JVM with a fake realm for portable tests. The native
 suite runs the six scripted WPT tree-construction cases on QuickJS-NG. The JVM
 browser contracts also run against HtmlUnit.
@@ -535,7 +553,7 @@ browser contracts also run against HtmlUnit.
 ./gradlew :browser:dom:jvmTest :browser:dom:jsNodeTest
 
 # Release builders on Apple Silicon with Xcode, JDK 25, the Android SDK, Node.js and npm
-bash browser/dom/worker/build.sh
+./gradlew -p browser/dom/worker bundleWorkers
 ./gradlew :browser:dom:jvmTest -PdomTests=true -PplaywrightTests=true
 ```
 
@@ -565,11 +583,13 @@ Run `:browser:dom:prepareChartJs` and `:browser:dom:prepareXxHash` to cache the
 SHA-256-verified scripts for offline testing. The tests serve them locally.
 A loopback HTTP test checks a binary WebAssembly module and opaque bytes over XHR.
 
-The release build uses the locked TypeScript compiler to check the adapter in strict
-mode against ES2022 without browser globals from `lib.dom`. At build time esbuild
+The [shared web build](worker/tools/build.gradle.kts) installs the locked npm tools
+once for both renderers. It checks the page adapters in strict TypeScript mode
+against ES2022 without browser globals from `lib.dom`. At build time esbuild
 bundles the modules into one script and the pinned QuickJS-NG compiler turns that
-script into bytecode. Page scripts always enter the engine as source. Consumers
-need neither Node.js nor npm.
+script into bytecode. The portable build embeds a minified version of the same
+entry point with its Kotlin/JS host. Page scripts always enter the engine as source.
+Consumers need neither Node.js nor npm.
 
 The worker build resolves three native SDK classifiers of
 `it.skrape:quickjs-ng-kt:0.18.0-3` from Maven Central for development and releases.

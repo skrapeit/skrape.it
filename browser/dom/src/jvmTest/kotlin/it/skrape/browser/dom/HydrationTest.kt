@@ -101,6 +101,29 @@ internal class HydrationTest {
     }
 
     @Test
+    suspend fun reportsOnlyTheInsertedNodesInDocumentOrder() {
+        val page = site.visit(
+            """
+            <main><i></i></main><script>
+              const parent = document.querySelector('main')
+              const anchor = parent.firstChild
+              const observer = new MutationObserver(() => {})
+              observer.observe(parent, { childList: true, subtree: true })
+              anchor.insertAdjacentHTML('beforebegin', 'text<!--gap--><b></b>')
+              anchor.insertAdjacentHTML('afterbegin', '<em></em>')
+              anchor.insertAdjacentHTML('afterend', '')
+              const records = observer.takeRecords()
+              const [outside, inside] = records
+              if (records.length === 2 && outside.target === parent && inside.target === anchor &&
+                  outside.addedNodes[2] === anchor.previousSibling && inside.addedNodes[0] === anchor.firstChild)
+                document.title = outside.addedNodes.map(n => n.nodeName).join('/')
+            </script>
+            """.trimIndent(),
+        )
+        page.htmlDocument { titleText } toBe "#text/#comment/B"
+    }
+
+    @Test
     suspend fun keepsServerContentWhenTheClientTreeMatches() {
         val page = site.visit(
             """

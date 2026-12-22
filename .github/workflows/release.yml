@@ -125,7 +125,7 @@ jobs:
         if: steps.release_version.outputs.version != ''
         env:
           RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
-        run: bash browser/dom/worker/build.sh "-PVERSION_NAME=$RELEASE_VERSION"
+        run: ./gradlew -p browser/dom/worker bundleWorkers "-PVERSION_NAME=$RELEASE_VERSION"
 
       - name: Sign and stage the exact release version
         if: steps.release_version.outputs.version != ''

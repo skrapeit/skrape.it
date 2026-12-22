@@ -37,48 +37,29 @@ repositories {
     google()
 }
 
-val worker = file("../worker")
-val tools = layout.buildDirectory.dir("tools")
-val npm = tasks.register<Exec>("installTools") {
-    val packages = files(worker.resolve("package.json"), worker.resolve("package-lock.json"))
-    inputs.files(packages)
-    outputs.dir(tools)
-    doFirst {
-        val dir = tools.get().asFile.apply { mkdirs() }
-        packages.forEach { it.copyTo(dir.resolve(it.name), overwrite = true) }
-    }
-    commandLine("npm", "ci", "--prefix", tools.get().asFile, "--ignore-scripts", "--include=dev", "--no-audit", "--no-fund")
-}
-
-fun bundle(name: String, entry: File) = tasks.register<Exec>("bundle$name") {
-    dependsOn(npm)
-    val esbuild = tools.get().file("node_modules/esbuild-wasm/bin/esbuild").asFile
-    val output = layout.buildDirectory.file("scripts/$name.js").get().asFile
-    inputs.files(esbuild, entry)
+val web = gradle.includedBuild("dom-web")
+val webOutput = web.projectDir.resolve("build")
+val bundleHost by tasks.registering(Exec::class) {
+    dependsOn(web.task(":installTools"), ":host:jsProductionExecutableCompileSync")
+    val js = file("host/build/compileSync/js/main/productionExecutable/kotlin")
+    val esbuild = webOutput.resolve("tools/node_modules/esbuild-wasm")
+    val output = layout.buildDirectory.file("scripts/Host.js").get().asFile
+    inputs.files(esbuild, fileTree(js) { include("*.mjs") })
     outputs.file(output)
-    commandLine("node", esbuild, entry, "--bundle", "--minify", "--platform=neutral",
-        "--target=es2022", "--format=iife", "--outfile=$output")
-}
-
-val web = bundle("Web", worker.resolve("bootstrap.ts"))
-web.configure { inputs.dir(worker.resolve("web")) }
-val js = file("host/build/compileSync/js/main/productionExecutable/kotlin")
-val host = bundle("Host", js.resolve("skrapeit-dom-portable-host.mjs"))
-host.configure {
-    dependsOn(":host:jsProductionExecutableCompileSync")
-    inputs.files(fileTree(js) { include("*.mjs") })
+    commandLine("node", esbuild.resolve("bin/esbuild"), js.resolve("skrapeit-dom-portable-host.mjs"),
+        "--bundle", "--minify", "--platform=neutral", "--target=es2022", "--format=iife", "--outfile=$output")
 }
 
 val scripts = tasks.register("embedRuntime") {
-    dependsOn(web, host)
-    val dir = layout.buildDirectory.dir("scripts").get().asFile
+    dependsOn(web.task(":bundleWeb"))
+    val bootstrap = webOutput.resolve("web.js")
+    val host = bundleHost.map { it.outputs.files.singleFile }
     val generated = layout.buildDirectory.dir("generated/portable").get().asFile
-    inputs.dir(dir)
+    inputs.files(bootstrap, host)
     outputs.dir(generated)
     doLast {
         // Keep individual constants below the JVM constant pool limit.
-        val source = "globalThis.installDom=()=>{" + dir.resolve("Web.js").readText() + "};\n" +
-            dir.resolve("Host.js").readText()
+        val source = "globalThis.installDom=()=>{" + bootstrap.readText() + "};\n" + host.get().readText()
         check(source.length < 1_048_576)
         generated.mkdirs()
         generated.resolve("Runtime.kt").printWriter().use { out ->

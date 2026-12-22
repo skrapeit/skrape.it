@@ -58,15 +58,7 @@ Object.defineProperties(Element.prototype, {
   style: {
     get() {
       const css = (k: string) => k.startsWith('--') ? k : k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
-      const styles = () => {
-        const values = new Map<string, string>()
-        const text = this.getAttribute('style')
-        if (text) for (const part of text.split(';')) {
-          const i = part.indexOf(':')
-          if (i > 0) values.set(part.slice(0, i).trim(), part.slice(i + 1).trim())
-        }
-        return values
-      }
+      const getPropertyValue = (key: string) => dom('inlineStyle', this._i, key)
       const setProperty = (k: string, v: string) => {
         if (
           /^(?:min-|max-)?(?:width|height)$/.test(k) &&
@@ -74,31 +66,20 @@ Object.defineProperties(Element.prototype, {
           parseFloat(v) < 0
         )
           return
-        const s = k === 'css-text' ? new Map() : styles()
-        if (k === 'css-text') {
-          for (const part of String(v).split(';')) {
-            const i = part.indexOf(':')
-            if (i > 0 && part.slice(i + 1).trim())
-              s.set(part.slice(0, i).trim().toLowerCase(), part.slice(i + 1).trim())
-          }
-        } else if (v) {
-          // Reapplying a declaration leaves the style attribute untouched,
-          // including its original spelling and any pending mutation records.
-          if (s.get(k) === v) return
-          s.set(k, v)
-        } else if (!s.delete(k)) return
-        this.setAttribute('style', [...s].map(([k, v]) => k + ': ' + v + ';').join(' '))
+        // Keep attribute callbacks and mutation records in the page realm.
+        const change = dom('editStyle', this._i, k, v ?? '')
+        if (change) this.setAttribute('style', change.slice(1))
       }
       return new Proxy(
         {
           setProperty,
           removeProperty: (k: string) => setProperty(k, ''),
-          getPropertyValue: (k: string) => styles().get(k) || '',
+          getPropertyValue,
         },
         {
           get: (obj, k) => {
             if (k === 'cssText') return this.getAttribute('style') || ''
-            return Reflect.get(obj, k) ?? (typeof k === 'string' ? styles().get(css(k)) ?? '' : undefined)
+            return Reflect.get(obj, k) ?? (typeof k === 'string' ? getPropertyValue(css(k)) : undefined)
           },
           set: (_, k, v) => {
             if (typeof k !== 'string') return false

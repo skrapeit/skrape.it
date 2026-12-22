@@ -43,6 +43,28 @@ internal class PageScriptsTest {
     }
 
     @Test
+    suspend fun restoresTheCurrentScriptAfterACustomElementRunsAnInlineScript() {
+        val page = site.visit(
+            """
+            <book-card></book-card>
+            <script id="outer">
+              const card = document.querySelector('book-card')
+              customElements.define('book-card', class extends HTMLElement {
+                connectedCallback() {
+                  const script = document.createElement('script')
+                  script.id = 'inner'
+                  script.text = 'document.title += document.currentScript.id'
+                  this.append(script)
+                }
+              })
+              if (card === document.querySelector('book-card')) document.title += '/' + document.currentScript.id
+            </script>
+            """.trimIndent(),
+        )
+        page.htmlDocument { titleText } toBe "inner/outer"
+    }
+
+    @Test
     suspend fun supportsInlineCustomPropertiesBeforeDecidingWhetherToNavigate() {
         val page = site.visit("""
             <body style="--brand: red"><b style="color: var(--brand); opacity: var(--alpha, 0.5)"></b>
@@ -57,6 +79,36 @@ internal class PageScriptsTest {
         """.trimIndent())
         page.htmlDocument { titleText } toBe "red:0.5:a\\.b"
         expectThat(site.requests.toList()).isEqualTo(listOf("/"))
+    }
+
+    @Test
+    suspend fun preservesCssValuesWhenScriptsEditAnotherDeclaration() {
+        val page = site.visitScript("""
+            const el = document.createElement('div')
+            const texture = 'url("data:image/svg+xml;utf8,a;b")'
+            el.style.cssText = 'background-image: ' + texture + '; --Note: "a;b:c"; WIDTH: 10px'
+            el.style.height = '24px'
+            el.style.removeProperty('width')
+            if (el.style.backgroundImage !== texture || el.style.getPropertyValue('--Note') !== '"a;b:c"')
+              throw Error('A CSS value was split at an embedded semicolon')
+            if (el.style.getPropertyValue('--note') || el.style.width) throw Error('Unexpected declaration')
+            document.title = el.style.height
+        """)
+        page.htmlDocument { titleText } toBe "24px"
+    }
+
+    @Test
+    suspend fun evaluatesStyleAndScriptMediaQueriesAgainstTheSameViewport() {
+        val page = site.visit("""
+            <style media="only screen and (min-width: 80em)">main { width: 25vw }</style>
+            <style media="print, (max-height: 719px)">main { display: none }</style>
+            <main></main>
+            <script>
+              const matches = Array.from(document.querySelectorAll('style'), s => matchMedia(s.media).matches)
+              document.title = matches.join(',') + ':' + document.querySelector('main').offsetWidth
+            </script>
+        """.trimIndent())
+        page.htmlDocument { titleText } toBe "true,false:320"
     }
 
     @Test
