@@ -39,13 +39,15 @@ private fun dispatch(owner: COpaquePointer?, call: CPointer<ScriptCall>?, node: 
     }
 }
 
-public object QuickJs : JavaScriptEngine {
-    override fun open(host: HostBridge): JavaScriptRealm = NativeRealm(host)
+public class QuickJs(private val extended: Boolean = false) : JavaScriptEngine {
+    override fun open(host: HostBridge): JavaScriptRealm = NativeRealm(host, extended)
 }
 
-private class NativeRealm(host: HostBridge) : JavaScriptRealm {
+private class NativeRealm(host: HostBridge, extended: Boolean) : JavaScriptRealm {
     private val owner = StableRef.create(host)
-    private var engine: CPointer<ScriptEngine>? = skrape_open(owner.asCPointer(), staticCFunction(::dispatch)) ?: run {
+    private var engine: CPointer<ScriptEngine>? = skrape_open(
+        owner.asCPointer(), staticCFunction(::dispatch), if (extended) 1 else 0,
+    ) ?: run {
         owner.dispose()
         error("Cannot initialize native JavaScript engine")
     }

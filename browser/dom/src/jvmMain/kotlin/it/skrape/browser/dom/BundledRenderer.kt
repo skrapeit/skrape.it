@@ -7,10 +7,23 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.IOException
 
+/** Fixed limits for the bundled JVM renderer. The host chooses once, before the page is read. */
+public enum class DomResourceProfile {
+    /** 500 ms per evaluation and 64 MiB of QuickJS heap per document. */
+    STANDARD,
+
+    /** 1 s per evaluation and 96 MiB of QuickJS heap per document. */
+    EXTENDED,
+}
+
 /** A bounded queue of single-use processes. No globals, cookies or pending jobs survive a call. */
 public class BundledRenderer(
+    private val profile: DomResourceProfile,
     parallelism: Int = 8,
 ) : ScriptRenderer {
+    @JvmOverloads
+    public constructor(parallelism: Int = 8) : this(DomResourceProfile.STANDARD, parallelism)
+
     private val permits = Semaphore(parallelism)
 
     override suspend fun render(
@@ -29,7 +42,7 @@ public class BundledRenderer(
         capture: LayoutCapture?,
     ): RenderedDocument = permits.withPermit {
         withContext(Dispatchers.IO) {
-            val process = BundledWorker.start()
+            val process = BundledWorker.start(profile)
             // Closing a pipe on the blocked reader is insufficient. Kill the writer on cancellation.
             val guard = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
                 try {
