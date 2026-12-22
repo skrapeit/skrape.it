@@ -162,12 +162,23 @@ zero size, visibility ignores overlap and font metrics are approximate.
 Hidden elements remain in the index. Inspect only when needed as measurements
 count against the session output limits.
 
+The document scroll offset follows `scrollTo`. Reading `scrollHeight` measures
+overflow from child boxes on demand and reuses the result until layout changes.
+Nested scroll containers and text wrapping are approximate. Screen media queries
+and simple `::before` and `::after` declarations can influence scripts through
+`getComputedStyle`. Generated content does not add nodes to the result.
+For inline styles, `sheet.cssRules` returns a snapshot. `insertRule` and
+`deleteRule` change the cascade independently of the serialized style text.
+
 ## What runs
 
 * Sites see a small browser environment installed by [bootstrap.ts](worker/bootstrap.ts).
   For example, `document.getElementById("price")` asks the Kotlin parser for a node handle.
   Assigning `textContent` through that handle updates the same tree that the DSL receives
-  as HTML. Without executable scripts or actions, the worker skips JavaScript initialization.
+  as HTML. Reading `textContent` concatenates descendant text. For a line break
+  between `a` and `b`, `textContent` yields `ab` while `innerText` and the
+  skrape{it} parser's `wholeText` include a newline. Without executable scripts
+  or actions, the worker skips JavaScript initialization.
 * The parser suspends for scripts, applies DOM changes and resumes at the insertion
   point. This supports nested `document.write`, external scripts and
   static and dynamic module imports. Inline import maps can resolve bare names and
@@ -180,7 +191,9 @@ count against the session output limits.
   virtual timers and GET requests. It supports template cloning, custom element
   upgrades, structural node equality, document order via
   [`compareDocumentPosition`](https://dom.spec.whatwg.org/#dom-node-comparedocumentposition),
-  mutation observers, capture and bubbling through composed events.
+  mutation observers, capture and bubbling through composed events. Scripts
+  can replace a child with a fragment, add options to a select and initialize
+  legacy events with `createEvent`.
   [Nested timers](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timer-initialisation-steps)
   use a four-millisecond minimum delay after six levels on the virtual clock.
   Independent timers keep their requested delay within the existing work limits.
@@ -201,7 +214,12 @@ count against the session output limits.
   string keys in total, counting each array at least as much as its length.
   Unsupported values such as proxies, DOM nodes, maps and buffers, nonempty
   transfer lists and over-budget copies raise `DataCloneError`.
-  `fetch` and `XMLHttpRequest` support text, JSON, blobs and array buffers.
+  A page-local `MessageChannel` delivers cloned messages through the virtual
+  task queue. Each inactive port can buffer up to 512 messages.
+* `fetch` and `XMLHttpRequest` support text, JSON, blobs and array buffers.
+  Scripts can create in-memory `File` objects and register up to 256 live blob
+  URLs per page. A GET for a blob URL reads only from the current page. Revoking
+  the URL prevents future reads. File inputs have an empty `FileList`.
   Successful GETs expose the final HTTP status and URL through `Response.status`,
   `Response.url`, `XMLHttpRequest.status` and `XMLHttpRequest.responseURL`.
   `Response.redirected` records whether the transport followed a redirect.
@@ -231,7 +249,9 @@ count against the session output limits.
   partial DOM. Failed explicit actions fail the call.
 * For SVG hydration, the namespace-aware attribute methods support plain names,
   `xmlns` declarations and the standard `xml:` and `xlink:` prefixes. They store
-  qualified HTML attribute names. Custom XML namespace mappings are unsupported.
+  qualified HTML attribute names. SVG classes and link targets expose live
+  `SVGAnimatedString` values. Without animation, `animVal` follows `baseVal`.
+  Custom XML namespace mappings are unsupported.
 * Fill, click, press Enter and JavaScript use the existing actions DSL. Navigation
   supports same-origin links, simple GET forms and script-driven location changes.
   Browser mode can also navigate to another origin when the URL policy permits it.

@@ -1,4 +1,4 @@
-import { DOMException } from './events'
+import { DOMException, Event, EventTarget } from './events'
 
 const isCloneContainer: (value: object, record: object) => boolean = Reflect.get(globalThis, 'isCloneContainer')
 Reflect.deleteProperty(globalThis, 'isCloneContainer')
@@ -51,4 +51,58 @@ function structuredClone(input: unknown, options: { transfer?: unknown[] } = {})
   return copy(input, 0)
 }
 
-Object.assign(globalThis, { structuredClone })
+class MessageEvent extends Event {
+  readonly data: unknown
+  constructor(type: string, options: { data?: unknown } = {}) {
+    super(type)
+    this.data = options.data
+  }
+}
+
+// Message delivery uses the page's bounded task queue and clone implementation.
+class MessagePort extends EventTarget {
+  #pending: unknown[] = []
+  #started = false
+  #listener: ((event: MessageEvent) => void) | null = null
+  #peer?: MessagePort
+  constructor(peer?: MessagePort) {
+    super()
+    if (peer) {
+      this.#peer = peer
+      peer.#peer = this
+    }
+  }
+  get onmessage() { return this.#listener }
+  set onmessage(listener) {
+    this.#listener = listener
+    if (listener) this.start()
+  }
+  postMessage(value: unknown, transfer: unknown[] = []) {
+    const peer = this.#peer
+    if (!peer) return
+    if (peer.#pending.length >= 512) throw RangeError('Port message limit')
+    peer.#pending.push(structuredClone(value, { transfer }))
+    if (peer.#started) peer.#deliver()
+  }
+  #deliver() {
+    const data = this.#pending.shift()
+    setTimeout(() => {
+      if (this.#peer) this.dispatchEvent(new MessageEvent('message', { data }))
+    }, 0)
+  }
+  start() {
+    this.#started = true
+    while (this.#pending.length) this.#deliver()
+  }
+  close() {
+    if (this.#peer) this.#peer.#peer = undefined
+    this.#peer = undefined
+    this.#pending.length = 0
+  }
+}
+class MessageChannel {
+  readonly port1 = new MessagePort()
+  readonly port2 = new MessagePort(this.port1)
+}
+
+Object.assign(globalThis, { structuredClone, MessageChannel, MessageEvent, MessagePort })

@@ -206,7 +206,7 @@ internal class PageHost(
         while (destination == null && dynamic.isNotEmpty()) {
             val job = dynamic.removeFirst()
             val event = if (runScript(job)) "load" else "error"
-            evaluate(Script("scriptEvent(${dom.ref(job.element)},'$event')", "script-event.js"))
+            evaluate(Script("scriptEvent(${dom.scriptId(job.element)},'$event')", "script-event.js"))
         }
     }
 
@@ -266,7 +266,7 @@ internal class PageHost(
             "decode" -> argument.binaryBytes().decodeToString()
             "atob" -> Base64.decode(argument).binaryString()
             "btoa" -> Base64.encode(argument.binaryBytes())
-            "randomUUID" -> Uuid.random().toString()
+            "randomUUID", "blobId" -> Uuid.random().toString()
             "cookies", "setCookie" -> checkNotNull(exchange)(operation, argument)
             "navigate" -> {
                 check(exchange != null)

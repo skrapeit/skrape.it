@@ -1,4 +1,5 @@
 import { Element, document, dom } from './dom'
+import { DOMException } from './events'
 import { queueMeasurement } from './timers'
 
 // Expose the link relations the host actually loads. An unsupported hint
@@ -132,6 +133,24 @@ function box(el: Element) {
 type Alignment = 'start' | 'center' | 'end' | 'nearest'
 type ScrollOptions = { block?: Alignment; inline?: Alignment; behavior?: 'auto' | 'instant' | 'smooth' }
 
+for (const key of ['scrollTop', 'scrollLeft'] as const) {
+  const values = new WeakMap<Element, number>()
+  const vertical = key === 'scrollTop'
+  Object.defineProperty(Element.prototype, key, {
+    get() {
+      if (this === document.scrollingElement) return vertical ? scrollY : scrollX
+      return values.get(this) ?? 0
+    },
+    set(value) {
+      const number = Number(value)
+      const offset = Number.isFinite(number) ? number : 0
+      if (this !== document.scrollingElement) values.set(this, offset)
+      else if (vertical) scrollTo(scrollX, offset)
+      else scrollTo(offset, scrollY)
+    },
+  })
+}
+
 function scrollDelta(start: number, size: number, viewport: number, alignment: Alignment) {
   const end = start + size - viewport
   switch (alignment) {
@@ -147,10 +166,14 @@ function scrollDelta(start: number, size: number, viewport: number, alignment: A
   }
 }
 
+Object.defineProperty(Element.prototype, 'scrollHeight', {
+  get() { return Math.round(Number(dom('scrollHeight', this._i))) },
+})
+
 const measurements = {
   clientWidth: 'clientWidth', clientHeight: 'clientHeight',
   offsetWidth: 'width', offsetHeight: 'height', offsetTop: 'y', offsetLeft: 'x',
-  scrollWidth: 'clientWidth', scrollHeight: 'clientHeight',
+  scrollWidth: 'clientWidth',
 } as const
 for (const [name, field] of Object.entries(measurements)) {
   Object.defineProperty(Element.prototype, name, {
@@ -331,9 +354,48 @@ function escapeIdentifier(value: string) {
   })
 }
 
-function getComputedStyle(el: Element) {
+const sheets = new WeakMap<Element, CSSStyleSheet>()
+Object.defineProperty(Element.prototype, 'sheet', {
+  get() {
+    if (this.tagName !== 'STYLE') return
+    if (!this.isConnected) return null
+    if (!sheets.has(this)) sheets.set(this, new CSSStyleSheet(this))
+    return sheets.get(this)
+  },
+})
+class CSSStyleSheet {
+  readonly #element: Element
+  constructor(readonly ownerNode: Element | null = null) {
+    this.#element = ownerNode ?? document.createElement('style')
+  }
+  get cssRules() {
+    const rules = dom('sheetRules', this.#element._i)
+    return rules ? rules.split('\0').map(cssText => ({ cssText })) : []
+  }
+  insertRule(rule: string, index = 0) {
+    const error = dom('insertRule', this.#element._i, index >>> 0, rule)
+    if (error) throw new DOMException('Cannot insert rule', error)
+    return index >>> 0
+  }
+  deleteRule(index: number) {
+    const error = dom('deleteRule', this.#element._i, index >>> 0)
+    if (error) throw new DOMException('Cannot delete rule', error)
+  }
+  replaceSync(text: string) {
+    if (this.ownerNode) throw new DOMException('Not a constructed sheet', 'NotAllowedError')
+    this.#element.textContent = text
+  }
+  async replace(text: string) {
+    this.replaceSync(text)
+    return this
+  }
+}
+
+function getComputedStyle(el: Element, pseudo?: string | null) {
   if (!(el instanceof Element)) throw TypeError('Expected an element')
-  const getPropertyValue = (key: string) => dom('computed', el._i, key.startsWith('--') ? key : key.toLowerCase())
+  const target = pseudo ? String(pseudo).toLowerCase().replace(/^::?/, '') : ''
+  const getPropertyValue = (key: string) =>
+    dom('computed', el._i, key.startsWith('--') ? key : key.toLowerCase(), target)
   const readOnly = () => { throw TypeError('Computed style is read-only') }
   const methods = { getPropertyValue, setProperty: readOnly, removeProperty: readOnly }
   return new Proxy(methods, {
@@ -344,4 +406,4 @@ function getComputedStyle(el: Element) {
     set: readOnly,
   })
 }
-Object.assign(window, { CSS: { supports, escape: escapeIdentifier }, IntersectionObserver, ResizeObserver, DOMRect, getComputedStyle })
+Object.assign(window, { CSSStyleSheet, CSS: { supports, escape: escapeIdentifier }, IntersectionObserver, ResizeObserver, DOMRect, getComputedStyle })

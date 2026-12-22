@@ -9,8 +9,14 @@ private val globals: dynamic get() = js("globalThis")
 private val engine = JavaScriptEngine { host ->
     object : JavaScriptRealm {
         override fun bootstrap() {
+            // The offline realm cannot import URLs or access platform entropy.
+            var blobId = 0
             globals.bridge = { operation: String, node: Int, key: String, value: String ->
-                if (operation == "net") "" else host.call(operation, node, key, value)
+                when (operation) {
+                    "net" -> ""
+                    "blobId" -> (++blobId).toString()
+                    else -> host.call(operation, node, key, value)
+                }
             }
             globals.installDom()
         }

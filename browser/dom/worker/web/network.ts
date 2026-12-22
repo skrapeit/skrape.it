@@ -1,3 +1,4 @@
+import { call } from './bridge'
 import { document } from './dom'
 import { TextDecoder, TextEncoder, utf8Width } from './encoding'
 import { type AbortSignal, Event, EventTarget, signalState } from './events'
@@ -54,6 +55,30 @@ class Blob {
   async text() { return this.content }
   async arrayBuffer() { return this.buffer() }
 }
+
+class File extends Blob {
+  readonly name: string
+  readonly lastModified: number
+  constructor(parts: BlobPart[], name: string, options: { type?: string; lastModified?: number } = {}) {
+    super(parts, options)
+    this.name = String(name)
+    this.lastModified = options.lastModified ?? Date.now()
+  }
+  override get [Symbol.toStringTag]() { return 'File' }
+}
+
+// Page-local handles. Never pass a blob URL through the host's network loader.
+const objectURLs = new Map<string, Blob>()
+Object.assign(URL, {
+  createObjectURL(blob: Blob) {
+    if (!(blob instanceof Blob)) throw TypeError('Expected Blob')
+    if (objectURLs.size >= 256) throw RangeError('Object URL limit')
+    const address = 'blob:' + location.origin + '/' + call('blobId')
+    objectURLs.set(address, blob)
+    return address
+  },
+  revokeObjectURL(url: string) { objectURLs.delete(String(url)) },
+})
 
 class Response {
   get ok() { return this.status >= 200 && this.status < 300 }
@@ -126,6 +151,13 @@ function request(url: string, method: string, signal?: AbortSignal, options: Req
   if (!['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'].includes(method))
     throw TypeError('Unsupported HTTP method')
   const target = new URL(String(url), document.baseURI)
+  if (target.protocol === 'blob:') {
+    const address = target.href.split('#', 1)[0]
+    const blob = objectURLs.get(address)
+    if (!blob || method !== 'GET' || options.body != null) throw TypeError('Resource unavailable')
+    const headers = new Headers({ 'content-type': blob.type, 'content-length': String(blob.size) })
+    return new Response(address, blob, 200, false, signal, headers)
+  }
   if (target.origin === 'null') throw TypeError('unsupported resource')
   const u = target.href
   const mode = options.mode ?? 'cors'
@@ -259,6 +291,7 @@ class XMLHttpRequest extends EventTarget {
 }
 Object.assign(globalThis, {
   Blob,
+  File,
   Headers,
   Response,
   XMLHttpRequest,

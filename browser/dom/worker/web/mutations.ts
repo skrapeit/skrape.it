@@ -125,5 +125,15 @@ export function mutationObservers(
     }
   }
 
-  return { MutationObserver, observers, observeMutation }
+  function observeReplacement(parent: Node, added: Node[], removed: Node, fragment?: Node) {
+    const source = fragment ?? added[0]?.parentNode
+    const detach = source && added.length ? recipients(source, 'childList') : undefined
+    const replace = recipients(parent, 'childList')
+    return () => {
+      detach?.([], added)
+      replace?.(added, [removed])
+    }
+  }
+
+  return { MutationObserver, observers, observeMutation, observeReplacement }
 }

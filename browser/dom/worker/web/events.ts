@@ -30,7 +30,7 @@ class Event {
   eventPhase = 0
   readonly composed: boolean
   declare message?: string
-  declare target: object
+  declare target: object | null
   declare currentTarget: object | null
   constructor(type: string, options: EventOptions = {}) {
     this.type = type
@@ -39,6 +39,14 @@ class Event {
     this.cancelable = !!options.cancelable
   }
   declare [dispatchPath]?: EventPath
+  initEvent(type: string, bubbles = false, cancelable = false) {
+    if (this[dispatchPath]) return
+    this.type = String(type)
+    this.bubbles = !!bubbles
+    this.cancelable = !!cancelable
+    this.cancelBubble = this.immediate = this.defaultPrevented = false
+    this.target = null
+  }
   composedPath() {
     const path = this[dispatchPath]
     if (!path) return []
@@ -186,7 +194,12 @@ class CustomEvent extends Event {
   declare detail: unknown
   constructor(type: string, options: { detail?: unknown; bubbles?: boolean; cancelable?: boolean } = {}) {
     super(type, options)
-    this.detail = options.detail
+    this.detail = options.detail ?? null
+  }
+  initCustomEvent(type: string, bubbles = false, cancelable = false, detail: unknown = null) {
+    if (this[dispatchPath]) return
+    this.initEvent(type, bubbles, cancelable)
+    this.detail = detail
   }
 }
 const withEvents = <T extends object>(target: T) => Object.assign(target, listeners)
