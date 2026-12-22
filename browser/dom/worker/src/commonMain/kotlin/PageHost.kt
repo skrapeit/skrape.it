@@ -290,6 +290,10 @@ internal class PageHost(
             "urlParts" -> urlParts(value.ifEmpty { url }, argument).orEmpty()
             "resolve" -> resolveUrl(value.ifEmpty { url }, argument)
             "current" -> dom.ref(current)
+            "moduleScope" -> {
+                modules.selectScope(value, argument)
+                ""
+            }
             "moduleMap" -> {
                 modules.registerImport(argument, value)
                 ""
@@ -302,8 +306,10 @@ internal class PageHost(
                 if (rules.inline(dom.script(node), argument)) "1" else ""
             }
             "moduleSource" -> {
-                budget.script()
-                modules.loadDependency(argument, ::response)
+                modules.loadDependency(argument) { address, request ->
+                    budget.script()
+                    response(address, request)?.also { budget.charge(it.length) }
+                }
             }
             "stylesheet" -> {
                 val loaded = dom.stylesheet(node) { element ->
@@ -324,7 +330,8 @@ internal class PageHost(
             }
             else -> dom.apply(operation, node, argument, value, url)
         }
-        budget.charge(result.length)
+        // Pending module sources were already charged when the parser queued them.
+        if (operation != "moduleSource") budget.charge(result.length)
         return result
     }
 

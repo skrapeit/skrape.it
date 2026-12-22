@@ -12,12 +12,15 @@ static uint64_t monotonic_ns(void) {
     return (uint64_t)now.tv_sec * 1000000000 + now.tv_nsec;
 }
 
+#define EVALUATION_NS 500000000ULL
+
 struct ScriptEngine {
     JSRuntime *runtime;
     JSContext *ctx;
     void *owner;
     Dispatch dispatch;
     uint64_t deadline;
+    uint64_t module_credit;
     JSValue pending, reason;
     char error[1024];
 };
@@ -132,6 +135,7 @@ ScriptEngine *skrape_open(void *owner, Dispatch dispatch) {
     if (status < 0) goto fail;
     JS_SetModuleLoaderFunc(e->runtime, normalize, load_module, e);
     JS_SetHostPromiseRejectionTracker(e->runtime, rejection, e);
+    e->module_credit = EVALUATION_NS;
     JS_SetInterruptHandler(e->runtime, interrupted, e);
     return e;
 fail:
@@ -149,7 +153,7 @@ static const char *failure(ScriptEngine *e, JSValue value) {
 
 
 const char *skrape_eval(ScriptEngine *e, const char *code, int n, const char *name, int module) {
-    e->deadline = monotonic_ns() + 500000000;
+    e->deadline = monotonic_ns() + EVALUATION_NS;
     JSValue value;
     if (!code || module) {
         // Only the trusted build output can reach the bytecode reader. All page input is source.
