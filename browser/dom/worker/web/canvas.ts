@@ -150,6 +150,30 @@ export class CanvasRenderingContext2D {
   }
   lineTo(x: number, y: number) { this.#path.line(this.#point(x, y)) }
   rect(x: number, y: number, w: number, h: number) { this.#rect(this.#path, x, y, w, h) }
+  roundRect(x: number, y: number, w: number, h: number, radii: number | number[] = 0) {
+    const values = Array.isArray(radii) ? radii : [radii]
+    if (!values.length || values.length > 4 || values.some(r => r < 0)) throw RangeError('Invalid radii')
+    if (!Number.isFinite(x + y + w + h) || !values.every(Number.isFinite)) return
+    const [a, b = a, c = a, d = b] = values
+    if (!(a || b || c || d)) return this.rect(x, y, w, h)
+    const scale = Math.min(1, Math.abs(w) / Math.max(a + b, c + d), Math.abs(h) / Math.max(a + d, b + c))
+    const dx = w < 0 ? -1 : 1, dy = h < 0 ? -1 : 1
+    this.moveTo(x + dx * a * scale, y)
+    const corner = (cx: number, cy: number, radius: number, angle: number) => {
+      const r = radius * scale
+      if (!r) return this.lineTo(x + dx * cx, y + dy * cy)
+      const steps = Math.min(32, Math.ceil(Math.PI / 2 * Math.sqrt(r)))
+      for (let i = 0; i <= steps; i++) {
+        const theta = (angle + i / steps) * Math.PI / 2
+        this.lineTo(x + dx * (cx + r * Math.cos(theta)), y + dy * (cy + r * Math.sin(theta)))
+      }
+    }
+    corner(Math.abs(w) - b * scale, b * scale, b, -1)
+    corner(Math.abs(w) - c * scale, Math.abs(h) - c * scale, c, 0)
+    corner(d * scale, Math.abs(h) - d * scale, d, 1)
+    corner(a * scale, a * scale, a, 2)
+    this.closePath()
+  }
   bezierCurveTo(x1: number, y1: number, x2: number, y2: number, x: number, y: number) {
     if (!Number.isFinite(x1 + y1 + x2 + y2 + x + y)) return
     this.#path.cubic(this.#point(x1, y1), this.#point(x2, y2), this.#point(x, y))
@@ -164,8 +188,13 @@ export class CanvasRenderingContext2D {
     const turn = 2 * Math.PI, direction = anticlockwise ? -1 : 1
     const delta = direction * (end - start)
     const sweep = direction * (delta >= turn ? turn : (delta % turn + turn) % turn)
-    const count = Math.min(128, Math.max(1, Math.ceil(Math.abs(sweep) * Math.sqrt(radius + 1))))
-    for (let i = 0; i <= count; i++) {
+    // Up to 1/8 user unit of chord error before the segment cap. Avoid charging
+    // the same point twice for a moveTo immediately followed by a full circle.
+    const count = Math.min(128, Math.max(1, Math.ceil(Math.abs(sweep) * Math.max(4 / Math.PI, Math.sqrt(radius)))))
+    const first = this.#point(x + radius * Math.cos(start), y + radius * Math.sin(start))
+    const previous = this.#path.current
+    if (previous?.x !== first.x || previous.y !== first.y) this.#path.line(first)
+    for (let i = 1; i <= count; i++) {
       const angle = start + sweep * i / count
       this.lineTo(x + radius * Math.cos(angle), y + radius * Math.sin(angle))
     }

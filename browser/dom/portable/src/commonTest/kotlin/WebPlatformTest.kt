@@ -6,6 +6,59 @@ class WebPlatformTest {
     private val browser = domBrowser()
 
     @Test
+    fun attributeNodesRemainLiveUntilRemovedOrReplaced() {
+        val html = browser.renderHtml(
+            """
+            <main id="first" title="old"></main>
+            <script>
+              const element = document.querySelector('main')
+              const attributes = element.attributes
+              const id = attributes[0]
+              if (id !== element.getAttributeNode('ID') || id !== attributes.id) throw Error('identity')
+              element.id = 'updated'
+              const replacement = document.createAttribute('TITLE')
+              replacement.value = 'new'
+              const old = element.setAttributeNode(replacement)
+              if (old.ownerElement || old.value !== 'old' || attributes[1] !== replacement) throw Error('replace')
+              replacement.value = 'latest'
+              if (element.getAttribute('title') !== 'latest') throw Error('write')
+              element.setAttribute('hidden', '')
+              const values = []
+              while (attributes.length) {
+                const removed = element.removeAttributeNode(attributes[0])
+                if (removed.ownerElement) throw Error('owner')
+                values.push(removed.name + '=' + removed.value)
+              }
+              if (attributes.item(0) !== null || element.hasAttributes()) throw Error('remove')
+              document.title = values.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>id=updated/title=latest/hidden=</title>")
+    }
+
+    @Test
+    fun attributesCanOnlyMoveBetweenElementsAfterDetaching() {
+        val html = browser.renderHtml(
+            """
+            <main id="first"></main>
+            <script>
+              const element = document.querySelector('main')
+              const id = element.attributes.item(0)
+              const errors = []
+              try { document.body.removeAttributeNode(id) } catch (e) { errors.push(e.name) }
+              try { document.body.setAttributeNode(id) } catch (e) { errors.push(e.name) }
+              element.removeAttribute('id')
+              document.body.attributes.setNamedItem(id)
+              if (id.ownerElement !== document.body || document.body.id !== 'first') throw Error('transfer')
+              document.title = errors.join('/')
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>NotFoundError/InUseAttributeError</title>")
+    }
+
+    @Test
     fun assigningInlineStyleUpdatesTheSameLiveDeclaration() {
         val html = browser.renderHtml(
             """
