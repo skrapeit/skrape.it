@@ -35,7 +35,15 @@ static JSValue compile_module(JSContext *ctx, const char *name, const char *src,
 }
 
 static JSModuleDef *load_module(JSContext *ctx, const char *name, void *owner) {
+    // Loading a dependency can block on the parent. Share one bounded allowance
+    // across the entire realm. Compilation and execution still use the script clock.
+    ScriptEngine *engine = owner;
+    uint64_t start = monotonic_ns();
     JSValue value=module_call(ctx,"moduleSource",name,"");
+    uint64_t elapsed = monotonic_ns() - start;
+    uint64_t credit = elapsed < engine->module_credit ? elapsed : engine->module_credit;
+    engine->module_credit -= credit;
+    engine->deadline += credit;
     if (JS_IsException(value)) return NULL;
     size_t size;
     const char *src=JS_ToCStringLen(ctx,&size,value);
