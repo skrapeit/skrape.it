@@ -12,6 +12,24 @@ process executes page scripts. No browser needs to be running or listening on a 
 3. **Run the scripts.** [BundledRenderer](src/jvmMain/kotlin/it/skrape/browser/dom/BundledRenderer.kt) starts a fresh, isolated child process for each document. The worker combines the skrape{it} parser, a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.18.0. It communicates with the JVM over local pipes. The JVM handles permitted network requests.
 4. **Read the result.** The worker returns the updated HTML and exits. A navigation to a new document starts a new worker. Use [DomPageSession](#interact-with-an-offline-page) to keep one offline document alive across several calls.
 
+### Execution profiles
+
+The host selects a fixed `DomResourceProfile` for the bundled JVM renderer before loading a page.
+
+| Profile | Time per script evaluation | QuickJS heap per document |
+| --- | ---: | ---: |
+| `STANDARD` (default) | 500 ms | 64 MiB |
+| `EXTENDED` | 1 s | 96 MiB |
+
+The heap limit covers QuickJS allocations. The worker also needs memory for the DOM and native code.
+Both profiles share the same 500 ms allowance for host waits across module loads in a realm.
+The request timeout can stop the render earlier. The renderer never retries with a larger profile.
+
+Use `domBrowser(profile = DomResourceProfile.EXTENDED).withResourcePolicy(ResourcePolicy.BROWSER)`
+to select a network policy independently. Injected JVM backends can use
+`BundledRenderer(profile = DomResourceProfile.EXTENDED)`. Offline sessions and the portable renderer
+keep their existing limits.
+
 ### What does rendering mean here?
 
 For `document.querySelector("h1").textContent = "Hello"`, QuickJS executes the

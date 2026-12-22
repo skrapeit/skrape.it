@@ -312,6 +312,12 @@ Add `it.skrape:skrapeit-browser-dom`, import `it.skrape.browser.dom.domBrowser`
 and call `skrape(domBrowser()) { … }`. Existing actions and extraction use the same
 DSL. Actions can reach open shadow roots. Extraction sees the light DOM snapshot.
 
+Existing JVM calls keep the standard 500 ms per evaluation and 64 MiB QuickJS heap.
+To opt in to [higher limits](../../browser/dom/reference.md#execution-profiles),
+import `it.skrape.browser.dom.DomResourceProfile` and pass
+`profile = DomResourceProfile.EXTENDED` to `domBrowser` or `BundledRenderer`.
+The backend never repeats a navigation or action to change profiles.
+
 Existing calls keep the same-origin resource policy. For pages that load scripts
 from a CDN or read a separate API, import `it.skrape.browser.dom.ResourcePolicy`
 and opt in with `domBrowser(resourcePolicy = ResourcePolicy.BROWSER)`. For an

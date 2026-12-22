@@ -4,7 +4,7 @@ int skrape_lockdown(void);
 typedef struct ScriptEngine ScriptEngine;
 typedef struct ScriptCall ScriptCall;
 typedef void (*Dispatch)(void *, ScriptCall *, int);
-ScriptEngine *skrape_open(void *owner, Dispatch dispatch);
+ScriptEngine *skrape_open(void *owner, Dispatch dispatch, int extended);
 void skrape_close(ScriptEngine *);
 // A null code pointer selects the built-in QuickJS bootstrap.
 const char *skrape_eval(ScriptEngine *, const char *code, int size, const char *filename, int module);
