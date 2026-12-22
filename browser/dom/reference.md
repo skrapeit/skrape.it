@@ -12,6 +12,20 @@ process executes page scripts. No browser needs to be running or listening on a 
 3. **Run the scripts.** [BundledRenderer](src/jvmMain/kotlin/it/skrape/browser/dom/BundledRenderer.kt) starts a fresh, isolated child process for each document. The worker combines the skrape{it} parser, a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.18.0. It communicates with the JVM over local pipes. The JVM handles permitted network requests.
 4. **Read the result.** The worker returns the updated HTML and exits. A navigation to a new document starts a new worker. Use [DomPageSession](#interact-with-an-offline-page) to keep one offline document alive across several calls.
 
+### What does rendering mean here?
+
+For `document.querySelector("h1").textContent = "Hello"`, QuickJS executes the
+JavaScript. [The DOM adapter](worker/web/dom.ts) turns the selector into a
+host call and keeps one JavaScript object per node. [Kotlin](worker/src/commonMain/kotlin/DomBridge.kt)
+finds the element in the parser tree and changes its text. A scraper reads the
+updated document. No window or screenshot is required.
+
+The native worker links the SDK distributed by `quickjs-ng-kt`. The separate
+[portable renderer](portable) calls the Kotlin API directly for trusted offline
+fixtures. Both need an implementation of the web APIs used by page scripts.
+The isolated renderer also supplies limited geometry for scripts that decide
+what to load based on visibility. Painting a whole page remains a separate job.
+
 ## Interact with an offline page
 
 On the JVM, keep one document open with `DomPageSession`.
@@ -191,8 +205,12 @@ For inline styles, `sheet.cssRules` returns a snapshot. `insertRule` and
   still applies separately to every request.
 * The parser suspends for scripts, applies DOM changes and resumes at the insertion
   point. This supports nested `document.write`, external scripts and
-  static and dynamic module imports. Inline import maps can resolve bare names and
-  directory prefixes in `imports`. Scoped maps are unsupported. QuickJS skips
+  static and dynamic module imports. Inline import maps match names, URL keys and
+  directory prefixes. Lookup starts at the most specific matching referrer scope
+  and falls back to `imports`. Maps share a limit of 128 scopes and 512 entries per
+  page. A failed dependency stays unavailable for that document. The native worker
+  allows up to 500 ms of additional time across all module source loads in a realm.
+  Compilation and script execution use the existing evaluation deadline. QuickJS skips
   classic scripts marked `nomodule`.
 * Scripts created with `document.createElement("script")` run when attached to the
   document. Inline classic scripts run synchronously. External scripts use the existing

@@ -14,12 +14,40 @@ internal class PageModules(private val page: String) {
     }
 
     private val modules = mutableMapOf<String, Module>()
-    private val imports = mutableMapOf<String, String>()
+    private val imports = ImportTable()
+    private val scopes = mutableMapOf<String, ImportTable>()
+    private var orderedScopes: List<String>? = null
+    private var mappings = 0
+
+    // A map is parsed synchronously. Each table uses the base URL at the time of registration.
+    private var active = imports
+    private var mapBase = page
+
+    fun selectScope(base: String, scope: String) {
+        mapBase = base
+        active = if (scope.isEmpty()) imports else {
+            val url = validatedAddress(resolveUrl(base, scope))
+            require(url.length <= WorkerWire.URL_BYTES)
+            scopes.getOrPut(url) {
+                require(scopes.size < 128)
+                orderedScopes = null
+                ImportTable()
+            }
+        }
+    }
 
     fun registerImport(specifier: String, target: String) {
         require(specifier.length in 1..WorkerWire.URL_BYTES && target.length <= WorkerWire.URL_BYTES)
-        require(target.isHttpUrl() && imports.size < 512)
-        if (specifier !in imports) imports[specifier] = target
+        val key = normalize(mapBase, specifier) ?: specifier
+        if (key in active.entries) return
+        require(mappings < 512)
+        val address = try {
+            normalize(mapBase, target)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        active.entries[key] = address?.takeIf { !key.endsWith('/') || it.endsWith('/') }
+        mappings++
     }
 
     // Inline scripts have distinct referrers even when import.meta.url is identical.
@@ -58,36 +86,71 @@ internal class PageModules(private val page: String) {
         val module = modules.getValue(url)
         // The parser can queue a second entry before an earlier script imports it.
         val request = ResourceRequest(Destination.MODULE, credentials = module.credentials, dynamic = true)
-        val source = module.pending ?: load(url, request)
+        check(module.succeeded != false) { "Module unavailable" }
+        val pending = module.pending
         module.pending = null
         module.succeeded = false
-        return source ?: error("Module unavailable")
+        return pending ?: load(url, request) ?: error("Module unavailable")
     }
 
     fun resolve(specifier: String, referrer: String): String {
         require(specifier.length <= WorkerWire.URL_BYTES)
-        val base = modules[referrer]?.url ?: referrer.takeIf { it.isHttpUrl() } ?: page
-        val path = when {
-            specifier.isHttpUrl() || specifier.startsWith("/") || specifier.startsWith("./") ||
-                specifier.startsWith("../") -> resolveUrl(base, specifier)
-            else -> mappedUrl(specifier)
-        }
-        require(path.isHttpUrl() && path.length <= WorkerWire.URL_BYTES && path.none { it <= ' ' })
-        // Normalization also runs on cache hits. Keep the first loader's credentials.
-        if (path !in modules) modules[path] = Module(path, modules[referrer]?.credentials ?: Credentials.SAME_ORIGIN)
+        val referrerModule = modules[referrer]
+        val base = referrerModule?.url ?: referrer.takeIf { it.isHttpUrl() } ?: page
+        val url = normalize(base, specifier)
+        val key = url ?: specifier
+        val path = scoped(base, key) ?: imports.lookup(key) ?: url ?: error("Unknown module")
+        require(path.length <= WorkerWire.URL_BYTES)
+        if (path !in modules) modules[path] = Module(path, referrerModule?.credentials ?: Credentials.SAME_ORIGIN)
         return path
     }
 
-    private fun mappedUrl(specifier: String): String {
-        imports[specifier]?.let { return it }
-        val prefix = imports.keys.asSequence()
-            .filter { it.endsWith('/') && specifier.startsWith(it) }
-            .maxByOrNull(String::length) ?: error("Unknown module")
-        val target = imports.getValue(prefix)
-        val resolved = resolveUrl(target, specifier.removePrefix(prefix))
-        require(resolved.startsWith(target)) { "Module escaped prefix" }
-        return resolved
+    private fun scoped(base: String, key: String): String? {
+        if (scopes.isEmpty()) return null
+        val prefixes = orderedScopes ?: scopes.keys.sortedByDescending(String::length).also { orderedScopes = it }
+        for (prefix in prefixes) {
+            if (base == prefix || prefix.endsWith('/') && base.startsWith(prefix)) {
+                scopes.getValue(prefix).lookup(key)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun normalize(base: String, name: String): String? {
+        if (!name.isHttpUrl() && !name.startsWith("/") && !name.startsWith("./") && !name.startsWith("../")) return null
+        return validatedAddress(resolveUrl(base, name))
     }
 
     private fun String.isHttpUrl() = startsWith("https://") || startsWith("http://")
+
+    private class ImportTable {
+        val entries = mutableMapOf<String, String?>()
+
+        fun lookup(key: String): String? {
+            if (entries.isEmpty()) return null
+            if (key in entries) return entries[key] ?: error("Blocked import")
+            val prefix = entries.keys.asSequence()
+                .filter { it.endsWith('/') && key.startsWith(it) }
+                .maxByOrNull(String::length)
+                ?: return null
+            val target = entries[prefix] ?: error("Blocked import")
+            val suffix = key.drop(prefix.length)
+            // Treat encoded dot segments like literal ones before checking the package boundary.
+            val resolved = resolveUrl(target, suffix.normalizeDots())
+            require(resolved.startsWith(target)) { "Module escaped prefix" }
+            return validatedAddress(resolved)
+        }
+
+        private fun String.normalizeDots(): String {
+            if (!contains("%2e", ignoreCase = true)) return this
+            val path = substringBefore('?').substringBefore('#')
+            val normalized = path.split('/').joinToString("/") { segment ->
+                when (val decoded = segment.replace("%2e", ".", ignoreCase = true)) {
+                    ".", ".." -> decoded
+                    else -> segment
+                }
+            }
+            return normalized + substring(path.length)
+        }
+    }
 }

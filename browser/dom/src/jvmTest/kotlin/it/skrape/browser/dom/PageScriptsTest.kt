@@ -1,8 +1,10 @@
 package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserFailure
+import it.skrape.browser.BrowserRequest
 import it.skrape.browser.htmlDocument
 import it.skrape.matchers.toBe
+import kotlinx.coroutines.delay
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
@@ -223,6 +225,51 @@ internal class PageScriptsTest {
         page.htmlDocument { titleText } toBe "starthashhash"
         expectThat(site.requests.toList()).isEqualTo(listOf("/"))
     }
+
+    @Test
+    suspend fun resolvesByReferrerAndFallsBackThroughEnclosingScopes() {
+        val page = site.visit(
+            """
+            <base href="/assets/">
+            <script type="importmap">
+            {
+              "imports": { "pkg/": "./lib/", "x": "./global.mjs" },
+              "scopes": {
+                "./app/": { "x": "./local.mjs" },
+                "./app/sub/": { "./old.mjs": "./new.mjs" }
+              }
+            }
+            </script>
+            <script type="module" src="app/sub/main.mjs"></script>
+            """.trimIndent(),
+            "/assets/app/sub/main.mjs" to """
+                import a from 'x'
+                import b from '../../old.mjs'
+                import c from 'pkg/name.mjs'
+                document.title = [a,b,c].join('/')
+            """.trimIndent(),
+            "/assets/local.mjs" to "export default 'local'",
+            "/assets/new.mjs" to "export default 'new'",
+            "/assets/lib/name.mjs" to "export default 'lib'",
+        )
+        page.htmlDocument { titleText } toBe "local/new/lib"
+    }
+
+    @Test
+    suspend fun aSlowDependencyLeavesTimeForTheModuleBody() {
+        val backend = DomBackend(BundledRenderer(), { request ->
+            if (request.url == site.origin + "/") {
+                response(
+                    """<script type="module">import { label } from './slow.mjs'; document.title = label</script>""",
+                )
+            } else {
+                delay(600)
+                response("for(let i = 0; i < 50000; i++) {} export const label = 'ready'")
+            }
+        })
+        backend.render(BrowserRequest(site.origin + "/")).htmlDocument { titleText } toBe "ready"
+    }
+
     @Test
     suspend fun dynamicModulesResolveBareNamesAndRelativeImportsAndShareTheirRegistry() {
         val page = site.visit(
