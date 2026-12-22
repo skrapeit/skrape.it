@@ -5,6 +5,12 @@ internal object URLUtil {
     private val scheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
     private val suffixStart = charArrayOf('?', '#')
 
+    fun schemeOf(url: String): String? = when {
+        url.startsWith("https:") -> "https:"
+        url.startsWith("http:") -> "http:"
+        else -> scheme.find(url)?.value
+    }
+
     fun resolve(baseUrl: String, relUrl: String): String =
         resolveRelative(baseUrl.withoutControls(), relUrl.withoutControls())
 
@@ -12,8 +18,8 @@ internal object URLUtil {
 
     private fun resolveRelative(base: String, relative: String): String = when {
         relative.isEmpty() -> base
-        scheme.containsMatchIn(relative) -> relative
-        else -> scheme.find(base)?.let { resolveWithScheme(base, it.value, relative) }.orEmpty()
+        schemeOf(relative) != null -> relative
+        else -> schemeOf(base)?.let { resolveWithScheme(base, it, relative) }.orEmpty()
     }
 
     private fun resolveWithScheme(base: String, prefix: String, relative: String): String {

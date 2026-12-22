@@ -13,6 +13,9 @@ It resolves the published coordinates and serves its HTTP pages locally.
 
 ## HTML recovery and XML character conversion
 
+`DocElement.textContent` is an optional [DOM-compatible text accessor](extractors.md#choose-the-text-to-extract).
+Existing `text`, `ownText` and `wholeText` calls keep their whitespace and line break behavior.
+
 The built-in [HTML parser](../../html-parser/README.md) replaces Ksoup and follows the HTML parsing rules for malformed markup.
 Review code that relies on whitespace at document boundaries, comments after the
 root, misnested formatting, table text, or child elements of `select`. For example,

@@ -32,6 +32,20 @@ internal class ChildList : AbstractList<Node>() {
         size++
     }
 
+    /** Replace one child, shifting the suffix just once even for a whole fragment. */
+    fun replaceAt(index: Int, children: List<Node>) {
+        require(index in indices)
+        if (children.isEmpty()) return removeAt(index)
+        if (children.size > 1) {
+            val newSize = size - 1 + children.size
+            ensureCapacity(newSize)
+            nodes.copyInto(nodes, index + children.size, index + 1, size)
+            size = newSize
+        }
+        children.forEachIndexed { offset, node -> nodes[index + offset] = node }
+        indexed = minOf(indexed, index)
+    }
+
     fun removeAt(index: Int) {
         require(index in indices)
         nodes.copyInto(nodes, index, index + 1, size)
@@ -46,7 +60,7 @@ internal class ChildList : AbstractList<Node>() {
         }
     }
 
-    private fun ensureCapacity() {
-        if (size == nodes.size) nodes = nodes.copyOf(size + size / 2)
+    private fun ensureCapacity(required: Int = size + 1) {
+        if (required > nodes.size) nodes = nodes.copyOf(maxOf(required, size + size / 2))
     }
 }

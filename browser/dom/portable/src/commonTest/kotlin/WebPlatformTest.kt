@@ -6,6 +6,68 @@ class WebPlatformTest {
     private val browser = domBrowser()
 
     @Test
+    fun assigningInlineStyleUpdatesTheSameLiveDeclaration() {
+        val html = browser.renderHtml(
+            """
+            <main style="width: 2px"></main>
+            <script>
+              'use strict'
+              const menu = document.querySelector('main')
+              const style = menu.style
+              menu.style = ''
+              if (menu.style !== style || style.width || menu.getAttribute('style')) throw Error('reset')
+              menu.style = 'width: 12px'
+              style.width = '-1px'
+              style.marginTop = '-2px'
+              document.title = style.width + '/' + style.marginTop
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>12px/-2px</title>")
+    }
+
+    @Test
+    fun sharesUrlResolutionAndDefaultPortsAcrossPlatforms() {
+        val html = browser.renderHtml(
+            """
+            <script>
+              const url = new URL('../item?q=1#id', 'https://Shop.Test:443/a/b')
+              const blob = new URL('blob:' + url.origin + '/file')
+              if (url.port || url.hostname !== 'shop.test' || url.origin !== blob.origin) throw Error('origin')
+              document.title = url.href
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>https://shop.test/item?q=1#id</title>")
+    }
+
+    @Test
+    fun reusesXPathExpressionsAndInvalidatesOnlyIteratorsAfterMutation() {
+        val html = browser.renderHtml(
+            """
+            <aside data-on-load></aside><main><i on-click></i><b data-on-click></b></main>
+            <script>
+              const root = document.querySelector('main')
+              const expr = new XPathEvaluator().createExpression(
+                ".//*[@*[starts-with(name(), 'on-') or starts-with(name(), 'data-on-')]]")
+              const iter = expr.evaluate(root)
+              const copy = expr.evaluate(root, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE)
+              if (iter.iterateNext() !== root.firstChild || copy.snapshotLength !== 2) throw Error('scope')
+              const first = document.evaluate('//aside', root, null, XPathResult.FIRST_ORDERED_NODE_TYPE)
+              if (first.singleNodeValue !== document.querySelector('aside')) throw Error('absolute')
+              root.lastChild.removeAttribute('data-on-click')
+              try { iter.iterateNext() } catch (e) {
+                if (e.name !== 'InvalidStateError' || copy.invalidIteratorState) throw e
+                const fresh = expr.evaluate(root, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE)
+                document.title = copy.snapshotItem(1).tagName + '/' + fresh.snapshotLength
+              }
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>B/1</title>")
+    }
+
+    @Test
     fun reflectsLiveSvgAttributesWithoutChangingHtmlLinks() {
         val html = browser.renderHtml(
             """
@@ -24,6 +86,31 @@ class WebPlatformTest {
             """.trimIndent(),
         )
         assertContains(html, "<title>#two/active/#three</title>")
+    }
+
+    @Test
+    fun replacingSiblingsAndFragmentsPreservesOrderAndRejectsCyclesBeforeMutation() {
+        val html = browser.renderHtml(
+            """
+            <main><i>A</i><b>B</b><i>C</i><b>D</b></main>
+            <script>
+              const root = document.querySelector('main')
+              const [a, b, c, d] = root.children
+              root.replaceChild(a, c)
+              if (root.firstChild !== b || b.nextSibling !== a || a.nextSibling !== d) throw Error('order')
+              root.replaceChild(a, a)
+              const fragment = document.createDocumentFragment()
+              for (let i = 0; i < 10; i++) fragment.append(String(i))
+              root.replaceChild(fragment, a)
+              root.replaceChild(fragment, b)
+              try { root.replaceChild(document.body, d) } catch (e) {
+                if (e.name !== 'HierarchyRequestError' || d.parentNode !== root) throw e
+                document.title = root.textContent
+              }
+            </script>
+            """.trimIndent(),
+        )
+        assertContains(html, "<title>0123456789D</title>")
     }
 
     @Test

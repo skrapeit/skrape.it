@@ -22,6 +22,7 @@ internal open class Element(
     override val text: String get() = text()
     override val ownText: String get() = ownText()
     override val wholeText: String get() = wholeText()
+    override val textContent: String get() = textContent()
     override val html: String get() = html()
     override val outerHtml: String get() = outerHtml()
     override val cssSelector: String get() = cssSelector()

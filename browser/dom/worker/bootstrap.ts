@@ -11,6 +11,7 @@ import './web/network'
 import './web/streams'
 import './web/wasm'
 import './web/layout'
+import './web/xpath'
 
 // This hook is called by the host before the first script subject to a string-code restriction.
 const constructors = [Function, (async () => {}).constructor, (function* () {}).constructor, (async function* () {}).constructor]

@@ -54,7 +54,7 @@ internal class DocumentStyles(
 
     fun inlineSheet(element: Element): InlineSheet {
         require(element.normalName() == "style")
-        val source = element.textContent()
+        val source = element.textContent
         return inlineSheets[element]?.takeIf { it.source == source }
             ?: InlineSheet(source).also { inlineSheets[element] = it }
     }
@@ -238,7 +238,7 @@ internal class DocumentStyles(
         for (element in document.stream()) {
             val css = when (element.normalName()) {
                 "style" -> {
-                    val source = element.textContent()
+                    val source = element.textContent
                     if (policy?.inline(element, source) == false) continue
                     inlineSheets[element]?.takeIf { it.source == source }?.css ?: source
                 }
@@ -274,7 +274,6 @@ internal class DocumentStyles(
             "html", "body", "main", "div", "p", "article", "aside", "section", "header", "footer", "nav", "form",
             "h1", "h2", "h3", "h4", "h5", "h6", "pre", "blockquote", "ul", "ol", "li", "hr", "figure",
         )
-        val variableReference = Regex("""var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)""")
     }
 }
 
@@ -460,6 +459,7 @@ internal fun inlineProperty(css: String, name: String): String {
 
 // null skips the attribute mutation. An empty string removes the final declaration.
 internal fun editStyle(css: String, name: String, value: String): String? {
+    if (rejectsNegativeSize(name, value)) return null
     val replace = name == "css-text"
     val properties = mutableMapOf<String, String>()
     forEachDeclaration(if (replace) value else css) { key, text ->

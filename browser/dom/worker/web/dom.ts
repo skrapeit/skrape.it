@@ -37,12 +37,16 @@ const changesTree = new Set<DomOperation>([
   'setHTML',
   'setText',
 ])
+export let mutationVersion = 0
+
 function dom(op: DomOperation, id = 0, a: unknown = '', b: unknown = '') {
   const structural = changesTree.has(op)
   if (structural) roots.delete(document)
   const key = String(a)
   const value = String(b)
-  if (observers.size && (structural || op === 'set' || op === 'delete' || op === 'setData')) {
+  const mutates = structural || op === 'set' || op === 'delete' || op === 'setData'
+  if (mutates) mutationVersion++
+  if (observers.size && mutates) {
     const notify = observeMutation(op, cache[id], key, value)
     if (notify && op === 'adjacent') {
       const added = bridge('adjacentNodes', id, key, value)
@@ -381,18 +385,15 @@ class Element extends Node {
   }
   replaceChild<T extends Node>(child: Node, old: T): T {
     if (!(child instanceof Node) || !(old instanceof Node)) throw TypeError('Expected Node')
-    if (old.parentNode !== this) throw new DOMException('Not a child', 'NotFoundError')
-    if (child === old) return old
-    if (child.nodeType === 9 || child.nodeType === 10 || (child instanceof Element && child.contains(this))) {
-      throw new DOMException('Invalid replacement', 'HierarchyRequestError')
-    }
     const fragment = child._fragment ? child : undefined
     const added = fragment ? fragment.childNodes : [child]
     const notify = observers.size && observeReplacement(this, added, old, fragment)
-    // Complete the replacement before callbacks see the new tree.
+    const op = fragment ? 'replaceFragment' : 'replace'
+    const error = bridge(op, this._i, String(child._i), String(old._i))
+    if (error) throw new DOMException('Invalid replacement', error)
+    if (child === old) return old
     roots.delete(document)
-    for (const node of added) bridge('insert', this._i, String(node._i), String(old._i))
-    bridge('remove', old._i, '', '')
+    mutationVersion++
     if (notify) notify()
     if (registry.active && old instanceof Element) registry.visitCustom(old, false)
     for (const node of added) inserted(this, node)
@@ -799,4 +800,4 @@ export function upgradeDocument() {
   if (registry.active) registry.visitCustom(document, true)
 }
 
-export { dom, document, element, Node, Text, Comment, Element, ShadowRoot }
+export { dom, document, element, nodeList, Node, Text, Comment, Element, ShadowRoot }

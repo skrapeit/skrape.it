@@ -4,10 +4,22 @@ import it.skrape.internal.parser.Parser
 import it.skrape.internal.parser.nodes.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class DocumentStylesTest {
+    @Test
+    fun recognizesSupportedDeclarationsWithOrWithoutParentheses() {
+        assertTrue(supportsCss("(display: grid)"))
+        assertTrue(supportsCss("width", ".5rem"))
+        assertTrue(supportsCss("color: var(--theme, red)"))
+        assertFalse(supportsCss("width", "1.5.2px"))
+        assertFalse(supportsCss("--key", "x; color: red"))
+        assertFalse(supportsCss("unknown", "var(--x)"))
+    }
+
     @Test
     fun keepsPseudoRulesScopedAcrossMediaQueriesAndEdits() {
         val document = Parser.parse(

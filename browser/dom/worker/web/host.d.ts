@@ -5,13 +5,14 @@ type DomOperation =
   | 'parent' | 'previous' | 'next' | 'firstNode' | 'lastNode' | 'childNodes'
   | 'previousElement' | 'nextElement' | 'childElementCount'
   | 'base' | 'data' | 'setData' | 'remove' | 'root' | 'last' | 'children' | 'attrs'
-  | 'insert' | 'append' | 'tag' | 'id' | 'closest' | 'matches' | 'first' | 'all'
+  | 'insert' | 'append' | 'replace' | 'replaceFragment' | 'tag' | 'id' | 'closest' | 'matches' | 'xpath' | 'first' | 'all'
   | 'set' | 'delete' | 'attribute' | 'html' | 'adjacent' | 'adjacentNodes' | 'setHTML' | 'text' | 'innerText' | 'setText'
   | 'current' | 'queueScript' | 'write' | 'inlineStyle' | 'editStyle' | 'computed' | 'scrollHeight' | 'box' | 'stylesheet'
   | 'sheetRules' | 'insertRule' | 'deleteRule'
 type PageOperation =
+  | 'cssEscape' | 'cssSupports' | 'cssCondition'
   | 'atob' | 'btoa' | 'encode' | 'decode' | 'inlineScript' | 'moduleMap'
-  | 'viewport' | 'matchMedia' | 'randomUUID' | 'blobId' | 'resolve' | 'url' | 'error' | 'blocked' | 'cookies' | 'setCookie' | 'navigate'
+  | 'viewport' | 'matchMedia' | 'randomUUID' | 'blobId' | 'resolve' | 'urlParts' | 'url' | 'error' | 'blocked' | 'cookies' | 'setCookie' | 'navigate'
 declare function bridge(op: 'net', node: 0, url: string, value: string): string | Uint8Array
 declare function bridge(op: DomOperation | PageOperation, node: number, argument: string, value: string): string
 

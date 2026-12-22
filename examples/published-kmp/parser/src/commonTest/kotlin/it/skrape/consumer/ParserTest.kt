@@ -7,6 +7,13 @@ import kotlin.test.assertEquals
 
 class ParserTest {
     @Test
+    fun distinguishesRawDomTextFromExplicitBreaks() {
+        val price = htmlDocument("<span>12<br>34</span>").findSingle("span")
+        assertEquals("1234", price.textContent)
+        assertEquals("12\n34", price.wholeText)
+    }
+
+    @Test
     fun parsesWithoutTheHttpOrBrowserModules() {
         assertEquals("A & B", linkText("<a href='/'>A &amp; B"))
         assertEquals("Pear", productName("<Product>Pear</Product>"))

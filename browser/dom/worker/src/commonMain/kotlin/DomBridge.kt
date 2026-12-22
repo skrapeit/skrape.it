@@ -18,6 +18,7 @@ internal class DomBridge(
 ) {
     private val handles = HashMap<Node, String>()
     private val nodes = mutableListOf<Node>()
+    private val paths = mutableMapOf<String, DescendantPath>()
     private val selectors = mutableMapOf<String, Evaluator>()
     private var ids: DocumentIds? = null
     private var baseHref: String? = null
@@ -87,6 +88,7 @@ internal class DomBridge(
         nodes.clear()
         handles.clear()
         selectors.clear()
+        paths.clear()
         sheets.clear()
         fetched.clear()
         styles = null
@@ -193,6 +195,28 @@ internal class DomBridge(
         if (child === before) return
         invalidateTree()
         if (before == null) parent.appendChild(child) else before.before(child)
+    }
+
+    private fun replace(parent: Element, child: Node, old: Node, fragment: Boolean): String {
+        if (old.parentRef !== parent) return "NotFoundError"
+        if (old === child) return ""
+        if (child is Document || child is DocumentType || parent.isWithin(child)) return "HierarchyRequestError"
+
+        val added = if (fragment) {
+            require(child is Element)
+            // Charge the same per-node work before moving any children.
+            repeat(child.childNodeSize()) { budget.call() }
+            child.childNodes().also { child.empty() }
+        } else {
+            // Moving an earlier sibling changes the index of the node being replaced.
+            child.remove()
+            listOf(child)
+        }
+        parent.ensureChildNodes().replaceAt(old.siblingIndex(), added)
+        old.parentRef = null
+        added.forEach { it.parentRef = parent }
+        invalidateTree()
+        return ""
     }
 
     private fun adjacent(element: Element, position: String, html: String): List<Node> {
@@ -357,11 +381,20 @@ internal class DomBridge(
             "attrs" -> return el.attributes?.joinToString(" ") { it.key }.orEmpty()
             "insert" -> insert(el, nodes[key.toInt()], nodes[value.toInt()])
             "append" -> insert(el, nodes[key.toInt()])
+            "replace", "replaceFragment" -> return replace(el, nodes[key.toInt()], nodes[value.toInt()], op == "replaceFragment")
             "namespace" -> return el.tag.namespace
             "tag" -> return el.tagName.uppercase()
             "id" -> return ref(el.byId(key))
             "closest" -> return ref(closest(el, key, false))
             "matches" -> return if (closest(el, key, true) === el) "1" else "0"
+            "xpath" -> {
+                val path = paths[key] ?: DescendantPath.compile(key)?.also {
+                    if (paths.size < 64) paths[key] = it
+                } ?: return "?"
+                if (value == "compile") return ""
+                val root = if (key.startsWith('/')) el.treeRoot() else el
+                return path.select(root).joinToString(",", transform = ::ref)
+            }
             "first" -> return select(el, key, true)
             "all" -> return select(el, key, false)
             "set", "delete" -> {
@@ -382,9 +415,9 @@ internal class DomBridge(
             "adjacent" -> adjacent(el, key, value)
             "adjacentNodes" -> return adjacent(el, key, value).joinToString(",", transform = ::typed)
             "setHTML" -> replaceHtml(el, key)
-            "text" -> return el.textContent()
+            "text" -> return el.textContent
             "innerText" -> return when (el.normalName()) {
-                "style", "script" -> el.textContent()
+                "style", "script" -> el.textContent
                 else -> el.wholeText
             }
             "setText" -> {
@@ -462,16 +495,5 @@ private class DocumentIds(private val root: Element) {
 
     private companion object {
         const val MAX_INDEXED_IDS = 8192
-    }
-}
-
-// Raw text includes script and style data, but no synthetic line breaks for <br>.
-internal fun Element.textContent(): String {
-    val first = firstChild() ?: return ""
-    if (childNodeSize() == 1 && (first is DataNode || first is TextNode)) return first.nodeValue()
-    return buildString {
-        traverse { node, _ ->
-            if (node is DataNode || node is TextNode) append(node.nodeValue())
-        }
     }
 }

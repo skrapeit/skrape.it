@@ -1,6 +1,7 @@
 package it.skrape.script.host
 
 import it.skrape.browser.protocol.*
+import it.skrape.internal.dom.escapeCssIdentifier
 import it.skrape.internal.parser.nodes.*
 import it.skrape.script.port.HostBridge
 import it.skrape.script.port.JavaScriptEngine
@@ -261,6 +262,9 @@ internal class PageHost(
         val result = when (operation) {
             "url" -> url
             "viewport" -> "${Viewport.WIDTH},${Viewport.HEIGHT}"
+            "cssEscape" -> escapeCssIdentifier(argument)
+            "cssCondition" -> if (supportsCss(argument)) "1" else "0"
+            "cssSupports" -> if (supportsCss(argument, value)) "1" else "0"
             "matchMedia" -> if (Viewport.matches(argument)) "1" else "0"
             "encode" -> argument.encodeToByteArray().binaryString()
             "decode" -> argument.binaryBytes().decodeToString()
@@ -283,6 +287,7 @@ internal class PageHost(
                 snapshotUrl = argument
                 ""
             }
+            "urlParts" -> urlParts(value.ifEmpty { url }, argument).orEmpty()
             "resolve" -> resolveUrl(value.ifEmpty { url }, argument)
             "current" -> dom.ref(current)
             "moduleMap" -> {

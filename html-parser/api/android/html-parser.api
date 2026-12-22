@@ -110,6 +110,7 @@ public final class it/skrape/selects/DocElement : it/skrape/selects/DomTreeEleme
 	public final fun getParentsCssSelector ()Ljava/lang/String;
 	public final fun getSiblings ()Ljava/util/List;
 	public final fun getTagName ()Ljava/lang/String;
+	public final fun getTextContent ()Ljava/lang/String;
 	public fun getToCssSelector ()Ljava/lang/String;
 	public final fun getWholeText ()Ljava/lang/String;
 	public final fun hasAttribute (Ljava/lang/String;)Z

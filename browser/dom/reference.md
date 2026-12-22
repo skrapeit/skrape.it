@@ -175,10 +175,20 @@ For inline styles, `sheet.cssRules` returns a snapshot. `insertRule` and
 * Sites see a small browser environment installed by [bootstrap.ts](worker/bootstrap.ts).
   For example, `document.getElementById("price")` asks the Kotlin parser for a node handle.
   Assigning `textContent` through that handle updates the same tree that the DSL receives
-  as HTML. Reading `textContent` concatenates descendant text. For a line break
+  as HTML. Reading `textContent` in a script or `DocElement.textContent` in Kotlin
+  concatenates descendant text. For a line break
   between `a` and `b`, `textContent` yields `ab` while `innerText` and the
   skrape{it} parser's `wholeText` include a newline. Without executable scripts
   or actions, the worker skips JavaScript initialization.
+* `document.evaluate` and `XPathEvaluator` support descendant queries such as
+  `.//a[@href]`, `//input[@type='text']` and attribute name prefixes using
+  `@*[starts-with(name(), 'data-')]`. Results can be iterators, snapshots or
+  single nodes. The adapter conservatively invalidates iterators on DOM writes.
+  Other axes, namespace resolvers and scalar results are unsupported.
+* The script `URL` constructor shares relative path resolution with the parser.
+  HTTP(S) hosts are lowercased and default ports are omitted. The constructor
+  rejects credentials in HTTP(S) URLs and invalid port numbers. Network policy
+  still applies separately to every request.
 * The parser suspends for scripts, applies DOM changes and resumes at the insertion
   point. This supports nested `document.write`, external scripts and
   static and dynamic module imports. Inline import maps can resolve bare names and
