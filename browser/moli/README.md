@@ -68,15 +68,28 @@ When available, navigation includes HTTP status and repeated response headers.
 
 ## Installation and offline use
 
-The first render downloads [Moli v1.1.31](https://github.com/lexmount/moli/releases/tag/v1.1.31)
-for Linux (glibc), macOS or Windows on x86-64 or ARM64. The adapter verifies the
-archive's pinned SHA-256 and caches the executable in `~/.cache/skrape.it/moli`.
-Set `SKRAPE_MOLI_CACHE` or construct `MoliBackend(cacheDirectory = path)` to use
-another cache. Call `prepare()` to install the runtime ahead of time. Installation
-has a separate deadline.
+By default, the first render downloads [Moli v1.1.34](https://github.com/lexmount/moli/releases/tag/v1.1.34)
+for Linux (glibc), macOS or Windows on x86-64 or ARM64. The adapter caches the
+executable in `~/.cache/skrape.it/moli`. Set `SKRAPE_MOLI_CACHE` or construct
+`MoliBackend(cacheDirectory = path)` to use another cache. Call `prepare()` to
+install the runtime ahead of time. Installation has a separate deadline.
 
-For offline use, supply `MoliBackend(executable = path)` and the native libraries
+To start offline with an empty cache, package the original release archive as a
+JVM resource. For example, a KMP app targeting Linux x86-64 can include
+
+```text
+src/jvmMain/resources/it/skrape/moli/1.1.34/moli-x86_64-unknown-linux-gnu.tar.gz
+```
+
+For a JVM project use `src/main/resources`. A separate JAR on the runtime
+classpath can supply the same resource. Include only the platforms you deploy
+and keep the upstream file names and license notices. When the cache is empty,
+`MoliBackend()` looks for the matching archive before downloading it. Both paths
+verify the pinned SHA-256. A damaged bundle fails without a network retry.
+
+You can also supply `MoliBackend(executable = path)` and the native libraries
 required by that build. The executable must support the selected mode and flags.
+
 CI checks archive selection for all six OS and architecture combinations and
 runs the browser fixtures on Linux x86-64, Windows x86-64 and macOS ARM64.
 

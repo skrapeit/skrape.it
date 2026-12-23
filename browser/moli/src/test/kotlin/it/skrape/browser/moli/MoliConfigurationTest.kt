@@ -8,6 +8,7 @@ import it.skrape.browser.BrowserSupport
 import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.UnsupportedBrowserAction
 import it.skrape.browser.UnsupportedBrowserOption
+import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.GZIPOutputStream
@@ -112,6 +113,18 @@ class MoliConfigurationTest {
         val binary = directory.resolve(release.executable)
         release.extract(source, binary)
         expectThat(Files.readString(binary)).isEqualTo(expected)
+    }
+
+    @Test
+    fun rejectsADamagedBundledArchiveWithoutDownloading(@TempDir directory: Path) {
+        val release = MoliRelease.MacArm64
+        val resources = Files.createDirectories(directory.resolve("it/skrape/moli/$MOLI_VERSION"))
+        Files.writeString(resources.resolve(release.archive), "truncated")
+        val archive = directory.resolve(release.archive)
+        URLClassLoader(arrayOf(directory.toUri().toURL()), null).use { loader ->
+            expectThrows<BrowserFailure> { MoliInstall.obtainArchive(release, archive, loader) }
+        }
+        expectThat(Files.readString(archive)).isEqualTo("truncated")
     }
 
     @Test
