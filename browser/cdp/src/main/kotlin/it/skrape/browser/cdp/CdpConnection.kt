@@ -1,13 +1,7 @@
 package it.skrape.browser.cdp
 
 import it.skrape.browser.BrowserFailure
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
+import it.skrape.browser.BrowserRequest
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.concurrent.ArrayBlockingQueue
@@ -15,11 +9,15 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlin.concurrent.thread
+import kotlinx.coroutines.runInterruptible
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 internal class CdpConnection(
     private val browser: Process,
     private val deadline: Deadline,
-) : AutoCloseable {
+) : CdpSession(), AutoCloseable {
     private val incoming = ArrayBlockingQueue<JsonObject>(64)
     private val writer = Executors.newSingleThreadExecutor { task ->
         Thread(task, "skrape-cdp-writer").apply { isDaemon = true }
@@ -28,54 +26,33 @@ internal class CdpConnection(
     @Volatile
     private var failure: Throwable? = null
     private val reader = thread(isDaemon = true, name = "skrape-cdp-reader", block = ::receive)
-    private var nextId = 0
-    var onEvent: (JsonObject) -> Unit = {}
 
-    // Resuming an intercepted request must not consume the reply to the pending navigation.
-    fun send(method: String, params: JsonObject?, session: String?): Int {
-        val id = ++nextId
-        val message = buildJsonObject {
-            put("id", id)
-            put("method", method)
-            if (params != null) put("params", params)
-            if (session != null) put("sessionId", session)
+    override suspend fun intercept(request: BrowserRequest, session: String, origin: String?) {
+        val navigation = onEvent
+        val interception = CdpInterception(request, session, this, origin)
+        onEvent = { event ->
+            navigation(event)
+            interception.receive(event)
         }
+        interception.enable()
+    }
+
+    override suspend fun write(message: JsonObject) {
         val send = writer.submit {
             browser.outputStream.write(message.toString().encodeToByteArray())
             browser.outputStream.write(0)
             browser.outputStream.flush()
         }
         try {
-            send.get(deadline.remainingMillis(), MILLISECONDS)
+            runInterruptible { send.get(deadline.remainingMillis(), MILLISECONDS) }
         } catch (error: ExecutionException) {
-            throw BrowserFailure("Could not send CDP command $method", error)
-        }
-        return id
-    }
-
-    fun command(method: String, params: JsonObject? = null, session: String? = null): JsonObject {
-        val id = send(method, params, session)
-        while (true) {
-            val reply = read()
-            if (reply["id"]?.jsonPrimitive?.intOrNull == id) {
-                val error = reply["error"]?.jsonObject
-                if (error != null) throw BrowserFailure("$method: " + error.text("message"))
-                return reply.getValue("result").jsonObject
-            }
-            dispatch(reply)
+            throw BrowserFailure("Could not send CDP command ${message.text("method")}", error)
         }
     }
 
-    fun dispatchNextEvent() {
-        dispatch(read())
-    }
+    override suspend fun read(): JsonObject = runInterruptible { readMessage() }
 
-    private fun dispatch(message: JsonObject) {
-        if ("error" in message) throw BrowserFailure("CDP failed to resume an intercepted request")
-        if ("method" in message) onEvent(message)
-    }
-
-    private fun read(): JsonObject {
+    private fun readMessage(): JsonObject {
         while (true) {
             incoming.poll(minOf(REPLY_POLL_MILLIS, deadline.remainingMillis()), MILLISECONDS)?.let { return it }
             failure?.let { throw BrowserFailure("Lost CDP connection", it) }
@@ -112,15 +89,5 @@ internal class CdpConnection(
         reader.interrupt()
     }
 }
-
-private fun JsonObject.isRelevant(): Boolean {
-    val method = text("method")
-    return "id" in this || method == "Fetch.requestPaused" || method == "Fetch.authRequired" ||
-        method == "Page.lifecycleEvent" || method == "Network.responseReceivedExtraInfo" ||
-        (method == "Network.requestWillBeSent" || method == "Network.responseReceived") &&
-        getValue("params").jsonObject.text("type") == "Document"
-}
-
-internal fun JsonObject.text(name: String): String? = get(name)?.jsonPrimitive?.content
 
 private const val REPLY_POLL_MILLIS = 50L

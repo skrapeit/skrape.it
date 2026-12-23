@@ -36,7 +36,7 @@ result on a representative page. A different browser can change what the site re
 | Playwright | `it.skrape:skrapeit-browser-playwright` | Automatically prepares Headless Chromium on first use. [Setup and container example](../../browser/playwright/README.md) |
 | Direct CDP | `it.skrape:skrapeit-browser-cdp` | Supplied Chromium with direct keyboard and mouse input. [Setup and selector support](../../browser/cdp/README.md) |
 | Lightpanda | `it.skrape:skrapeit-browser-lightpanda` | Automatically prepares Lightpanda for JavaScript and common DOM workflows. [Setup and capabilities](../../browser/lightpanda/README.md) |
-| Moli | `it.skrape:skrapeit-browser-moli` | Run JavaScript on Linux, macOS and Windows. Use interactive actions on Linux and macOS. [Setup and offline packaging](../../browser/moli/README.md#installation-and-offline-use) |
+| Moli | `it.skrape:skrapeit-browser-moli` | Run JavaScript on Linux, macOS and Windows. Use interactive actions on Linux and macOS. [Setup and offline packaging](../../browser/moli/README.md#installation-and-offline-use) · [Local KMP preview](../../browser/moli/MOBILE.md) |
 | [HtmlUnit](../../browser/htmlunit/README.md) | `it.skrape:skrapeit-browser-htmlunit` | In-process JavaScript rendering and form interaction on Java 17 or newer. |
 
 ## Wait for the result of an action

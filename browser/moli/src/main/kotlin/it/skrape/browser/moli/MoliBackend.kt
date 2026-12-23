@@ -44,13 +44,6 @@ public class MoliBackend @JvmOverloads constructor(
     }
 }
 
-private fun List<BrowserStep>.usesFetch(): Boolean = when (size) {
-    0 -> true
-    1 -> first() is BrowserStep.WaitFor || first() is BrowserStep.JavaScript
-    2 -> first() is BrowserStep.WaitFor && last() is BrowserStep.JavaScript
-    else -> false
-}
-
 internal fun moliCapabilities(steps: List<BrowserStep>, supportsPipe: Boolean): BrowserCapabilities {
     val fetch = steps.usesFetch()
     return BrowserCapabilities(

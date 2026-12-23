@@ -23,7 +23,9 @@ fun registerCheck(name: String, entry: String, vararg arguments: String) = tasks
     args(*arguments)
 }
 
-registerCheck("verifyPublication", "Publication", stagedRepository.get(), stagedVersion.get())
+val moliVariant = if (providers.gradleProperty("moliMobile").orNull == "true") "mobile" else "jvm"
+registerCheck("verifyPublication", "Publication", stagedRepository.get(), stagedVersion.get(), moliVariant)
+registerCheck("verifyMoliPublication", "Publication", stagedRepository.get(), stagedVersion.get(), "moli-only")
 registerCheck("verifyReturnValues", "ReturnValues", stagedRepository.get(), stagedVersion.get())
 val consumerTarget = providers.gradleProperty("consumerTarget").getOrElse("portable")
 registerCheck("verifyConsumerResults", "ConsumerResults", consumerTarget)

@@ -27,7 +27,7 @@ The [standalone parser and DSL](../../html-parser/README.md#platforms) add 12 mo
 | [`skrapeit-browser-playwright`](../../browser/playwright/README.md) | JVM | Managed Chromium |
 | [`skrapeit-browser-cdp`](../../browser/cdp/README.md) | JVM | Drive your Chromium Headless Shell |
 | [`skrapeit-browser-lightpanda`](../../browser/lightpanda/README.md) | JVM | Lightpanda on Linux and macOS |
-| [`skrapeit-browser-moli`](../../browser/moli/README.md) | JVM | Run JavaScript with Moli. Interact with forms on Linux and macOS |
+| [`skrapeit-browser-moli`](../../browser/moli/README.md) | JVM | Run JavaScript with Moli. Interact with forms on Linux and macOS. [Android and iOS preview builds](../../browser/moli/MOBILE.md) |
 | [`skrapeit-extension-ktor`](../../extension/ktor/README.md) | JVM | `expectHtml` on a Ktor client response |
 | [`skrapeit-extension-mock-mvc`](../../extension/mock-mvc/README.md) | JVM | `andExpectHtml` on a Spring test result |
 

@@ -104,7 +104,14 @@ Runtime downloads use their existing connection.
 The adapter rejects credentials before provisioning to avoid exposing them in process
 arguments. Custom CONNECT headers and origin-scoped request headers are also unsupported.
 
-For Android, iOS or Kotlin/JS clients, run Moli on a JVM server with
+## Kotlin Multiplatform preview
+
+The [local KMP build](MOBILE.md) adds Android API 28+ and iOS ARM64 to the JVM adapter.
+A [standalone consumer](../../examples/published-kmp/moli) uses `moliBrowser()` from
+`commonMain` with one Gradle dependency. Mobile builds embed the engine and exchange
+CDP commands in memory. The published release still targets the JVM.
+
+For released Android, iOS or Kotlin/JS clients, run Moli on a JVM server with
 [`RemoteRenderer`](../remote/README.md#run-a-renderer). See the
 [browser fixture comparison](../../examples/browser-poc/README.md#compare-moli-through-cdp-and-fetch)
 for the local desktop tests.
