@@ -18,6 +18,13 @@ private const val OK_STATUS = 200
 // No redirect, unchanged URL. Reuse this prefix on the common path.
 private val ordinaryFetch = "${OK_STATUS}0\n".encodeToByteArray()
 
+private fun DocumentResponse.moduleHeader(request: ResourceRequest): ByteArray? {
+    if (!redirected || request.destination != Destination.MODULE) return null
+    val finalUrl = url.pageUrl()
+    requireBrowser(WorkerWire.fitsUrl(finalUrl) && '\n' !in finalUrl, "Invalid module URL")
+    return "$finalUrl\n".encodeToByteArray()
+}
+
 private fun DocumentResponse.fetchHeader(requested: String, request: ResourceRequest?): ByteArray {
     val destination = url.networkUrl.takeUnless { it == requested }.orEmpty()
     val status = response.status.code
@@ -172,19 +179,22 @@ internal class WorkerProtocol(
         if (services.contentPolicy != null && !resource.intact(request.integrity)) return sendResponse("")
         val browserRequest = request.takeIf { services.contentPolicy != null }
         val header = if (forFetch) resource.fetchHeader(url, browserRequest) else null
+        val moduleHeader = resource.moduleHeader(request)
         val bytes = resource.binaryBody
-        if (bytes == null) {
-            sendTextResource(resource.response.body, header)
-        } else {
-            val wasm = resource.response.contentType.equals("application/wasm", ignoreCase = true)
-            sendFrame(if (wasm) WorkerWire.WASM else WorkerWire.BINARY, bytes, header)
+        when {
+            bytes != null -> {
+                val wasm = resource.response.contentType.equals("application/wasm", ignoreCase = true)
+                sendFrame(if (wasm) WorkerWire.WASM else WorkerWire.BINARY, bytes, header)
+            }
+            moduleHeader != null -> sendTextResource(resource.response.body, moduleHeader, WorkerWire.REDIRECTED_MODULE)
+            else -> sendTextResource(resource.response.body, header)
         }
     }
 
-    private fun sendTextResource(text: String?, header: ByteArray?) {
+    private fun sendTextResource(text: String?, header: ByteArray?, kind: Char = WorkerWire.TEXT) {
         if (text == null) return sendResponse("")
         requireBrowser(text.length <= WorkerWire.DOCUMENT_BYTES, "Worker input exceeds limit")
-        sendFrame(WorkerWire.TEXT, text.encodeToByteArray(), header)
+        sendFrame(kind, text.encodeToByteArray(), header)
     }
 
     private fun sendFrame(kind: Char, bytes: ByteArray, header: ByteArray?) {

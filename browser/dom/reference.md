@@ -223,7 +223,9 @@ For inline styles, `sheet.cssRules` returns a snapshot. `insertRule` and
   still applies separately to every request.
 * The parser suspends for scripts, applies DOM changes and resumes at the insertion
   point. This supports nested `document.write`, external scripts and
-  static and dynamic module imports. Inline import maps match names, URL keys and
+  static and dynamic module imports. After a module redirect, relative imports,
+  import map scopes and `import.meta.url` use the final response URL. Repeated imports
+  of the original request URL still share one module. Inline import maps match names, URL keys and
   directory prefixes. Lookup starts at the most specific matching referrer scope
   and falls back to `imports`. Maps share a limit of 128 scopes and 512 entries per
   page. A failed dependency stays unavailable for that document. The native worker

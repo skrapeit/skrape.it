@@ -23,7 +23,7 @@ public interface JavaScriptRealm : AutoCloseable {
 public class Script(val source: String, val name: String, val module: Boolean = false)
 
 public sealed interface Resource {
-    public class Text(val body: String) : Resource
+    public class Text(val body: String, val responseUrl: String? = null) : Resource
 
     /** Raw worker frame. The first byte identifies WASM or opaque data. */
     public class Binary(val frame: ByteArray) : Resource
