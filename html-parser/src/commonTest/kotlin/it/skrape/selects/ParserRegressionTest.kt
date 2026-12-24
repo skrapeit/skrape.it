@@ -237,6 +237,30 @@ class ParserRegressionTest {
     }
 
     @Test
+    fun allowsWhitespaceAroundAttributeOperators() {
+        val page = htmlDocument("<i data-id='42'>item</i><i data-id='13'>other</i>")
+
+        assertEquals(listOf("item"), page.findAll("i[data-id='42']").eachText)
+        assertEquals(listOf("item"), page.findAll("i[data-id = '42']").eachText)
+        assertEquals(listOf("item"), page.findAll("i[data-id =\t'42']").eachText)
+        assertEquals(listOf("item"), page.findAll("""i[data-id = "42" ]""").eachText)
+        assertEquals(listOf("item"), page.findAll("i[data-id = 42 ]").eachText)
+        assertEquals(emptyList(), page.findAll("i[data-id = \u00A042]").eachText)
+        assertEquals(listOf("other"), page.findAll("i[data-id != '42']").eachText)
+        assertEquals(listOf("item"), page.findAll("i[data-id ^= '4']").eachText)
+        assertEquals(listOf("item"), page.findAll("i[data-id $= '2']").eachText)
+        assertEquals(listOf("item"), page.findAll("i[data-id *= '4']").eachText)
+    }
+
+    @Test
+    fun keepsWhitespaceInsideQuotedAttributesAndRegexPatterns() {
+        val page = htmlDocument("<i title=' red '>padded</i><i title='red'>plain</i>")
+
+        assertEquals(listOf("padded"), page.findAll("i[title = ' red ' ]").eachText)
+        assertEquals(listOf("padded"), page.findAll("i[title~= red ]").eachText)
+    }
+
+    @Test
     fun attributeSelectorsRespectTheCaseOfXmlKeys() {
         val page = xmlDocument("<root><a Href='/a'/><a href='/b'/></root>")
         assertEquals("/a", page.findSingle("a[Href]").attribute("Href"))

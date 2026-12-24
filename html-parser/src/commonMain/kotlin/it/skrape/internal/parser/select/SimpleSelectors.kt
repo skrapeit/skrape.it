@@ -2,6 +2,7 @@ package it.skrape.internal.parser.select
 
 import it.skrape.internal.dom.SelectorParseException
 import it.skrape.internal.parser.*
+import it.skrape.internal.parser.util.StringUtil
 
 internal fun TokenQueue.byId(): Evaluator {
     val id: String = consumeCssIdentifier()
@@ -35,16 +36,18 @@ internal fun TokenQueue.byAttribute(): Evaluator = TokenQueue(chompBalanced('[',
     require(key.isNotEmpty() && key != "abs:") { "Expected an attribute name" }
     when {
         attribute.isEmpty() -> attributePresence(key)
-        attribute.matchChomp('=') -> Evaluator.AttributeWithValue(key, attribute.remainder())
-        attribute.matchChomp("!=") -> Evaluator.AttributeWithValueNot(key, attribute.remainder())
-        attribute.matchChomp("^=") -> Evaluator.AttributeWithValueStarting(key, attribute.remainder())
-        attribute.matchChomp("$=") -> Evaluator.AttributeWithValueEnding(key, attribute.remainder())
-        attribute.matchChomp("*=") -> Evaluator.AttributeWithValueContaining(key, attribute.remainder())
+        attribute.matchChomp('=') -> Evaluator.AttributeWithValue(key, attribute.literalValue())
+        attribute.matchChomp("!=") -> Evaluator.AttributeWithValueNot(key, attribute.literalValue())
+        attribute.matchChomp("^=") -> Evaluator.AttributeWithValueStarting(key, attribute.literalValue())
+        attribute.matchChomp("$=") -> Evaluator.AttributeWithValueEnding(key, attribute.literalValue())
+        attribute.matchChomp("*=") -> Evaluator.AttributeWithValueContaining(key, attribute.literalValue())
         attribute.matchChomp("~=") ->
             Evaluator.AttributeWithValueMatching(key, selectorRegex(attribute.remainder()))
         else -> throw SelectorParseException("Invalid attribute query")
     }
 }
+
+private fun TokenQueue.literalValue(): String = remainder().trim { StringUtil.isWhitespace(it.code) }
 
 private fun attributePresence(key: String): Evaluator = when {
     key.startsWith('^') -> Evaluator.AttributeStarting(key.drop(1))
