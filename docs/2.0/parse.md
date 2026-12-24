@@ -84,6 +84,8 @@ attribute, including `<link>`. Select `a[href]` to limit the result to anchors.
 `Image(altText, url)` uses `img[src]` and distinguishes missing alt text (`null`) from an
 empty alt (`""`). Relative URLs stay relative. Use `absoluteUrl("href")` or
 `absoluteUrl("src")` on the element to resolve them against the document base URI.
+Resolution ignores surrounding ASCII spaces. For example, `href=" https://other.test/x "`
+resolves to `https://other.test/x`, while `attribute("href")` retains both spaces.
 
 The same properties work on a document, an element and a list of selected elements.
 For lists, import the corresponding extensions from `it.skrape.selects`. Each selected

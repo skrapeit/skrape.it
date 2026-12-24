@@ -65,7 +65,7 @@ public class DocElement internal constructor(
     public infix fun attribute(attributeKey: String): String? = element.attribute(attributeKey)
 
     /**
-     * Resolves a URL-valued attribute against the document's base URI.
+     * Resolves a URL-valued attribute against the document's base URI, ignoring surrounding ASCII spaces.
      * Returns an empty string if the attribute is absent or cannot be resolved.
      */
     public fun absoluteUrl(attributeKey: String): String = element.absoluteUrl(attributeKey)
