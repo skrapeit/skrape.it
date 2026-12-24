@@ -1,5 +1,6 @@
 package it.skrape.internal.parser
 
+import it.skrape.internal.dom.cssBlockEnd
 import it.skrape.internal.dom.isCssIdentifierChar
 import it.skrape.internal.parser.text.MAX_CODE_POINT
 import it.skrape.internal.parser.text.appendUnicodeScalar
@@ -14,39 +15,13 @@ internal class TokenQueue(data: String) : AutoCloseable {
     val reader = CharacterReader(data)
 
     fun chompBalanced(open: Char, close: Char): String {
-        val accum = StringBuilder()
-        var depth = 1
+        val start = reader.offset
         require(matchChomp(open)) { "Expected '$open'" }
-        var escaped = false
-        var quote: Char? = null
-        var literal = false
-
-        while (!isEmpty()) {
-            val c = consume()
-            when {
-                escaped -> {
-                    literal = regexLiteral(c, literal)
-                    escaped = false
-                }
-                c == ESC -> escaped = true
-                literal -> Unit
-                quote != null -> if (quote == c) quote = null
-                c == '\'' || c == '"' -> quote = c
-                c == open -> depth++
-                c == close -> depth--
-            }
-            if (depth == 0) break
-            accum.append(c)
-        }
-        val out = accum.toString()
-        require(depth == 0) { "Did not find balanced marker at '$out'" }
+        val end = reader.charBuf.cssBlockEnd(start, close)
+        val out = reader.charBuf.substring(reader.offset, end)
+        require(end < reader.bufLength) { "Did not find balanced marker at '$out'" }
+        reader.bufPos = end + 1
         return out
-    }
-
-    private fun regexLiteral(escape: Char, previous: Boolean) = when (escape) {
-        'Q' -> true
-        'E' -> false
-        else -> previous
     }
 
     fun consumeElementSelector(): String = consumeEscapedCssIdentifier()
