@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.androidKmpLibrary)
 }
 
+dependencies {
+    add("androidLintTool", platform(libs.bouncycastle.bom))
+}
+
 kotlin {
     jvmToolchain(17)
     jvm()

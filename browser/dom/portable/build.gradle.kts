@@ -9,9 +9,19 @@ import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin
 import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension
 import org.jetbrains.kotlin.gradle.utils.processes.ProcessLaunchOptions
 
+buildscript {
+    dependencies {
+        classpath(platform(libs.bouncycastle.bom))
+    }
+}
+
 plugins {
     kotlin("multiplatform") version "2.5.0"
-    id("com.android.kotlin.multiplatform.library") version "9.5.3"
+    alias(libs.plugins.androidKmpLibrary)
+}
+
+dependencies {
+    add("androidLintTool", platform(libs.bouncycastle.bom))
 }
 
 group = "it.skrape"

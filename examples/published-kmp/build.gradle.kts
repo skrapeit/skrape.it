@@ -2,9 +2,19 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin
 import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension
 
+buildscript {
+    dependencies {
+        classpath(platform(libs.bouncycastle.bom))
+    }
+}
+
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKmpLibrary)
+}
+
+dependencies {
+    add("androidLintTool", platform(libs.bouncycastle.bom))
 }
 
 plugins.withType<YarnPlugin> {

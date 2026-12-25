@@ -18,6 +18,11 @@ val testToolchains = extensions.getByType<JavaToolchainService>()
 group = providers.gradleProperty("GROUP").get()
 version = providers.gradleProperty("VERSION_NAME").get()
 
+dependencies {
+    // Lint resolves its own tools separately from AGP's buildSrc classpath.
+    add("androidLintTool", platform(libs.findLibrary("bouncycastle-bom").get()))
+}
+
 extensions.configure<KotlinMultiplatformExtension> {
     explicitApi()
     @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)

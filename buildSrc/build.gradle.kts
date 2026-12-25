@@ -10,6 +10,8 @@ repositories {
 
 dependencies {
     implementation(libs.kotlin.gradle.plugin)
+    // AGP 9.5.3 still requests Bouncy Castle 1.80.2 (GHSA-cggx-vw4r-j93f).
+    implementation(platform(libs.bouncycastle.bom))
     implementation("com.android.tools.build:gradle:${libs.versions.agp.get()}")
     implementation("com.vanniktech:gradle-maven-publish-plugin:${libs.versions.mavenPublishPlugin.get()}")
     implementation("dev.detekt:detekt-gradle-plugin:${libs.versions.detekt.get()}")
