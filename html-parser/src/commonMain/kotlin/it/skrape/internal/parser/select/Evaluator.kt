@@ -81,21 +81,21 @@ internal sealed interface Evaluator {
 
     class AttributeWithValueStarting(key: String, value: String) : AttributeKeyPair(key, value) {
         override fun matches(root: Element, element: Element): Boolean =
-            element.hasAttr(key) && element.attr(key).lowercase().startsWith(value)
+            value.isNotEmpty() && element.hasAttr(key) && element.attr(key).lowercase().startsWith(value)
 
         override fun cost(): Int = 4
     }
 
     class AttributeWithValueEnding(key: String, value: String) : AttributeKeyPair(key, value) {
         override fun matches(root: Element, element: Element): Boolean =
-            element.hasAttr(key) && element.attr(key).lowercase().endsWith(value)
+            value.isNotEmpty() && element.hasAttr(key) && element.attr(key).lowercase().endsWith(value)
 
         override fun cost(): Int = 4
     }
 
     class AttributeWithValueContaining(key: String, value: String) : AttributeKeyPair(key, value) {
         override fun matches(root: Element, element: Element): Boolean =
-            element.hasAttr(key) && element.attr(key).lowercase().contains(value)
+            value.isNotEmpty() && element.hasAttr(key) && element.attr(key).lowercase().contains(value)
 
         override fun cost(): Int = 6
     }
