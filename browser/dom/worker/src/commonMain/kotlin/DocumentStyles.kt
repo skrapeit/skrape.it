@@ -18,6 +18,8 @@ internal class DocumentStyles(
     private var usesAttributes = false
     private var rules = emptyList<Rule>()
     private var sheetsDirty = true
+    private var matchedPseudo = false
+    private val inlineSheets = mutableMapOf<Element, InlineSheet>()
     private val cascade = mutableMapOf<Element, Map<String, String>>()
     private val fontSizes = mutableMapOf<Element, FontSize>()
     private val layout = BoxLayout(::get, ::hasDeclarations)
@@ -40,7 +42,8 @@ internal class DocumentStyles(
 
     fun invalidate(sheetsChanged: Boolean = true) {
         if (sheetsChanged) sheetsDirty = true
-        if (cascade.isEmpty()) return
+        if (cascade.isEmpty() && !matchedPseudo) return
+        matchedPseudo = false
         cascade.clear()
         fontSizes.clear()
         rules.forEach { it.selector.reset() }
@@ -49,7 +52,31 @@ internal class DocumentStyles(
 
     fun box(element: Element): Box = layout.box(element)
 
-    fun computed(element: Element, property: String): String {
+    fun inlineSheet(element: Element): InlineSheet {
+        require(element.normalName() == "style")
+        val source = element.textContent
+        return inlineSheets[element]?.takeIf { it.source == source }
+            ?: InlineSheet(source).also { inlineSheets[element] = it }
+    }
+
+    fun styleTextChanged(element: Element) {
+        inlineSheets.remove(element)
+        invalidate()
+    }
+
+    fun scrollHeight(element: Element): Double = layout.scrollHeight(element)
+
+    fun computed(element: Element, property: String, pseudo: String = ""): String {
+        if (pseudo.isNotEmpty()) {
+            matchedPseudo = true
+            val value = declarationsFor(element, pseudo)[property]
+            return when {
+                value != null -> value
+                property == "content" -> "none"
+                property in inheritedProperties || property.startsWith("--") -> get(element, property)
+                else -> ""
+            }
+        }
         val value = get(element, property)
         if (property == "line-height") {
             val ratio = value.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
@@ -177,10 +204,14 @@ internal class DocumentStyles(
         }
     }
 
-    private fun declarationsFor(element: Element): Map<String, String> {
+    private fun declarationsFor(element: Element, pseudo: String = ""): Map<String, String> {
         if (sheetsDirty) refreshRules()
-        val inline = element.attr("style").takeIf { it.isEmpty() || policy?.inline(element, it, true) != false }.orEmpty()
-        val defaults = defaultStyles[element.normalName()].orEmpty()
+        val inline = if (pseudo.isEmpty()) {
+            element.attr("style").takeIf { it.isEmpty() || policy?.inline(element, it, true) != false }.orEmpty()
+        } else {
+            ""
+        }
+        val defaults = if (pseudo.isEmpty()) defaultStyles[element.normalName()].orEmpty() else emptyMap()
         if (rules.isEmpty() && inline.isEmpty()) return defaults
         val values = defaults.toMutableMap()
         val important = mutableSetOf<String>()
@@ -193,6 +224,7 @@ internal class DocumentStyles(
         // Keep the evaluator authoritative for matching, ordering and non-ASCII case folding.
         val classes = if (!usesClass || rules.size < 32) null else candidateClasses(element.attr("class"))
         for (rule in rules) {
+            if (rule.pseudo != pseudo) continue
             if (classes != null && rule.requiredClass != null && rule.requiredClass !in classes) continue
             if (rule.selector.matches(document, element)) rule.declarations.forEach(::apply)
         }
@@ -202,11 +234,14 @@ internal class DocumentStyles(
 
     private fun refreshRules() {
         val current = mutableListOf<String>()
-        var remaining = 512 * 1024
+        var remaining = MAX_STYLE_LENGTH
         for (element in document.stream()) {
             val css = when (element.normalName()) {
-                "style" -> element.data().ifEmpty { element.wholeText }
-                    .takeIf { policy?.inline(element, it) != false } ?: continue
+                "style" -> {
+                    val source = element.textContent
+                    if (policy?.inline(element, source) == false) continue
+                    inlineSheets[element]?.takeIf { it.source == source }?.css ?: source
+                }
                 "link" -> sheets[element] ?: continue
                 else -> continue
             }
@@ -239,7 +274,6 @@ internal class DocumentStyles(
             "html", "body", "main", "div", "p", "article", "aside", "section", "header", "footer", "nav", "form",
             "h1", "h2", "h3", "h4", "h5", "h6", "pre", "blockquote", "ul", "ol", "li", "hr", "figure",
         )
-        val variableReference = Regex("""var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)""")
     }
 }
 
@@ -247,6 +281,7 @@ private data class Declaration(val key: String, val value: String, val important
 private class Rule(
     val selector: Evaluator,
     val specificity: Int,
+    val pseudo: String,
     val requiredClass: String?,
     val declarations: List<Declaration>,
 )
@@ -257,6 +292,7 @@ private fun candidateClasses(value: String): Set<String>? = when {
     else -> classTokens(value.lowercase())
 }
 
+private const val MAX_STYLE_LENGTH = 512 * 1024
 private const val MAX_RULES = 2048
 private const val MAX_DECLARATIONS = 2048
 
@@ -264,8 +300,16 @@ private const val MAX_DECLARATIONS = 2048
 // interpret a page's CSS as a parser-specific regex or text query.
 private val selectorToken = Regex("""[.#]?[\w-]+|\[[\w-]+(?:=(?:[\w-]+|"[^"]*"|'[^']*'))?\]|:(?:root|first-child|last-child)\b|[\s*>+~]""")
 
-private fun parseRule(selector: String, declarations: List<Declaration>): Rule? {
-    if (selector.length !in 1..256) return null
+private fun parseRule(source: String, declarations: List<Declaration>): Rule? {
+    if (source.length !in 1..256) return null
+    val pseudo = when {
+        source.endsWith(":after", ignoreCase = true) -> "after"
+        source.endsWith(":before", ignoreCase = true) -> "before"
+        else -> ""
+    }
+    val selector = if (pseudo.isEmpty()) source else {
+        source.dropLast(pseudo.length + 1).removeSuffix(":").ifEmpty { "*" }
+    }
     var index = 0
     var score = 0
     var requiredClass: String? = null
@@ -285,13 +329,49 @@ private fun parseRule(selector: String, declarations: List<Declaration>): Rule? 
         index = token.range.last + 1
     }
     return try {
-        Rule(QueryParser.parse(selector), score, requiredClass, declarations)
+        Rule(QueryParser.parse(selector), score, pseudo, requiredClass, declarations)
     } catch (_: SelectorParseException) {
         null
     }
 }
 
-private fun parseRules(source: String, rules: MutableList<Rule>) {
+// CSSOM edits change the sheet without adding text nodes to the serialized document.
+internal class InlineSheet(val source: String) {
+    private val entries = mutableListOf<String>()
+    private var length = 0
+    val rules: List<String> get() = entries
+    private var serialized: String? = source
+    val css: String get() = serialized ?: entries.joinToString("\n").also { serialized = it }
+
+    init {
+        require(source.length <= MAX_STYLE_LENGTH)
+        forEachBlock(source) { selector, body ->
+            if (entries.size < MAX_RULES) {
+                val rule = "$selector{$body}"
+                entries.add(rule)
+                length += rule.length
+            }
+        }
+    }
+
+    fun edit(index: Int, rule: String?): String? {
+        if (index !in 0..entries.size || (rule == null && index == entries.size)) return "IndexSizeError"
+        if (rule == null) {
+            length -= entries.removeAt(index).length
+        } else {
+            if (entries.size >= MAX_RULES || length + rule.length > MAX_STYLE_LENGTH) return "QuotaExceededError"
+            var blocks = 0
+            forEachBlock(rule) { selector, _ -> if (selector.isNotEmpty()) blocks++ }
+            if (blocks != 1 || !rule.trimEnd().endsWith('}') || '\u0000' in rule) return "SyntaxError"
+            entries.add(index, rule)
+            length += rule.length
+        }
+        serialized = null
+        return null
+    }
+}
+
+private inline fun forEachBlock(source: String, visit: (String, String) -> Unit) {
     val css = stripComments(source)
     var start = 0
     var selector = ""
@@ -306,14 +386,27 @@ private fun parseRules(source: String, rules: MutableList<Rule>) {
             '}' -> if (depth > 0 && --depth == 0) {
                 val body = css.substring(start, index)
                 start = index + 1
-                if (selector.startsWith('@') || '{' in body || selector.length > 4096) return@scanCss
-                val declarations = declarations(body)
-                if (declarations.isEmpty()) return@scanCss
-                for (part in selector.splitToSequence(',')) {
-                    if (rules.size >= MAX_RULES) return
-                    parseRule(part.trim(), declarations)?.let(rules::add)
-                }
+                visit(selector, body)
             }
+        }
+    }
+}
+
+private fun parseRules(source: String, rules: MutableList<Rule>, nesting: Int = 0) {
+    forEachBlock(source) { selector, body ->
+        if (selector.length > 4096) return@forEachBlock
+        if (selector.startsWith('@')) {
+            if (nesting < 4 && selector.startsWith("@media ", ignoreCase = true) && Viewport.matches(selector.drop(7))) {
+                parseRules(body, rules, nesting + 1)
+            }
+            return@forEachBlock
+        }
+        if ('{' in body) return@forEachBlock
+        val declarations = declarations(body)
+        if (declarations.isEmpty()) return@forEachBlock
+        for (part in selector.splitToSequence(',')) {
+            if (rules.size >= MAX_RULES) return
+            parseRule(part.trim(), declarations)?.let(rules::add)
         }
     }
 }
@@ -366,6 +459,7 @@ internal fun inlineProperty(css: String, name: String): String {
 
 // null skips the attribute mutation. An empty string removes the final declaration.
 internal fun editStyle(css: String, name: String, value: String): String? {
+    if (rejectsNegativeSize(name, value)) return null
     val replace = name == "css-text"
     val properties = mutableMapOf<String, String>()
     forEachDeclaration(if (replace) value else css) { key, text ->

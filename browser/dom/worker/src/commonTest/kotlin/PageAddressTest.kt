@@ -3,8 +3,22 @@ package it.skrape.script.host
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class PageAddressTest {
+    @Test
+    fun splitsScriptAddressesWithoutConfusingFragmentsAndIpv6Ports() {
+        val base = "https://[::1]:00443/a/"
+        fun parse(input: String) = urlParts(base, input)?.lines()
+
+        assertEquals(listOf("https:", "//", "[::1]", "", "/a/b", "?q", "#c?d"), parse("b?q#c?d"))
+        assertEquals(listOf("http:", "//", "shop.test", "8080", "/", "", ""), parse("HTTP://Shop.Test:8080"))
+        assertEquals(listOf("data:", "", "", "", "text/plain,ab", "", ""), parse("data:text/plain,a\nb"))
+        assertNull(urlParts(base, "http://host:65536"))
+        assertNull(urlParts(base, "https://host:1:2"))
+        assertNull(urlParts(base, "http://:80/"))
+    }
+
     @Test
     fun resolvesPathsAndSuffixesOnEveryPlatform() {
         val base = "https://example.test/a/page?x=1#old"

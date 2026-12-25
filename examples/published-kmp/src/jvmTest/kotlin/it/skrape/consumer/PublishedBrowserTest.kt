@@ -4,6 +4,7 @@ import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserSupport
 import it.skrape.browser.dom.DomPageSession
+import it.skrape.browser.dom.DomResourceProfile
 import it.skrape.browser.dom.ExperimentalDomBrowserApi
 import it.skrape.browser.dom.ResourcePolicy
 import it.skrape.browser.dom.domBrowser
@@ -62,8 +63,10 @@ class PublishedBrowserTest {
 
     @Test
     fun rendersWithTheBundledWorker() {
-        val title = renderTitle("http://127.0.0.1:18765/page", backend = domBrowser())
-        expectThat(title).isEqualTo("Published library rendered")
+        val page = "http://127.0.0.1:18765/page"
+        for (backend in listOf(domBrowser(), domBrowser(profile = DomResourceProfile.EXTENDED))) {
+            expectThat(renderTitle(page, backend = backend)).isEqualTo("Published library rendered")
+        }
     }
 
     @Test

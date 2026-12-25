@@ -1,6 +1,7 @@
 package it.skrape.script.host
 
 import it.skrape.browser.protocol.*
+import it.skrape.internal.dom.escapeCssIdentifier
 import it.skrape.internal.parser.nodes.*
 import it.skrape.script.port.HostBridge
 import it.skrape.script.port.JavaScriptEngine
@@ -206,7 +207,7 @@ internal class PageHost(
         while (destination == null && dynamic.isNotEmpty()) {
             val job = dynamic.removeFirst()
             val event = if (runScript(job)) "load" else "error"
-            evaluate(Script("scriptEvent(${dom.ref(job.element)},'$event')", "script-event.js"))
+            evaluate(Script("scriptEvent(${dom.scriptId(job.element)},'$event')", "script-event.js"))
         }
     }
 
@@ -261,12 +262,15 @@ internal class PageHost(
         val result = when (operation) {
             "url" -> url
             "viewport" -> "${Viewport.WIDTH},${Viewport.HEIGHT}"
+            "cssEscape" -> escapeCssIdentifier(argument)
+            "cssCondition" -> if (supportsCss(argument)) "1" else "0"
+            "cssSupports" -> if (supportsCss(argument, value)) "1" else "0"
             "matchMedia" -> if (Viewport.matches(argument)) "1" else "0"
             "encode" -> argument.encodeToByteArray().binaryString()
             "decode" -> argument.binaryBytes().decodeToString()
             "atob" -> Base64.decode(argument).binaryString()
             "btoa" -> Base64.encode(argument.binaryBytes())
-            "randomUUID" -> Uuid.random().toString()
+            "randomUUID", "blobId" -> Uuid.random().toString()
             "cookies", "setCookie" -> checkNotNull(exchange)(operation, argument)
             "navigate" -> {
                 check(exchange != null)
@@ -283,8 +287,13 @@ internal class PageHost(
                 snapshotUrl = argument
                 ""
             }
+            "urlParts" -> urlParts(value.ifEmpty { url }, argument).orEmpty()
             "resolve" -> resolveUrl(value.ifEmpty { url }, argument)
             "current" -> dom.ref(current)
+            "moduleScope" -> {
+                modules.selectScope(value, argument)
+                ""
+            }
             "moduleMap" -> {
                 modules.registerImport(argument, value)
                 ""
@@ -297,8 +306,10 @@ internal class PageHost(
                 if (rules.inline(dom.script(node), argument)) "1" else ""
             }
             "moduleSource" -> {
-                budget.script()
-                modules.loadDependency(argument, ::response)
+                modules.loadDependency(argument) { address, request ->
+                    budget.script()
+                    response(address, request)?.also { budget.charge(it.length) }
+                }
             }
             "stylesheet" -> {
                 val loaded = dom.stylesheet(node) { element ->
@@ -319,7 +330,8 @@ internal class PageHost(
             }
             else -> dom.apply(operation, node, argument, value, url)
         }
-        budget.charge(result.length)
+        // Pending module sources were already charged when the parser queued them.
+        if (operation != "moduleSource") budget.charge(result.length)
         return result
     }
 

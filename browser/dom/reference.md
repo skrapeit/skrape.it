@@ -12,6 +12,38 @@ process executes page scripts. No browser needs to be running or listening on a 
 3. **Run the scripts.** [BundledRenderer](src/jvmMain/kotlin/it/skrape/browser/dom/BundledRenderer.kt) starts a fresh, isolated child process for each document. The worker combines the skrape{it} parser, a TypeScript DOM adapter compiled to JavaScript and a C bridge to QuickJS-NG 0.18.0. It communicates with the JVM over local pipes. The JVM handles permitted network requests.
 4. **Read the result.** The worker returns the updated HTML and exits. A navigation to a new document starts a new worker. Use [DomPageSession](#interact-with-an-offline-page) to keep one offline document alive across several calls.
 
+### Execution profiles
+
+The host selects a fixed `DomResourceProfile` for the bundled JVM renderer before loading a page.
+
+| Profile | Time per script evaluation | QuickJS heap per document |
+| --- | ---: | ---: |
+| `STANDARD` (default) | 500 ms | 64 MiB |
+| `EXTENDED` | 1 s | 96 MiB |
+
+The heap limit covers QuickJS allocations. The worker also needs memory for the DOM and native code.
+Both profiles share the same 500 ms allowance for host waits across module loads in a realm.
+The request timeout can stop the render earlier. The renderer never retries with a larger profile.
+
+Use `domBrowser(profile = DomResourceProfile.EXTENDED).withResourcePolicy(ResourcePolicy.BROWSER)`
+to select a network policy independently. Injected JVM backends can use
+`BundledRenderer(profile = DomResourceProfile.EXTENDED)`. Offline sessions and the portable renderer
+keep their existing limits.
+
+### What does rendering mean here?
+
+For `document.querySelector("h1").textContent = "Hello"`, QuickJS executes the
+JavaScript. [The DOM adapter](worker/web/dom.ts) turns the selector into a
+host call and keeps one JavaScript object per node. [Kotlin](worker/src/commonMain/kotlin/DomBridge.kt)
+finds the element in the parser tree and changes its text. A scraper reads the
+updated document. No window or screenshot is required.
+
+The native worker links the SDK distributed by `quickjs-ng-kt`. The separate
+[portable renderer](portable) calls the Kotlin API directly for trusted offline
+fixtures. Both need an implementation of the web APIs used by page scripts.
+The isolated renderer also supplies limited geometry for scripts that decide
+what to load based on visibility. Painting a whole page remains a separate job.
+
 ## Interact with an offline page
 
 On the JVM, keep one document open with `DomPageSession`.
@@ -162,16 +194,41 @@ zero size, visibility ignores overlap and font metrics are approximate.
 Hidden elements remain in the index. Inspect only when needed as measurements
 count against the session output limits.
 
+The document scroll offset follows `scrollTo`. Reading `scrollHeight` measures
+overflow from child boxes on demand and reuses the result until layout changes.
+Nested scroll containers and text wrapping are approximate. Screen media queries
+and simple `::before` and `::after` declarations can influence scripts through
+`getComputedStyle`. Generated content does not add nodes to the result.
+For inline styles, `sheet.cssRules` returns a snapshot. `insertRule` and
+`deleteRule` change the cascade independently of the serialized style text.
+
 ## What runs
 
 * Sites see a small browser environment installed by [bootstrap.ts](worker/bootstrap.ts).
   For example, `document.getElementById("price")` asks the Kotlin parser for a node handle.
   Assigning `textContent` through that handle updates the same tree that the DSL receives
-  as HTML. Without executable scripts or actions, the worker skips JavaScript initialization.
+  as HTML. Reading `textContent` in a script or `DocElement.textContent` in Kotlin
+  concatenates descendant text. For a line break
+  between `a` and `b`, `textContent` yields `ab` while `innerText` and the
+  skrape{it} parser's `wholeText` include a newline. Without executable scripts
+  or actions, the worker skips JavaScript initialization.
+* `document.evaluate` and `XPathEvaluator` support descendant queries such as
+  `.//a[@href]`, `//input[@type='text']` and attribute name prefixes using
+  `@*[starts-with(name(), 'data-')]`. Results can be iterators, snapshots or
+  single nodes. The adapter conservatively invalidates iterators on DOM writes.
+  Other axes, namespace resolvers and scalar results are unsupported.
+* The script `URL` constructor shares relative path resolution with the parser.
+  HTTP(S) hosts are lowercased and default ports are omitted. The constructor
+  rejects credentials in HTTP(S) URLs and invalid port numbers. Network policy
+  still applies separately to every request.
 * The parser suspends for scripts, applies DOM changes and resumes at the insertion
   point. This supports nested `document.write`, external scripts and
-  static and dynamic module imports. Inline import maps can resolve bare names and
-  directory prefixes in `imports`. Scoped maps are unsupported. QuickJS skips
+  static and dynamic module imports. Inline import maps match names, URL keys and
+  directory prefixes. Lookup starts at the most specific matching referrer scope
+  and falls back to `imports`. Maps share a limit of 128 scopes and 512 entries per
+  page. A failed dependency stays unavailable for that document. The native worker
+  allows up to 500 ms of additional time across all module source loads in a realm.
+  Compilation and script execution use the existing evaluation deadline. QuickJS skips
   classic scripts marked `nomodule`.
 * Scripts created with `document.createElement("script")` run when attached to the
   document. Inline classic scripts run synchronously. External scripts use the existing
@@ -180,7 +237,11 @@ count against the session output limits.
   virtual timers and GET requests. It supports template cloning, custom element
   upgrades, structural node equality, document order via
   [`compareDocumentPosition`](https://dom.spec.whatwg.org/#dom-node-comparedocumentposition),
-  mutation observers, capture and bubbling through composed events.
+  mutation observers, capture and bubbling through composed events. Scripts
+  can replace a child with a fragment, add options to a select and initialize
+  legacy events with `createEvent`. The live `attributes` map supports indexed
+  and named access, iteration and replacement. Attribute nodes retain their last
+  value after removal. Namespace-aware attribute node methods are unavailable.
   [Nested timers](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timer-initialisation-steps)
   use a four-millisecond minimum delay after six levels on the virtual clock.
   Independent timers keep their requested delay within the existing work limits.
@@ -201,7 +262,12 @@ count against the session output limits.
   string keys in total, counting each array at least as much as its length.
   Unsupported values such as proxies, DOM nodes, maps and buffers, nonempty
   transfer lists and over-budget copies raise `DataCloneError`.
-  `fetch` and `XMLHttpRequest` support text, JSON, blobs and array buffers.
+  A page-local `MessageChannel` delivers cloned messages through the virtual
+  task queue. Each inactive port can buffer up to 512 messages.
+* `fetch` and `XMLHttpRequest` support text, JSON, blobs and array buffers.
+  Scripts can create in-memory `File` objects and register up to 256 live blob
+  URLs per page. A GET for a blob URL reads only from the current page. Revoking
+  the URL prevents future reads. File inputs have an empty `FileList`.
   Successful GETs expose the final HTTP status and URL through `Response.status`,
   `Response.url`, `XMLHttpRequest.status` and `XMLHttpRequest.responseURL`.
   `Response.redirected` records whether the transport followed a redirect.
@@ -231,7 +297,9 @@ count against the session output limits.
   partial DOM. Failed explicit actions fail the call.
 * For SVG hydration, the namespace-aware attribute methods support plain names,
   `xmlns` declarations and the standard `xml:` and `xlink:` prefixes. They store
-  qualified HTML attribute names. Custom XML namespace mappings are unsupported.
+  qualified HTML attribute names. SVG classes and link targets expose live
+  `SVGAnimatedString` values. Without animation, `animVal` follows `baseVal`.
+  Custom XML namespace mappings are unsupported.
 * Fill, click, press Enter and JavaScript use the existing actions DSL. Navigation
   supports same-origin links, simple GET forms and script-driven location changes.
   Browser mode can also navigate to another origin when the URL policy permits it.
@@ -258,6 +326,7 @@ count against the session output limits.
 Use `canvas.getContext("2d")` for script-driven pixel operations. The context
 supports `ImageData`, drawing state, affine transforms, clipping paths,
 rectangle and polygon fills, solid and dashed strokes, arcs and Bézier curves.
+`roundRect` accepts one to four numeric corner radii. Elliptical radii are unsupported.
 Use `Path2D` with SVG path data to reuse shapes for fill, stroke and clip.
 Paints include common named, hex and comma-separated RGB(A) colors and linear
 gradients. `drawImage` can composite an unscaled region of another 2D canvas

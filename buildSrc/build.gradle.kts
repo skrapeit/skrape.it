@@ -16,7 +16,10 @@ dependencies {
     implementation("org.jetbrains.dokka:dokka-gradle-plugin:${libs.versions.dokka.get()}")
     implementation("com.adarshr:gradle-test-logger-plugin:${libs.versions.testLogger.get()}")
     implementation("io.github.ben-manes:gradle-versions-plugin:${libs.versions.versionsPlugin.get()}")
-    implementation("se.ascp.gradle:gradle-versions-filter:${libs.versions.versionsFilterPlugin.get()}")
+    implementation("se.ascp.gradle:gradle-versions-filter:${libs.versions.versionsFilterPlugin.get()}") {
+        // The filter requests a dynamic range under the old group. Use the pinned plugin above.
+        exclude(group = "com.github.ben-manes", module = "gradle-versions-plugin")
+    }
     implementation("nl.littlerobots.vcu:plugin:${libs.versions.versionCatalogUpdate.get()}")
 }
 

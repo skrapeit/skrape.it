@@ -13,6 +13,9 @@ It resolves the published coordinates and serves its HTTP pages locally.
 
 ## HTML recovery and XML character conversion
 
+`DocElement.textContent` is an optional [DOM-compatible text accessor](extractors.md#choose-the-text-to-extract).
+Existing `text`, `ownText` and `wholeText` calls keep their whitespace and line break behavior.
+
 The built-in [HTML parser](../../html-parser/README.md) replaces Ksoup and follows the HTML parsing rules for malformed markup.
 Review code that relies on whitespace at document boundaries, comments after the
 root, misnested formatting, table text, or child elements of `select`. For example,
@@ -308,6 +311,12 @@ For script-driven extraction on Apple Silicon and Linux JVMs, the optional
 Add `it.skrape:skrapeit-browser-dom`, import `it.skrape.browser.dom.domBrowser`
 and call `skrape(domBrowser()) { … }`. Existing actions and extraction use the same
 DSL. Actions can reach open shadow roots. Extraction sees the light DOM snapshot.
+
+Existing JVM calls keep the standard 500 ms per evaluation and 64 MiB QuickJS heap.
+To opt in to [higher limits](../../browser/dom/reference.md#execution-profiles),
+import `it.skrape.browser.dom.DomResourceProfile` and pass
+`profile = DomResourceProfile.EXTENDED` to `domBrowser` or `BundledRenderer`.
+The backend never repeats a navigation or action to change profiles.
 
 Existing calls keep the same-origin resource policy. For pages that load scripts
 from a CDN or read a separate API, import `it.skrape.browser.dom.ResourcePolicy`

@@ -65,8 +65,31 @@ function selectedIndex(select: Element, options: Element[]) {
   return Number(select.getAttribute('size')) > 1 ? -1 : options.findIndex(enabled)
 }
 
+// No file picker or access to the host filesystem in an isolated page.
+class FileList {
+  constructor() { throw TypeError('Illegal constructor') }
+  get length() { return 0 }
+  item() { return null }
+  [Symbol.iterator]() { return [][Symbol.iterator]() }
+}
+const files = new WeakMap<Element, FileList>()
+
+function addOption(this: Element, option: Element, before?: number | Element | null) {
+  if (!(option instanceof Element) || !['OPTION', 'OPTGROUP'].includes(option.tagName)) {
+    throw TypeError('Expected option or optgroup')
+  }
+  const reference = typeof before === 'number' ? this.querySelectorAll('option')[before] : before
+  if (reference && (reference === this || !this.contains(reference))) {
+    throw new DOMException('Not in this select', 'NotFoundError')
+  }
+  if (option.contains(this)) throw new DOMException('Cannot add ancestor', 'HierarchyRequestError')
+  if (reference) reference.parentNode!.insertBefore(option, reference)
+  else this.appendChild(option)
+}
+
 // A user edit updates the native control before listeners run, bypassing page-defined setters.
 Object.assign(window, {
+  FileList,
   fillControl(el: Element, value: string) {
     if (!el.matches('input,textarea') || el.disabled || el.hasAttribute('readonly') ||
         /^(checkbox|radio|hidden|file|button|submit)$/i.test(el.type)) throw Error('non-text target')
@@ -93,6 +116,19 @@ Object.defineProperties(Element.prototype, {
     },
     set(value) {
       checked.set(this, !!value)
+    },
+  },
+  files: {
+    get() {
+      if (this.tagName !== 'INPUT') return
+      if (this.type.toLowerCase() !== 'file') return null
+      if (!files.has(this)) files.set(this, Object.create(FileList.prototype))
+      return files.get(this)
+    },
+  },
+  add: {
+    get() {
+      if (this.tagName === 'SELECT') return addOption
     },
   },
   options: {

@@ -102,6 +102,20 @@ Create one backend to share the concurrency limit across requests. Each render s
 `response` and `extract` share a snapshot. Explicitly calling `render()` repeats the actions.
 Actions can reach open shadow roots. Extraction sees the serialized light DOM.
 
+### Give a heavy page more time
+
+If a trace shows interrupted scripts or a QuickJS heap limit, try a separate JVM backend
+for that feed. Keep concurrency low when each document can use more memory.
+
+```kotlin
+import it.skrape.browser.dom.DomResourceProfile
+import it.skrape.browser.dom.domBrowser
+
+private val largePages = domBrowser(profile = DomResourceProfile.EXTENDED, parallelism = 2)
+```
+
+[Compare the limits](reference.md#execution-profiles) before changing the default for a workload.
+
 ### Control scripts and inspect requests
 
 - For supplied HTML, `browser.renderHtml(html)` runs scripts offline. Use

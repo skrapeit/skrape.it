@@ -12,12 +12,16 @@ static uint64_t monotonic_ns(void) {
     return (uint64_t)now.tv_sec * 1000000000 + now.tv_nsec;
 }
 
+#define MODULE_CREDIT_NS 500000000ULL
+
 struct ScriptEngine {
     JSRuntime *runtime;
     JSContext *ctx;
     void *owner;
     Dispatch dispatch;
+    uint64_t evaluation_ns;
     uint64_t deadline;
+    uint64_t module_credit;
     JSValue pending, reason;
     char error[1024];
 };
@@ -113,14 +117,16 @@ static const JSCFunctionListEntry globals[] = {
     JS_CFUNC_DEF("isCloneContainer", 2, is_clone_container),
 };
 
-ScriptEngine *skrape_open(void *owner, Dispatch dispatch) {
+ScriptEngine *skrape_open(void *owner, Dispatch dispatch, int extended) {
     ScriptEngine *e = calloc(1, sizeof(*e));
     if (!e) return NULL;
     e->dispatch = dispatch;
     e->owner = owner;
     e->runtime = JS_NewRuntime();
     if (!e->runtime) goto fail;
-    JS_SetMemoryLimit(e->runtime, 64ul<<20);
+    // Only the parent selects the profile. A page cannot supply arbitrary limits.
+    e->evaluation_ns = extended ? 1000000000ULL : 500000000ULL;
+    JS_SetMemoryLimit(e->runtime, (extended ? 96ul : 64ul) << 20);
     JS_SetMaxStackSize(e->runtime, 512<<10);
     e->ctx = JS_NewContext(e->runtime);
     if (!e->ctx) goto fail;
@@ -132,6 +138,7 @@ ScriptEngine *skrape_open(void *owner, Dispatch dispatch) {
     if (status < 0) goto fail;
     JS_SetModuleLoaderFunc(e->runtime, normalize, load_module, e);
     JS_SetHostPromiseRejectionTracker(e->runtime, rejection, e);
+    e->module_credit = MODULE_CREDIT_NS;
     JS_SetInterruptHandler(e->runtime, interrupted, e);
     return e;
 fail:
@@ -149,7 +156,7 @@ static const char *failure(ScriptEngine *e, JSValue value) {
 
 
 const char *skrape_eval(ScriptEngine *e, const char *code, int n, const char *name, int module) {
-    e->deadline = monotonic_ns() + 500000000;
+    e->deadline = monotonic_ns() + e->evaluation_ns;
     JSValue value;
     if (!code || module) {
         // Only the trusted build output can reach the bytecode reader. All page input is source.

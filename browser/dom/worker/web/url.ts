@@ -12,25 +12,19 @@ class URL {
   declare _hash: string
   declare _search: string
   constructor(value: string, base?: string) {
-    const input = String(value)
-    const href = /^[a-z][\w+.-]*:/i.test(input) && !/^https?:/i.test(input)
-      ? input
-      : call('resolve', input, base || '')
-    const m = /^([a-z][\w+.-]*:)(?:\/\/([^/?#]*))?([^?#]*)(\?[^#]*)?(#.*)?$/i.exec(href)
-    if (!m) throw TypeError('unsupported URL')
-    this.protocol = m[1].toLowerCase()
-    const network = this.protocol === 'https:' || this.protocol === 'http:'
-    if (network && !m[2]) throw TypeError('missing host')
-    this.host = m[2] || ''
-    const split = this.host.lastIndexOf(':')
-    const port = split > this.host.lastIndexOf(']')
-    this.hostname = port ? this.host.slice(0, split) : this.host
-    this.port = port ? this.host.slice(split + 1) : ''
-    this._authority = m[2] === undefined ? '' : '//' + this.host
-    this.origin = network ? this.protocol + this._authority : 'null'
-    this.pathname = m[3] || (network ? '/' : '')
-    this._search = m[4] || ''
-    this._hash = m[5] || ''
+    const parts = call('urlParts', String(value), base || '')
+    if (!parts) throw TypeError('unsupported URL')
+    const [protocol, prefix, hostname, port, path, search, hash] = parts.split('\n')
+    this.protocol = protocol
+    this.hostname = hostname
+    this.port = port
+    this.host = port ? hostname + ':' + port : hostname
+    this._authority = prefix + this.host
+    this.origin = protocol === 'https:' || protocol === 'http:' ? protocol + this._authority : 'null'
+    if (protocol === 'blob:' && /^https?:\/\//i.test(path)) this.origin = new URL(path).origin
+    this.pathname = path
+    this._search = search
+    this._hash = hash
   }
   get href() {
     return this.protocol + this._authority + this.pathname + this.search + this.hash

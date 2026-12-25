@@ -1,4 +1,6 @@
+import { call } from './bridge'
 import { Element, document, dom } from './dom'
+import { DOMException } from './events'
 import { queueMeasurement } from './timers'
 
 // Expose the link relations the host actually loads. An unsupported hint
@@ -30,6 +32,8 @@ function tokenList(element: Element, attribute: 'class' | 'rel') {
   return api
 }
 
+const inlineStyles = new WeakMap<Element, object>()
+
 Object.defineProperties(Element.prototype, {
   classList: {
     get() { return tokenList(this, 'class') },
@@ -56,21 +60,20 @@ Object.defineProperties(Element.prototype, {
     },
   },
   style: {
+    set(this: Element, value: string) {
+      this.style.cssText = value
+    },
     get() {
+      const current = inlineStyles.get(this)
+      if (current) return current
       const css = (k: string) => k.startsWith('--') ? k : k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
       const getPropertyValue = (key: string) => dom('inlineStyle', this._i, key)
       const setProperty = (k: string, v: string) => {
-        if (
-          /^(?:min-|max-)?(?:width|height)$/.test(k) &&
-          /^-\d*(?:\.\d+)?(?:px|%|em|rem)$/.test(v) &&
-          parseFloat(v) < 0
-        )
-          return
         // Keep attribute callbacks and mutation records in the page realm.
         const change = dom('editStyle', this._i, k, v ?? '')
         if (change) this.setAttribute('style', change.slice(1))
       }
-      return new Proxy(
+      const style = new Proxy(
         {
           setProperty,
           removeProperty: (k: string) => setProperty(k, ''),
@@ -88,6 +91,8 @@ Object.defineProperties(Element.prototype, {
           },
         },
       )
+      inlineStyles.set(this, style)
+      return style
     },
   },
 })
@@ -132,6 +137,24 @@ function box(el: Element) {
 type Alignment = 'start' | 'center' | 'end' | 'nearest'
 type ScrollOptions = { block?: Alignment; inline?: Alignment; behavior?: 'auto' | 'instant' | 'smooth' }
 
+for (const key of ['scrollTop', 'scrollLeft'] as const) {
+  const values = new WeakMap<Element, number>()
+  const vertical = key === 'scrollTop'
+  Object.defineProperty(Element.prototype, key, {
+    get() {
+      if (this === document.scrollingElement) return vertical ? scrollY : scrollX
+      return values.get(this) ?? 0
+    },
+    set(value) {
+      const number = Number(value)
+      const offset = Number.isFinite(number) ? number : 0
+      if (this !== document.scrollingElement) values.set(this, offset)
+      else if (vertical) scrollTo(scrollX, offset)
+      else scrollTo(offset, scrollY)
+    },
+  })
+}
+
 function scrollDelta(start: number, size: number, viewport: number, alignment: Alignment) {
   const end = start + size - viewport
   switch (alignment) {
@@ -147,10 +170,14 @@ function scrollDelta(start: number, size: number, viewport: number, alignment: A
   }
 }
 
+Object.defineProperty(Element.prototype, 'scrollHeight', {
+  get() { return Math.round(Number(dom('scrollHeight', this._i))) },
+})
+
 const measurements = {
   clientWidth: 'clientWidth', clientHeight: 'clientHeight',
   offsetWidth: 'width', offsetHeight: 'height', offsetTop: 'y', offsetLeft: 'x',
-  scrollWidth: 'clientWidth', scrollHeight: 'clientHeight',
+  scrollWidth: 'clientWidth',
 } as const
 for (const [name, field] of Object.entries(measurements)) {
   Object.defineProperty(Element.prototype, name, {
@@ -300,40 +327,55 @@ class ResizeObserver extends ElementObserver {
     this.#callback(this.entries(), this)
   }
 }
-// Feature detection covers the declaration forms the layout code understands.
-const variable = /^var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)$/
-function supports(property: string, value?: string): boolean {
-  if (value === undefined) {
-    let condition = String(property).trim()
-    if (condition.startsWith('(') && condition.endsWith(')')) condition = condition.slice(1, -1)
-    const colon = condition.indexOf(':')
-    return colon > 0 && supports(condition.slice(0, colon).trim(), condition.slice(colon + 1))
+const CSS = {
+  escape: (value: string) => call('cssEscape', String(value)),
+  supports(property: string, value?: string) {
+    return (value === undefined ? call('cssCondition', property) : call('cssSupports', property, value)) === '1'
+  },
+}
+
+const sheets = new WeakMap<Element, CSSStyleSheet>()
+Object.defineProperty(Element.prototype, 'sheet', {
+  get() {
+    if (this.tagName !== 'STYLE') return
+    if (!this.isConnected) return null
+    if (!sheets.has(this)) sheets.set(this, new CSSStyleSheet(this))
+    return sheets.get(this)
+  },
+})
+class CSSStyleSheet {
+  readonly #element: Element
+  constructor(readonly ownerNode: Element | null = null) {
+    this.#element = ownerNode ?? document.createElement('style')
   }
-  const token = String(value).trim()
-  if (/^--[\w-]+$/.test(property)) return !!token && !/[;{}]/.test(token)
-  switch (property.toLowerCase()) {
-    case 'display': return /^(none|block|inline|inline-block|flex|grid)$/.test(token) || variable.test(token)
-    case 'position': return /^(static|relative|absolute|fixed)$/.test(token) || variable.test(token)
-    case 'box-sizing': return /^(content-box|border-box)$/.test(token) || variable.test(token)
-    case 'height':
-    case 'width': return /^(auto|0|\d*\.?\d+(px|%|rem|vw|vh))$/.test(token) || variable.test(token)
-    default: return /^(color|background-color|visibility|opacity)$/i.test(property) && variable.test(token)
+  get cssRules() {
+    const rules = dom('sheetRules', this.#element._i)
+    return rules ? rules.split('\0').map(cssText => ({ cssText })) : []
+  }
+  insertRule(rule: string, index = 0) {
+    const error = dom('insertRule', this.#element._i, index >>> 0, rule)
+    if (error) throw new DOMException('Cannot insert rule', error)
+    return index >>> 0
+  }
+  deleteRule(index: number) {
+    const error = dom('deleteRule', this.#element._i, index >>> 0)
+    if (error) throw new DOMException('Cannot delete rule', error)
+  }
+  replaceSync(text: string) {
+    if (this.ownerNode) throw new DOMException('Not a constructed sheet', 'NotAllowedError')
+    this.#element.textContent = text
+  }
+  async replace(text: string) {
+    this.replaceSync(text)
+    return this
   }
 }
 
-function escapeIdentifier(value: string) {
-  const input = String(value)
-  return input.replace(/[\x00-\x1f\x7f]|^-?\d|^-$|[^\w\x80-\uffff-]/g, token => {
-    if (token === '\0') return '\ufffd'
-    const char = token.slice(-1)
-    if (/[\x01-\x1f\x7f\d]/.test(char)) return token.slice(0, -1) + '\\' + char.charCodeAt(0).toString(16) + ' '
-    return '\\' + char
-  })
-}
-
-function getComputedStyle(el: Element) {
+function getComputedStyle(el: Element, pseudo?: string | null) {
   if (!(el instanceof Element)) throw TypeError('Expected an element')
-  const getPropertyValue = (key: string) => dom('computed', el._i, key.startsWith('--') ? key : key.toLowerCase())
+  const target = pseudo ? String(pseudo).toLowerCase().replace(/^::?/, '') : ''
+  const getPropertyValue = (key: string) =>
+    dom('computed', el._i, key.startsWith('--') ? key : key.toLowerCase(), target)
   const readOnly = () => { throw TypeError('Computed style is read-only') }
   const methods = { getPropertyValue, setProperty: readOnly, removeProperty: readOnly }
   return new Proxy(methods, {
@@ -344,4 +386,4 @@ function getComputedStyle(el: Element) {
     set: readOnly,
   })
 }
-Object.assign(window, { CSS: { supports, escape: escapeIdentifier }, IntersectionObserver, ResizeObserver, DOMRect, getComputedStyle })
+Object.assign(window, { CSSStyleSheet, CSS, IntersectionObserver, ResizeObserver, DOMRect, getComputedStyle })

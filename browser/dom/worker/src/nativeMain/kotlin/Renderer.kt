@@ -56,7 +56,7 @@ private class ParentSession(override val policy: String?) : ResourceLoader {
     }
 }
 
-private fun render(): List<String> {
+private fun render(engine: QuickJs): List<String> {
     val url = address()
     val html = field(WorkerWire.DOCUMENT_BYTES)
     val first = number(WorkerWire.POLICY)
@@ -77,7 +77,7 @@ private fun render(): List<String> {
     if (mode != WorkerWire.SESSION && mode != WorkerWire.ANIMATED) {
         val preview = mode == WorkerWire.PREVIEW
         val steps = actions(if (preview) number(remaining) else mode)
-        return renderPage(url, html, steps, QuickJs, session, session::exchange, { if (preview) mode else 0 })
+        return renderPage(url, html, steps, engine, session, session::exchange, { if (preview) mode else 0 })
     }
     // A client owns one document. Keep the same host, quotas and JS realm between frames.
     var frames = WorkerWire.FRAMES
@@ -96,18 +96,23 @@ private fun render(): List<String> {
         inspection = if (marker == WorkerWire.INSPECT || marker == WorkerWire.PREVIEW) marker else 0
         return actions(if (inspection != 0) number(remaining) else marker)
     }
-    return renderPage(url, html, batch(), QuickJs, session, session::exchange, { inspection }, read) { frame, tick ->
+    return renderPage(url, html, batch(), engine, session, session::exchange, { inspection }, read) { frame, tick ->
         require(frames-- > 0)
         reply(frame)
         batch(tick)
     }
 }
 
-fun main() {
+fun main(args: Array<String>) {
     isolate()
+    val engine = when {
+        args.isEmpty() -> QuickJs()
+        args.size == 1 && args[0] == "--extended" -> QuickJs(extended = true)
+        else -> exitProcess(43)
+    }
     try {
         val fields = try {
-            render()
+            render(engine)
         } catch (_: QuotaExceeded) {
             exitProcess(42)
         } catch (failure: Exception) {

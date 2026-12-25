@@ -20,8 +20,23 @@ public fun domBrowser(
     allowUrl: (String) -> Boolean = { true },
     allowExternalResource: (String) -> Boolean = { false },
     configureNavigation: Request.() -> Unit = {},
+): DomBackend = domBrowser(
+    DomResourceProfile.STANDARD, parallelism, allowUrl, allowExternalResource, configureNavigation,
+)
+
+/**
+ * Choose the QuickJS limits for every document rendered by this backend.
+ * [profile] leaves the request timeout, network permissions and document quotas unchanged.
+ * The renderer never retries a request under a different profile.
+ */
+public fun domBrowser(
+    profile: DomResourceProfile,
+    parallelism: Int = 8,
+    allowUrl: (String) -> Boolean = { true },
+    allowExternalResource: (String) -> Boolean = { false },
+    configureNavigation: Request.() -> Unit = {},
 ): DomBackend = DomBackend(
-    renderer = BundledRenderer(parallelism),
+    renderer = BundledRenderer(profile, parallelism),
     fetch = HttpFetcher::fetch,
     allowUrl = allowUrl,
     allowExternalResource = allowExternalResource,
@@ -78,7 +93,7 @@ internal object BundledWorker {
         return Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r-x------"))
     }
 
-    fun start(): Process {
+    fun start(profile: DomResourceProfile = DomResourceProfile.STANDARD): Process {
         val mac = target == "macosArm64"
         val args = buildList {
             if (mac) {
@@ -86,6 +101,7 @@ internal object BundledWorker {
                 add(sandboxProfile)
             }
             add(binary.toString())
+            if (profile == DomResourceProfile.EXTENDED) add("--extended")
         }
         val builder = ProcessBuilder(args).directory(binary.parent.toFile())
         builder.environment().apply {

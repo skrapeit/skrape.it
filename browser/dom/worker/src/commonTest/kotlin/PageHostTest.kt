@@ -60,6 +60,57 @@ private class Fixture(
 
 class PageHostTest {
     @Test
+    fun queuedEntryImportedByAnEarlierScriptConsumesOneSlotAndOneRequest() {
+        val fixture = Fixture(PageBudget(scripts = 2, requests = 1)) { source ->
+            if (source == "entry") {
+                val path = call("moduleURL", 0, "./known", "inline:0")
+                assertEquals("external", call("moduleSource", 0, path, ""))
+                call("moduleCompiled", 0, path, "")
+            }
+        }
+        fixture.parse("""<script type=module>entry</script><script type=module src="known"></script>""")
+        assertEquals(listOf(base + "known"), fixture.requests)
+    }
+
+    @Test
+    fun missingDependencyIsNotFetchedAgainDuringTheSameVisit() {
+        val fixture = Fixture(PageBudget(scripts = 2, requests = 1)) { source ->
+            if (source == "entry") {
+                val path = call("moduleURL", 0, "./absent", "inline:0")
+                repeat(2) { assertFailsWith<IllegalStateException> { call("moduleSource", 0, path, "") } }
+            }
+        }
+        fixture.parse("<script type=module>entry</script>")
+        assertEquals(listOf(base + "absent"), fixture.requests)
+    }
+
+    @Test
+    fun invalidScopedTargetsAndDirectoryEscapesDoNotFallBackToGlobalImports() {
+        val modules = PageModules(base)
+        modules.registerImport("pkg/", "./global/")
+        modules.selectScope(base, "./app/")
+        modules.registerImport("pkg/", "./vendor/")
+        modules.registerImport("pkg/private", "")
+        assertFailsWith<IllegalStateException> { modules.resolve("pkg/private", base + "app/main") }
+        for (escape in listOf("../outside", "%2e%2E/outside", ".%2e/outside")) {
+            assertFailsWith<IllegalArgumentException> { modules.resolve("pkg/$escape", base + "app/main") }
+        }
+        val name = "v%2e1?x=%2e%2e"
+        assertEquals(base + "vendor/$name", modules.resolve("pkg/$name", base + "app/main"))
+        assertEquals(base + "global/private", modules.resolve("pkg/private", base + "apps/main"))
+    }
+
+    @Test
+    fun aBlockedEntryDoesNotDiscardLaterMappingsOrAllowRedefinition() {
+        val modules = PageModules(base)
+        modules.registerImport("blocked", "https://user@example.test/no")
+        modules.registerImport("blocked", "./replacement")
+        modules.registerImport("ok", "./allowed")
+        assertFailsWith<IllegalStateException> { modules.resolve("blocked", base) }
+        assertEquals(base + "allowed", modules.resolve("ok", base))
+    }
+
+    @Test
     fun insertsAtTheParserCursor() {
         val fixture = Fixture { source ->
             if (source == "write") {

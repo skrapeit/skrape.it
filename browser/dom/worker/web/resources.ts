@@ -1,7 +1,6 @@
 import { call } from './bridge'
 import type { Element, Node } from './dom'
 import { Event } from './events'
-import { URL } from './url'
 
 export function dynamicResources(
   Element: typeof import('./dom').Element,
@@ -101,13 +100,18 @@ export function dynamicResources(
   }
 
   function registerImports() {
-    const { imports } = JSON.parse(document.currentScript!.textContent)
-    if (!imports || typeof imports !== 'object') return
+    const { imports, scopes } = JSON.parse(document.currentScript!.textContent)
     const base = document.baseURI
-    for (const [name, path] of Object.entries(imports)) {
-      if (!name || typeof path !== 'string' || (name.endsWith('/') && !path.endsWith('/'))) continue
-      if (!/^(\.\.?\/|\/|https?:\/\/)/.test(path)) continue
-      call('moduleMap', name, new URL(path, base).href)
+    function register(scope: string, entries: unknown) {
+      if (!entries || typeof entries !== 'object' || Array.isArray(entries)) return
+      call('moduleScope', scope, base)
+      for (const [key, path] of Object.entries(entries)) {
+        if (key) call('moduleMap', key, typeof path === 'string' ? path : '')
+      }
+    }
+    register('', imports)
+    if (scopes && typeof scopes === 'object' && !Array.isArray(scopes)) {
+      for (const [scope, entries] of Object.entries(scopes)) register(scope || base, entries)
     }
   }
 

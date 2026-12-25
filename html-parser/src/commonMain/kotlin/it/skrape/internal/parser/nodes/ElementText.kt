@@ -45,6 +45,20 @@ private class TextAccumulator(private val accum: StringBuilder) : NodeVisitor {
     }
 }
 
+// Raw text includes script and style data, but no synthetic line breaks for <br>.
+internal fun Element.textContent(): String {
+    val first = firstChild() ?: return ""
+    return if (childNodeSize() == 1 && (first is DataNode || first is TextNode)) {
+        first.nodeValue()
+    } else {
+        buildString {
+            traverse { node, _ ->
+                if (node is DataNode || node is TextNode) append(node.nodeValue())
+            }
+        }
+    }
+}
+
 internal fun Element.wholeText(): String {
     return wholeTextOf(nodeStream())
 }

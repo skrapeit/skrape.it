@@ -370,6 +370,39 @@ internal class SessionTest {
     }
 
     @Test
+    suspend fun extendedHeapIsOptInAndStillBounded() {
+        suspend fun DomBackend.allocate(mib: Int): String {
+            val html = renderHtml(
+                """
+                <title>limited</title>
+                <script>
+                  try {
+                    const bytes = new ArrayBuffer($mib * 1024 * 1024)
+                    document.title = String(bytes.byteLength / 1024 / 1024)
+                  } catch {}
+                </script>
+                """.trimIndent(),
+            )
+            return htmlDocument(html).titleText
+        }
+
+        val extended = domBrowser(profile = DomResourceProfile.EXTENDED).withResourcePolicy(ResourcePolicy.BROWSER)
+        domBrowser().allocate(72) toBe "limited"
+        extended.allocate(72) toBe "72"
+        extended.allocate(112) toBe "limited"
+        domBrowser(profile = DomResourceProfile.STANDARD).allocate(72) toBe "limited"
+    }
+
+    @Test
+    suspend fun extendedProfileStillHonoursShorterRequestTimeouts() {
+        val backend = domBrowser(DomResourceProfile.EXTENDED, parallelism = 1)
+        expectThrows<BrowserTimeout> {
+            backend.renderHtml("<script>while (true) {}</script>", timeout = 250.milliseconds)
+        }
+        htmlDocument(backend.renderHtml("<title>ready</title>")).titleText toBe "ready"
+    }
+
+    @Test
     suspend fun timeoutAndRecovery() {
         val backend = DomBackend(worker, { request ->
             if (request.url == "$ORIGIN/") response("<body>ready") else response("<body>slow")

@@ -1,9 +1,10 @@
+import { Attr, NamedNodeMap, attributeMap, invalidateAttributes } from './attributes'
 import { customElementRegistry } from './custom-elements'
 import { mutationObservers } from './mutations'
 import type { DOMRect } from './layout'
 import { dynamicResources } from './resources'
 import { CanvasRenderingContext2D } from './canvas'
-import { DOMException, EventTarget, extendPath, type EventPath } from './events'
+import { CustomEvent, DOMException, Event, EventTarget, extendPath, type EventPath } from './events'
 import { URL } from './url'
 
 Object.defineProperty(globalThis, Symbol.toStringTag, { value: 'Window', configurable: true })
@@ -37,12 +38,16 @@ const changesTree = new Set<DomOperation>([
   'setHTML',
   'setText',
 ])
+export let mutationVersion = 0
+
 function dom(op: DomOperation, id = 0, a: unknown = '', b: unknown = '') {
   const structural = changesTree.has(op)
   if (structural) roots.delete(document)
   const key = String(a)
   const value = String(b)
-  if (observers.size && (structural || op === 'set' || op === 'delete' || op === 'setData')) {
+  const mutates = structural || op === 'set' || op === 'delete' || op === 'setData'
+  if (mutates) mutationVersion++
+  if (observers.size && mutates) {
     const notify = observeMutation(op, cache[id], key, value)
     if (notify && op === 'adjacent') {
       const added = bridge('adjacentNodes', id, key, value)
@@ -66,10 +71,11 @@ function element(handle: string) {
 function get(handle: string): Node | null {
   const type = handle[0]
   const leaf = type === 'c' || type === 't' || type === 'd'
-  const i = leaf || type === 'v' ? Number(handle.slice(1)) : Number(handle)
+  const i = leaf || type === 'v' || type === 's' ? Number(handle.slice(1)) : Number(handle)
   if (i < 0) return null
   if (!cache[i]) {
     if (type === 'v') cache[i] = new HTMLCanvasElement(i)
+    else if (type === 's') cache[i] = new SVGElement(i)
     else if (!leaf) cache[i] = new Element(i)
     else {
       const proto = type === 'c' ? Comment.prototype : type === 't' ? Text.prototype : Node.prototype
@@ -336,11 +342,13 @@ class Element extends Node {
     if (this.tagName === 'DIALOG' || this.tagName === 'DETAILS') this.toggleAttribute('open', value)
     else Object.defineProperty(this, 'open', { value, writable: true, enumerable: true, configurable: true })
   }
-  get attributes() {
-    const s = dom('attrs', this._i)
-    const a = s ? s.split(' ').map((name) => ({ name, value: this.getAttribute(name), specified: true })) : []
-    for (const attr of a) if (!(attr.name in a)) Reflect.set(a, attr.name, attr)
-    return a
+  get attributes() { return attributeMap(this) }
+  getAttributeNode(name: string) { return this.attributes.getNamedItem(name) }
+  setAttributeNode(node: Attr) { return this.attributes.setNamedItem(node) }
+  removeAttributeNode(node: Attr) {
+    if (!(node instanceof Attr)) throw TypeError('Expected Attr')
+    if (node.ownerElement !== this) throw new DOMException('Not an attribute of this element', 'NotFoundError')
+    return this.attributes.removeNamedItem(node.name)
   }
   get src(): string {
     const value = this.getAttribute('src')
@@ -377,6 +385,22 @@ class Element extends Node {
     if (el.parentNode !== this) throw Error('not a child')
     el.remove()
     return el
+  }
+  replaceChild<T extends Node>(child: Node, old: T): T {
+    if (!(child instanceof Node) || !(old instanceof Node)) throw TypeError('Expected Node')
+    const fragment = child._fragment ? child : undefined
+    const added = fragment ? fragment.childNodes : [child]
+    const notify = observers.size && observeReplacement(this, added, old, fragment)
+    const op = fragment ? 'replaceFragment' : 'replace'
+    const error = bridge(op, this._i, String(child._i), String(old._i))
+    if (error) throw new DOMException('Invalid replacement', error)
+    if (child === old) return old
+    roots.delete(document)
+    mutationVersion++
+    if (notify) notify()
+    if (registry.active && old instanceof Element) registry.visitCustom(old, false)
+    for (const node of added) inserted(this, node)
+    return old
   }
   insertBefore<T extends Node>(el: T, ref?: Node | null): T {
     if (!ref) return this.appendChild(el)
@@ -432,7 +456,7 @@ class Element extends Node {
     if (removed) for (const el of removed) registry.visitCustom(el, false)
   }
   get innerText() {
-    return this.textContent
+    return dom('innerText', this._i)
   }
   set innerText(v) {
     this.textContent = v
@@ -442,6 +466,7 @@ class Element extends Node {
   }
   setAttribute(k: string, v: unknown) {
     const change = registry.observedChange(this, k)
+    invalidateAttributes(this, k)
     dom('set', this._i, k, v)
     attributes[this._i] = undefined
     if (change) change(String(v))
@@ -479,6 +504,7 @@ class Element extends Node {
   }
   removeAttribute(k: string) {
     const change = registry.observedChange(this, k)
+    invalidateAttributes(this, k, true)
     dom('delete', this._i, k)
     attributes[this._i] = undefined
     if (change) change(null)
@@ -518,6 +544,11 @@ class Element extends Node {
 }
 
 class Document extends Element {
+  createAttribute(name: string) {
+    name = String(name)
+    if (!name || /[\0\t\n\f\r />=]/.test(name)) throw new DOMException('Invalid attribute', 'InvalidCharacterError')
+    return new Attr(name.toLowerCase())
+  }
   declare readyState: 'loading' | 'interactive' | 'complete'
   declare activeElement: Element | null
   declare implementation: { createHTMLDocument(title?: string): Document }
@@ -535,6 +566,18 @@ class Document extends Element {
         return next
       },
     }
+  }
+  createEvent(type: string) {
+    switch (String(type).toLowerCase()) {
+      case 'event':
+      case 'events':
+      case 'htmlevents': return new Event('')
+      case 'customevent': return new CustomEvent('')
+      default: throw new DOMException('Unknown event interface', 'NotSupportedError')
+    }
+  }
+  get scrollingElement() {
+    return this.documentElement
   }
   createDocumentFragment() {
     return asFragment(this.createElement('div'))
@@ -598,11 +641,44 @@ class HTMLCanvasElement extends Element {
   }
 }
 
-class SVGElement extends Element {
-  static [Symbol.hasInstance](node: unknown) {
-    return node instanceof Element && node.namespaceURI === 'http://www.w3.org/2000/svg'
+// Static SVG has no animation timeline. Both values track the live attribute.
+class SVGAnimatedString {
+  readonly #owner: Element
+  readonly #name: string
+  constructor(owner: Element, name: string) {
+    if (!(owner instanceof Element)) throw TypeError('Illegal constructor')
+    this.#owner = owner
+    this.#name = name
+  }
+  get baseVal() {
+    const value = this.#owner.getAttribute(this.#name)
+    return value ?? (this.#name === 'href' ? this.#owner.getAttribute('xlink:href') : null) ?? ''
+  }
+  set baseVal(value: string) {
+    this.#owner.setAttribute(this.#name, value)
+  }
+  get animVal() {
+    return this.baseVal
   }
 }
+class SVGElement extends Element {}
+const svgClasses = new WeakMap<Element, SVGAnimatedString>()
+const svgLinks = new WeakMap<Element, SVGAnimatedString>()
+function animatedString(cache: WeakMap<Element, SVGAnimatedString>, owner: Element, name: string) {
+  let value = cache.get(owner)
+  if (!value) cache.set(owner, value = new SVGAnimatedString(owner, name))
+  return value
+}
+Object.defineProperties(SVGElement.prototype, {
+  className: { get() { return animatedString(svgClasses, this, 'class') } },
+  href: {
+    get() {
+      if (/^(a|use|image|script|pattern|textpath|lineargradient|radialgradient)$/.test(this.localName)) {
+        return animatedString(svgLinks, this, 'href')
+      }
+    },
+  },
+})
 class SVGAElement extends SVGElement {
   static override [Symbol.hasInstance](node: unknown) {
     return node instanceof SVGElement && node.localName === 'a'
@@ -623,18 +699,8 @@ class ShadowRoot extends DocumentFragment {
   declare mode: 'open' | 'closed'
 }
 
-const { MutationObserver, observers, observeMutation } = mutationObservers(Node, Element, cache)
+const { MutationObserver, observers, observeMutation, observeReplacement } = mutationObservers(Node, Element, cache)
 
-class CSSStyleSheet {
-  cssRules: { cssText: string }[] = []
-  replaceSync(text: string) {
-    this.cssRules = [{ cssText: text }]
-  }
-  async replace(text: string) {
-    this.replaceSync(text)
-    return this
-  }
-}
 const document = new Document(0)
 cache[0] = document
 const registry = customElementRegistry(Element, ShadowRoot, document)
@@ -672,7 +738,6 @@ Object.assign(globalThis, {
     SHOW_DOCUMENT: 256, SHOW_DOCUMENT_TYPE: 512, SHOW_DOCUMENT_FRAGMENT: 1024, SHOW_NOTATION: 2048,
     FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3,
   }),
-  CSSStyleSheet,
   MutationObserver,
   Document,
   DocumentFragment,
@@ -682,10 +747,13 @@ Object.assign(globalThis, {
   registerImports: resources.registerImports,
   scriptEvent: resources.scriptEvent,
   HTMLCanvasElement,
+  SVGAnimatedString,
   SVGElement,
   SVGAElement,
   MathMLElement,
   NodeList,
+  Attr,
+  NamedNodeMap,
   HTMLCollection,
   EventTarget,
   Element,
@@ -744,4 +812,4 @@ export function upgradeDocument() {
   if (registry.active) registry.visitCustom(document, true)
 }
 
-export { dom, document, element, Node, Text, Comment, Element, ShadowRoot }
+export { dom, document, element, nodeList, Node, Text, Comment, Element, ShadowRoot }
