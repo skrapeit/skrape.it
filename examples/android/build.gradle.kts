@@ -1,5 +1,6 @@
 buildscript {
     dependencies {
+        classpath(platform(libs.bouncycastle.bom))
         // Upgrade AGP's built-in Kotlin compiler to the same version as the published library.
         classpath(libs.kotlin.gradle.plugin)
     }

@@ -3,6 +3,10 @@ plugins {
     id("com.android.kotlin.multiplatform.library")
 }
 
+dependencies {
+    add("androidLintTool", platform(libs.bouncycastle.bom))
+}
+
 val geckoEnabled = providers.gradleProperty("browserPocGecko").orNull == "true"
 
 kotlin {

@@ -43,6 +43,7 @@ android {
 kotlin { jvmToolchain(25) }
 
 dependencies {
+    add("androidLintTool", platform(libs.bouncycastle.bom))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material)
     implementation(libs.compose.runtime.livedata)
