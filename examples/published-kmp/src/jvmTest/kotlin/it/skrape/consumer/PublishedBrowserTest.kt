@@ -1,6 +1,8 @@
 package it.skrape.consumer
 
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserStep
+import it.skrape.browser.BrowserSupport
 import it.skrape.browser.dom.DomPageSession
 import it.skrape.browser.dom.DomResourceProfile
 import it.skrape.browser.dom.ExperimentalDomBrowserApi
@@ -8,6 +10,8 @@ import it.skrape.browser.dom.ResourcePolicy
 import it.skrape.browser.dom.domBrowser
 import it.skrape.browser.extract
 import it.skrape.browser.htmlunit.HtmlUnitBackend
+import it.skrape.browser.moli.MoliBackend
+import it.skrape.browser.moli.MoliFetchBackend
 import it.skrape.browser.skrapeBlocking
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.ProxyConfig
@@ -20,6 +24,18 @@ import strikt.api.expectThat
 import strikt.assertions.isEqualTo
 
 class PublishedBrowserTest {
+    @Test
+    fun exposesBothMoliModesWithoutInstallingTheRuntime() {
+        val backend = MoliBackend()
+        val wait = BrowserStep.WaitFor("a")
+        val script = BrowserStep.JavaScript("document.title = 'rendered'")
+        val fetch = backend.capabilities(listOf(wait, script))
+        expectThat(fetch.navigation.status).isEqualTo(BrowserSupport.GUARANTEED)
+        expectThat(backend.capabilities(listOf(script, wait)).navigation.status)
+            .isEqualTo(BrowserSupport.CONDITIONAL)
+        expectThat(MoliFetchBackend().capabilities().maxWaits).isEqualTo(1)
+    }
+
     @Test
     fun sharesAnAuthenticatedProxyAcrossHttpAndHtmlUnit() {
         val gateway = proxyConfig {

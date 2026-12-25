@@ -406,6 +406,18 @@ For shared code, the [Remote example](../../examples/published-kmp/src/commonTes
 to a local fixture. Check [backend capabilities](browser.md#choose-a-browser-before-rendering)
 before relying on individual actions or navigation metadata.
 
+On the JVM, keep `MoliFetchBackend()` for rendering with one optional CSS wait.
+To run scripts and interact with forms, use
+[`it.skrape.browser.moli.MoliBackend()`](../../browser/moli/README.md) in the same artifact.
+The adapter selects a mode before navigation. Check `capabilities(steps)` for the exact
+sequence, especially on Windows and when HTTP metadata is required.
+
+The [local Moli KMP preview](../../browser/moli/MOBILE.md) adds `moliBrowser()` in
+`it.skrape.browser.moli`. Existing JVM constructors and named arguments remain available.
+Gradle selects the target from `it.skrape:skrapeit-browser-moli`. Maven applications testing
+the KMP publication use `it.skrape:skrapeit-browser-moli-jvm` for the JVM classes.
+Only applications using the new Android artifact require API 28.
+
 ## Earlier snapshot imports
 
 | Earlier snapshot | 2.0 Kotlin API |

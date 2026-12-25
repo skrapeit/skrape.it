@@ -1,6 +1,6 @@
 # Browser backend experiments
 
-The optional KMP example uses one request and action model for HtmlUnit, Lightpanda, Playwright, direct Chromium CDP, Android WebView, GeckoView and WKWebView.
+The optional KMP example uses one request and action model for Moli, HtmlUnit, Lightpanda, Playwright, direct Chromium CDP, Android WebView, GeckoView and WKWebView.
 
 ## Browser actions DSL
 
@@ -39,7 +39,7 @@ actions {
 }
 ```
 
-On the JVM, HtmlUnit, Playwright, Lightpanda and direct CDP support `press(Key.Enter)`. The WebView and GeckoView adapters report it as unsupported before navigation. Lightpanda and Playwright passed the live Wikipedia keyboard case, as did HtmlUnit in the follow-up run below.
+On the JVM, HtmlUnit, Playwright, Lightpanda and direct CDP support `press(Key.Enter)`. Moli supports it on Linux and macOS. The WebView and GeckoView adapters report it as unsupported before navigation. Lightpanda and Playwright passed the live Wikipedia keyboard case, as did HtmlUnit in the follow-up run below.
 
 Use `javascript("""…""")` for page operations beyond the named actions. It runs in the current page, in order with the other steps. The string parameter carries IntelliJ's `@Language("JavaScript")` annotation. A script can start asynchronous work, then a later `waitFor` can observe the resulting element.
 
@@ -54,7 +54,7 @@ actions {
 }
 ```
 
-HtmlUnit, Playwright, Lightpanda, direct CDP, Android WebView, WKWebView and GeckoView implement this action. GeckoView uses the bundled extension to run the script in the page context. A page policy that blocks `eval` results in a script error. The authenticated remote fixture forwards the same action to its selected engine. [Firefox content scripts](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Content_scripts#using_eval_in_content_scripts)
+Moli, HtmlUnit, Playwright, Lightpanda, direct CDP, Android WebView, WKWebView and GeckoView implement this action. The example above requires Moli's CDP mode on Linux or macOS because it waits after the script. GeckoView uses the bundled extension to run the script in the page context. A page policy that blocks `eval` results in a script error. The authenticated remote fixture forwards the same action to its selected engine. [Firefox content scripts](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Content_scripts#using_eval_in_content_scripts)
 
 ## Run the desktop comparison
 
@@ -90,19 +90,21 @@ To run CDP with no Playwright driver files on the JVM classpath, use the smaller
 
 ## Compare Moli through CDP and fetch
 
-Build the CDP bundle and supply the [Moli v1.1.31 binary](https://github.com/lexmount/moli/releases/tag/v1.1.31).
+On Linux or macOS, run the automatic [Moli backend](../../browser/moli/README.md).
+It prepares the pinned executable on first use.
 
 ```sh
 ./gradlew -PbrowserPoc=true :examples:browser-poc:bundleCdp
+java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.MainKt compare moli
+
+# Optionally compare all three modes using a supplied executable.
 export SKRAPE_MOLI=/absolute/path/to/moli
-export SKRAPE_MOLI_CDP="$PWD/examples/browser-poc/moli-cdp.sh"
-java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.MainKt compare moli-cdp moli-fetch
+java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.MainKt compare moli moli-cdp moli-fetch
 ```
 
-The launcher runs Moli through the existing CDP adapter. The
-[Moli fetch adapter](../../browser/moli/README.md) covers render-only requests
-and a single selector wait. The interactive scenarios exercise CDP's browser-dispatched
-input. Timings include process startup and are diagnostic.
+The `moli-cdp` mode always starts Moli through `CdpBackend.forMoli`. The
+`moli-fetch` mode uses the original adapter for rendering and a single selector
+wait. Timings include process startup and are diagnostic.
 
 ## Run the mobile fixtures
 

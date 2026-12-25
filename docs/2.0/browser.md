@@ -36,7 +36,7 @@ result on a representative page. A different browser can change what the site re
 | Playwright | `it.skrape:skrapeit-browser-playwright` | Automatically prepares Headless Chromium on first use. [Setup and container example](../../browser/playwright/README.md) |
 | Direct CDP | `it.skrape:skrapeit-browser-cdp` | Supplied Chromium with direct keyboard and mouse input. [Setup and selector support](../../browser/cdp/README.md) |
 | Lightpanda | `it.skrape:skrapeit-browser-lightpanda` | Automatically prepares Lightpanda for JavaScript and common DOM workflows. [Setup and capabilities](../../browser/lightpanda/README.md) |
-| Moli Fetch | `it.skrape:skrapeit-browser-moli` | Automatically prepares Moli on Linux, macOS and Windows for HTML rendering and a selector wait. [Setup](../../browser/moli/README.md) |
+| Moli | `it.skrape:skrapeit-browser-moli` | Run JavaScript on Linux, macOS and Windows. Use interactive actions on Linux and macOS. [Setup and offline packaging](../../browser/moli/README.md#installation-and-offline-use) · [Local KMP preview](../../browser/moli/MOBILE.md) |
 | [HtmlUnit](../../browser/htmlunit/README.md) | `it.skrape:skrapeit-browser-htmlunit` | In-process JavaScript rendering and form interaction on Java 17 or newer. |
 
 ## Wait for the result of an action
@@ -98,7 +98,9 @@ fun keyboardBackend(engines: List<BrowserBackend>): BrowserBackend? {
 
 | Backend and action mode | Actions | HTTP metadata on success |
 | --- | --- | --- |
-| Moli Fetch | No action or one CSS wait | Guaranteed |
+| `MoliFetchBackend` | No action or one CSS wait | Guaranteed |
+| `MoliBackend` in fetch mode | Optional CSS wait followed by an optional script | Guaranteed |
+| `MoliBackend` over CDP on Linux and macOS | All other sequences, including form actions | Conditional on a matching document response |
 | Lightpanda with no action or one CSS wait | Render or wait | Guaranteed |
 | Lightpanda with other actions | All five actions | Unsupported |
 | skrape{it} Browser, HtmlUnit, Playwright, direct CDP | Wait, fill, click, press and JavaScript | Conditional on a matching document response |

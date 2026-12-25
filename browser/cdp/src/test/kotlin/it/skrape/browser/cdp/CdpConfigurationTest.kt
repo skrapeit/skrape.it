@@ -10,6 +10,23 @@ import strikt.api.expectThrows
 
 class CdpConfigurationTest {
     @Test
+    fun moliCannotUseChromiumHeaderOrAuthenticationOptions(@TempDir directory: Path) {
+        val backend = CdpBackend.forMoli(directory.resolve("missing"))
+        val request = BrowserRequest("https://example.test/").apply {
+            headers { "X-Test" to "header" }
+        }
+        expectThrows<UnsupportedBrowserOption> { backend.render(request) }
+        request.headers = emptyMap()
+        request.proxy {
+            host = "proxy.test"
+            port = 8080
+            username = "user"
+            password = "secret"
+        }
+        expectThrows<UnsupportedBrowserOption> { backend.render(request) }
+    }
+
+    @Test
     fun rejectsAuthenticatedSocksAndTunnelHeadersBeforeLaunch(@TempDir directory: Path) {
         val backend = CdpBackend(directory.resolve("missing"))
         val request = BrowserRequest("https://example.test/")

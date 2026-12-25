@@ -56,6 +56,7 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation("it.skrape:skrapeit-browser-htmlunit:$version")
+            implementation("it.skrape:skrapeit-browser-moli:$version")
         }
         commonTest.dependencies {
             implementation("it.skrape:skrapeit-browser-dom:$version")

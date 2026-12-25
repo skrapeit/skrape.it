@@ -27,14 +27,24 @@ private val standalone = standard + setOf(
 internal fun main(args: Array<String>) {
     val (path, version) = args
     val repository = Repository(File(path, "it/skrape"), version)
+    val variant = args.getOrNull(2)
+    val mobile = variant == "mobile" || variant == "moli-only"
+    if (mobile) {
+        val targets = standard - "js"
+        repository.verify("$BROWSER-moli", targets = targets)
+        targets.forEach { repository.verify("$BROWSER-moli", it) }
+        println("Verified Moli JVM, Android and both iOS publications")
+        if (variant == "moli-only") return repository.reportSize()
+    }
     for (module in multiplatform) {
         val targets = if (module == PARSER || module == DSL) standalone else standard
         repository.verify(module, targets = targets)
         targets.forEach { repository.verify(module, it) }
         println("Verified $GROUP:$module:$version and ${targets.size} target publications")
     }
-    jvmOnly.forEach { repository.verify(it) }
-    println("Verified ${jvmOnly.size} JVM backends and extensions")
+    val adapters = if (mobile) jvmOnly - "$BROWSER-moli" else jvmOnly
+    adapters.forEach { repository.verify(it) }
+    println("Verified ${adapters.size} JVM backends and extensions")
     repository.reportSize()
 }
 
@@ -61,7 +71,14 @@ private class Repository(private val group: File, private val version: String) {
             check(it.isFile && it.length() > 0) { "Missing or empty file $it" }
         }
         val binary = published(extension(target))
-        if (target == "android") verifyAndroidManifest(binary)
+        if (target == "android") verifyAndroidManifest(binary, module)
+        if (module == "$BROWSER-moli" && target.startsWith("ios")) {
+            val slice = if (target == "iosarm64") "ios_arm64" else "ios_simulator_arm64"
+            ZipFile(published("-cinterop-moli.klib")).use {
+                val path = "default/targets/$slice/included/libMoliHeadless.a"
+                check((it.getEntry(path)?.size ?: 0) > 0) { "Missing $path in $artifact" }
+            }
+        }
         published("-sources.jar")
         verifyDocumentation(published("-javadoc.jar"), module, target)
         val metadata = Json.parseToJsonElement(published(".module").readText()).jsonObject
@@ -106,14 +123,23 @@ private class Repository(private val group: File, private val version: String) {
         else -> ".klib"
     }
 
-    private fun verifyAndroidManifest(artifact: File) {
+    private fun verifyAndroidManifest(artifact: File, module: String) {
         ZipFile(artifact).use { aar ->
             val entry = checkNotNull(aar.getEntry("AndroidManifest.xml")) { "Missing manifest in $artifact" }
             val manifest = aar.getInputStream(entry).use { it.xmlRoot() }
             val sdk = manifest.getElementsByTagName("uses-sdk").item(0)
             val minimum = sdk?.attributes
                 ?.getNamedItemNS("http://schemas.android.com/apk/res/android", "minSdkVersion")?.nodeValue
-            check(minimum == "26") { "$artifact expected minSdk 26, found $minimum" }
+            val expected = if (module == "$BROWSER-moli") "28" else "26"
+            check(minimum == expected) { "$artifact expected minSdk $expected, found $minimum" }
+            if (module == "$BROWSER-moli") {
+                for (abi in listOf("arm64-v8a", "x86_64")) {
+                    for (library in listOf("moli_headless", "skrapeit_moli", "c++_shared")) {
+                        val path = "jni/$abi/lib$library.so"
+                        check((aar.getEntry(path)?.size ?: 0) > 0) { "Missing $path in $artifact" }
+                    }
+                }
+            }
         }
     }
 
