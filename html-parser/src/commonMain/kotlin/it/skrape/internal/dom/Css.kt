@@ -27,3 +27,27 @@ private fun String.isLeadingDigit(index: Int): Boolean =
 
 internal fun Char.isCssIdentifierChar(): Boolean =
     this == '-' || this == '_' || this in '0'..'9' || this in 'a'..'z' || this in 'A'..'Z' || this >= '\u0080'
+
+/** Match only the opening delimiter's own kind. For example, '[' is plain text in :contains([New). */
+internal fun CharSequence.cssBlockEnd(start: Int, close: Char): Int {
+    val open = this[start]
+    var depth = 1
+    var quote: Char? = null
+    var literal = false
+    var index = start + 1
+    while (index < length) {
+        val char = this[index++]
+        when {
+            char == '\\' && index < length -> when (this[index++]) {
+                'Q' -> literal = true
+                'E' -> literal = false
+            }
+            literal -> Unit
+            quote != null -> if (quote == char) quote = null
+            char == '\'' || char == '"' -> quote = char
+            char == open -> depth++
+            char == close && --depth == 0 -> return index - 1
+        }
+    }
+    return length
+}

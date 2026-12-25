@@ -52,6 +52,41 @@ class GroupedSelectorTest {
     }
 
     @Test
+    fun literalBracketsInTextKeepTheNextBranchInsideTheArticle() {
+        val doc = htmlDocument("<article><p>[New]</p><a>inside</a></article><a>outside</a>")
+        doc.article {
+            assertEquals(listOf("[New]", "inside"), findAll("p:contains([New), a").eachText)
+            assertEquals(listOf("[New]", "inside"), findAll("p:contains(New]), a").eachText)
+        }
+    }
+
+    @Test
+    fun nestedSelectorListsKeepCssEscapesSeparateFromRegexLiterals() {
+        val doc = htmlDocument("""<article><p class="Q">one</p><a>inside</a></article><a>outside</a>""")
+        doc.article {
+            assertEquals(listOf("one", "inside"), findAll(""":is(.\Q, h2), a""").eachText)
+        }
+    }
+
+    @Test
+    fun filtersAndGroupedParentsApplyToEachRelativeBranchAfterLiteralText() {
+        val doc = htmlDocument(
+            """
+            <article><a class="lead">first</a><p>[New]</p></article>
+            <aside><p class="lead">[New]</p><div><a class="lead">nested</a></div></aside>
+            <footer><a class="lead">outside</a></footer>
+            """.trimIndent(),
+        )
+        doc.selection("article, aside") {
+            "> :is(p:contains([New), h2), > a" {
+                withClass("lead")
+                assertEquals(listOf("first", "[New]"), eachText)
+                assertEquals(eachText, doc.findAll(toCssSelector).eachText)
+            }
+        }
+    }
+
+    @Test
     fun firstMatchStaysWithinTheSelectedElement() {
         val aside = page.findFirst("aside")
         assertEquals("two", aside.findFirst("a, p").text)
