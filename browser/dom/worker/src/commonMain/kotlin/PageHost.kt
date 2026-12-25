@@ -107,8 +107,8 @@ internal class PageHost(
         if (failures.size < 64) failures.add(error.take(1024))
     }
 
-    private fun response(address: String, request: ResourceRequest): String? =
-        (resource(address, request) as? Resource.Text)?.body
+    private fun response(address: String, request: ResourceRequest): Resource.Text? =
+        resource(address, request) as? Resource.Text
 
     private fun resource(address: String, request: ResourceRequest): Resource? {
         if (address.any { it <= ' ' } || !WorkerWire.fitsUrl(address)) return null
@@ -216,7 +216,7 @@ internal class PageHost(
         val request = element.resourceRequest(kind).copy(dynamic = dynamic)
         val text = response(address, request) ?: return null
         if (module) modules.registerEntry(address, request.credentials, text)
-        return Script(text, address, module)
+        return Script(text.body, address, module)
     }
 
     private fun queueScript(node: Int, kind: String, value: String): String {
@@ -308,7 +308,7 @@ internal class PageHost(
             "moduleSource" -> {
                 modules.loadDependency(argument) { address, request ->
                     budget.script()
-                    response(address, request)?.also { budget.charge(it.length) }
+                    response(address, request)?.also { budget.charge(it.body.length) }
                 }
             }
             "stylesheet" -> {
@@ -339,7 +339,7 @@ internal class PageHost(
         private set
 
     private fun loadStyle(address: String, request: ResourceRequest): String? =
-        response(address, request)?.also { budget.charge(it.length) }
+        response(address, request)?.body?.also { budget.charge(it.length) }
 
     fun stylesheet(link: Element) = dom.loadStylesheet(link, ::loadStyle)
 

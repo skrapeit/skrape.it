@@ -25,12 +25,14 @@ internal object WorkerWire {
     const val FRAMES = 64
     const val REQUESTS = 256
 
-    // Only fetch/XHR carry a header after the resource kind. Three status digits,
+    // Fetch/XHR carry a header after the resource kind. Three status digits,
     // redirect flag, optional changed URL, optional tab-separated response type
     // and exposed headers, LF, then the original body.
     const val FETCH_HEADER_BYTES = URL_BYTES + 16 * 1024 + 5
 
     const val TEXT = '+'
+    // A module whose response URL changed carries that URL, LF, then the original source.
+    const val REDIRECTED_MODULE = 'M'
     const val WASM = 'W'
     const val BINARY = 'B'
 

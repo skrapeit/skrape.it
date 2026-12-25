@@ -7,6 +7,7 @@ import it.skrape.matchers.toBe
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
+import strikt.assertions.isEmpty
 import strikt.assertions.isEqualTo
 import java.security.MessageDigest
 import java.util.Base64
@@ -124,6 +125,68 @@ internal class BundledPolicyTest {
         val result = backend.renderWithTrace(BrowserRequest(url))
         expectThat(result.scriptErrors).isEqualTo(emptyList())
         result.snapshot.htmlDocument { titleText } toBe "startverifiedblue"
+    }
+
+    @Test
+    suspend fun redirectedEntriesKeepTheirRequestKeyAndUseTheResponseUrlForImports() {
+        val paths = mutableListOf<String>()
+        val backend = DomBackend(BundledRenderer(), { request ->
+            val path = request.url.removePrefix(url)
+            paths += path
+            when (path) {
+                "" -> response("""<script type="module" src="/entry.js"></script>""".repeat(2))
+                "entry.js" -> response("", 302, "Location" to "/v2/entry.js")
+                "v2/entry.js" -> resource(
+                    "import value from './dep.js'; document.title = value + '|' + import.meta.url",
+                    "text/javascript",
+                )
+                "v2/dep.js" -> resource("export default 'versioned'", "text/javascript")
+                "dep.js" -> resource("export default 'old'", "text/javascript")
+                else -> error(request.url)
+            }
+        })
+
+        val trace = backend.renderWithTrace(BrowserRequest(url))
+        expectThat(trace.scriptErrors).isEmpty()
+        expectThat(paths.toList()).isEqualTo(listOf("", "entry.js", "v2/entry.js", "v2/dep.js"))
+        trace.snapshot.htmlDocument { titleText } toBe "versioned|${url}v2/entry.js"
+    }
+
+    @Test
+    suspend fun redirectedDependenciesUseTheirFinalUrlForNestedImportsAndMapScopes() {
+        val paths = mutableListOf<String>()
+        val backend = DomBackend(BundledRenderer(), { request ->
+            val path = request.url.removePrefix(url)
+            paths += path
+            when (path) {
+                "" -> response(
+                    """
+                    <script type="importmap">
+                    {"imports":{"label":"/old.js"},"scopes":{"/v2/":{"label":"/new.js"}}}
+                    </script>
+                    <script type="module">import value from './dep.js'; document.title = value</script>
+                    """.trimIndent(),
+                )
+                "dep.js" -> response("", 302, "Location" to "/v2/dep.js")
+                "v2/dep.js" -> resource(
+                    """
+                    import part from './part.js'
+                    import label from 'label'
+                    export default [part, label, import.meta.url].join('|')
+                    """.trimIndent(),
+                    "text/javascript",
+                )
+                "v2/part.js" -> resource("export default 'versioned'", "text/javascript")
+                "new.js" -> resource("export default 'scoped'", "text/javascript")
+                "part.js", "old.js" -> resource("export default 'old'", "text/javascript")
+                else -> error(request.url)
+            }
+        }).withResourcePolicy(ResourcePolicy.BROWSER)
+
+        val trace = backend.renderWithTrace(BrowserRequest(url))
+        expectThat(trace.scriptErrors).isEmpty()
+        expectThat(paths.toList()).isEqualTo(listOf("", "dep.js", "v2/dep.js", "v2/part.js", "new.js"))
+        trace.snapshot.htmlDocument { titleText } toBe "versioned|scoped|${url}v2/dep.js"
     }
 
     @Test

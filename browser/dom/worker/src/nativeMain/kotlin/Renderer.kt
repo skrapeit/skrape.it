@@ -1,5 +1,6 @@
 package it.skrape.script.host
 
+import it.skrape.browser.protocol.Destination
 import it.skrape.browser.protocol.ResourceRequest
 import it.skrape.browser.protocol.WorkerWire
 import it.skrape.internal.parser.Parser
@@ -50,6 +51,14 @@ private class ParentSession(override val policy: String?) : ResourceLoader {
         return when (frame.firstOrNull()?.toInt()?.toChar()) {
             null -> null
             WorkerWire.TEXT -> Resource.Text(frame.decodeToString(startIndex = 1, throwOnInvalidSequence = true))
+            WorkerWire.REDIRECTED_MODULE -> {
+                require(request.destination == Destination.MODULE)
+                val end = frame.indexOf('\n'.code.toByte())
+                require(end in 2..WorkerWire.URL_BYTES + 1)
+                val url = frame.decodeToString(1, end, throwOnInvalidSequence = true)
+                val source = frame.decodeToString(startIndex = end + 1, throwOnInvalidSequence = true)
+                Resource.Text(source, validatedAddress(url))
+            }
             WorkerWire.WASM, WorkerWire.BINARY -> Resource.Binary(frame)
             else -> error("Unknown resource type")
         }

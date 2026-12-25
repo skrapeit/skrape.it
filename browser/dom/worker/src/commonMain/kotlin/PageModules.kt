@@ -4,11 +4,13 @@ import it.skrape.browser.protocol.Credentials
 import it.skrape.browser.protocol.Destination
 import it.skrape.browser.protocol.ResourceRequest
 import it.skrape.browser.protocol.WorkerWire
+import it.skrape.script.port.Resource
 import it.skrape.script.port.Script
 
 /** Module identity and import maps live for one document, just like the QuickJS module registry. */
 internal class PageModules(private val page: String) {
-    private class Module(val url: String, val credentials: Credentials) {
+    // The request URL remains the registry key even when the response changes the referrer.
+    private class Module(var baseUrl: String, val credentials: Credentials) {
         var pending: String? = null
         var succeeded: Boolean? = null
     }
@@ -62,15 +64,15 @@ internal class PageModules(private val page: String) {
     fun compiled(name: String): String {
         val module = modules.getValue(name)
         module.succeeded = true
-        return module.url
+        return module.baseUrl
     }
 
     fun registered(url: String): Boolean = url in modules
 
     fun succeeded(url: String): Boolean = modules.getValue(url).succeeded == true
 
-    fun registerEntry(url: String, credentials: Credentials, source: String) {
-        modules[url] = Module(url, credentials).apply { pending = source }
+    fun registerEntry(url: String, credentials: Credentials, source: Resource.Text) {
+        modules[url] = Module(source.responseUrl ?: url, credentials).apply { pending = source.body }
     }
 
     fun evaluate(script: Script, run: (Script) -> Boolean): Boolean {
@@ -82,7 +84,7 @@ internal class PageModules(private val page: String) {
         return success
     }
 
-    fun loadDependency(url: String, load: (String, ResourceRequest) -> String?): String {
+    fun loadDependency(url: String, load: (String, ResourceRequest) -> Resource.Text?): String {
         val module = modules.getValue(url)
         // The parser can queue a second entry before an earlier script imports it.
         val request = ResourceRequest(Destination.MODULE, credentials = module.credentials, dynamic = true)
@@ -90,13 +92,16 @@ internal class PageModules(private val page: String) {
         val pending = module.pending
         module.pending = null
         module.succeeded = false
-        return pending ?: load(url, request) ?: error("Module unavailable")
+        if (pending != null) return pending
+        val source = load(url, request) ?: error("Module unavailable")
+        module.baseUrl = source.responseUrl ?: url
+        return source.body
     }
 
     fun resolve(specifier: String, referrer: String): String {
         require(specifier.length <= WorkerWire.URL_BYTES)
         val referrerModule = modules[referrer]
-        val base = referrerModule?.url ?: referrer.takeIf { it.isHttpUrl() } ?: page
+        val base = referrerModule?.baseUrl ?: referrer.takeIf { it.isHttpUrl() } ?: page
         val url = normalize(base, specifier)
         val key = url ?: specifier
         val path = scoped(base, key) ?: imports.lookup(key) ?: url ?: error("Unknown module")
