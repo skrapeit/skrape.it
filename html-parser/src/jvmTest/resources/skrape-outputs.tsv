@@ -218,7 +218,7 @@ url	<base href="https://example.test/one/two/page"><a href="#a">open</a>		https:
 url	<base href="https://example.test/one/two/page"><a href="./sub/../x">open</a>		https://example.test/one/two/x
 url	<base href="https://example.test/one/two/page"><a href="https://other.test/x">open</a>		https://other.test/x
 url	<base href="https://example.test/one/two/page"><a href="mailto:x@example.com">open</a>		mailto:x@example.com
-url	<base href="https://example.test/one/two/page"><a href="   /lead">open</a>		https://example.test/one/two/   /lead
+url	<base href="https://example.test/one/two/page"><a href="   /lead">open</a>		https://example.test/lead
 url	<base href="https://example.test/one/two/page"><a href="../../../escape">open</a>		https://example.test/escape
 url	<base href="https://example.test/one/two/page"><a href="#">open</a>		https://example.test/one/two/page#
 url	<base href="https://example.test/one/two/page"><a href="">open</a>		https://example.test/one/two/page

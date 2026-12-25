@@ -31,6 +31,14 @@ class PageAddressTest {
     }
 
     @Test
+    fun resolvesPaddedLinksAgainstThePageBase() {
+        val base = resolveUrl("https://a.test/", " https://cdn.test/p/ ")
+        assertEquals("https://other.test/x", resolveUrl(base, " https://other.test/x "))
+        assertEquals("https://cdn.test/p/x%20y?q=a%20b#part", resolveUrl(base, " x%20y?q=a%20b#part "))
+        assertEquals("https://cdn.test/p/", resolveUrl(base, "   "))
+    }
+
+    @Test
     fun rejectsInvalidDocumentAddresses() {
         for (invalid in listOf("file:///data", "https://a@b", "https://#x", "https://a\\b", "https://:80")) {
             assertFailsWith<IllegalArgumentException> { validatedAddress(invalid) }

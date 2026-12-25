@@ -33,6 +33,24 @@ class ParserRegressionTest {
     }
 
     @Test
+    fun trimsUrlBoundariesWithoutChangingTheAttribute() {
+        val href = " https://other.test/x "
+        val link = htmlDocument("<a href='$href'>link</a>", "https://a.test/p/").findSingle("a")
+        assertEquals("https://other.test/x", link.absoluteUrl("href"))
+        assertEquals(href, link.attribute("href"))
+    }
+
+    @Test
+    fun resolvesPaddedReferencesAgainstTheHtmlBase() {
+        val doc = htmlDocument(
+            """<base href=" https://cdn.test/p/ "><a href=" x%20y?q=a%20b#part "></a><a href="   "></a>""",
+            "https://a.test/",
+        )
+        assertEquals("https://cdn.test/p/x%20y?q=a%20b#part", doc.findFirst("a").absoluteUrl("href"))
+        assertEquals("https://cdn.test/p/", doc.findLast("a").absoluteUrl("href"))
+    }
+
+    @Test
     fun keepsPathAndSuffixBoundariesWhenResolvingLinks() {
         assertEquals("https://a/b/d", resolve("https://a/b/c#frag?q", "d"))
         assertEquals("https://a/d", resolve("https://a?redirect=/b/c", "d"))

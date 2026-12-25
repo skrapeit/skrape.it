@@ -12,9 +12,12 @@ internal object URLUtil {
     }
 
     fun resolve(baseUrl: String, relUrl: String): String =
-        resolveRelative(baseUrl.withoutControls(), relUrl.withoutControls())
+        resolveRelative(baseUrl.cleanUrl(), relUrl.cleanUrl())
 
-    private fun String.withoutControls(): String = if (none { it < ' ' }) this else filter { it >= ' ' }
+    private fun String.cleanUrl(): String {
+        val withoutControls = if (none { it < ' ' }) this else filter { it >= ' ' }
+        return withoutControls.trim(' ')
+    }
 
     private fun resolveRelative(base: String, relative: String): String = when {
         relative.isEmpty() -> base
