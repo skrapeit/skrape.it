@@ -261,6 +261,18 @@ class ParserRegressionTest {
     }
 
     @Test
+    fun emptyStringsNeverMatchAttributeSubstrings() {
+        val page = htmlDocument("<i title=''>empty</i><i title=' red '>padded</i>")
+
+        assertEquals(listOf("empty"), page.findAll("i[title = '' ]").eachText)
+        for (operator in listOf("^=", "$=", "*=")) {
+            assertEquals(emptyList(), page.findAll("i[title $operator '' ]").eachText, operator)
+            assertEquals(emptyList(), page.findAll("""i[title$operator""]""").eachText, operator)
+            assertEquals(listOf("padded"), page.findAll("i[title $operator ' ' ]").eachText, operator)
+        }
+    }
+
+    @Test
     fun attributeSelectorsRespectTheCaseOfXmlKeys() {
         val page = xmlDocument("<root><a Href='/a'/><a href='/b'/></root>")
         assertEquals("/a", page.findSingle("a[Href]").attribute("Href"))
