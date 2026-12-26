@@ -1,6 +1,5 @@
 package it.skrape.internal.parser.nodes
 
-import it.skrape.internal.parser.ParseSettings
 import it.skrape.internal.parser.util.URLUtil
 
 private const val BASE_URI = "/baseUri"
@@ -16,7 +15,7 @@ internal fun Element.inheritedBaseUri(): String {
 
 internal fun Element.setBaseUri(uri: String) = attributes().put(BASE_URI, uri)
 internal val Element.preservesAttributeCase: Boolean
-    get() = ownerDocument()?.parser()?.settings()?.preserveAttributeCase == true
+    get() = parseSettings.preserveAttributeCase
 internal fun Element.attributes(): Attributes = attributes ?: Attributes().also { attributes = it }
 
 /** XML and HTML share exact matches, but only HTML folds case on a miss. */
@@ -37,6 +36,6 @@ internal fun Element.hasAttr(key: String): Boolean =
     attributeOrNull(key) != null || key.startsWith("abs:") && absUrl(key.removePrefix("abs:")).isNotEmpty()
 
 internal fun Element.attr(key: String, value: String?): Element = apply {
-    val settings = ownerDocument()?.parser()?.settings() ?: ParseSettings.htmlDefault
+    val settings = parseSettings
     attributes().put(settings.normalizeAttribute(key), value, ignoreCase = !settings.preserveAttributeCase)
 }

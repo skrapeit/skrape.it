@@ -18,8 +18,8 @@ internal fun TokenQueue.byClass(): Evaluator {
 
 internal fun normalize(value: String): String = value.lowercase().trim { it <= ' ' }
 
-internal fun TokenQueue.byTag(): Evaluator {
-    val name = normalize(consumeElementSelector())
+internal fun TokenQueue.byTag(settings: ParseSettings): Evaluator {
+    val name = settings.normalizeTag(consumeElementSelector())
     require(name.isNotEmpty()) { "Expected a tag name" }
     return when {
         name.startsWith("*|") -> {

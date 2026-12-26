@@ -39,6 +39,12 @@ A non-empty selector searches its descendants. Markup comparisons include nested
 template contents. XML retains attributes on wide tags, preserves non-ASCII
 element names and decodes `&#128;` as U+0080. HTML maps that reference to the euro sign.
 
+XML tag selectors now respect case. Where RC.2 could match both `<Item>` and
+`<item>` with `findAll("Item")`, use `findAll("Item, item")` to select both.
+This also applies to namespace prefixes and `:nth-of-type` counting. In XML,
+`images` collects `img[src]` elements. Use `findAll("IMG[src]")` for uppercase
+tags. HTML tag lookups remain case-insensitive.
+
 ## Kotlin 2.5 and changes in the 2.0 release candidate
 
 These changes require no new compiler flags or opt-ins in consumer projects. Kotlin 2.5's default

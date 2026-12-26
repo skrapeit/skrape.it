@@ -8,6 +8,7 @@ internal data class Tag(
     val normalName: String,
     val namespace: String,
     private var options: Int = 0,
+    val parseSettings: ParseSettings = ParseSettings.htmlDefault,
 ) {
     constructor(tagName: String, namespace: String = Parser.NAMESPACE_HTML) :
         this(tagName, ParseSettings.normalName(tagName), namespace)

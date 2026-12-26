@@ -19,7 +19,7 @@ internal class DomBridge(
     private val handles = HashMap<Node, String>()
     private val nodes = mutableListOf<Node>()
     private val paths = mutableMapOf<String, DescendantPath>()
-    private val selectors = mutableMapOf<String, Evaluator>()
+    private val selectors = mutableMapOf<Pair<ParseSettings, String>, Evaluator>()
     private var ids: DocumentIds? = null
     private var baseHref: String? = null
     private val sheets = mutableMapOf<Element, String>()
@@ -138,10 +138,12 @@ internal class DomBridge(
         return null
     }
 
-    private inline fun <T> query(css: String, run: (Evaluator) -> T): T {
+    private inline fun <T> query(element: Element, css: String, run: (Evaluator) -> T): T {
         require(css.length <= 8192) { "Selector length limit" }
-        val evaluator = selectors[css] ?: QueryParser.parse(css).also {
-            if (selectors.size < 128 && css.length <= 512) selectors[css] = it
+        val settings = element.parseSettings
+        val key = settings to css
+        val evaluator = selectors[key] ?: QueryParser.parse(css, settings).also {
+            if (selectors.size < 128 && css.length <= 512) selectors[key] = it
         }
         try {
             return run(evaluator)
@@ -155,7 +157,7 @@ internal class DomBridge(
         while (true) top = top.parentRef ?: return top
     }
 
-    private fun closest(element: Element, css: String, selfOnly: Boolean): Element? = query(css) { evaluator ->
+    private fun closest(element: Element, css: String, selfOnly: Boolean): Element? = query(element, css) { evaluator ->
         val root = element.treeRoot()
         var candidate: Element? = element
         while (candidate != null && candidate !is Document) {
@@ -166,7 +168,7 @@ internal class DomBridge(
         null
     }
 
-    private fun select(root: Element, css: String, first: Boolean): String = query(css) { evaluator ->
+    private fun select(root: Element, css: String, first: Boolean): String = query(root, css) { evaluator ->
         if (first && evaluator is Evaluator.Id) return@query ref(root.byId(evaluator.id))
         val matches = root.stream().filter { it !== root && evaluator.matches(root, it) }
         if (first) ref(matches.firstOrNull()) else matches.joinToString(",", transform = ::ref)

@@ -1,6 +1,7 @@
 package it.skrape.internal.parser.nodes
 
 import it.skrape.internal.dom.DomElement
+import it.skrape.internal.parser.ParseSettings
 import it.skrape.internal.parser.Parser
 import it.skrape.internal.parser.Tag
 import it.skrape.internal.parser.util.StringUtil
@@ -15,6 +16,8 @@ internal open class Element(
     init {
         if (baseUri != null && !StringUtil.isBlank(baseUri)) setBaseUri(baseUri)
     }
+
+    val parseSettings: ParseSettings get() = ownerDocument()?.parser()?.settings() ?: tag.parseSettings
 
     // Expose the read-only view directly, without allocating a second wrapper per match.
     override val tagName: String get() = tag.tagName

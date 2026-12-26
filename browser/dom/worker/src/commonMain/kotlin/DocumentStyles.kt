@@ -2,6 +2,7 @@ package it.skrape.script.host
 
 import it.skrape.internal.dom.SelectorParseException
 import it.skrape.internal.dom.classTokens
+import it.skrape.internal.parser.ParseSettings
 import it.skrape.internal.parser.nodes.*
 import it.skrape.internal.parser.select.Evaluator
 import it.skrape.internal.parser.select.QueryParser
@@ -329,7 +330,7 @@ private fun parseRule(source: String, declarations: List<Declaration>): Rule? {
         index = token.range.last + 1
     }
     return try {
-        Rule(QueryParser.parse(selector), score, pseudo, requiredClass, declarations)
+        Rule(QueryParser.parse(selector, ParseSettings.htmlDefault), score, pseudo, requiredClass, declarations)
     } catch (_: SelectorParseException) {
         null
     }

@@ -55,7 +55,9 @@ Use `findByIndexOrNull(1, "p")` for the optional second paragraph or `findByInde
 when it is required. `parentOrNull` handles elements without a parent.
 
 `attribute("title")` returns `null` for a missing attribute and `""` for `title=""`.
-HTML attribute names are case-insensitive. XML preserves case.
+HTML tag and attribute names are case-insensitive. XML preserves case for
+both names, including namespace prefixes. In `xmlDocument`, `findAll("Item")`
+and `findAll("item")` select different element types.
 
 ## Links and images
 

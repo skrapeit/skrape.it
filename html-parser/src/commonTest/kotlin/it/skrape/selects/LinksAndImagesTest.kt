@@ -53,7 +53,10 @@ class LinksAndImagesTest {
 
     @Test
     fun imagesUseTheSameTagMatchingAsCssInXml() {
-        val page = xmlDocument("<root><IMG src='photo'/><ımg src='dotless'/><İmg src='dotted'/></root>")
+        val page = xmlDocument(
+            "<root><IMG src='upper'/><img src='photo'/><ımg src='dotless'/><İmg src='dotted'/></root>",
+        )
+        assertEquals(listOf("upper"), page.findAll("IMG[src]").eachSrc)
         assertEquals(listOf("photo"), page.findAll("img[src]").eachSrc)
         assertEquals(listOf(Image(null, "photo")), page.images)
         assertEquals(page.images, page.findAll().images)
