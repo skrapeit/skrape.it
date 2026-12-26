@@ -30,7 +30,10 @@ content can throw `IllegalArgumentException` to avoid returning an incomplete tr
 When comparing results, check URLs with ports, query strings containing other URLs
 and paths with consecutive slashes. The resolver keeps those parts distinct.
 CSS selectors accept spaces around the offset sign in `:nth-child(2n + 1)` and
-reject the missing sign in `:nth-child(2n1)`. Nested lookups such as
+reject the missing sign in `:nth-child(2n1)`. A missing attribute value in
+`[lang=]` or `[lang= ]` raises `InvalidSelectorException`, even with
+`findFirstOrNull`. Use `[lang='']` to match an empty value or `[lang]` to check
+for the attribute's presence. Nested lookups such as
 `list.findAll("li + li")` can match siblings directly under the selected element.
 A non-empty selector searches its descendants. Markup comparisons include nested
 template contents. XML retains attributes on wide tags, preserves non-ASCII
