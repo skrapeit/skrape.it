@@ -31,7 +31,7 @@ public class CssSelector internal constructor(
         attributeKeys.add(attributeName(name))
     }
 
-    /** Require this attribute value as well as all previous conditions. */
+    /** Require this exact, case-sensitive value as well as all previous conditions. */
     public fun withAttribute(name: String, value: String) {
         attributes.add(attributeName(name) to value)
     }
@@ -39,7 +39,11 @@ public class CssSelector internal constructor(
     override val toCssSelector: String get() = doc.toCssSelector.descendants(toString())
 
     override val searchRoot: DomTreeElement get() = doc.searchRoot
-    override val query: String get() = doc.query.descendants(toString())
+    // Keep the display selector readable. Raw CSS equality ignores case, so use literal patterns for lookups.
+    override val query: String
+        get() = doc.query.descendants(
+            rawCssSelector.withCssFilters(withId, classes, attributeKeys, attributes, String::literalCondition),
+        )
 
     /** Normalized text of the first match. Throws [ElementNotFoundException] on a miss. */
     public val text: String get() = findFirst().text
@@ -87,7 +91,7 @@ public class CssSelector internal constructor(
         findByIndexOrNull(index, init = read)
 
     override fun toString(): String =
-        formatCssSelector(rawCssSelector, withId, classes, attributeKeys, attributes)
+        rawCssSelector.withCssFilters(withId, classes, attributeKeys, attributes)
 
     private fun attributeName(name: String): String = name.trim().also { key ->
         require(key.isNotEmpty() && key.last() !in "!~$" && key.none { it.isWhitespace() || it in "[]='\"\\^*" }) {
@@ -97,19 +101,19 @@ public class CssSelector internal constructor(
 }
 
 // Describing existing markup must also work for names that are invalid as DSL filter inputs.
-internal fun formatCssSelector(
-    selector: String,
+internal fun String.withCssFilters(
     id: String?,
     classes: Collection<String>,
     attributeKeys: Collection<String>,
     attributes: List<Pair<String, String>>,
+    condition: String.() -> String = String::condition,
 ): String = buildString {
     id?.let { append("#").append(escapeCssIdentifier(it.filterNot(Char::isWhitespace))) }
     classes.forEach { append(".").append(escapeCssIdentifier(it)) }
     attributeKeys.forEach { append("[$it]") }
     attributes.forEach { [name, value] -> append("[$name").append(value.condition()).append("]") }
 }.let { filters ->
-    val raw = selector.trim()
+    val raw = trim()
     if (filters.isEmpty()) raw else raw.mapSelectors { it + filters }
 }
 
@@ -118,11 +122,14 @@ internal fun formatCssSelector(
 private fun String.condition(): String = when {
     '\\' !in this && '\'' !in this -> "='$this'"
     '\\' !in this && '"' !in this -> "=\"$this\""
-    else -> buildString {
-        append("~=^")
-        for (unit in this@condition) {
-            append("\\u").append(unit.code.toUShort().toHexString())
-        }
-        append('$')
+    else -> literalCondition()
+}
+
+private fun String.literalCondition(): String = buildString {
+    append("~=^")
+    for (unit in this@literalCondition) {
+        append("\\u").append(unit.code.toUShort().toHexString())
     }
+    // A regex '$' can also match before a trailing newline on some targets.
+    append("""(?![\s\S])""")
 }

@@ -175,8 +175,7 @@ public class DocElement internal constructor(
             parents.asReversed().joinToString(" > ") { it.tagName }
         }
         val ownCssSelector: String by lazy {
-            formatCssSelector(
-                selector = tagName,
+            tagName.withCssFilters(
                 id = id.ifBlank { null },
                 classes = classNames,
                 attributeKeys = attributes.filterValues { it.isBlank() }.keys,

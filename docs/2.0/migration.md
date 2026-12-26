@@ -321,6 +321,12 @@ and generated `copy` signatures changed.
 
 ## Selectors, attributes and assertions
 
+`withAttribute("data-id", "A")` now matches only `A`. RC.2 could also match
+`a` depending on how the value was quoted. If you need the earlier
+case-insensitive comparison, use raw CSS such as `findAll("i[data-id=A]")`.
+The CSS shown by `toCssSelector` remains a readable description. Reuse the
+DSL filter itself when exact case matters.
+
 In 1.x a document-wide setting controlled misses. Missing and empty attributes both read as `""`.
 
 ```kotlin
