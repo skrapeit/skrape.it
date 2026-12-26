@@ -511,7 +511,7 @@ Custom renderers are responsible for enforcing document execution policies.
 * The bundled renderer distinguishes classic scripts and stylesheets from modules,
   CORS-enabled elements, Fetch and XHR. It checks cross-origin grants on every hop.
   An opaque Fetch response has status zero, an empty URL and no readable bytes.
-* With `ResourcePolicy.BROWSER`, a same-origin classic script can load as
+* In both `BROWSER` and `BROWSER_WITH_REQUESTS`, a same-origin classic script can load as
   `text/plain` without `X-Content-Type-Options: nosniff`. Modules always require
   a JavaScript MIME type. A cross-origin hop or `nosniff` also requires a
   JavaScript MIME type for classic scripts and `text/css` for stylesheets.
