@@ -11,6 +11,7 @@ import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
 import strikt.api.expectThat
 import strikt.api.expectThrows
@@ -18,6 +19,7 @@ import strikt.assertions.cause
 import strikt.assertions.isA
 import java.io.IOException
 import strikt.assertions.isEqualTo
+import strikt.assertions.isNull
 import java.net.InetSocketAddress
 
 class HttpFetcherContractTest {
@@ -123,8 +125,39 @@ class HttpFetcherContractTest {
         expectThat(result).isEqualTo(html)
     }
 
+    @Test
+    suspend fun `preserves quoted content type values and compacts only parameter separators`() {
+        val type = "text/plain; name=\"two words; v2.txt\"; charset=UTF-8"
+        site.client.register(get("/").willReturn(ok("Grüße").withHeader("Content-Type", type)))
+        val result = HttpFetcher.fetch(Request(url = site.httpUrl))
+
+        expectThat(result.contentType).isEqualTo("text/plain;name=\"two words; v2.txt\";charset=UTF-8")
+        expectThat(result.header("Content-Type")).isEqualTo(type)
+        expectThat(result.body).isEqualTo("Grüße")
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = ["application/wasm", "Application/Octet-Stream; name=file.bin"])
+    @NullSource
+    @ValueSource(strings = ["", "bogus"])
+    suspend fun `reads UTF-8 text when the content type is missing or invalid`(header: String?) {
+        val response = ok("Grüße")
+        if (header != null) response.withHeader("Content-Type", header)
+        site.client.register(get("/").willReturn(response))
+        val result = HttpFetcher.fetch(Request(url = site.httpUrl))
+
+        expectThat(result.contentType).isNull()
+        expectThat(result.header("Content-Type")).isEqualTo(header)
+        expectThat(result.body).isEqualTo("Grüße")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "application/wasm",
+            "application/wasm; name=\"two words.wasm\"",
+            "Application/Octet-Stream; name=file.bin",
+        ],
+    )
     suspend fun `preserves binary responses independently of the file extension`(type: String) {
         val bytes = byteArrayOf(0, -1, -128, 42)
         site.client.register(get("/").willReturn(ok().withHeader("Content-Type", type).withBody(bytes)))

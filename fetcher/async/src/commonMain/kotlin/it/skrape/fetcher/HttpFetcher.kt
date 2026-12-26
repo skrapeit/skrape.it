@@ -20,6 +20,8 @@ public class FetchException(message: String, cause: Throwable) : SkrapeException
  * Suspending HTTP fetcher using the default Ktor engine for the current target.
  * Responses of type `application/wasm` or `application/octet-stream` retain their bytes in
  * [SkrapeResponse.binaryBody]. Other responses use the declared text encoding as before.
+ * A missing, blank or unparsable Content-Type yields a null [SkrapeResponse.contentType]
+ * and UTF-8 text. [SkrapeResponse.header] still exposes the received header.
  * JVM and Android route [Request.proxyConfig] through OkHttp. JS and iOS reject request proxies.
  */
 public object HttpFetcher : Fetcher<Request> {

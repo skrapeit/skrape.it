@@ -420,7 +420,7 @@ before relying on individual actions or navigation metadata.
 | `it.skrape.fetcher.Result` | `it.skrape.fetcher.SkrapeResponse`. Use Kotlin's `Result<SkrapeResponse>` to represent success or failure. |
 | `it.skrape.fetcher.NonBlockingFetcher<T>` | Implement `it.skrape.fetcher.Fetcher<T>` with a suspending `fetch` function and a fresh request builder. |
 | `it.skrape.fetcher.AsyncFetcher` | `it.skrape.fetcher.HttpFetcher` in `skrapeit-fetcher-async`. Its calls suspend, including when a client is supplied. |
-| `it.skrape.fetcher.ContentType` | The raw header is a nullable `String?`. Use `SkrapeResponse.contentType` directly. |
+| `it.skrape.fetcher.ContentType` | Use `SkrapeResponse.contentType` for the [parsed media type](fetch.md#redirects-and-headers) or `header("Content-Type")` for the original value. Both return `String?`. |
 | `it.skrape.matchers.ContentTypes` | Import `it.skrape.matchers.ContentType` for typed checks such as `contentType toBe ContentType.TEXT_HTML`. |
 
 ## Run the examples
