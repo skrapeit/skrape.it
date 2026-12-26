@@ -7,6 +7,11 @@ for you. [skrape{it} Browser](../dom/README.md) ships with its own renderer.
 
 [Configure Maven Central](../../docs/2.0/install.md) and keep all modules on the same version.
 
+The current source build also supports `CdpBackend.forMoli(executable)` for a supplied
+Moli binary. This starts `moli serve` over the private pipe with lazy layout. For automatic
+installation and mode selection, use [MoliBackend](../moli/README.md) instead.
+The Chromium settings below apply to the regular `CdpBackend(executable)` constructor.
+
 ```kotlin
 dependencies {
     implementation("it.skrape:skrapeit-browser-cdp:2.0.0-rc.3")

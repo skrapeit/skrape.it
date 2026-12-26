@@ -42,3 +42,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "skrapeit-published-consumer"
 include(":parser")
+
+if (providers.gradleProperty("moliMobile").orNull == "true") {
+    include(":moli")
+}

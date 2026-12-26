@@ -1,8 +1,14 @@
 # Published Kotlin Multiplatform consumer
 
+The [Moli consumer](moli/src/commonMain/kotlin/Article.kt) is enabled separately with
+`-PmoliMobile=true` against a [local preview repository](../../browser/moli/MOBILE.md).
+Its API 28 requirement applies only to that consumer.
+
 The `parser` subproject resolves only `skrapeit-html-parser`. It compiles against all 17 publications independently of the HTTP stack. Run `:parser:assemble :parser:macosArm64Test :parser:wasmJsNodeTest :parser:wasmWasiWasmtimeTest` on Apple Silicon using the same staged version as below.
 
 [Follow the 1.x to 2.0 migration guide](../../docs/2.0/migration.md). The JVM tests execute a script against the local fixture with HtmlUnit and the bundled DOM renderer.
+They also check both adapters in [`skrapeit-browser-moli`](../../browser/moli/README.md)
+without downloading the Moli runtime.
 
 This standalone project uses `it.skrape:skrapeit` in `commonMain` for parsing and HTTP calls.
 The main artifact pulls in `skrapeit-fetcher-base` and `skrapeit-fetcher-async`.

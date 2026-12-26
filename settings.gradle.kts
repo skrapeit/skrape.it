@@ -100,6 +100,10 @@ include(":browser:playwright")
 include(":browser:cdp")
 include(":browser:lightpanda")
 include(":browser:moli")
+// Keep production JVM publications independent of the temporary native preview.
+if (providers.gradleProperty("moliMobile").orNull == "true") {
+    project(":browser:moli").buildFileName = "kmp.gradle.kts"
+}
 include(":browser:remote")
 include(":browser:webview")
 include(":html-parser")

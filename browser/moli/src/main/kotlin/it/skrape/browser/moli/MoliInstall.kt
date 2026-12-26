@@ -63,26 +63,36 @@ internal object MoliInstall {
         Files.createDirectories(executable.parent)
         FileChannel.open(executable.resolveSibling(".install.lock"), CREATE, WRITE).use { channel ->
             channel.lock().use {
-                if (!executable.isRunnable()) download(release, executable)
+                if (!executable.isRunnable()) unpack(release, executable)
             }
         }
         return executable
     }
 
-    private fun download(release: MoliRelease, executable: Path) {
-        val staging = Files.createTempDirectory(executable.parent, ".moli-")
-        val archive = staging.resolve(release.archive)
-        val binary = staging.resolve(release.executable)
-        try {
+    internal fun obtainArchive(release: MoliRelease, archive: Path, resources: ClassLoader) {
+        val bundled = resources.getResourceAsStream("it/skrape/moli/$MOLI_VERSION/${release.archive}")
+        if (bundled != null) {
+            bundled.use { Files.copy(it, archive) }
+        } else {
             val request = HttpRequest.newBuilder(URI("$RELEASES/v$MOLI_VERSION/${release.archive}")).build()
             val response = client.send(request, HttpResponse.BodyHandlers.ofFile(archive, CREATE_NEW, WRITE))
             if (response.statusCode() != HTTP_OK) {
                 throw BrowserFailure("Moli $MOLI_VERSION download returned HTTP ${response.statusCode()}")
             }
-            verifyMoliArchive(archive, release.sha256)
+        }
+        // Never retry a broken bundle over the network.
+        verifyMoliArchive(archive, release.sha256)
+    }
+
+    private fun unpack(release: MoliRelease, executable: Path) {
+        val staging = Files.createTempDirectory(executable.parent, ".moli-")
+        val archive = staging.resolve(release.archive)
+        val binary = staging.resolve(release.executable)
+        try {
+            obtainArchive(release, archive, javaClass.classLoader)
             release.extract(archive, binary)
             if (!release.windows && !binary.toFile().setExecutable(true, true)) {
-                throw BrowserFailure("Could not make the downloaded Moli binary executable")
+                throw BrowserFailure("Could not make the Moli binary executable")
             }
             Files.move(binary, executable, ATOMIC_MOVE, REPLACE_EXISTING)
         } finally {
@@ -94,12 +104,12 @@ internal object MoliInstall {
 }
 
 internal enum class MoliRelease(val target: String, val sha256: String) {
-    LinuxArm64("aarch64-unknown-linux-gnu", "a836509e9428ea9d77bb3b384ccb28b507e9abdac70e29272432fe3f7b25315c"),
-    LinuxX64("x86_64-unknown-linux-gnu", "53fdb093864b67a645225cedf95f91ffd0243b000984ab80a48ddbdb43828f8b"),
-    MacArm64("aarch64-apple-darwin", "9d18693c14ca4c0eb0d154eeef1d0593f850e8dd18b25f9a058696cfaf1699bd"),
-    MacX64("x86_64-apple-darwin", "d11901b0d3afd8df13354731a65526483bc684942d315f2f190158c51d778899"),
-    WindowsArm64("aarch64-pc-windows-msvc", "d88f8d3f8798f8ca3946ff2bddca6f86cfb7baadd46b814d640db13a4c976e13"),
-    WindowsX64("x86_64-pc-windows-msvc", "08722381bac5d3b08cfa73ac5e28368782297e5b582a15715f2ec8758a84ea8d"),
+    LinuxArm64("aarch64-unknown-linux-gnu", "aa6818bea0ee1bcd0073ad938c12be6d36574722d6676e1747fe015d2092adfb"),
+    LinuxX64("x86_64-unknown-linux-gnu", "6460df5f405f6d96103b2b2794405f837f1275d42f20b2f774874b8fa20c4f0b"),
+    MacArm64("aarch64-apple-darwin", "cdd3195f112fc806bf84f03d50f5abd300ebeaccd27de6e071dcd30ce53f516d"),
+    MacX64("x86_64-apple-darwin", "6b79d087a2c50a7bf233d77e043ac5acecf8c1f6b360995b3e8be24d2d5212e3"),
+    WindowsArm64("aarch64-pc-windows-msvc", "452ca6d928c393677689c98ae3eadefe767e5394f448ee7b4c4c80b50d4730cc"),
+    WindowsX64("x86_64-pc-windows-msvc", "f530ab2f58da8f3a767a2fc4235946fb8bd6dd9bc2092897429cfe1fa6fb8c4f"),
     ;
 
     val windows: Boolean get() = "-windows-" in target
@@ -152,7 +162,7 @@ internal fun verifyMoliArchive(archive: Path, expectedSha256: String) {
     val digest = MessageDigest.getInstance("SHA-256")
     DigestInputStream(Files.newInputStream(archive), digest).use { it.transferTo(OutputStream.nullOutputStream()) }
     if (HexFormat.of().formatHex(digest.digest()) != expectedSha256) {
-        throw BrowserFailure("Moli $MOLI_VERSION download failed SHA-256 verification")
+        throw BrowserFailure("Moli $MOLI_VERSION archive failed SHA-256 verification")
     }
 }
 
@@ -161,6 +171,6 @@ internal fun Path.isRunnable(): Boolean = Files.isRegularFile(this) && Files.isE
 private fun defaultCache(): Path = System.getenv("SKRAPE_MOLI_CACHE")?.takeIf(String::isNotBlank)?.let(Path::of)
     ?: Path.of(System.getProperty("user.home"), ".cache", "skrape.it", "moli")
 
-internal const val MOLI_VERSION = "1.1.31"
+internal const val MOLI_VERSION = "1.1.34"
 private const val RELEASES = "https://github.com/lexmount/moli/releases/download"
 private const val HTTP_OK = 200

@@ -1,0 +1,9 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <it.skrape:moli>
+final fun it.skrape.browser.moli/moliBrowser(): it.skrape.browser/BrowserBackend // it.skrape.browser.moli/moliBrowser|moliBrowser(){}[0]

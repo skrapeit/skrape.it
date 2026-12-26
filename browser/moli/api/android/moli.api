@@ -1,0 +1,4 @@
+public final class it/skrape/browser/moli/AndroidMoliKt {
+	public static final fun moliBrowser ()Lit/skrape/browser/BrowserBackend;
+}
+

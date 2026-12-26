@@ -20,14 +20,14 @@ internal class CdpInterception(
     private val credentials = request.proxyConfig?.takeIf { it.username != null }
     private val attempted = mutableSetOf<String>()
 
-    fun enable() {
+    suspend fun enable() {
         if (credentials == null && headers.isEmpty()) return
         connection.command("Fetch.enable", buildJsonObject {
             put("handleAuthRequests", credentials != null)
         }, session)
     }
 
-    fun receive(event: JsonObject) {
+    suspend fun receive(event: JsonObject) {
         if (event.text("sessionId") != session) return
         val data = event.getValue("params").jsonObject
         when (event.text("method")) {

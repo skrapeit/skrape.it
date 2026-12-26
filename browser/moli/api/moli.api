@@ -1,3 +1,13 @@
+public final class it/skrape/browser/moli/MoliBackend : it/skrape/browser/BrowserBackend {
+	public fun <init> ()V
+	public fun <init> (Ljava/nio/file/Path;)V
+	public fun <init> (Ljava/nio/file/Path;Ljava/nio/file/Path;)V
+	public synthetic fun <init> (Ljava/nio/file/Path;Ljava/nio/file/Path;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun capabilities (Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
+	public final fun prepare (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun render (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class it/skrape/browser/moli/MoliFetchBackend : it/skrape/browser/BrowserBackend {
 	public fun <init> ()V
 	public fun <init> (Ljava/nio/file/Path;)V

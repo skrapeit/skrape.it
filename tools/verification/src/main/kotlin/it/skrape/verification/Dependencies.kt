@@ -21,6 +21,15 @@ internal class Dependencies(private val module: String, private val target: Stri
     }
 
     fun verify(pom: List<Dependency>, variants: List<JsonObject>) {
+        if (module == "$BROWSER-moli") {
+            val cdp = Dependency(Coordinates(GROUP, "$BROWSER-cdp", version), "runtime")
+            val jvm = target == "jvm" || (target.isEmpty() && variants.none { "available-at" in it })
+            if (jvm) {
+                check(cdp in pom) { "$artifact requires $cdp" }
+            } else {
+                check(pom.none { it.coordinates.module == "$BROWSER-cdp" }) { "$artifact pulls in the JVM pipe" }
+            }
+        }
         verifyKtorPom(pom)
         verifyDirect("POM", pom, isPom = true)
         val local = variants.filterNot { "available-at" in it }

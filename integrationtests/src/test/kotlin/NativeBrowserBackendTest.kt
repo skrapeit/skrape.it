@@ -36,6 +36,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import strikt.api.expectThat
@@ -229,10 +230,12 @@ internal class NativeBrowserFixture : AutoCloseable {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val url: String get() = "http://127.0.0.1:${server.address.port}"
     val opened = CompletableDeferred<Unit>()
+    val formRequests = AtomicInteger()
 
     init {
         server.createContext("/start") { it.redirect("/form") }
         server.createContext("/form") {
+            formRequests.incrementAndGet()
             opened.complete(Unit)
             it.responseHeaders.add("Set-Cookie", "initial=1; Path=/")
             it.responseHeaders.add("Set-Cookie", "visit=2; Path=/")
