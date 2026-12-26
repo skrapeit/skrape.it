@@ -4,6 +4,7 @@ import org.w3c.dom.Element
 import java.io.File
 
 private val consumer = File("examples/published-kmp")
+private val parser = consumer.resolve("parser")
 private val apple = listOf("iosSimulatorArm64Test", "macosArm64Test", "wasmJsNodeTest", "wasmWasiWasmtimeTest")
 private val portable = listOf("jvmTest", "jsNodeTest", "linuxX64Test")
 private const val ANDROID_MINIMUM = 4
@@ -41,12 +42,12 @@ internal fun main(args: Array<String>) {
             ANDROID_MINIMUM,
         )
         "ios" -> {
-            verifyConsumer("iosSimulatorArm64Test", IOS_MINIMUM)
-            apple.forEach(::verifyParser)
+            verifyConsumer(consumer.results("iosSimulatorArm64Test"), IOS_MINIMUM)
+            apple.forEach { verifyParser(parser.results(it)) }
         }
         "portable" -> {
-            minimum.forEach { (task, count) -> verifyConsumer(task, count) }
-            portable.forEach(::verifyParser)
+            minimum.forEach { (task, count) -> verifyConsumer(consumer.results(task), count) }
+            portable.forEach { verifyParser(parser.results(it)) }
         }
         else -> error("Unknown consumer target $target")
     }
@@ -54,11 +55,11 @@ internal fun main(args: Array<String>) {
 
 private fun File.results(task: String) = resolve("build/test-results/$task")
 
-private fun verifyConsumer(task: String, count: Int) =
-    verifyReports(consumer.results(task), count, requiredCases(task).qualified())
+internal fun verifyConsumer(directory: File, count: Int) =
+    verifyReports(directory, count, requiredCases(directory.name).qualified())
 
-private fun verifyParser(task: String) =
-    verifyReports(consumer.resolve("parser").results(task), parserCases.size, parserCases.qualified())
+internal fun verifyParser(directory: File) =
+    verifyReports(directory, parserCases.size, parserCases.qualified())
 
 private fun Set<String>.qualified(): Set<String> = mapTo(mutableSetOf()) { "it.skrape.consumer.$it" }
 

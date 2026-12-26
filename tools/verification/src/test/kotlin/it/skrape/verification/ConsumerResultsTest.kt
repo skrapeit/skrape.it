@@ -3,8 +3,12 @@ package it.skrape.verification
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import strikt.api.expectCatching
+import strikt.api.expectThrows
+import strikt.assertions.contains
 import strikt.assertions.isFailure
+import strikt.assertions.isNotNull
 import strikt.assertions.isSuccess
+import strikt.assertions.message
 import java.io.File
 
 internal class ConsumerResultsTest {
@@ -32,6 +36,43 @@ internal class ConsumerResultsTest {
         expectCatching { verifyReports(reports, 2, required) }.isFailure()
         report.writeText(report.readText().replace("unrelated", "renders"))
         expectCatching { verifyReports(reports, 2, required) }.isSuccess()
+    }
+
+    @Test
+    fun `every consumer checks DOM and its own platform contract`(@TempDir reports: File) {
+        val htmlFetch = "PublishedHttpJsTest.fetchesHtmlFromTheTestServerAndResolvesRelativeLinks"
+        val proxy = "PublishedAndroidProxyTest.authenticatesPerRequestThroughThePublishedAndroidVariant"
+        val contracts = mapOf(
+            "jvmTest" to "PublishedBrowserTest.rendersWithTheBundledWorker",
+            "testAndroidHostTest" to proxy,
+            "iosSimulatorArm64Test" to "PublishedHttpIosTest.rejectsAnUnsupportedProxyBeforeFetching",
+            "jsNodeTest" to htmlFetch,
+            "jsBrowserTest" to htmlFetch,
+        )
+        for ((task, contract) in contracts) {
+            val directory = reports.resolve(task).apply { mkdir() }
+            directory.resolve("TEST-other.xml").writeText(
+                """<testsuite tests="1"><testcase classname="Other" name="unrelated"/></testsuite>""",
+            )
+            expectThrows<IllegalStateException> { verifyConsumer(directory, 1) }.message.isNotNull()
+                .contains("it.skrape.consumer.PublishedDomTest.rendersWithAnInjectedTransportAndRenderer")
+                .contains("it.skrape.consumer.$contract")
+        }
+    }
+
+    @Test
+    fun `a third unrelated case cannot replace a standalone parser contract`(@TempDir reports: File) {
+        reports.resolve("TEST-parser.xml").writeText(
+            """
+            <testsuite tests="3">
+                <testcase classname="it.skrape.consumer.ParserTest" name="parsesWithoutTheHttpOrBrowserModules"/>
+                <testcase classname="it.skrape.consumer.ParserTest" name="selectsRowsAfterRecoveringAnIncompleteTable"/>
+                <testcase classname="it.skrape.consumer.ParserTest" name="unrelated"/>
+            </testsuite>
+            """.trimIndent(),
+        )
+        expectThrows<IllegalStateException> { verifyParser(reports) }.message.isNotNull()
+            .contains("it.skrape.consumer.ParserTest.distinguishesRawDomTextFromExplicitBreaks")
     }
 
     @Test
