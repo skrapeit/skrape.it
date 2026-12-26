@@ -92,11 +92,29 @@ class ParserRegressionTest {
             "p:nth-child(2n1)", "p:nth-child(n 1)", "p:eq()", "p:eq(2x)", "p:has", "p:not(b", "p)",
             "p:contains!", ":contains()", ":containsWholeText()", ":containsData()",
             ":matches()", ":matchesWholeText()",
-            "p#", "#.card", ".#id", "[]", "[abs:]", "#bad\\\nname",
+            "p#", "#.card", ".#id", "[]", "[abs:]", "#bad\\\nname", "p[data-id=]",
         )
         for (invalid in selectors) {
             assertFailsWith<InvalidSelectorException>(invalid) { doc.findFirstOrNull(invalid) }
         }
+    }
+
+    @Test
+    fun rejectsMissingAttributeOperandsBeforeMatching() {
+        val page = htmlDocument("<i data-id=''>empty</i>")
+        for (operator in listOf("=", "!=", "^=", "$=", "*=", "~=")) {
+            for (operand in listOf("", " \t\n")) {
+                val selector = "b[data-id$operator$operand]"
+                assertFailsWith<InvalidSelectorException>(selector) { page.findAll(selector) }
+                assertFailsWith<InvalidSelectorException>(selector) { page.findFirst(selector) }
+                assertFailsWith<InvalidSelectorException>(selector) { page.findFirstOrNull(selector) }
+            }
+        }
+        assertFailsWith<InvalidSelectorException> { page.findFirstOrNull("i[data-id=]") }
+        assertEquals("empty", page.findFirstOrNull("i[data-id]")?.text)
+        assertEquals("empty", page.findFirstOrNull("i[data-id='']")?.text)
+        assertEquals("empty", page.findFirstOrNull("""i[data-id=""]""")?.text)
+        assertNull(page.findFirstOrNull("i[data-id=missing]"))
     }
 
     @Test

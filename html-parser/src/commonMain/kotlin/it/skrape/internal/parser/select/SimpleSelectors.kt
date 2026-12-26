@@ -42,12 +42,16 @@ internal fun TokenQueue.byAttribute(): Evaluator = TokenQueue(chompBalanced('[',
         attribute.matchChomp("$=") -> Evaluator.AttributeWithValueEnding(key, attribute.literalValue())
         attribute.matchChomp("*=") -> Evaluator.AttributeWithValueContaining(key, attribute.literalValue())
         attribute.matchChomp("~=") ->
-            Evaluator.AttributeWithValueMatching(key, selectorRegex(attribute.remainder()))
+            Evaluator.AttributeWithValueMatching(key, selectorRegex(attribute.operand()))
         else -> throw SelectorParseException("Invalid attribute query")
     }
 }
 
-private fun TokenQueue.literalValue(): String = remainder().trim { StringUtil.isWhitespace(it.code) }
+private fun TokenQueue.operand(): String = remainder().also {
+    require(!StringUtil.isBlank(it)) { "Expected an attribute value" }
+}
+
+private fun TokenQueue.literalValue(): String = operand().trim { StringUtil.isWhitespace(it.code) }
 
 private fun attributePresence(key: String): Evaluator = when {
     key.startsWith('^') -> Evaluator.AttributeStarting(key.drop(1))
