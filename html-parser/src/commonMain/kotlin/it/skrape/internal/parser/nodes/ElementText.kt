@@ -47,13 +47,21 @@ private class TextAccumulator(private val accum: StringBuilder) : NodeVisitor {
 
 // Raw text includes script and style data, but no synthetic line breaks for <br>.
 internal fun Element.textContent(): String {
-    val first = firstChild() ?: return ""
+    val first = firstChild()
+    if (first == null || this is TemplateElement) return ""
     return if (childNodeSize() == 1 && (first is DataNode || first is TextNode)) {
         first.nodeValue()
     } else {
         buildString {
-            traverse { node, _ ->
+            var node: Node? = first
+            while (node != null) {
                 if (node is DataNode || node is TextNode) append(node.nodeValue())
+                // Template children are exposed for scraping but belong to a separate DOM fragment.
+                node = if (node is TemplateElement) {
+                    node.nextAfterSubtree(this@textContent)
+                } else {
+                    node.nextInTree(this@textContent)
+                }
             }
         }
     }

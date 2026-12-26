@@ -28,7 +28,9 @@ in page order. `take(5)` limits the printed list. The request still fetches the 
 
 Use `text` for normalized prose and `wholeText` to preserve whitespace and
 explicit breaks. To reproduce a browser's `element.textContent`, use
-`textContent`. It includes script and style data and skips comments.
+`textContent`. It includes script and style data and skips comments and the
+contents of HTML `<template>` elements. You can still select elements inside
+a template and read their text directly.
 
 ```kotlin
 import it.skrape.core.htmlDocument

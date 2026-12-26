@@ -56,6 +56,23 @@ class HtmlTemplateTest {
     }
 
     @Test
+    fun excludesInertContentsOnlyFromDomText() {
+        val main = htmlDocument("<main>A<template>B</template>C</main>").findSingle("main")
+        assertEquals("AC", main.textContent)
+        assertEquals("", main.findSingle("template").textContent)
+        assertEquals("A B C", main.text)
+        assertEquals("AC", main.ownText)
+        assertEquals("ABC", main.wholeText)
+    }
+
+    @Test
+    fun resumesDomTextAfterNestedTemplates() {
+        val doc = htmlDocument("<main>A<span><template><template><b>B</b></template></template></span>C</main>")
+        assertEquals("AC", doc.findSingle("main").textContent)
+        assertEquals("B", doc.findSingle("template > template > b").textContent)
+    }
+
+    @Test
     fun preservesScrapingAcrossNestedTemplates() {
         val doc = htmlDocument(
             "<template><template><a href='target'>inside</a></template></template>",
@@ -107,5 +124,6 @@ class HtmlTemplateTest {
     fun leavesXmlTemplateElementsAlone() {
         val doc = xmlDocument("<template><item>value</item></template>")
         assertEquals("value", doc.findFirst("template > item").text)
+        assertEquals("value", doc.findFirst("template").textContent)
     }
 }
