@@ -152,6 +152,38 @@ class ParserRegressionTest {
     }
 
     @Test
+    fun matchesXmlTagSpellingInDirectAndScopedLookups() {
+        val doc = xmlDocument("<Root><Item>A</Item><item>B</item><Item>C</Item></Root>")
+        assertEquals(listOf("A", "C"), doc.findAll("Item").eachText)
+        assertEquals("B", doc.findSingle("Root > item").text)
+        assertNull(doc.findFirstOrNull("ITEM"))
+        assertEquals(listOf("A", "C"), doc.selection("Root") { "Item" { eachText } })
+        val root = doc.findSingle("Root")
+        assertEquals("C", root.findSingle("Item:nth-of-type(2)").text)
+        assertEquals("B", root.findSingle("item:only-of-type").text)
+        assertEquals("A", doc.findSingle("Root:has(item) > Item:first-of-type").text)
+    }
+
+    @Test
+    fun matchesXmlNamespacePrefixesAndLocalNamesWithTheirOriginalCase() {
+        val doc = xmlDocument(
+            """<r xmlns:N="urn:one" xmlns:n="urn:two"><N:Item>A</N:Item><N:item>B</N:item><n:Item>C</n:Item></r>""",
+        )
+        assertEquals("A", doc.findSingle("N|Item").text)
+        assertEquals("B", doc.findSingle("N\\:item").text)
+        assertEquals(listOf("A", "B"), doc.findAll("N|*").eachText)
+        assertEquals(listOf("A", "C"), doc.findAll("*|Item").eachText)
+        assertNull(doc.findFirstOrNull("n|item"))
+    }
+
+    @Test
+    fun htmlTagSelectorsStillIgnoreCase() {
+        val page = htmlDocument("<MAIN><Item>A</Item><item>B</item></MAIN>")
+        assertEquals(listOf("A", "B"), page.findAll("Main > ITEM").eachText)
+        assertEquals("B", page.findSingle("item:nth-of-type(2)").text)
+    }
+
+    @Test
     fun selectsXmlNamesByLocalNameOrNamespacePrefix() {
         val doc = xmlDocument("<feed><title>A</title><n:title>B</n:title><n:id>1</n:id></feed>")
         assertEquals(listOf("A", "B"), doc.findAll("*|title").eachText)

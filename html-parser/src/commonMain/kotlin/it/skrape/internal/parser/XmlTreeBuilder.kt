@@ -77,7 +77,8 @@ internal class XmlTreeBuilder : TreeBuilder() {
         inherit(token.attributes)
         val name = token.name
         val namespace = namespaces[name.substringBefore(':', "")] ?: namespaces.getValue("")
-        val tag = tagFor(name, token.normalName, namespace, settings)
+        // XML element types retain their spelling, including for :nth-of-type comparisons.
+        val tag = tagFor(name, name, namespace, settings)
         val element = Element(tag, null, token.attributes)
         currentElement().appendChild(element)
         push(element)

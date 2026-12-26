@@ -3,11 +3,15 @@ package it.skrape.internal.parser.nodes
 import it.skrape.internal.dom.classTokens
 import it.skrape.internal.dom.escapeCssIdentifier
 import it.skrape.internal.dom.isClassSeparator
+import it.skrape.internal.parser.ParseSettings
 import it.skrape.internal.parser.select.*
 
-internal fun Element.select(cssQuery: String): List<Element> = Collector.collect(QueryParser.parse(cssQuery), this)
+private fun Element.parseSelector(css: String): Evaluator =
+    QueryParser.parse(css, ownerDocument()?.parser()?.settings() ?: ParseSettings.htmlDefault)
+
+internal fun Element.select(cssQuery: String): List<Element> = Collector.collect(parseSelector(cssQuery), this)
 internal fun Element.selectDescendants(css: String): Sequence<Element> =
-    Collector.stream(QueryParser.parse(css), this, descendantsOnly = true)
+    Collector.stream(parseSelector(css), this, descendantsOnly = true)
 
 internal fun Element.selectFirst(evaluator: Evaluator): Element? = Collector.findFirst(evaluator, this)
 

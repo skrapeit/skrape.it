@@ -9,7 +9,7 @@ import it.skrape.internal.parser.select.StructuralEvaluator.ImmediateParentRun
 /**
  * Parses a CSS selector into an Evaluator tree.
  */
-internal class QueryParser private constructor(query: String) : AutoCloseable {
+internal class QueryParser private constructor(query: String, private val settings: ParseSettings) : AutoCloseable {
     private val query = query.trim { it <= ' ' }
     private val tq = TokenQueue(this.query)
     private var inNodeContext = false // ::comment:contains should act on node value, vs element text
@@ -66,7 +66,7 @@ internal class QueryParser private constructor(query: String) : AutoCloseable {
     private fun parseSimpleSequence(): Evaluator {
         tq.consumeWhitespace()
         var left = when {
-            tq.current().isLetterOrDigit() || tq.matches('_') || tq.matches("*|") -> tq.byTag()
+            tq.current().isLetterOrDigit() || tq.matches('_') || tq.matches("*|") -> tq.byTag(settings)
             tq.matchChomp('*') -> Evaluator.AllElements
             else -> null
         }
@@ -139,9 +139,9 @@ internal class QueryParser private constructor(query: String) : AutoCloseable {
     companion object {
         private val Combinators: CharArray = charArrayOf('>', '+', '~')
         private val SequenceEnders: CharArray = charArrayOf(',', ')')
-        fun parse(query: String): Evaluator =
+        fun parse(query: String, settings: ParseSettings): Evaluator =
             try {
-                QueryParser(query).use { it.parse() }
+                QueryParser(query, settings).use { it.parse() }
             } catch (e: IllegalArgumentException) {
                 throw SelectorParseException(e.message, e)
             }
