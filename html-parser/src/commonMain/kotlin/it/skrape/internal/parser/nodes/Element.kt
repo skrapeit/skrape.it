@@ -17,7 +17,7 @@ internal open class Element(
         if (baseUri != null && !StringUtil.isBlank(baseUri)) setBaseUri(baseUri)
     }
 
-    val parseSettings: ParseSettings get() = ownerDocument()?.parser()?.settings() ?: ParseSettings.htmlDefault
+    val parseSettings: ParseSettings get() = ownerDocument()?.parser()?.settings() ?: tag.parseSettings
 
     // Expose the read-only view directly, without allocating a second wrapper per match.
     override val tagName: String get() = tag.tagName

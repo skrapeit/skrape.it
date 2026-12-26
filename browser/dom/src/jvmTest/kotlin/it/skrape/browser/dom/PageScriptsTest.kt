@@ -16,6 +16,20 @@ internal class PageScriptsTest {
     private val site = LocalPage()
 
     @Test
+    suspend fun preservesXmlSelectorsWhenDetachingASubtree() {
+        val page = site.visitScript(
+            """
+            const xml = new DOMParser().parseFromString('<r><Item><Part>A</Part></Item></r>', 'application/xml')
+            const item = xml.querySelector('Item')
+            item.remove()
+            const text = item.querySelector('Part')?.textContent
+            document.title = [item.matches('Item'), item.matches('item'), text].join('/')
+            """.trimIndent(),
+        )
+        expectThat(page.htmlDocument { titleText }).isEqualTo("true/false/A")
+    }
+
+    @Test
     suspend fun cachesTagSelectorsSeparatelyForHtmlAndXml() {
         val page = site.visitScript(
             """

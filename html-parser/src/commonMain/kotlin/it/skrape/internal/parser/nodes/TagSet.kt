@@ -25,6 +25,10 @@ internal class TagSet(private val source: TagSet? = null) {
         return tags?.get(tagName) ?: source?.get(tagName, namespace)?.copy()?.also(::store)
     }
 
+    // XML names stay exact, including when a subtree is detached from its document.
+    fun xmlTag(name: String, namespace: String): Tag = get(name, namespace)
+        ?: Tag(name, name, namespace, parseSettings = ParseSettings.preserveCase).also(::store)
+
     fun valueOf(tagName: String, normalNameParam: String?, namespace: String, preserveTagCase: Boolean): Tag {
         // Tokenized names have already been split on ASCII whitespace. NBSP is significant.
         val name = if (normalNameParam == null) tagName.trim() else tagName
