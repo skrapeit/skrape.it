@@ -16,6 +16,24 @@ internal class PageScriptsTest {
     private val site = LocalPage()
 
     @Test
+    suspend fun cachesTagSelectorsSeparatelyForHtmlAndXml() {
+        val page = site.visitScript(
+            """
+            const parser = new DOMParser()
+            const markup = '<root><Item>A</Item><item>B</item></root>'
+            const html = parser.parseFromString(markup, 'text/html')
+            const xml = parser.parseFromString(markup, 'application/xml')
+            const values = (doc, selector) => Array.from(doc.querySelectorAll(selector), el => el.textContent).join('')
+            document.title = [
+              values(html, 'Item'), values(xml, 'Item'),
+              values(xml, 'ITEM'), values(html, 'ITEM')
+            ].join('/')
+            """.trimIndent(),
+        )
+        expectThat(page.htmlDocument { titleText }).isEqualTo("AB/A//AB")
+    }
+
+    @Test
     suspend fun snapshotMatchesDomTextAroundInertTemplates() {
         val page = site.visit(
             """
