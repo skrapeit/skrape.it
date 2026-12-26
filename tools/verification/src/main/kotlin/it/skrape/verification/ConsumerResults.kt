@@ -55,17 +55,19 @@ internal fun main(args: Array<String>) {
 private fun File.results(task: String) = resolve("build/test-results/$task")
 
 private fun verifyConsumer(task: String, count: Int) =
-    verifyReports(consumer.results(task), count, requiredCases(task))
+    verifyReports(consumer.results(task), count, requiredCases(task).qualified())
 
 private fun verifyParser(task: String) =
-    verifyReports(consumer.resolve("parser").results(task), parserCases.size, parserCases)
+    verifyReports(consumer.resolve("parser").results(task), parserCases.size, parserCases.qualified())
+
+private fun Set<String>.qualified(): Set<String> = mapTo(mutableSetOf()) { "it.skrape.consumer.$it" }
 
 // JVM reports include parameter lists. Other targets decorate the class and method with runtime details.
-private fun Element.caseNames(): List<String> {
+private fun Element.caseNames(task: String): List<String> {
     val cases = getElementsByTagName("testcase")
     return (0 until cases.length).map {
         val case = cases.item(it) as Element
-        val suite = case.getAttribute("classname").substringAfterLast('.')
+        val suite = case.getAttribute("classname").removePrefix("$task.")
         val method = case.getAttribute("name").substringBefore('[').substringBefore('(')
         "$suite.$method"
     }
@@ -81,7 +83,7 @@ internal fun verifyReports(directory: File, minimum: Int, requiredCases: Set<Str
     check(count >= minimum && problems == 0) {
         "$directory expected at least $minimum passing tests, got $count tests and $problems failures or skips"
     }
-    val missing = requiredCases - reports.flatMap { it.caseNames() }.toSet()
+    val missing = requiredCases - reports.flatMap { it.caseNames(directory.name) }.toSet()
     check(missing.isEmpty()) { "$directory missing required tests $missing" }
     println("$directory passed $count tests")
 }

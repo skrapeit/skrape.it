@@ -19,13 +19,13 @@ internal class ConsumerResultsTest {
 
     @Test
     fun `extra tests cannot hide a missing required case`(@TempDir reports: File) {
-        val required = setOf("PublishedDomTest.renders")
+        val required = setOf("it.skrape.consumer.PublishedDomTest.renders")
         val report = reports.resolve("TEST-consumer.xml")
         report.writeText(
             """
             <testsuite tests="2">
                 <testcase classname="it.skrape.consumer.PublishedDomTest" name="unrelated()[jvm]"/>
-                <testcase classname="it.skrape.consumer.OtherTest" name="renders()[jvm]"/>
+                <testcase classname="other.PublishedDomTest" name="renders()[jvm]"/>
             </testsuite>
             """.trimIndent(),
         )
@@ -36,14 +36,15 @@ internal class ConsumerResultsTest {
 
     @Test
     fun `recognizes target prefixes and browser suffixes in test reports`(@TempDir reports: File) {
-        reports.resolve("TEST-browser.xml").writeText(
+        val browser = reports.resolve("jsBrowserTest").apply { mkdir() }
+        browser.resolve("TEST-browser.xml").writeText(
             """
             <testsuite tests="1">
                 <testcase classname="jsBrowserTest.it.skrape.consumer.ParserTest" name="parse[js, browser, Chrome]"/>
             </testsuite>
             """.trimIndent(),
         )
-        expectCatching { verifyReports(reports, 1, setOf("ParserTest.parse")) }.isSuccess()
+        expectCatching { verifyReports(browser, 1, setOf("it.skrape.consumer.ParserTest.parse")) }.isSuccess()
     }
 
     @Test
