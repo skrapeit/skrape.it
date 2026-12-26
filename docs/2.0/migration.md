@@ -80,6 +80,61 @@ For Java callers, replace `ParserKt.htmlDocument(html, StandardCharsets.UTF_8, f
 with [`ParserKt.htmlDocument(html, baseUri)`](../../examples/published-kmp/maven/ParseTitle.java).
 The input is already a decoded string. For JavaScript, choose a [browser backend](#browser-rendering).
 
+### Read a file or stream on the JVM
+
+Replace `htmlDocument(file, …)` and `htmlDocument(bytes, …)` with a call that
+passes a decoded string. Keep file and stream I/O in your JVM code. Use the
+source page's URL as `baseUri` so relative links still resolve after saving a page.
+
+Save `<a href="next">Grüße</a>` as UTF-8 in `page.html` to run both examples.
+
+```kotlin
+import it.skrape.core.htmlDocument
+import java.io.File
+import java.io.InputStream
+
+fun main() {
+    val file = File("page.html")
+    val baseUri = "https://example.org/news/index.html"
+    val fromFile = htmlDocument(file.readText(Charsets.UTF_8), baseUri)
+
+    val bytes: InputStream = file.inputStream()
+    val html = bytes.bufferedReader(Charsets.UTF_8).use { it.readText() }
+    val fromStream = htmlDocument(html, baseUri)
+
+    for (page in listOf(fromFile, fromStream)) {
+        val link = page.findSingle("a")
+        check(link.text == "Grüße")
+        check(link.absoluteUrl("href") == "https://example.org/news/next")
+    }
+}
+```
+
+`File.readText` closes the file it opens. The stream example takes ownership
+of `bytes` and closes it with the reader, even if reading fails. If the caller
+owns the stream, let the caller decode it and pass the string to the parser.
+Choose the charset that matches the saved bytes. The
+[JVM consumer test](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedMigrationTest.kt) runs both paths against staged artifacts.
+
+### Replace direct Jsoup access
+
+The shared parser no longer exposes `Doc.document`, `DomTreeElement.element`
+or public constructors that wrap Jsoup nodes. Start with `htmlDocument` and
+use the returned document and selected elements for read-only access.
+
+| 1.x with Jsoup | 2.0 |
+| --- | --- |
+| `page.document.title()` | `page.titleText` |
+| `page.document.select("a")` | `page.findAll("a")` |
+| `link.element.attr("href")` | `link.attribute("href")` returns `null` for a missing attribute. |
+| `link.element.absUrl("href")` | `link.absoluteUrl("href")` |
+| `link.element.text()` and `link.element.outerHtml()` | `link.text` and `link.outerHtml` |
+
+DOM mutation and passing live nodes to Jsoup extensions have no direct
+replacement. Keep that work in Jsoup on the JVM. To read the result in
+skrape{it}, parse the serialized HTML with the original base URI. This creates
+an independent document.
+
 ## HTTP and extraction from 1.x
 
 In 1.x, `skrape(HttpFetcher)` blocked and `skrape(AsyncFetcher)` suspended. A mutable

@@ -511,6 +511,10 @@ Custom renderers are responsible for enforcing document execution policies.
 * The bundled renderer distinguishes classic scripts and stylesheets from modules,
   CORS-enabled elements, Fetch and XHR. It checks cross-origin grants on every hop.
   An opaque Fetch response has status zero, an empty URL and no readable bytes.
+* With `ResourcePolicy.BROWSER`, a same-origin classic script can load as
+  `text/plain` without `X-Content-Type-Options: nosniff`. Modules always require
+  a JavaScript MIME type. A cross-origin hop or `nosniff` also requires a
+  JavaScript MIME type for classic scripts and `text/css` for stylesheets.
 * The bundled worker checks enforcing CSP headers and head meta policies in parse
   order. Headers and meta policies share a 64 KiB UTF-8 budget per document.
   It supports default, script, style and connection source lists, element
@@ -525,10 +529,9 @@ Custom renderers are responsible for enforcing document execution policies.
   the full SameSite model, CSP reporting, Trusted Types or opaque sandbox origins.
   It upgrades HTTP subresources under `upgrade-insecure-requests` before applying
   the source list and the caller's destination filter.
-  It conservatively rejects cross-origin resources with same-site CORP and
-  requires JavaScript MIME types for external scripts. CSP support covers the
-  supported page APIs and is not an isolation boundary. Keep the process sandbox,
-  URL restrictions and network controls enabled.
+  It conservatively rejects cross-origin resources with same-site CORP.
+  CSP support covers the supported page APIs and is not an isolation boundary.
+  Keep the process sandbox, URL restrictions and network controls enabled.
 
 ### Script requests for trusted pages
 
