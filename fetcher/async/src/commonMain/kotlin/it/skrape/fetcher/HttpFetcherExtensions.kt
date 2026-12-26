@@ -45,30 +45,30 @@ private fun URLBuilder.preserveQueryOrder(original: String) {
     encodedParameters.appendAll(query, emptyList())
 }
 
-private fun HttpResponse.responseContentType(): String? {
-    val type = try {
-        headers[HttpHeaders.ContentType]?.takeIf { it.isNotBlank() }?.let(HttpContentType::parse)
-    } catch (_: BadContentTypeFormatException) {
-        null
-    } ?: return null
-    return buildString {
-        append(type.withoutParameters())
-        for (parameter in type.parameters) {
-            append(";${parameter.name}=${parameter.value.escapeIfNeeded()}")
-        }
+private fun HttpResponse.parsedContentType(): HttpContentType? = try {
+    headers[HttpHeaders.ContentType]?.takeIf { it.isNotBlank() }?.let(HttpContentType::parse)
+} catch (_: BadContentTypeFormatException) {
+    null
+}
+
+private fun HttpContentType.compact(): String = buildString {
+    append("$contentType/$contentSubtype")
+    for (parameter in parameters) {
+        append(";${parameter.name}=${parameter.value.escapeIfNeeded()}")
     }
 }
 
 internal suspend fun HttpResponse.toSkrapeResponse(responseUrl: Url = request.url): SkrapeResponse {
-    val type = responseContentType()
+    val mediaType = parsedContentType()
+    val type = mediaType?.compact()
     val result = SkrapeResponse.Status(status.value, status.description)
     val fields = headers.entries().associate { [name, values] -> name to values }
     val cookies = headers.getAll(HttpHeaders.SetCookie).orEmpty().mapNotNull { it.toCookie(responseUrl.host) }
     val url = responseUrl.toString()
-    return when (type?.substringBefore(';')?.lowercase()) {
+    return when (mediaType?.withoutParameters()) {
         // bodyAsText would parse a malformed Content-Type again to determine the charset.
         null -> SkrapeResponse(body<ByteArray>().decodeToString(), result, null, fields, url, cookies)
-        "application/wasm", "application/octet-stream" ->
+        HttpContentType.Application.Wasm, HttpContentType.Application.OctetStream ->
             SkrapeResponse.binary(body<ByteArray>(), result, type, fields, url, cookies)
         else -> SkrapeResponse(bodyAsText(), result, type, fields, url, cookies)
     }
