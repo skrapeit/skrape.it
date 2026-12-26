@@ -40,7 +40,7 @@ internal fun Node.nodeStream(): Sequence<Node> = generateSequence(this) { it.nex
 
 internal fun Node.nextInTree(root: Node): Node? = firstChild() ?: nextAfterSubtree(root)
 
-private fun Node.nextAfterSubtree(root: Node): Node? {
+internal fun Node.nextAfterSubtree(root: Node): Node? {
     var node: Node? = this
     while (node != null && node !== root) {
         node.nextSibling()?.let { return it }

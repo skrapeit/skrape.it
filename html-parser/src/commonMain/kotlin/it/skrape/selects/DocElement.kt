@@ -38,8 +38,8 @@ public class DocElement internal constructor(
 
     /**
      * Concatenates descendant text in tree order, as in the DOM's `Element.textContent`.
-     * Preserves whitespace and script and style data, skips comments and, unlike [wholeText],
-     * inserts no line breaks for `<br>`.
+     * Preserves whitespace and script and style data. Skips comments and the contents
+     * of HTML `<template>` elements. Unlike [wholeText], inserts no line breaks for `<br>`.
      */
     public val textContent: String get() = element.textContent
 

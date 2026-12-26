@@ -16,6 +16,20 @@ internal class PageScriptsTest {
     private val site = LocalPage()
 
     @Test
+    suspend fun snapshotMatchesDomTextAroundInertTemplates() {
+        val page = site.visit(
+            """
+            <main>A<template>B<template>nested</template></template>C</main>
+            <script>document.title = document.querySelector("main").textContent</script>
+            """.trimIndent(),
+        )
+        page.htmlDocument {
+            expectThat(titleText).isEqualTo("AC")
+            expectThat(findSingle("main").textContent).isEqualTo(titleText)
+        }
+    }
+
+    @Test
     suspend fun loadsScriptsInOrderAndKeepsInnerHtmlInert() {
         val page = site.visit(
             """
