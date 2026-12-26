@@ -1,12 +1,69 @@
 package it.skrape.selects
 
 import it.skrape.core.htmlDocument
+import it.skrape.core.xmlDocument
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class CssSelectorTest {
     private val page = htmlDocument("")
+
+    @Test
+    fun matchesAttributeValuesExactlyRegardlessOfQuoting() {
+        for (value in listOf("A", "A'z", "A\"z", "A'\"z", "A\\z", " A ", "A.*[x]")) {
+            val encoded = value.replace("\"", "&quot;")
+            val doc = htmlDocument(
+                """<i data-id="${encoded.lowercase()}">lower</i><i data-id="$encoded">upper</i>""",
+            )
+            doc.selection("i") {
+                withAttribute("DATA-ID", value)
+                assertEquals(listOf("upper"), eachText, value)
+                assertEquals("upper", findFirst().text, value)
+            }
+        }
+    }
+
+    @Test
+    fun distinguishesEmptyMissingAndLineTerminatedAttributeValues() {
+        val doc = htmlDocument("<i>missing</i><i k=''>empty</i><i k='&#10;'>newline</i><i k='A&#10;'>padded</i>")
+        fun matches(value: String) = doc.selection("i") {
+            withAttribute("k", value)
+            eachText
+        }
+        assertEquals(listOf("empty"), matches(""))
+        assertEquals(emptyList(), matches("A"))
+        assertEquals(listOf("padded"), matches("A\n"))
+        doc.selection("i") {
+            withAttribute("k")
+            assertEquals(listOf("empty", "newline", "padded"), eachText)
+        }
+    }
+
+    @Test
+    fun appliesRepeatedLiteralConditionsToEveryBranchBeforeDescending() {
+        val doc = htmlDocument(
+            "<i id='A' k='x'><b>one</b></i><i id='a' k='x'><b>two</b></i><p id='A' k='X'><b>three</b></p>",
+        )
+        val matches = doc.selection("i, p") {
+            withAttribute("id", "A")
+            withAttribute("k", "x")
+            "b" { eachText }
+        }
+        assertEquals(listOf("one"), matches)
+    }
+
+    @Test
+    fun keepsRawCssEqualityAndXmlAttributeNamesIndependentOfLiteralFilters() {
+        val input = "<r><i Key='A'>upper</i><i Key='a'>lower</i><i key='A'>other</i></r>"
+        val doc = xmlDocument(input)
+        doc.selection("i") {
+            withAttribute("Key", "A")
+            assertEquals(listOf("upper"), eachText)
+        }
+        assertEquals(listOf("upper", "lower"), doc.findAll("i[Key=A]").eachText)
+        assertEquals(3, htmlDocument(input).findAll("i[key=A]").size)
+    }
 
     @Test
     fun filtersAccumulateOnTheSameElementAndPreserveNestedSelectors() {

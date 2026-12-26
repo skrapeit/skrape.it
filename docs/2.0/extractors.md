@@ -145,7 +145,9 @@ need properties of the individual element such as `tagName` or its own attribute
 
 - `withClass("story", "featured")` requires both classes. Pass one token per argument.
 - `withAttribute("href")` checks presence, including an empty value. Use
-  `withAttribute("lang", "en")` for an exact match.
+  `withAttribute("lang", "en")` for an exact, case-sensitive value match.
+  Spaces, quotes and backslashes in the value are literal. A filter for
+  `""` matches only an attribute that is present and empty.
 - `"article, aside" { "a, p" { eachText } }` keeps both alternatives inside the parent scope.
 - For a subset, `".titleline" { findAll { take(5).map(story) } }` maps only the first five rows.
 
