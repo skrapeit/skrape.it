@@ -11,6 +11,12 @@ the optional DOM backend with an injected renderer and transport on all targets.
 The common tests also add `it.skrape:skrapeit-assertions-kotlinx-html` for the HTML matchers
 and `it.skrape:skrapeit-browser-remote` for the remote browser tests. The tests use a local HTTP server.
 
+The browser fetches [a local page](src/jsTest/resources/same-origin.html) from Karma's own
+origin and makes separate CORS requests to the fixture on port 18765. CI checks the minimum
+test count and required cases for each runtime. When renaming a required test, update
+[ConsumerResults.kt](../../tools/verification/src/main/kotlin/it/skrape/verification/ConsumerResults.kt)
+with the new class and method name.
+
 The fixture doubles as an authenticated HTTP proxy for `http://origin.test/page`.
 JVM and Android exercise the published proxy DSL, including a password with URL delimiters.
 The JVM also renders through HtmlUnit and reads the title with `extract { titleText }`. JS and iOS verify that the default HTTP fetcher

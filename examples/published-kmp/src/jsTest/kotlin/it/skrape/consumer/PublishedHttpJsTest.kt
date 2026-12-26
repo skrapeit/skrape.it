@@ -1,5 +1,6 @@
 package it.skrape.consumer
 
+import it.skrape.core.htmlDocument
 import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.Request
 import kotlinx.coroutines.async
@@ -11,6 +12,23 @@ import kotlin.test.assertTrue
 
 class PublishedHttpJsTest {
     private val isBrowser: Boolean = js("typeof window !== 'undefined'")
+
+    @Test
+    fun fetchesHtmlFromTheTestServerAndResolvesRelativeLinks() = runTest {
+        val url = if (isBrowser) {
+            val origin: String = js("window.location.origin")
+            "$origin/base/kotlin/same-origin.html"
+        } else {
+            "http://127.0.0.1:18765/page"
+        }
+        val result = HttpFetcher.fetch(Request(url = url))
+        assertEquals(200, result.status.code)
+        assertEquals(url, result.baseUri)
+        result.htmlDocument {
+            assertEquals("Published library", titleText)
+            assertEquals(url.substringBeforeLast('/') + "/article", findSingle("a").absoluteUrl("href"))
+        }
+    }
 
     @Test
     fun rejectsAnUnsupportedProxyBeforeFetching() = runTest {
