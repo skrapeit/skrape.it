@@ -180,6 +180,14 @@ return it directly, for example `response { header("Retry-After")?.toIntOrNull()
 Fetch can combine repeated headers into a single comma-separated value. Browsers also hide
 `Set-Cookie` from JavaScript. [Fetch response headers](https://developer.mozilla.org/en-US/docs/Web/API/Headers/getSetCookie)
 
+With `HttpFetcher`, `header("Content-Type")` returns the first value supplied by
+the transport. `contentType` formats the parsed media type with compact parameter
+separators. For example, `text/plain; name="two words.txt"` becomes
+`text/plain;name="two words.txt"`. If the header is missing, blank or rejected
+by Ktor's media type parser (for example, `bogus`), `contentType` is `null` and
+the fetcher reads the body as UTF-8. You can still inspect an invalid header
+with `header("Content-Type")`.
+
 For blocking JVM callers, use `skrapeBlocking`. It waits on the calling thread and returns
 the result. You can also pass a fetcher explicitly as `skrapeBlocking(fetcher) { ... }`.
 
