@@ -18,6 +18,35 @@ internal class ConsumerResultsTest {
     }
 
     @Test
+    fun `extra tests cannot hide a missing required case`(@TempDir reports: File) {
+        val required = setOf("PublishedDomTest.renders")
+        val report = reports.resolve("TEST-consumer.xml")
+        report.writeText(
+            """
+            <testsuite tests="2">
+                <testcase classname="it.skrape.consumer.PublishedDomTest" name="unrelated()[jvm]"/>
+                <testcase classname="it.skrape.consumer.OtherTest" name="renders()[jvm]"/>
+            </testsuite>
+            """.trimIndent(),
+        )
+        expectCatching { verifyReports(reports, 2, required) }.isFailure()
+        report.writeText(report.readText().replace("unrelated", "renders"))
+        expectCatching { verifyReports(reports, 2, required) }.isSuccess()
+    }
+
+    @Test
+    fun `recognizes target prefixes and browser suffixes in test reports`(@TempDir reports: File) {
+        reports.resolve("TEST-browser.xml").writeText(
+            """
+            <testsuite tests="1">
+                <testcase classname="jsBrowserTest.it.skrape.consumer.ParserTest" name="parse[js, browser, Chrome]"/>
+            </testsuite>
+            """.trimIndent(),
+        )
+        expectCatching { verifyReports(reports, 1, setOf("ParserTest.parse")) }.isSuccess()
+    }
+
+    @Test
     fun `errors failures and skipped tests each fail a complete suite`(@TempDir reports: File) {
         for (problem in listOf("failures", "errors", "skipped")) {
             reports.resolve("TEST-task.xml").writeText("""<testsuite tests="2" $problem="1"/>""")
