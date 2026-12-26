@@ -36,6 +36,10 @@ public class CssSelector internal constructor(
         attributes.add(attributeName(name) to value)
     }
 
+    /**
+     * Readable CSS for diagnostics. Reapplying it as raw CSS can match additional values
+     * because raw attribute equality ignores case. Use [withAttribute] for exact values.
+     */
     override val toCssSelector: String get() = doc.toCssSelector.descendants(toString())
 
     override val searchRoot: DomTreeElement get() = doc.searchRoot
