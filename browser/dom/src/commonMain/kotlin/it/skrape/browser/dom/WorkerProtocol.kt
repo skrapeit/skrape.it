@@ -69,7 +69,9 @@ internal class WorkerProtocol(
         val interactive = session && capture?.inert != true
         sendRequest(url, html, steps, capture, (services as? ResourceServices)?.contentPolicy)
         return when (receive(services)) {
-            "done" -> result(steps.size, capture, final = true)
+            "done" -> result(steps.size, capture, final = true).also {
+                requireBrowser(!interactive || it.navigation != null, "Page ended without navigation")
+            }
             "frame" -> {
                 requireBrowser(interactive, "Unexpected interactive frame")
                 result(steps.size, capture, final = false)

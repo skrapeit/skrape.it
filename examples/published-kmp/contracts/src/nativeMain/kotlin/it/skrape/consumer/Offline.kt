@@ -25,19 +25,23 @@ fun main(args: Array<String>) = runBlocking {
 
     repeat(4) {
         DomPageSession(worker, quoteHtml).use { page ->
-            check(quoteTwice(page::snapshot) == listOf("Grün 42/1", "Grün 42/2", "https://inline.invalid/checkout", "1"))
+            val expected = Quotes(listOf("Grün 42/1", "Grün 42/2"), "https://inline.invalid/checkout", 1)
+            check(quoteTwice(page::snapshot) == expected)
             expectFailure<IllegalStateException> { page.snapshot() }
         }
         noChildren()
     }
 
     DomPageSession(worker, "<p>before</p>").use { page ->
-        page.snapshot()
-        val pending = launch(start = CoroutineStart.UNDISPATCHED) {
-            page.snapshot { javascript("for (;;) {}") }
+        check(page.snapshot().scriptErrors.isEmpty())
+        val started = CompletableDeferred<Unit>()
+        val pending = launch {
+            page.snapshot {
+                javascript("for (;;) {}")
+                started.complete(Unit)
+            }
         }
-        delay(20)
-        check(pending.isActive)
+        started.await()
         withTimeout(2.seconds) { pending.cancelAndJoin() }
         expectFailure<IllegalStateException> { page.snapshot() }
     }

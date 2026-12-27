@@ -22,8 +22,10 @@ internal val quoteHtml = """
     </script>
 """.trimIndent()
 
+internal data class Quotes(val values: List<String>, val destination: String, val completedSteps: Int)
+
 /** Exercise the identical batches on both published implementations. */
-internal suspend fun quoteTwice(snapshot: suspend (BrowserActions.() -> Unit) -> RenderedDocument): List<String> {
+internal suspend fun quoteTwice(snapshot: suspend (BrowserActions.() -> Unit) -> RenderedDocument): Quotes {
     check(snapshot { fill("#sku", "Grün 42") }.scriptErrors.isEmpty())
     val prices = List(2) {
         val frame = snapshot {
@@ -37,5 +39,5 @@ internal suspend fun quoteTwice(snapshot: suspend (BrowserActions.() -> Unit) ->
         click("#missing")
     }
     val navigation = checkNotNull(next.navigation)
-    return prices + listOf(navigation.destination, navigation.completedSteps.toString())
+    return Quotes(prices, navigation.destination, navigation.completedSteps)
 }

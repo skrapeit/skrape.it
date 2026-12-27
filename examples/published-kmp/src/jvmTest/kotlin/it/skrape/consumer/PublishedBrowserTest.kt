@@ -73,7 +73,7 @@ class PublishedBrowserTest {
         }
         DomPageSession(quoteHtml).use { page ->
             expectThat(quoteTwice(page::snapshot)).isEqualTo(
-                listOf("Grün 42/1", "Grün 42/2", "https://inline.invalid/checkout", "1"),
+                Quotes(listOf("Grün 42/1", "Grün 42/2"), "https://inline.invalid/checkout", 1),
             )
         }
         DomPageSession("<p>one</p>").use { page ->

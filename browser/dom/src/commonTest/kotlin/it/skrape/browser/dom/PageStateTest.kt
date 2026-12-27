@@ -23,6 +23,7 @@ class PageStateTest {
             Replies("frame", "1", "", url, "", ""),
             Replies("resource", "malformed"),
             Replies("tick", "0"),
+            Replies("done", "0", "", url, "", ""),
             Replies("frame").apply { writeIntToInput(WorkerWire.URL_BYTES + 1) },
             Replies().apply { writeIntToInput(1); append(byteArrayOf(-1)) },
         )
