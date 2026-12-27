@@ -47,7 +47,17 @@
       },
       {"properties": {"code": {"enum": ["ACQUISITION_FAILED", "LIMIT_REACHED", "INCOMPLETE_INPUT"]}}},
       {
-        "properties": {"code": {"const": "ACTION_UNCERTAIN"}, "retryable": {"const": false}},
+        "properties": {
+          "code": {"const": "ACTION_TARGET_COUNT"}, "retryable": {"const": false},
+          "matched": {"not": {"const": 1}}, "row": false, "field": false
+        },
+        "required": ["step", "matched"]
+      },
+      {
+        "properties": {
+          "code": {"enum": ["ACTION_UNCERTAIN", "WAIT_TIMEOUT"]}, "retryable": {"const": false},
+          "row": false, "field": false, "matched": false
+        },
         "required": ["step"]
       }
     ]

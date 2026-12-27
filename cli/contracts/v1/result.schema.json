@@ -44,9 +44,22 @@
     {"properties": {
       "status": {"const": "ok"}, "coverage": {"const": "complete"}, "diagnostics": {"maxItems": 0}
     }},
-    {"properties": {
-      "status": {"const": "needs_review"}, "diagnostics": {"minItems": 1}
-    }},
+    {
+      "properties": {"status": {"const": "needs_review"}, "diagnostics": {"minItems": 1}},
+      "if": {
+        "properties": {
+          "diagnostics": {
+            "contains": {
+              "properties": {"code": {"enum": [
+                "ACQUISITION_FAILED", "LIMIT_REACHED", "INCOMPLETE_INPUT",
+                "ACTION_TARGET_COUNT", "ACTION_UNCERTAIN", "WAIT_TIMEOUT"
+              ]}}
+            }
+          }
+        }
+      },
+      "then": {"properties": {"coverage": {"const": "partial"}}}
+    },
     {"properties": {
       "status": {"const": "failed"}, "coverage": {"const": "partial"}, "diagnostics": {"minItems": 1},
       "rows": {"maxItems": 0}, "evidence": {"maxItems": 0}, "evidenceTruncated": {"const": false}

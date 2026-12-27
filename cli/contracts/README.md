@@ -49,7 +49,12 @@ as a string to a fill step, preserving leading zeros. Never interpolate a
 parameter into selectors, paths, URLs or code. Keep secrets and grants outside
 all documents, results, errors and logs. A click or fill requires exactly one
 target. Wait for a matching element within the caller's deadline. Stop on
-failure and report the one-based step. Never repeat an uncertain action.
+failure and report the one-based step. The preceding `step - 1` steps are
+confirmed. Report `ACTION_TARGET_COUNT` with the actual count when a click
+or fill cannot be dispatched, `WAIT_TIMEOUT` when the required element never
+appears and `ACTION_UNCERTAIN` when dispatch may already have occurred.
+Mark coverage partial and keep only confirmed evidence. Never automatically
+retry any of these failures.
 
 ### Preflight
 

@@ -13,8 +13,21 @@ V1 = Path(__file__).parent / "v1"
 EXAMPLES = V1 / "examples"
 
 
+def decode(text):
+    def unique_members(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("duplicate member")
+        return result
+
+    def reject_constant(value):
+        raise ValueError(f"invalid JSON number {value}")
+
+    return json.loads(text, object_pairs_hook=unique_members, parse_constant=reject_constant)
+
+
 def read(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    return decode(path.read_text(encoding="utf-8"))
 
 
 def digest(path):
@@ -79,8 +92,29 @@ class Contracts(unittest.TestCase):
         self.recipe = read(EXAMPLES / "offer.json")
         data = (EXAMPLES / "results.jsonl").read_bytes()
         self.assertTrue(data.endswith(b"\n"))
-        self.records = [json.loads(line) for line in data.decode("utf-8").split("\n")[:-1]]
+        self.records = [decode(line) for line in data.decode("utf-8").split("\n")[:-1]]
         *self.results, self.summary = self.records
+
+    def test_strict_json_before_schema_validation(self):
+        for text in ('{"source":"A","source":"B"}', '{"rows":[{"price":1,"price":2}]}',
+                     '{"price":NaN}', '{"price":Infinity}'):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                decode(text)
+
+    def test_action_failures_distinguish_rejected_and_uncertain_steps(self):
+        diagnostic = SCHEMA["diagnostic"]
+        step = {"diagnosticVersion": 1, "phase": "run", "source": "B", "retryable": False}
+        rejected = step | {"code": "ACTION_TARGET_COUNT"}
+        for count in (0, 2):
+            diagnostic.validate(rejected | {"step": 2, "matched": count})
+        self.assertFalse(diagnostic.is_valid(rejected | {"matched": 0}))
+        self.assertFalse(diagnostic.is_valid(rejected | {"step": 2}))
+        self.assertFalse(diagnostic.is_valid(rejected | {"step": 2, "matched": 1}))
+        for code in ("ACTION_UNCERTAIN", "WAIT_TIMEOUT"):
+            failed = step | {"code": code, "step": 3}
+            diagnostic.validate(failed)
+            self.assertFalse(diagnostic.is_valid(step | {"code": code}))
+            self.assertFalse(diagnostic.is_valid(failed | {"retryable": True}))
 
     def test_examples(self):
         SCHEMA["recipe"].validate(self.recipe)
@@ -167,6 +201,23 @@ class Contracts(unittest.TestCase):
                        [a, d, m, self.summary | {"unresolved": 1}]):
             with self.subTest(records=len(broken)), self.assertRaises(ValueError):
                 check_stream(broken, self.sources)
+
+    def test_interrupted_evaluation_cannot_claim_complete_coverage(self):
+        a, d, m = self.results
+        for reason in ({"code": "LIMIT_REACHED"}, {"code": "INCOMPLETE_INPUT"},
+                       {"code": "ACQUISITION_FAILED"}, {"code": "ACTION_UNCERTAIN", "step": 2},
+                       {"code": "ACTION_TARGET_COUNT", "matched": 0, "step": 1},
+                       {"code": "WAIT_TIMEOUT", "step": 3}):
+            with self.subTest(reason=reason):
+                cause = {"diagnosticVersion": 1, "phase": "run", "source": "D",
+                         **reason, "retryable": False}
+                stopped = d | {"diagnostics": [*d["diagnostics"], cause]}
+                with self.assertRaises(ValidationError):
+                    check_stream([a, stopped, m, self.summary], self.sources)
+                partial = stopped | {"coverage": "partial"}
+                with self.assertRaisesRegex(ValueError, "incorrect summary"):
+                    check_stream([a, partial, m, self.summary], self.sources)
+                check_stream([a, partial, m, self.summary | {"coverage": "partial"}], self.sources)
 
     def test_complete_mixed_and_failed_batches(self):
         a, d, _ = self.results
