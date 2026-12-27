@@ -2,6 +2,7 @@ import dev.detekt.gradle.Detekt
 
 plugins {
     id("kotlin-multiplatform-library-convention")
+    id("desktop-contract-targets")
 }
 
 // Detekt flattens KMP source sets into one module (https://github.com/detekt/detekt/issues/9602).

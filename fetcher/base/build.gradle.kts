@@ -1,5 +1,6 @@
 plugins {
     id("kotlin-multiplatform-library-convention")
+    id("desktop-contract-targets")
 }
 
 kotlin {

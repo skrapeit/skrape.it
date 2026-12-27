@@ -84,6 +84,7 @@ jobs:
       - name: Build with Gradle Wrapper
         env:
           ORG_GRADLE_PROJECT_domTests: ${{ runner.os == 'Linux' }}
+          ORG_GRADLE_PROJECT_testStagedVersion: ${{ runner.os == 'Linux' && env.STAGED_VERSION || '' }}
         # Docker-backed tests are skipped on Windows, so its coverage is not comparable to Ubuntu.
         run: >-
           ./gradlew

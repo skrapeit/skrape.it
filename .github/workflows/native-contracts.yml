@@ -1,0 +1,87 @@
+name: Native contracts
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/native-contracts.yml"
+      - "buildSrc/**"
+      - "gradle/**"
+      - "gradle.properties"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "dsl/**"
+      - "html-parser/**"
+      - "fetcher/base/**"
+      - "browser/build.gradle.kts"
+      - "browser/src/**"
+      - "browser/dom/build.gradle.kts"
+      - "browser/dom/protocol/**"
+      - "browser/dom/src/**"
+      - "examples/published-kmp/**"
+      - "tools/verification/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-37.0"
+      - name: Verify the desktop artifacts, ABI and macOS tests
+        run: bash tools/verification/check-native-contracts.sh
+      - name: Collect cross-compiled Linux tests
+        run: |
+          for target in linuxX64 linuxArm64; do
+            mkdir -p "build/tests/$target"
+            for project in fetcher/base browser browser/dom examples/published-kmp/contracts; do
+              cp "$project/build/bin/$target/debugTest/test.kexe" "build/tests/$target/${project##*/}"
+            done
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-contract-tests
+          path: build/tests/
+          if-no-files-found: error
+          retention-days: 1
+
+  linux:
+    needs: contracts
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linuxX64
+            os: ubuntu-latest
+          - target: linuxArm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-contract-tests
+      - name: Run library and consumer tests on the target architecture
+        working-directory: ${{ matrix.target }}
+        shell: bash
+        run: |
+          for suite in base browser dom contracts; do
+            chmod +x "$suite"
+            "./$suite" | tee "$suite.log"
+            grep -Eq 'PASSED +\] [1-9][0-9]* tests?\.' "$suite.log"
+          done
+          grep -F 'PublishedDomTest.keepsCookiesAndResumesActionsAfterARedirect' contracts.log
