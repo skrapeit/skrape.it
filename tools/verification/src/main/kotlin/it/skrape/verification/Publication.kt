@@ -28,25 +28,27 @@ private val standalone = standard + desktop + setOf(
 
 internal fun main(args: Array<String>) {
     val (path, version) = args
+    verifyPublications(path, version, nativeContracts = args.getOrNull(2) == "--native-contracts")
+}
+
+internal fun verifyPublications(path: String, version: String, nativeContracts: Boolean) {
     val repository = Repository(File(path, "it/skrape"), version)
-    if (args.getOrNull(2) == "--native-contracts") {
-        for (module in listOf(DSL, PARSER, BASE, BROWSER, "$BROWSER-dom")) {
-            val targets = if (module == PARSER || module == DSL) standalone else standard + desktop
-            repository.verify(module, targets = targets)
-            desktop.forEach { repository.verify(module, it) }
-            println("Verified $GROUP:$module:$version metadata and desktop contracts")
+    val modules = if (nativeContracts) setOf(DSL, PARSER, BASE, BROWSER, "$BROWSER-dom") else multiplatform
+    for (module in modules) {
+        val targets = when {
+            module == PARSER || module == DSL -> standalone
+            nativeContracts -> standard + desktop
+            else -> standard
         }
-        repository.reportSize()
-        return
-    }
-    for (module in multiplatform) {
-        val targets = if (module == PARSER || module == DSL) standalone else standard
         repository.verify(module, targets = targets)
-        targets.forEach { repository.verify(module, it) }
-        println("Verified $GROUP:$module:$version and ${targets.size} target publications")
+        val staged = if (nativeContracts) desktop else targets
+        staged.forEach { repository.verify(module, it) }
+        println("Verified $GROUP:$module:$version and ${staged.size} target publications")
     }
-    jvmOnly.forEach { repository.verify(it) }
-    println("Verified ${jvmOnly.size} JVM backends and extensions")
+    if (!nativeContracts) {
+        jvmOnly.forEach { repository.verify(it) }
+        println("Verified ${jvmOnly.size} JVM backends and extensions")
+    }
     repository.reportSize()
 }
 
