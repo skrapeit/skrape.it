@@ -19,11 +19,12 @@ explicitly. Never silently choose an architecture or install a provider.
 - **Local preview.** One signed executable per initial target. No global
   installation, account, JVM, Node, browser or runtime download. Test offline
   with a cold application cache and the actual downloaded file.
-- **Agent preview onward.** Keep the standalone executable. Offer a single
-  full archive per qualified host with that executable, the matching worker,
-  isolation policy and notices. Make the full archive the obvious choice for
-  interactive work. Resolve the worker relative to a verified installation,
-  including symlinked launchers. Never search the caller's working directory.
+- **Agent preview onward.** Offer one download per qualified platform with
+  the isolated DOM provider. Prefer the [single-executable layout](../decisions/0004-native-http-and-dom.md#two-process-layouts)
+  once isolation, upgrades, signing and cleanup pass on that platform. The
+  alternative package contains a matching private worker and sandbox policy.
+  Verify executable identity and symlink handling in both layouts. Never
+  search the caller's working directory or download a worker on first use.
 - **Every release.** A signed machine-readable manifest pins artifact URL,
   OS, CPU, libc where relevant, size, digest, source commit, version, supported
   contract versions, provider versions and minimum host requirements. Include

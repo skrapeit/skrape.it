@@ -16,8 +16,10 @@ not a claim that the CLI has shipped.
 | [0.3.0 · Distribution beta](https://github.com/skrapeit/skrape.it/milestone/7) | Run the same job from an agent or CI, upgrade and recover safely. | A second domain, packaged-client tests, reliability results and a ship or defer decision for every channel. |
 | [1.0.0 · Stable](https://github.com/skrapeit/skrape.it/milestone/6) | Depend on documented commands, formats, supported platforms and migration paths. | Compatibility corpus, release rehearsal, verifiable downloads, support owners and rollback. |
 
-Milestones are ordered by evidence. Do not promise calendar dates before
-the two initial feasibility checks. The [live issues](https://github.com/skrapeit/skrape.it/issues?q=is%3Aissue%20label%3Acli)
+A parallel [native library milestone](https://github.com/skrapeit/skrape.it/milestone/8)
+supplies desktop HTTP and isolated DOM support for the agent preview.
+It can start alongside the first two CLI pull requests. The offline preview
+can ship independently. The [live issues](https://github.com/skrapeit/skrape.it/issues?q=is%3Aissue%20label%3Acli)
 hold individual acceptance criteria and blockers. The order below groups work
 that can share fixtures and release checks.
 
@@ -77,9 +79,27 @@ tests. No CLI release tag until the library tag selection test in #414 passes.
 
 Use shared portable tests for semantics. Keep provider tests on actual target
 hosts. Keep pricing policy, vacancy identity and ranking in example workflows.
-CLI changes must leave the Maven inventory and Kotlin public API untouched.
-If a shared library change becomes necessary, review it separately under the
-[contribution rules](../../CONTRIBUTE.md).
+The CLI build stays outside Maven publishing. Review new Native library
+variants separately under the [contribution rules](../../CONTRIBUTE.md).
+
+## Parallel library work
+
+Follow the [native HTTP and domBrowser decision](../decisions/0004-native-http-and-dom.md).
+Use one library implementation for ordinary Kotlin applications, the CLI and
+local MCP. Start with macOS ARM64 and glibc Linux x64 and qualify Linux ARM64
+separately. The Kotlin 2.0.0 release criteria remain unchanged.
+
+| Library issue | Deliverable | Consumer |
+| --- | --- | --- |
+| [#437](https://github.com/skrapeit/skrape.it/issues/437) | Verify the smallest shared HTTP and browser dependency graph and enable desktop Native targets. | Start immediately. Unblocks #438 and #439. |
+| [#438](https://github.com/skrapeit/skrape.it/issues/438) | Implement native HTTP, TLS and cancellation with one-hop requests for browser policy. | CLI URL adapter #416 and online DOM in #440. |
+| [#439](https://github.com/skrapeit/skrape.it/issues/439) | Reuse the isolated worker with a native host and offline sessions. | CLI packaging #426 and online DOM in #440. |
+| [#440](https://github.com/skrapeit/skrape.it/issues/440) | Test online domBrowser, HTTP, metadata and compatibility from independent Kotlin consumers of staged artifacts. | Required before #420 promotes the agent preview. |
+
+[PoC #441](https://github.com/skrapeit/skrape.it/pull/441) tests a CLI that
+starts its own executable as the isolated child. Library consumers can also
+use a matching companion worker. Keep the two layouts on the same protocol.
+The experiment is independent of the production library implementation.
 
 ## Work sequence
 
@@ -109,12 +129,14 @@ Develop these workstreams as their prerequisites land.
   extraction and evidence over local stdio. Keep candidate suggestions out
   of the trusted recipe until checked.
 - **Acquire once.** [#416](https://github.com/skrapeit/skrape.it/issues/416)
-  adds controlled HTTP. [#417](https://github.com/skrapeit/skrape.it/issues/417)
+  applies CLI permissions and budgets to the native library transport.
+  [#417](https://github.com/skrapeit/skrape.it/issues/417)
   tests external captures and preserves unknown metadata. In parallel,
   [#418](https://github.com/skrapeit/skrape.it/issues/418) proves the four-shop
   decisions on fixed captures, including the corrected D result.
 - **Interact when needed.** [#426](https://github.com/skrapeit/skrape.it/issues/426)
-  qualifies the bundled worker. [#427](https://github.com/skrapeit/skrape.it/issues/427)
+  qualifies worker packaging against the native library host.
+  [#427](https://github.com/skrapeit/skrape.it/issues/427)
   runs typed steps in order. [#428](https://github.com/skrapeit/skrape.it/issues/428)
   adds foreground sessions, revisions and explicit non-retryable actions.
   Require one page load, one quote request and no additional requests for
@@ -124,7 +146,7 @@ Develop these workstreams as their prerequisites land.
   and expose changed fields. A failed-source retry keeps the original times
   of unaffected inputs. Reject stale rankings.
 - **Decide on release.** [#420](https://github.com/skrapeit/skrape.it/issues/420)
-  requires both the live session and the single-call workflow. Publish the
+  requires the library qualification, live session and single-call workflow. Publish the
   [evaluation](#how-to-measure-agent-value) before promoting the preview.
 
 ### 0.3.0 · Test the installed product

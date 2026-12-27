@@ -214,7 +214,9 @@ Linux ARM64 and Windows x64 separately. Publish real OS and library requirements
 
 The parser's [target list](../../html-parser/README.md#platforms) is broader
 than the [HTTP and browser matrix](../decisions/0001-kmp-first-release.md).
-Measure native network dependencies before promising URL support on any host.
+The [native library plan](../decisions/0004-native-http-and-dom.md) extends
+HTTP and domBrowser for ordinary Kotlin consumers. The CLI will reuse those
+implementations. Verify the native transport and system dependencies on each host.
 For interactive pages, package the [existing isolated DOM worker](../../browser/dom/README.md)
 with a native host in one download on qualified platforms. Start it only on
 request. Keep supplied snapshots inert. An existing browser can still provide

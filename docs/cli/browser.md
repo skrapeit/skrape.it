@@ -169,11 +169,12 @@ future automatic mode would need an explicit budget and a trace of its choices.
 
 ### One download
 
-Keep the offline extractor usable on its own. For DOM support, ship one
-verified, signed platform archive with `skrape`, the matching private worker,
-its sandbox policy and license notices. Unpack and run. No global installation
-or first-run download. Consider a single self-contained executable only after
-testing signing, execution permissions and cleanup on clean machines.
+Keep the offline extractor usable on its own. The [native library host](../decisions/0004-native-http-and-dom.md)
+will support a verified companion worker for Kotlin applications. The CLI
+owns its entry point and can additionally start a second copy of its own
+executable in a private worker role. Both layouts keep page scripts in a
+separate isolated process. Choose the supported layout at packaging time.
+Do not switch to a less isolated implementation after a launch failure.
 
 The [worker protocol](../../browser/dom/protocol/it/skrape/browser/protocol/WorkerWire.kt)
 already connects the [native renderer](../../browser/dom/worker/src/nativeMain/kotlin/Renderer.kt)
@@ -272,6 +273,14 @@ the result again caused none. A new session reset both values. A navigation
 consumed only the first of two steps and a missing wait target ended the
 session. This tested the worker, with no live shop, native CLI host or
 clean-machine installation. Linux runtime behavior remains to be verified.
+
+The [single-executable experiment](https://github.com/skrapeit/skrape.it/pull/441)
+replaces the Python host with a Kotlin/Native entry point and a small POSIX
+launcher. It uses a fixed synthetic page, two clicks and two in-memory resource
+replies. The second observation preserves the postcode and script state.
+The host verifies that a later read causes no additional request and a missing
+postcondition fails. See the PR for per-platform results and limits. Real
+HTTP and independent library consumers are tracked [separately](roadmap.md#parallel-library-work).
 
 Target the [CLI 0.2.0 preview](https://github.com/skrapeit/skrape.it/milestone/5)
 independently of Kotlin 2.0.0.
