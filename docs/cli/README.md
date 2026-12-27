@@ -2,6 +2,8 @@
 
 **Proposal · [Epic #408](https://github.com/skrapeit/skrape.it/issues/408) · Independent of the Kotlin 2.0.0 release**
 
+[Delivery roadmap](roadmap.md) · [Agent workflow](agent-workflow.md) · [Browser sessions](browser.md) · [Distribution](distribution.md)
+
 Turn a one-off web search into an extraction you can check, repeat and share.
 A person or an agent should be able to ask where a value came from, inspect the
 evidence and run the same rule tomorrow without asking a model to interpret
@@ -191,7 +193,7 @@ using it. Test this description without mentioning skrape{it} in the prompt.
 | --- | --- |
 | Shell | A separate extraction [Agent Skill](https://agentskills.io/home) and `skrape capabilities --json` describe the installed version, inputs, providers and limits. Keep the existing [Kotlin skill](../../skills/skrapeit/SKILL.md) focused on library use. |
 | Built-in browser | Run a known action sequence in one call or keep a [live session](browser.md) over standard input and output. Report DOM availability, supported actions and effective limits on this host. |
-| Connected agent | A local [MCP server](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) offers `inspect_page`, `extract_rows` and `explain_result` using the same evaluator. Allow the host to pass an approved document handle instead of copying the entire page through the model. |
+| Connected agent | A local [MCP server](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) offers `inspect_page`, `extract_rows`, `run_job` and `explain_result` using the same evaluator. Use an approved handle to [run a reviewed job in one call](agent-workflow.md#one-call-on-the-second-visit). |
 | Existing browser | Document how to hand off a rendered page from [Lightpanda](https://lightpanda.io/docs/run-locally/commands), [Moli](https://github.com/lexmount/moli) or [Obscura](https://github.com/h4ckf0r0day/obscura/wiki/CLI-reference). Check the upstream process status and incomplete output. Test each engine before claiming support. |
 | Hosted client | Where local processes are unavailable, the existing [Cloud tools](https://docs.skrape.it/mcp) can serve supported remote tasks. The client must opt in and supply credentials. |
 
@@ -262,38 +264,21 @@ It checked state across commands and counted quote requests.
 
 ## Roadmap and success criteria
 
-| Milestone | What a user should be able to do |
+The [delivery roadmap](roadmap.md) defines the first two PRs, the sequence
+of dependent work, release gates and decisions for each milestone. The
+[epic](https://github.com/skrapeit/skrape.it/issues/408) tracks execution.
+
+| Milestone | Main outcome |
 | --- | --- |
-| [CLI 0.1.0](https://github.com/skrapeit/skrape.it/milestone/4) · Local preview | Run a signed binary on saved HTML, extract with a recipe, inspect evidence and replay offline. Use the extraction skill from a shell-enabled agent. |
-| [CLI 0.2.0](https://github.com/skrapeit/skrape.it/milestone/5) · Agent preview | Compare four shops using approved HTTP, the [bundled DOM browser](browser.md) or an existing capture. Chain actions, inspect a live session and use local MCP. Publish the agent evaluation. |
-| [CLI 1.0.0](https://github.com/skrapeit/skrape.it/milestone/6) · Stable | Rely on tested compatibility, upgrade instructions, qualified binaries and explicit Cloud interchange limits. |
+| [CLI 0.1.0](https://github.com/skrapeit/skrape.it/milestone/4) | Validate, extract, explain, replay, test and diff on saved inputs. Ship signed downloads and a task skill. |
+| [CLI 0.2.0](https://github.com/skrapeit/skrape.it/milestone/5) | Run a checked four-shop job via CLI or MCP. Use HTTP, the bundled DOM engine, live sessions and existing captures. |
+| [CLI 0.3.0](https://github.com/skrapeit/skrape.it/milestone/7) | Test the installed product, a second domain, packaging channels and recovery. Publish the beta support matrix. |
+| [CLI 1.0.0](https://github.com/skrapeit/skrape.it/milestone/6) | Freeze verified contracts. Rehearse upgrades, rollback and independent releases. |
 
-Keep CLI tags, downloads and release checks independent of Kotlin library
-version selection and Maven publishing. The [epic](https://github.com/skrapeit/skrape.it/issues/408)
-tracks the work and dependencies.
-
-Extend the [coding agent evaluations](../2.0/ai-evaluation.md) with a
-[comparison experiment](https://github.com/skrapeit/skrape.it/issues/420).
-Compare browser-only, browser plus CLI and skill, and browser plus local MCP.
-Hold the pages, models and budgets constant within each comparison. Measure
-initial setup, requests, calls, latency, failures and model input for first
-and repeat runs. For interactive tasks, compare one action plan with a live
-session. Count page loads, quote requests and bytes per observation. Reading
-evidence should cause no further requests. Include simple tasks where another
-tool adds little value.
-
-These are proposed targets to test.
-
-- Across at least 40 held-out cases, declare no unsupported winner and
-  correctly complete at least 90% of solvable tasks. Abstaining on every
-  question fails the second measure.
-- Reproduce every saved case offline and provide field evidence for every
-  ranked offer.
-- In at least two agent hosts with 20 fresh comparisons each, aim for
-  unprompted tool selection on 70% of suitable tasks.
-- At equal or better answer quality, aim to halve median model input tokens
-  on repeat comparisons against the best browser-only baseline.
-
-If the answers improve but tool choice stays low, test the description and
-handoff. If repeat runs save little work, improve the recipe, diagnostics
-and evidence interface before adding more engines.
+Extend the [coding agent evaluations](../2.0/ai-evaluation.md) with
+[matched first and repeat runs](roadmap.md#how-to-measure-agent-value).
+Require no unsupported winner, at least 90% correct completion of solvable
+tasks on recommended integrations and reproducible offline results. Measure
+unprompted selection and repeat input tokens separately. Publish failures
+alongside successes. The [distribution plan](distribution.md) explains how
+an agent or human gets the tested version on a particular host.

@@ -2,6 +2,8 @@
 
 **Design proposal for the [CLI vision](README.md) · [Epic #408](https://github.com/skrapeit/skrape.it/issues/408)**
 
+[Delivery roadmap](roadmap.md) · [Agent workflow](agent-workflow.md) · [Platform qualification](distribution.md#platform-decisions)
+
 Download one platform package, open a page, act on it and extract a checked
 result. A user with a supported machine should be able to do that without
 installing Chrome, a driver, a JVM or an agent runtime. The proposed commands
@@ -283,3 +285,6 @@ independently of Kotlin 2.0.0.
    a foreground session and over local MCP. Verify identical checked results,
    compare requests, latency, bytes and model input, and test interruptions,
    stale targets and cleanup. Decide on named background sessions separately.
+4. [#430](https://github.com/skrapeit/skrape.it/issues/430) Run the saved plan
+   as one source in an approved job. Preserve the same outcome, freshness
+   checks and evidence for a repeat comparison without interactive commands.

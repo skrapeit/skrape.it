@@ -126,6 +126,7 @@ from your own module.
 
 The [MIT library](LICENSE) runs locally without an account. You can also [host your own browser](browser/remote/README.md) or [use Cloud for rendering](https://docs.skrape.it/cloud#render-with-kotlin).
 
-Follow the [CLI proposal](docs/cli/README.md) for portable extraction from the shell and AI agents.
+Follow the [CLI proposal](docs/cli/README.md) and [delivery roadmap](docs/cli/roadmap.md)
+for portable extraction from the shell and AI agents.
 
 [Migration](docs/2.0/migration.md) · [Examples](examples/README.md) · [Agent Skill](skills/skrapeit/SKILL.md) · [Contribute](CONTRIBUTE.md) · [Discussions](https://github.com/skrapeit/skrape.it/discussions) · [Slack](https://kotlinlang.slack.com/archives/CSPDWD4R4) · [Sponsor](https://www.paypal.me/skrapeit)
