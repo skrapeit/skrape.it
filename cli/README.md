@@ -53,7 +53,8 @@ separately budget input bytes, serialized output, time and memory.
 Preflight also caps each selector at 64 occurrences of whitespace,
 `:`, `>`, `+`, `~` and `(` combined. To bound work, the preview excludes
 selectors containing `:matches`, `~=`, backslashes or multiple `:has(`
-tokens, even inside literals. A run that hits a limit reports
+tokens. It also rejects combinations of `:has(` with `+` or `~` to avoid
+repeated scans of following siblings. These checks include literal text. A run that hits a limit reports
 `LIMIT_REACHED` and `complete == false`. Completed fields remain available.
 The engine never clips a scalar or returns half a list.
 

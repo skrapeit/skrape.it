@@ -45,6 +45,20 @@ class RecipePreflightTest {
     }
 
     @Test
+    fun acceptsExactJsonIntegersIndependentlyOfTheirNotation() {
+        val numeric = examples.getValue("integer-count.json")
+        for (one in listOf("1e0", "0.001e+3", "100.0E-2", "1.0000000000000000000")) {
+            val recipe = Recipe.parse(numeric.replace("1e0", one))
+            assertEquals(1L, recipe.expectRows)
+        }
+        assertEquals(0L, Recipe.parse(numeric.replace("1e0", "-0.0")).expectRows)
+        assertEquals(MAX_INTEGER, Recipe.parse(numeric.replace("1e0", "90071992547409910e-1")).expectRows)
+        for (invalid in listOf("1.0000000000000000001", "1e-1", "1e999999999", "9007199254740992.0")) {
+            rejects(numeric.replace("1e0", invalid), "/expectRows")
+        }
+    }
+
+    @Test
     fun rejectsRepeatedMembersEvenWithUnicodeEscapesAndAllowsColonsInStrings() {
         rejects(valid.replace("\"selector\":", "\"selector\":\"x\",\"selector\":"), "")
         rejects(valid.replace("\"type\":", "\"\\u0074ype\":\"eval\",\"type\":"), "")
@@ -61,6 +75,15 @@ class RecipePreflightTest {
         val nested = ":not(".repeat(80) + "*" + ")".repeat(80)
         rejects(valid.replace(".now", nested), "/fields/1/css", PreflightCode.INVALID_LIMIT)
         rejects(" ".repeat(128 * 1024) + valid, "", PreflightCode.INVALID_LIMIT)
+    }
+
+    @Test
+    fun boundsFollowingSiblingSearchesInEverySelectorArm() {
+        for (selector in listOf("i:has(~ .missing)", "i:has(span, + i)", ":not(i:has(~ b))")) {
+            rejects(valid.replace("main[data-offer]", selector), "/selector", PreflightCode.UNSUPPORTED_OPERATION)
+            rejects(valid.replace(".now", selector), "/fields/1/css", PreflightCode.UNSUPPORTED_OPERATION)
+        }
+        Recipe.parse(valid.replace(".now", "i:has(> b)"))
     }
 
     @Test

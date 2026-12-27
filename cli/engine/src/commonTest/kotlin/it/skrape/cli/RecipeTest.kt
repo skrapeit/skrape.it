@@ -41,8 +41,7 @@ class RecipeTest {
             assertEquals(kotlinRow.keys.toList(), result.rows.single().keys.toList())
             val diagnostics = expected.getValue("diagnostics").jsonArray.map { it.jsonObject }
             assertEquals(diagnostics.size, result.diagnostics.size)
-            diagnostics.forEach { diagnostic ->
-                val problem = result.diagnostics.single()
+            diagnostics.zip(result.diagnostics).forEach { (diagnostic, problem) ->
                 assertEquals(diagnostic.getValue("code").jsonPrimitive.content, problem.code.name)
                 assertEquals(diagnostic.getValue("row").jsonPrimitive.int, problem.row)
                 assertEquals(diagnostic.getValue("field").jsonPrimitive.content, problem.field)

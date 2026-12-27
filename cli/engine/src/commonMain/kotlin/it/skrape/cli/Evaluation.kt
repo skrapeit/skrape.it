@@ -106,7 +106,7 @@ private class Projection(private val links: Links) {
                 diagnostics += Diagnostic(RunCode.LIMIT_REACHED, path, row = ordinal)
                 break
             }
-            val candidates = if (field.css.isEmpty()) listOf(row) else row.findAll(field.css)
+            val candidates = field.selector?.let { row.findAll(it) } ?: listOf(row)
             val failure = readField(field, candidates, output)
             if (failure != null) {
                 diagnostics += Diagnostic(failure, path, candidates.size, ordinal, field.key)
@@ -126,21 +126,21 @@ private class Projection(private val links: Links) {
         if (candidates.size > MAX_MATCHES_PER_FIELD) return RunCode.LIMIT_REACHED
         if (field.expect == Expect.ONE && candidates.isEmpty()) return RunCode.FIELD_COUNT
         if (field.expect != Expect.MANY && candidates.size > 1) return RunCode.FIELD_COUNT
-        if (field.attr.isNotEmpty() && candidates.any { !it.hasAttribute(field.attr) }) {
+        if (field.attribute != null && candidates.any { !it.hasAttribute(field.attribute) }) {
             return RunCode.MISSING_ATTRIBUTE
         }
 
         // Commit a list only after every candidate has converted successfully.
         val converted = candidates.map { element ->
             if (++values > MAX_VALUES) return RunCode.LIMIT_REACHED
-            val raw = if (field.attr.isEmpty()) element.text else checkNotNull(element.attribute(field.attr))
+            val raw = if (field.attribute == null) element.text else checkNotNull(element.attribute(field.attribute))
             var size = raw.codePointCount()
             if (size > MAX_SCALAR_POINTS) return RunCode.LIMIT_REACHED
             val value = when (field.type) {
                 Conversion.STRING -> JsonPrimitive(raw)
                 Conversion.UINT -> JsonPrimitive(raw.unsignedValue() ?: return RunCode.INVALID_VALUE)
                 Conversion.URL -> {
-                    val url = links.resolve(element, field.attr, raw) ?: return RunCode.UNRESOLVED_URL
+                    val url = links.resolve(element, checkNotNull(field.attribute), raw) ?: return RunCode.UNRESOLVED_URL
                     size = maxOf(size, url.codePointCount())
                     if (size > MAX_SCALAR_POINTS) return RunCode.LIMIT_REACHED
                     JsonPrimitive(url)

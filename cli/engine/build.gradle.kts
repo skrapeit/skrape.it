@@ -5,7 +5,7 @@ plugins { alias(libs.plugins.kotlinMultiplatform) }
 // Native tests have no classpath. Embed the very same v1 fixtures on all three targets.
 val embedExamples = tasks.register("embedExamples") {
     val examples = layout.projectDirectory.dir("../contracts/v1/examples")
-    val names = listOf("offer.json", "a.html", "d.html", "missing.html", "results.jsonl")
+    val names = listOf("offer.json", "integer-count.json", "a.html", "d.html", "missing.html", "results.jsonl")
     inputs.files(names.map { examples.file(it) }).withPathSensitivity(PathSensitivity.NAME_ONLY)
     val generated = layout.buildDirectory.dir("generated/contractExamples")
     outputs.dir(generated)

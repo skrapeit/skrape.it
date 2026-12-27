@@ -45,8 +45,8 @@ public class Recipe internal constructor(
 
 internal class Field(
     val key: String,
-    val css: String,
-    val attr: String,
+    val selector: String?,
+    val attribute: String?,
     val expect: Expect,
     val type: Conversion,
 )
@@ -103,9 +103,9 @@ private fun readField(value: JsonObject, path: String): Field {
     if (value.keys.any { it !in fieldKeys }) reject(path)
     val key = value["key"].textAt("$path/key")
     if (!identifier.matches(key)) reject("$path/key")
-    val css = value["css"].textAt("$path/css")
-    val attr = value["attr"]?.textAt("$path/attr").orEmpty()
-    if (attr.isNotEmpty() && !attribute.matches(attr)) reject("$path/attr")
+    val css = value["css"].textAt("$path/css").ifEmpty { null }
+    val attr = value["attr"]?.textAt("$path/attr")?.ifEmpty { null }
+    if (attr != null && !attribute.matches(attr)) reject("$path/attr")
     val expectation = when (value["expect"].textAt("$path/expect")) {
         "one" -> Expect.ONE
         "optional" -> Expect.OPTIONAL
@@ -131,7 +131,10 @@ private fun validateSelectors(selector: String, fields: List<Field>) {
             reject(pointer, PreflightCode.INVALID_LIMIT)
         }
         // Exclude user regexes, escapes that could disguise them, and recursive subtree searches.
-        if (":matches" in css || "~=" in css || '\\' in css || css.indexOf(":has(") != css.lastIndexOf(":has(")) {
+        val has = css.indexOf(":has(")
+        // A relative sibling search can revisit every following subtree from every candidate.
+        val wideSearch = has >= 0 && (has != css.lastIndexOf(":has(") || '+' in css || '~' in css)
+        if (":matches" in css || "~=" in css || '\\' in css || wideSearch) {
             reject(pointer, PreflightCode.UNSUPPORTED_OPERATION)
         }
         try {
@@ -142,17 +145,28 @@ private fun validateSelectors(selector: String, fields: List<Field>) {
     }
     validate(selector, "/selector")
     fields.forEachIndexed { index, field ->
-        if (field.css.isNotEmpty()) validate(field.css, "/fields/$index/css")
+        field.selector?.let { validate(it, "/fields/$index/css") }
     }
 }
 
 private fun JsonElement?.textAt(pointer: String): String =
     (this as? JsonPrimitive)?.takeIf { it.isString }?.content ?: reject(pointer)
 
+// JSON Schema integers include 1.0 and 1e0. Keep the decimal digits exact across targets.
+private val jsonNumber = Regex("""(-?)(0|[1-9][0-9]*)(?:[.]([0-9]+))?(?:[eE]([+-]?[0-9]+))?""")
+
 private fun JsonElement?.countAt(pointer: String): Long {
-    val digits = (this as? JsonPrimitive)?.takeUnless { it.isString }?.content ?: reject(pointer)
-    if (digits.length > 1 && digits.first() == '0') reject(pointer)
-    return digits.unsignedValue() ?: reject(pointer)
+    val raw = (this as? JsonPrimitive)?.takeUnless { it.isString }?.content ?: reject(pointer)
+    val match = jsonNumber.matchEntire(raw) ?: reject(pointer)
+    val (sign, whole, fraction, power) = match.destructured
+    val digits = (whole + fraction).trimStart('0')
+    if (digits.isEmpty()) return 0
+    if (sign.isNotEmpty()) reject(pointer)
+    val exponent = power.ifEmpty { "0" }.toIntOrNull() ?: reject(pointer)
+    if (exponent !in -MAX_RECIPE_UNITS..MAX_RECIPE_UNITS) reject(pointer)
+    val places = digits.length - fraction.length + exponent
+    if (places !in 1..MAX_INTEGER.toString().length || digits.drop(places).any { it != '0' }) reject(pointer)
+    return digits.take(places).padEnd(places, '0').unsignedValue() ?: reject(pointer)
 }
 
 internal fun String.unsignedValue(): Long? =

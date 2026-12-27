@@ -1,0 +1,6 @@
+{
+  "recipeVersion": 1.0,
+  "selector": "main",
+  "expectRows": 1e0,
+  "fields": [{"key": "title", "css": "h1", "expect": "one"}]
+}
