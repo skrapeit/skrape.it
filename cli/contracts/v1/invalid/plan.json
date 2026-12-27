@@ -1,0 +1,4 @@
+{
+  "planVersion": 1,
+  "steps": [{"type": "eval", "selector": "#button"}]
+}

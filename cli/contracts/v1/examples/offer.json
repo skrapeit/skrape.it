@@ -1,0 +1,9 @@
+{
+  "recipeVersion": 1,
+  "selector": "main[data-offer]",
+  "expectRows": 1,
+  "fields": [
+    {"key": "variant", "css": "", "attr": "data-offer", "expect": "one"},
+    {"key": "price", "css": ".now", "attr": "data-eur-cents", "expect": "one", "type": "uint"}
+  ]
+}

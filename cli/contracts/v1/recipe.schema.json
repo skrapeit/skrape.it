@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skrape.it/cli/contracts/v1/recipe.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["recipeVersion", "selector", "expectRows", "fields"],
+  "properties": {
+    "recipeVersion": {"const": 1},
+    "selector": {"$ref": "common.schema.json#/$defs/selector"},
+    "expectRows": {"oneOf": [
+      {"const": "many"},
+      {"$ref": "common.schema.json#/$defs/count"}
+    ]},
+    "fields": {
+      "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "css", "expect"],
+        "properties": {
+          "key": {"$ref": "common.schema.json#/$defs/id"},
+          "css": {"oneOf": [
+            {"const": ""},
+            {"$ref": "common.schema.json#/$defs/selector"}
+          ]},
+          "attr": {
+            "type": "string", "pattern": "^(?:[a-z_:][a-z0-9_.:-]{0,127})?$",
+            "not": {"pattern": "[\\r\\n]"}
+          },
+          "expect": {"enum": ["one", "optional", "many"]},
+          "type": {"$ref": "common.schema.json#/$defs/conversion", "default": "string"}
+        },
+        "if": {"required": ["type"], "properties": {"type": {"const": "url"}}},
+        "then": {"required": ["attr"], "properties": {"attr": {"enum": ["href", "src"]}}}
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "diagnosticVersion": 1,
+  "phase": "preflight",
+  "code": "UNSUPPORTED_OPERATION",
+  "pointer": "/steps/0/type",
+  "retryable": true
+}

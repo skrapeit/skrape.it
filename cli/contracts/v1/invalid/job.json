@@ -1,0 +1,5 @@
+{
+  "jobVersion": 1,
+  "id": "unauthorized",
+  "sources": [{"id": "A", "file": "../a.html", "recipe": "offer.json"}]
+}
