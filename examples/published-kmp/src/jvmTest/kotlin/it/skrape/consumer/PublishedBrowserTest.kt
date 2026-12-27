@@ -71,6 +71,11 @@ class PublishedBrowserTest {
             expectThat(frame.result).isEqualTo("16")
             expectThat(frame.pending).isEqualTo(false)
         }
+        DomPageSession(quoteHtml).use { page ->
+            expectThat(quoteTwice(page::snapshot)).isEqualTo(
+                listOf("Grün 42/1", "Grün 42/2", "https://inline.invalid/checkout", "1"),
+            )
+        }
         DomPageSession("<p>one</p>").use { page ->
             page.snapshot { javascript("window.value = 41") }
             val next = page.snapshot { javascript("document.querySelector('p').textContent = String(++value)") }

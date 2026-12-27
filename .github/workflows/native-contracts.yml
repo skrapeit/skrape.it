@@ -16,6 +16,7 @@ on:
       - "browser/build.gradle.kts"
       - "browser/src/**"
       - "browser/dom/build.gradle.kts"
+      - "browser/dom/worker/**"
       - "browser/dom/protocol/**"
       - "browser/dom/src/**"
       - "examples/published-kmp/**"
@@ -52,6 +53,8 @@ jobs:
               cp "$project/build/bin/$target/debugTest/test.kexe" "build/tests/$target/${project##*/}"
             done
           done
+      - name: Verify the offline DOM consumer and collect matching Linux workers
+        run: bash tools/verification/check-native-dom.sh
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-contract-tests
@@ -85,3 +88,6 @@ jobs:
             grep -Eq 'PASSED +\] [1-9][0-9]* tests?\.' "$suite.log"
           done
           grep -F 'PublishedDomTest.keepsCookiesAndResumesActionsAfterARedirect' contracts.log
+      - name: Exercise isolated sessions in a standalone Kotlin application
+        working-directory: ${{ matrix.target }}/dom-worker
+        run: bash check-worker.sh "${{ matrix.target }}"

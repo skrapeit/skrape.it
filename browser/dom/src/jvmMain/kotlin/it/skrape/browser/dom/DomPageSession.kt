@@ -2,7 +2,6 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserActions
 import it.skrape.browser.BrowserFailure
-import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.protocol.PreviewWire
 import it.skrape.browser.protocol.WorkerWire
@@ -25,15 +24,13 @@ public class DomPageSession(
     private val html: String,
     url: String = "https://inline.invalid/",
 ) : AutoCloseable {
-    private val origin = address(url)
+    private val page = PageState(url)
     private val exchanges = Mutex()
     private var worker: Process? = null
     private var closed = false
     private var protocol: WorkerProtocol? = null
     private var animationRead: String? = null
     private var ticksLeft = WorkerWire.TICKS
-    private var actionsLeft = WorkerWire.ACTIONS
-    private var framesLeft = WorkerWire.FRAMES
 
     /** Evaluate only the newly supplied actions, in order. Script diagnostics accumulate per document. */
     public suspend fun snapshot(actions: BrowserActions.() -> Unit = {}): RenderedDocument = run(actions, null)
@@ -74,7 +71,7 @@ public class DomPageSession(
         require(elapsedMillis in 0..WorkerWire.ELAPSED_MS) { "Invalid elapsed time" }
         check(ticksLeft > 0) { "Animation tick limit reached" }
         ticksLeft--
-        withWorker { animationFrame(elapsedMillis, Offline) }
+        withWorker { animationFrame(elapsedMillis, Offline) }.let { DomAnimationFrame(it.result, it.pending) }
     }
 
     public companion object {
@@ -106,16 +103,8 @@ public class DomPageSession(
     private suspend fun run(actions: BrowserActions.() -> Unit, capture: LayoutCapture?): RenderedDocument {
         return exchanges.withLock {
             checkOpen()
-            val steps = BrowserRequest().also { it.actions(actions) }.steps
-            require(steps.size <= actionsLeft) { "Too many page actions" }
-            actionsLeft -= steps.size
-            withWorker {
-                val result = exchange(origin.pageUrl(), html, steps, Offline, capture)
-                requireBrowser(origin.sameOrigin(address(result.url)), "Invalid history origin")
-                framesLeft--
-                if (result.navigation != null || framesLeft == 0) close()
-                result
-            }
+            val steps = page.steps(actions)
+            withWorker { page.snapshot(this, html, steps, capture).also { if (page.finished) close() } }
         }
     }
 
@@ -164,7 +153,7 @@ public class DomPageSession(
         protocol?.let { return it }
         val process = BundledWorker.start()
         worker = process
-        return WorkerProtocol(
+        return jvmProtocol(
             process.inputStream, process.outputStream, session = true, animationRead = animationRead,
         ).also { protocol = it }
     }
@@ -175,12 +164,6 @@ public class DomPageSession(
         worker?.destroyForcibly()
         worker = null
         protocol = null
-    }
-
-    private object Offline : DocumentServices {
-        override suspend fun resource(url: String): String? = null
-        override fun cookies(): String = ""
-        override fun setCookie(value: String) = Unit
     }
 }
 

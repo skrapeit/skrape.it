@@ -60,7 +60,11 @@ internal class Dependencies(private val module: String, private val target: Stri
     private fun verifyContracts(label: String, deps: List<Dependency>, isPom: Boolean, sources: Boolean) {
         val platform = if (isPom) suffix else ""
         val scope = if (isPom && target.isEmpty()) "runtime" else "compile"
-        val expected = if (sources) emptySet() else contracts.getValue(module).map { (group, name) ->
+        val direct = contracts.getValue(module)
+        val required = if (module == "$BROWSER-dom" && version == "0.0.0-native-contracts") {
+            direct + ("com.squareup.okio" to "okio")
+        } else direct
+        val expected = if (sources) emptySet() else required.map { (group, name) ->
             group to (name + platform)
         }.toSet()
         val actual = deps.filterNot { it.coordinates.isStdlib() }

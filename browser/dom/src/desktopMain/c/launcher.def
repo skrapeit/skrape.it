@@ -1,0 +1,5 @@
+headers = launcher.h
+headerFilter = launcher.h
+package = it.skrape.browser.dom.launcher
+compilerOpts.linux = -D_GNU_SOURCE
+linkerOpts.linux = -ldl

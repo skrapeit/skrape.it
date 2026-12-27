@@ -24,7 +24,7 @@ platform dependencies explicitly.
 | `skrapeit-html-parser` | `skrapeit-dsl` |
 | `skrapeit-fetcher-base` | `skrapeit-dsl`, `org.jetbrains.kotlinx:kotlinx-serialization-json`, Ktor HTTP and coroutines |
 | `skrapeit-browser` | `skrapeit-fetcher-base`, `skrapeit-html-parser`, `skrapeit-dsl`, Ktor HTTP and coroutines |
-| `skrapeit-browser-dom` | `skrapeit-browser`, Ktor HTTP and coroutines |
+| `skrapeit-browser-dom` | `skrapeit-browser`, Ktor HTTP, coroutines and [Okio for the desktop worker](0007-native-dom-worker.md) |
 
 Ktor HTTP is `io.ktor:ktor-http`. Coroutines are
 `org.jetbrains.kotlinx:kotlinx-coroutines-core`. Both appear in the Native link
@@ -36,7 +36,7 @@ resumes only the remaining actions.
 
 [Native HTTP](https://github.com/skrapeit/skrape.it/issues/438) belongs in
 `:fetcher:async`. Its engine owns TLS, cancellation and response limits.
-The [DOM host](https://github.com/skrapeit/skrape.it/issues/439) will own
+The [desktop DOM host](0007-native-dom-worker.md) owns
 isolation, process lifetime and worker selection. A library caller can
 supply a compatible worker. A CLI controlling its own entry point can
 launch a private worker role from the same file. Keep the renderer in a

@@ -115,6 +115,11 @@ private fun render(engine: QuickJs): List<String> {
 fun main(args: Array<String>) {
     isolate()
     val engine = when {
+        args.contentEquals(arrayOf("--session")) -> {
+            // The desktop host withholds the document until isolation has succeeded.
+            reply(listOf(WorkerWire.HANDSHAKE))
+            QuickJs()
+        }
         args.isEmpty() -> QuickJs()
         args.size == 1 && args[0] == "--extended" -> QuickJs(extended = true)
         else -> exitProcess(43)
