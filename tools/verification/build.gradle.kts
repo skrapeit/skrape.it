@@ -24,6 +24,11 @@ fun registerCheck(name: String, entry: String, vararg arguments: String) = tasks
 }
 
 registerCheck("verifyPublication", "Publication", stagedRepository.get(), stagedVersion.get())
+registerCheck(
+    "verifyNativeContracts", "Publication",
+    rootProject.layout.buildDirectory.dir("native-contracts").get().asFile.absolutePath,
+    "0.0.0-native-contracts", "--native-contracts",
+)
 registerCheck("verifyReturnValues", "ReturnValues", stagedRepository.get(), stagedVersion.get())
 val consumerTarget = providers.gradleProperty("consumerTarget").getOrElse("portable")
 registerCheck("verifyConsumerResults", "ConsumerResults", consumerTarget)

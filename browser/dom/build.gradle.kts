@@ -7,6 +7,7 @@ import java.util.HexFormat
 
 plugins {
     id("kotlin-multiplatform-library-convention")
+    id("desktop-contract-targets")
 }
 
 val domTests = providers.gradleProperty("domTests").orNull == "true"
@@ -119,6 +120,11 @@ val verifyWorkers = tasks.register("verifyWorkers") {
     }
 }
 
+// A local desktop rehearsal stages only KMP metadata and Native libraries.
+// Never exempt the JVM artifact that actually embeds the worker.
+val nativeContracts = providers.gradleProperty("nativeContracts").orNull == "true"
 tasks.withType<AbstractPublishToMaven>().configureEach {
-    dependsOn(verifyWorkers)
+    if (!nativeContracts || this !is PublishToMavenLocal || name == "publishJvmPublicationToMavenLocal") {
+        dependsOn(verifyWorkers)
+    }
 }

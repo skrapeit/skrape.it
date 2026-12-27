@@ -11,22 +11,34 @@ internal const val PARSER = "skrapeit-html-parser"
 internal const val DSL = "skrapeit-dsl"
 internal const val MATCHERS = "skrapeit-assertions-kotlinx-html"
 internal const val BROWSER = "skrapeit-browser"
+internal const val BASE = "skrapeit-fetcher-base"
+internal val desktop = setOf("macosarm64", "linuxx64", "linuxarm64")
 private const val NOTICE = "META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt"
 internal val core = setOf(
-    "skrapeit", "skrapeit-assertions", DSL, "skrapeit-fetcher-base", "skrapeit-fetcher-async", PARSER,
+    "skrapeit", "skrapeit-assertions", DSL, BASE, "skrapeit-fetcher-async", PARSER,
 )
 private val multiplatform = core + setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview", "$BROWSER-dom")
 private val backends = listOf("htmlunit", "playwright", "cdp", "lightpanda", "moli")
 private val jvmOnly = backends.map { "$BROWSER-$it" } + listOf("skrapeit-extension-ktor", "skrapeit-extension-mock-mvc")
 private val standard = setOf("jvm", "android", "iosarm64", "iossimulatorarm64", "js")
-private val standalone = standard + setOf(
-    "iosx64", "macosarm64", "linuxarm64", "linuxx64", "mingwx64", "watchosarm64", "watchosdevicearm64",
+private val standalone = standard + desktop + setOf(
+    "iosx64", "mingwx64", "watchosarm64", "watchosdevicearm64",
     "watchossimulatorarm64", "tvosarm64", "tvossimulatorarm64", "wasm-js", "wasm-wasi",
 )
 
 internal fun main(args: Array<String>) {
     val (path, version) = args
     val repository = Repository(File(path, "it/skrape"), version)
+    if (args.getOrNull(2) == "--native-contracts") {
+        for (module in listOf(DSL, PARSER, BASE, BROWSER, "$BROWSER-dom")) {
+            val targets = if (module == PARSER || module == DSL) standalone else standard + desktop
+            repository.verify(module, targets = targets)
+            desktop.forEach { repository.verify(module, it) }
+            println("Verified $GROUP:$module:$version metadata and desktop contracts")
+        }
+        repository.reportSize()
+        return
+    }
     for (module in multiplatform) {
         val targets = if (module == PARSER || module == DSL) standalone else standard
         repository.verify(module, targets = targets)
