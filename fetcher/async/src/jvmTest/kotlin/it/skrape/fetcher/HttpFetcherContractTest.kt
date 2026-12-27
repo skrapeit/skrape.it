@@ -8,6 +8,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.ok
 import com.github.tomakehurst.wiremock.client.WireMock.post
 import com.sun.net.httpserver.HttpServer
+import io.ktor.client.HttpClient
 import org.junit.jupiter.api.AutoClose
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -21,6 +22,7 @@ import java.io.IOException
 import strikt.assertions.isEqualTo
 import strikt.assertions.isNull
 import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicInteger
 
 class HttpFetcherContractTest {
     @AutoClose
@@ -38,6 +40,62 @@ class HttpFetcherContractTest {
         } finally {
             server.stop(0)
         }
+    }
+
+    @Test
+    suspend fun `a dropped connection after receiving a POST must not replay the mutation`() {
+        val attempts = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.requestBody.readAllBytes()
+            attempts.incrementAndGet()
+            exchange.close()
+        }
+        server.start()
+        try {
+            skrape {
+                request {
+                    url = "http://127.0.0.1:${server.address.port}/"
+                    method = Method.POST
+                    body = "data"
+                }
+                expectThrows<FetchException> { response { body } }
+                expectThrows<FetchException> { response { status.code } }
+            }
+            expectThat(attempts.get()).isEqualTo(1)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    suspend fun `the bounded reader checks bytes before decoding even without a length header`() {
+        val bytes = "Grüße".toByteArray(Charsets.ISO_8859_1)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.responseHeaders.add("Content-Type", "text/plain; charset=ISO-8859-1")
+            exchange.sendResponseHeaders(200, 0)
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        val client = HttpClient()
+        try {
+            val request = Request(url = "http://127.0.0.1:${server.address.port}/")
+            val limit = bytes.size.toLong()
+            expectThrows<IOException> { client.fetch(request, limit - 1) }
+            expectThat(client.fetch(request, limit).body).isEqualTo("Grüße")
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    suspend fun `a 503 with an immediate retry hint must not replay even an empty POST`() {
+        site.client.register(post("/").willReturn(aResponse().withStatus(503).withHeader("Retry-After", "0")))
+        val response = HttpFetcher.fetch(Request(url = site.httpUrl, method = Method.POST))
+        expectThat(response.status.code).isEqualTo(503)
+        site.client.verifyThat(1, anyRequestedFor(anyUrl()))
     }
 
     @Test

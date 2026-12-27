@@ -42,4 +42,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "skrapeit-published-consumer"
 include(":parser")
-if (providers.gradleProperty("nativeContracts").orNull == "true") include(":contracts")
+if (providers.gradleProperty("nativeContracts").orNull == "true") include(":contracts", ":http")

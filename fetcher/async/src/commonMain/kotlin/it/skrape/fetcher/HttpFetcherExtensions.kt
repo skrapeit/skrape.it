@@ -6,6 +6,10 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.http.content.TextContent
+import io.ktor.utils.io.charsets.Charsets
+import io.ktor.utils.io.charsets.decode
+import kotlinx.io.Buffer
+import kotlinx.io.readByteArray
 import io.ktor.http.ContentType as HttpContentType
 
 internal fun Request.toHttpRequest(): HttpRequestBuilder = HttpRequestBuilder().also { builder ->
@@ -58,18 +62,25 @@ private fun HttpContentType.compact(): String = buildString {
     }
 }
 
-internal suspend fun HttpResponse.toSkrapeResponse(responseUrl: Url = request.url): SkrapeResponse {
+internal suspend fun HttpResponse.toSkrapeResponse(
+    responseUrl: Url = request.url,
+    buffer: Buffer? = null,
+): SkrapeResponse {
     val mediaType = parsedContentType()
     val type = mediaType?.compact()
     val result = SkrapeResponse.Status(status.value, status.description)
     val fields = headers.entries().associate { [name, values] -> name to values }
     val cookies = headers.getAll(HttpHeaders.SetCookie).orEmpty().mapNotNull { it.toCookie(responseUrl.host) }
     val url = responseUrl.toString()
+    suspend fun bytes() = buffer?.readByteArray() ?: body<ByteArray>()
     return when (mediaType?.withoutParameters()) {
         // bodyAsText would parse a malformed Content-Type again to determine the charset.
-        null -> SkrapeResponse(body<ByteArray>().decodeToString(), result, null, fields, url, cookies)
+        null -> SkrapeResponse(bytes().decodeToString(), result, null, fields, url, cookies)
         HttpContentType.Application.Wasm, HttpContentType.Application.OctetStream ->
-            SkrapeResponse.binary(body<ByteArray>(), result, type, fields, url, cookies)
-        else -> SkrapeResponse(bodyAsText(), result, type, fields, url, cookies)
+            SkrapeResponse.binary(bytes(), result, type, fields, url, cookies)
+        else -> {
+            val text = if (buffer == null) bodyAsText() else (charset() ?: Charsets.UTF_8).newDecoder().decode(buffer)
+            SkrapeResponse(text, result, type, fields, url, cookies)
+        }
     }
 }

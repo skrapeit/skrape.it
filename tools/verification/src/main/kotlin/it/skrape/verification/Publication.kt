@@ -12,10 +12,11 @@ internal const val DSL = "skrapeit-dsl"
 internal const val MATCHERS = "skrapeit-assertions-kotlinx-html"
 internal const val BROWSER = "skrapeit-browser"
 internal const val BASE = "skrapeit-fetcher-base"
+internal const val ASYNC = "skrapeit-fetcher-async"
 internal val desktop = setOf("macosarm64", "linuxx64", "linuxarm64")
 private const val NOTICE = "META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt"
 internal val core = setOf(
-    "skrapeit", "skrapeit-assertions", DSL, BASE, "skrapeit-fetcher-async", PARSER,
+    "skrapeit", "skrapeit-assertions", DSL, BASE, ASYNC, PARSER,
 )
 private val multiplatform = core + setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview", "$BROWSER-dom")
 private val backends = listOf("htmlunit", "playwright", "cdp", "lightpanda", "moli")
@@ -33,7 +34,7 @@ internal fun main(args: Array<String>) {
 
 internal fun verifyPublications(path: String, version: String, nativeContracts: Boolean) {
     val repository = Repository(File(path, "it/skrape"), version)
-    val modules = if (nativeContracts) setOf(DSL, PARSER, BASE, BROWSER, "$BROWSER-dom") else multiplatform
+    val modules = if (nativeContracts) setOf(DSL, PARSER, BASE, ASYNC, BROWSER, "$BROWSER-dom") else multiplatform
     for (module in modules) {
         val targets = when {
             module == PARSER || module == DSL -> standalone
@@ -41,7 +42,11 @@ internal fun verifyPublications(path: String, version: String, nativeContracts: 
             else -> standard
         }
         repository.verify(module, targets = targets)
-        val staged = if (nativeContracts) desktop else targets
+        val staged = when {
+            !nativeContracts -> targets
+            module in setOf(DSL, BASE, ASYNC) -> desktop + "jvm"
+            else -> desktop
+        }
         staged.forEach { repository.verify(module, it) }
         println("Verified $GROUP:$module:$version and ${staged.size} target publications")
     }

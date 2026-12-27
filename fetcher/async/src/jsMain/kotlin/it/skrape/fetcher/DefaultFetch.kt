@@ -11,6 +11,8 @@ import io.ktor.http.Url
 internal actual suspend fun fetchViaProxy(request: Request, proxy: ProxyConfig): SkrapeResponse =
     throw UnsupportedOperationException("The JavaScript fetcher cannot select a request proxy")
 
+internal actual val responseByteLimit: Long? = null
+
 internal actual fun defaultFetch(followsRedirects: Boolean): suspend (Request) -> SkrapeResponse {
     val calls = FetchCalls()
     val client = HttpClient(Js) {
