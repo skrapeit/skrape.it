@@ -17,5 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 -m venv cli/contracts/build/venv
-      - run: cli/contracts/build/venv/bin/python -m pip install --only-binary=:all: -r cli/contracts/requirements.txt
+      - run: >-
+          cli/contracts/build/venv/bin/python -m pip install
+          --only-binary=:all: -r cli/contracts/requirements.txt
       - run: cli/contracts/build/venv/bin/python cli/contracts/test_contracts.py -v
