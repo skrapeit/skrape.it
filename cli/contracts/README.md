@@ -190,7 +190,8 @@ times and JSON object member order. Changed rules start a separate evaluation.
 From the repository root, install the validator in a test-only environment.
 The tests resolve schema references offline and check the positive and
 [negative fixtures](v1/invalid/), stream invariants and saved file digests.
-HTML evaluation and the executable belong to later implementation steps.
+The [shared engine tests](../README.md#evaluate-a-saved-page) use these
+same examples to check extraction on JVM and both native hosts.
 
 ```sh
 python3 -m venv cli/contracts/build/venv
