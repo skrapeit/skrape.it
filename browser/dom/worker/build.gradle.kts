@@ -66,6 +66,38 @@ kotlin {
     }
 }
 
+// Opt-in experiment only. Keep the ordinary worker and JVM resource bundle independent.
+if (providers.gradleProperty("selfHostPoc").orNull == "true") {
+    val profile = file("../src/jvmMain/resources/it/skrape/dom/native.sb")
+    val source = layout.buildDirectory.dir("generated/selfHost")
+    val embedProfile = tasks.register("embedProfile") {
+        inputs.file(profile)
+        outputs.dir(source)
+        doLast {
+            source.get().file("Profile.kt").asFile.writeText(
+                "package it.skrape.poc\ninternal const val PROFILE = \"\"\"${profile.readText()}\"\"\"\n",
+            )
+        }
+    }
+    kotlin {
+        targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
+            compilations.getByName("main") {
+                defaultSourceSet.kotlin.srcDir(embedProfile)
+                defaultSourceSet.kotlin.srcDir("self-host/kotlin")
+                cinterops.create("launcher") {
+                    definitionFile.set(file("self-host/launcher.def"))
+                    includeDirs(file("self-host"))
+                    tasks.named(interopProcessingTaskName) { inputs.file("self-host/launcher.h") }
+                }
+            }
+            binaries.executable("selfHost") {
+                baseName = "skrape"
+                entryPoint = "it.skrape.poc.main"
+            }
+        }
+    }
+}
+
 val web = gradle.includedBuild("dom-web")
 val webOutput = web.projectDir.resolve("build")
 val macSdk = layout.buildDirectory.dir("sdk/macosArm64")
