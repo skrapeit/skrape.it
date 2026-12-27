@@ -12,9 +12,9 @@ done
 
 # This fixed probe exits 1 with no output on invalid input.
 reject() {
-    local output status=0
-    output=$(probe "$@") || status=$?
-    [[ $status == 1 && -z $output ]]
+    local bytes status=0
+    bytes=$(probe "$@" | wc -c) || status=$?
+    [[ $status == 1 && $bytes -eq 0 ]]
 }
 
 reject "$@" < /dev/null

@@ -1,8 +1,15 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins { alias(libs.plugins.kotlinMultiplatform) }
 
 kotlin {
     jvmToolchain(25)
-    jvm()
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+            freeCompilerArgs.add("-Xjdk-release=17")
+        }
+    }
     macosArm64()
     linuxX64()
 
