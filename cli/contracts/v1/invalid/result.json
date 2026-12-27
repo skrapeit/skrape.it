@@ -1,0 +1,14 @@
+{
+  "resultVersion": 1,
+  "kind": "source",
+  "run": "r1",
+  "source": "D",
+  "status": "ok",
+  "coverage": "complete",
+  "rows": [{}],
+  "diagnostics": [
+    {"diagnosticVersion": 1, "phase": "run", "code": "FIELD_COUNT", "source": "D", "row": 1, "field": "price", "matched": 2, "retryable": false}
+  ],
+  "evidence": [],
+  "evidenceTruncated": false
+}

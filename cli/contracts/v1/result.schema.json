@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skrape.it/cli/contracts/v1/result.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "resultVersion", "kind", "run", "source", "status", "coverage",
+    "rows", "diagnostics", "evidence", "evidenceTruncated"
+  ],
+  "properties": {
+    "resultVersion": {"const": 1},
+    "kind": {"const": "source"},
+    "run": {"$ref": "common.schema.json#/$defs/id"},
+    "source": {"$ref": "common.schema.json#/$defs/id"},
+    "status": {"enum": ["ok", "needs_review", "failed"]},
+    "coverage": {"enum": ["complete", "partial"]},
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object", "maxProperties": 32,
+        "propertyNames": {"$ref": "common.schema.json#/$defs/id"},
+        "additionalProperties": {"oneOf": [
+          {"type": "null"},
+          {"$ref": "common.schema.json#/$defs/scalar"},
+          {"type": "array", "items": {"$ref": "common.schema.json#/$defs/scalar"}}
+        ]}
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {"$ref": "diagnostic.schema.json", "properties": {"phase": {"const": "run"}}}
+    },
+    "evidence": {
+      "type": "array", "maxItems": 16, "uniqueItems": true,
+      "items": {"$ref": "evidence.schema.json"}
+    },
+    "evidenceTruncated": {"type": "boolean"},
+    "continuation": {"$ref": "common.schema.json#/$defs/id"}
+  },
+  "if": {"properties": {"evidenceTruncated": {"const": true}}},
+  "then": {"required": ["continuation"]},
+  "else": {"properties": {"continuation": false}},
+  "oneOf": [
+    {"properties": {
+      "status": {"const": "ok"}, "coverage": {"const": "complete"}, "diagnostics": {"maxItems": 0}
+    }},
+    {
+      "properties": {"status": {"const": "needs_review"}, "diagnostics": {"minItems": 1}},
+      "if": {
+        "properties": {
+          "diagnostics": {
+            "contains": {
+              "properties": {"code": {"enum": [
+                "ACQUISITION_FAILED", "LIMIT_REACHED", "INCOMPLETE_INPUT",
+                "ACTION_TARGET_COUNT", "ACTION_UNCERTAIN", "WAIT_TIMEOUT"
+              ]}}
+            }
+          }
+        }
+      },
+      "then": {"properties": {"coverage": {"const": "partial"}}}
+    },
+    {"properties": {
+      "status": {"const": "failed"}, "coverage": {"const": "partial"}, "diagnostics": {"minItems": 1},
+      "rows": {"maxItems": 0}, "evidence": {"maxItems": 0}, "evidenceTruncated": {"const": false}
+    }}
+  ]
+}

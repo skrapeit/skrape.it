@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skrape.it/cli/contracts/v1/job.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["jobVersion", "id", "sources"],
+  "properties": {
+    "jobVersion": {"const": 1},
+    "id": {"$ref": "common.schema.json#/$defs/id"},
+    "sources": {
+      "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "recipe"],
+        "properties": {
+          "id": {"$ref": "common.schema.json#/$defs/id"},
+          "recipe": {"$ref": "common.schema.json#/$defs/id"},
+          "file": {"$ref": "common.schema.json#/$defs/id"},
+          "input": {"$ref": "common.schema.json#/$defs/id"},
+          "plan": {"$ref": "common.schema.json#/$defs/id"}
+        },
+        "oneOf": [{"required": ["file"]}, {"required": ["input"]}],
+        "dependentRequired": {"plan": ["input"]}
+      }
+    }
+  }
+}

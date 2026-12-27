@@ -1,0 +1,6 @@
+{
+  "recipeVersion": 1,
+  "selector": "main",
+  "expectRows": 1,
+  "fields": [{"key": "price", "css": ".now", "expect": "first"}]
+}

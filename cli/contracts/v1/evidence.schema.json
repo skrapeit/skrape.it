@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skrape.it/cli/contracts/v1/evidence.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["evidenceVersion", "id", "rule", "locator", "matched", "conversion"],
+  "properties": {
+    "evidenceVersion": {"const": 1},
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,63}/[1-9][0-9]*/[A-Za-z][A-Za-z0-9._-]{0,63}/[1-9][0-9]*$",
+      "not": {"pattern": "[\\r\\n]"},
+      "maxLength": 163
+    },
+    "rule": {"type": "string", "pattern": "^/fields/(0|[1-9]|[12][0-9]|3[01])$"},
+    "locator": {"type": "string", "minLength": 1, "maxLength": 256},
+    "matched": {"$ref": "common.schema.json#/$defs/count", "minimum": 1},
+    "conversion": {"$ref": "common.schema.json#/$defs/conversion"},
+    "raw": {"type": "string", "maxLength": 128},
+    "redacted": {"const": true}
+  },
+  "oneOf": [{"required": ["raw"]}, {"required": ["redacted"]}]
+}

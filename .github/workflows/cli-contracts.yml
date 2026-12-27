@@ -1,0 +1,23 @@
+name: CLI contracts
+
+on:
+  pull_request:
+    paths: ["cli/contracts/**", ".github/workflows/cli-contracts.yml"]
+  push:
+    branches: [master]
+    paths: ["cli/contracts/**", ".github/workflows/cli-contracts.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m venv cli/contracts/build/venv
+      - run: >-
+          cli/contracts/build/venv/bin/python -m pip install
+          --only-binary=:all: -r cli/contracts/requirements.txt
+      - run: cli/contracts/build/venv/bin/python cli/contracts/test_contracts.py -v

@@ -1,0 +1,57 @@
+{
+  "savedRunVersion": 1,
+  "run": "r1",
+  "jobVersion": 1,
+  "jobSha256": "021346ef81105397a05dfa6a41b13d9b6c0bab56c4190ff2ceabce2781121807",
+  "resultVersion": 1,
+  "resultSha256": "f4af16a46054d1312d09208be0d760de44903a04e085d51bc8e0b451216c7a00",
+  "cliVersion": "0.1.0-dev",
+  "libraryVersion": "2.0.0-rc.3",
+  "parserVersion": "2.0.0-rc.3",
+  "evaluatorVersion": "0.1.0-dev",
+  "encoding": "UTF-8",
+  "locale": "und",
+  "normalization": "parser-text-v1",
+  "limits": {"inputBytes": 1048576, "resultBytes": 65536, "rows": 100, "matchesPerField": 20},
+  "sources": [
+    {
+      "source": "A",
+      "recipeVersion": 1,
+      "recipeSha256": "eaa99beb29f89921c2f97a1215754fb4d91d31216414176696ec3a86f230f568",
+      "inputSha256": "05de7619aa06297983ad45a7627956171f123f90cc26eedabdfb1a7888a8ba68",
+      "baseUrl": null,
+      "retention": "reference",
+      "requestedUrl": null,
+      "finalUrl": null,
+      "capturedAt": null,
+      "rendererVersion": null,
+      "region": null
+    },
+    {
+      "source": "D",
+      "recipeVersion": 1,
+      "recipeSha256": "eaa99beb29f89921c2f97a1215754fb4d91d31216414176696ec3a86f230f568",
+      "inputSha256": "fb124effdf1bfc3b6e32ba248ffd5b4fec3b03762dd61dee398673a8cc5a8294",
+      "baseUrl": null,
+      "retention": "reference",
+      "requestedUrl": null,
+      "finalUrl": null,
+      "capturedAt": null,
+      "rendererVersion": null,
+      "region": null
+    },
+    {
+      "source": "M",
+      "recipeVersion": 1,
+      "recipeSha256": "eaa99beb29f89921c2f97a1215754fb4d91d31216414176696ec3a86f230f568",
+      "inputSha256": "61a4330c02b0213e6653caeac8014748d88842b07b07956f214bdc1c0c7a93e6",
+      "baseUrl": null,
+      "retention": "reference",
+      "requestedUrl": null,
+      "finalUrl": null,
+      "capturedAt": null,
+      "rendererVersion": null,
+      "region": null
+    }
+  ]
+}
