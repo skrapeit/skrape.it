@@ -11,6 +11,7 @@ import okio.FileSystem
 import okio.Path.Companion.toPath
 import platform.posix.ECHILD
 import platform.posix.WNOHANG
+import platform.posix.WUNTRACED
 import platform.posix.errno
 import platform.posix.waitpid
 import kotlin.time.Duration.Companion.seconds
@@ -48,10 +49,13 @@ fun main(args: Array<String>) = runBlocking {
     noChildren()
 
     if (args.size > 2) {
-        for (case in listOf("incompatible", "malformed", "stall")) {
+        fun fixture(case: String): DomWorker {
             val image = FileSystem.SYSTEM.read("${args[2]}/$case".toPath()) { readByteString() }
-            val fixture = DomWorker(image.toByteArray(), image.sha256().hex())
-            DomPageSession(fixture, "private").use { page ->
+            return DomWorker(image.toByteArray(), image.sha256().hex())
+        }
+        cancelDuringExchange(fixture("pause_after_input"))
+        for (case in listOf("incompatible", "malformed", "stall")) {
+            DomPageSession(fixture(case), "private").use { page ->
                 when (case) {
                     "stall" -> expectFailure<BrowserTimeout> { page.snapshot() }
                     "incompatible" -> expectFailure<BrowserFailure>("Incompatible") { page.snapshot() }
@@ -63,6 +67,21 @@ fun main(args: Array<String>) = runBlocking {
         }
     }
     println("Offline session, navigation, cancellation and cleanup passed")
+}
+
+private suspend fun cancelDuringExchange(worker: DomWorker) = coroutineScope {
+    DomPageSession(worker, "private").use { page ->
+        val pending = launch { page.snapshot() }
+        withTimeout(3.seconds) {
+            // Wait for the worker's stop notification without reaping a live child.
+            while (waitpid(-1, null, WNOHANG or WUNTRACED) <= 0) delay(5)
+            check(waitpid(-1, null, WNOHANG) == 0)
+        }
+        withTimeout(1.seconds) { pending.cancelAndJoin() }
+        check(pending.isCancelled)
+        expectFailure<IllegalStateException> { page.snapshot() }
+    }
+    noChildren()
 }
 
 private inline fun <reified T : Throwable> expectFailure(reason: String = "", block: () -> Unit) {

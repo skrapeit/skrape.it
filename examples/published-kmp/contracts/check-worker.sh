@@ -18,7 +18,7 @@ test ! -s startup.bin
 
 compiler=(cc)
 if [[ $target == macosArm64 ]]; then compiler=(xcrun --sdk macosx clang); fi
-for mode in incompatible malformed stall; do
+for mode in incompatible malformed stall pause_after_input; do
   "${compiler[@]}" "-D$mode" reply.c -o "$mode"
 done
 ./offline "$target" "$digest" .
