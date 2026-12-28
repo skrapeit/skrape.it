@@ -229,6 +229,8 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
 
 private class Run(root: Skrape) : LocalCommand("run", root) {
     private val file by argument("JOB", help = "Path to a v1 job with local file sources")
+    private val grants by value("--sources", help = "Host-owned online bindings for every compact job source")
+    private val network by option("--allow-network", help = "Grant exactly the approved job origins").flag()
     private val compact by option("--compact", help = "Read a bounded job and emit a compact refresh").flag()
     private val expected by value("--require-field", help = "Require one string value in compact mode (source/field=value)")
 
@@ -239,10 +241,10 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
             if (baseUrl != null || output.path != null || output.format == Format.TABLE) {
                 return@withPreparedJob preflight("INVALID_INPUT")
             }
-            val refresh = Refresh(job).execute(expected?.let(::parseRequirement))
+            val refresh = Refresh(job, grants, network).execute(expected?.let(::parseRequirement))
             return@withPreparedJob refresh.emit(output.format)
         }
-        if (expected != null) return@withPreparedJob preflight("INVALID_INPUT")
+        if (expected != null || grants != null || network) return@withPreparedJob preflight("INVALID_INPUT")
         output.process(job.manifest) { report ->
             for (source in job.sources) {
                 report.local(source.id, job.recipe(source), baseUrl) { job.read(source) }

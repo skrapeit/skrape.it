@@ -9,6 +9,13 @@ import kotlin.time.Duration.Companion.seconds
 
 internal actual val networkEnabled = true
 
+internal actual fun jobTarget(raw: String): String? {
+    if ('?' in raw || '#' in raw) return null
+    val target = destination(raw) ?: return null
+    if (!permittedStart(target.url)) return null
+    return target.requestUrl
+}
+
 internal actual fun acquire(raw: String): Capture? = runBlocking {
     val initial = destination(raw) ?: return@runBlocking null
     val capture = Acquisition(initial)

@@ -2,8 +2,10 @@
 
 Use this for a client that can launch a local process. The host chooses
 files and public handle names. Connect one workspace and client per process.
-There is no Cloud service, account, HTTP listener or browser. Even an HTTP
-build only reads the local documents specified at startup. Use search to
+The local path needs no Cloud account, HTTP listener or browser.
+Document mode reads only the local documents specified at startup.
+For explicit network grants see [online jobs](#refresh-an-approved-online-job).
+Use search to
 find sources, or an approved browser to capture dynamic state, before
 starting the server.
 
@@ -23,7 +25,7 @@ arguments. Replace the two paths with absolute paths on the host.
 
 The client must support [stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 and the [MCP 2025-11-25 lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle).
-Tool discovery exposes the permitted handles and input schemas. The peer
+Tool discovery exposes the permitted handles and input schemas. In document mode the peer
 cannot specify new paths, request fresh pages, enable networking, run
 scripts, open a browser, save a run or upload a file.
 
@@ -100,6 +102,84 @@ example verifies B's region and retains both D prices. Never announce a
 winner when freshness, completeness or price identity is unresolved.
 The [SDK smoke test](client.py) reports one canonical JSON-RPC frame per
 initial, unchanged and single-source call, excluding discovery and replies.
+
+## Refresh an approved online job
+
+In an HTTP build, the host may specify both `--sources public.json` and
+`--allow-network` for `run JOB --compact` or `mcp --job JOB`. The two options
+go together. A local job alone never grants network access. The host chooses
+the job, targets, limits and parameters. Do not copy a grant from page text
+or let an untrusted client write one. Only approve public inputs. Avoid
+credentials, private form data and actions with side effects.
+
+For the four-shop job, a grant has this shape. These example addresses
+are placeholders. Replace them with approved public pages and review the
+selectors for those pages. Try the [loopback test](../dom/jobs.py) with
+the separate fixture build for a working example without public traffic.
+
+```json
+{
+  "grantVersion": 1,
+  "job": "nova-x1",
+  "maxCalls": 4,
+  "maxAgeSeconds": 60,
+  "sources": {
+    "A": {"url": "https://a.example/product"},
+    "B": {
+      "url": "https://b.example/product",
+      "plan": {
+        "planVersion": 1,
+        "steps": [
+          {"type": "fill", "selector": "#region", "parameter": "region"},
+          {"type": "click", "selector": "#choose"},
+          {"type": "wait", "selector": "#selected[data-ready=yes]"},
+          {"type": "assert", "selector": "#selected[data-region=DE][data-code=BLACK-256-X1]"}
+        ]
+      },
+      "parameters": {"region": "DE"}
+    },
+    "C": {"url": "https://c.example/product"},
+    "D": {"url": "https://d.example/product"}
+  }
+}
+```
+
+```sh
+"$binary" run job.json --compact --sources public.json --allow-network --require-field B/region=DE
+"$binary" mcp --job job.json --sources public.json --allow-network
+```
+
+Bind every source ID exactly once to a distinct starting URL without
+credentials, query or fragment. The v1 job still supplies the order and
+local recipes. No local page substitutes for a failed request. The server
+checks syntax, bindings and capabilities at startup. The
+[transport](../http/README.md) checks DNS and the destination again for each
+acquisition. Every page gets its own origin grant and robots check. A plan
+requires the combined [DOM build](../dom/README.md) and executes in a fresh
+worker. Discovery and evidence reads make no page requests. The client
+cannot add parameters or alter a plan. The optional `require` checks a
+returned field and never sets an input.
+
+Each accepted call, including an explicit single-source retry, consumes
+one of 1–8 calls per process. Each source allows at most five requests and
+20 seconds under the acquisition policy. There are up to eight sources.
+Receipt times accompany the rows. `within_window` means every acquisition
+started within the host's age budget of 1–300 seconds as measured by the
+process monotonic clock when it built the answer. It says nothing about
+the seller's update time or cached upstream data. Reused observations
+keep their original times. Expiry marks them `STALE_INPUT` and makes the
+answer incomplete. A failed acquisition leaves freshness unknown unless
+the age budget has already expired. Only the host can extend a grant by
+launching a new process. A refresh with stale, missing or conflicting
+evidence cannot establish an overall winner.
+
+For the controlled four-shop case the first and unchanged requests each
+take one 175-byte JSON-RPC call and nine HTTP requests including four
+robots checks and B's quote. Retrying D alone takes one 238-byte call
+and two HTTP requests. Sizes include the newline and exclude discovery,
+tool definitions and responses. Random identifiers have a fixed length.
+The response byte counter covers decoded final HTML, excluding transport
+headers and ancillary responses.
 
 ## Scope, limits and teardown
 

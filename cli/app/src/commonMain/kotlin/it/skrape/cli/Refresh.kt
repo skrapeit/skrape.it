@@ -2,6 +2,8 @@ package it.skrape.cli
 
 import kotlinx.serialization.json.*
 import kotlin.time.Clock
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 internal const val MAX_REFRESH_SOURCES = 8
@@ -22,6 +24,8 @@ private class Observation(
     val document: Document?,
     val bytes: Int,
     val readAt: String,
+    val started: TimeMark,
+    val requests: Int,
 )
 
 internal class RefreshResult(val json: JsonObject, val verified: VerifiedRun) {
@@ -36,7 +40,7 @@ internal class RefreshResult(val json: JsonObject, val verified: VerifiedRun) {
 }
 
 /** One host-approved manifest per connection. Never resolve a recipe or a path from tool arguments. */
-internal class Refresh(private val job: PreparedJob) {
+internal class Refresh(private val job: PreparedJob, grants: String?, network: Boolean) {
     val id = job.id
     val sources = job.sources.map { it.id }
     private var lastRun: String? = null
@@ -50,19 +54,26 @@ internal class Refresh(private val job: PreparedJob) {
         }
     }
 
+    private val grant = RefreshGrant.load(job, grants, network)
+    val online: Boolean get() = grant != null
+
     fun execute(required: Requirement?, retry: String? = null, previous: String? = null): RefreshResult {
         if ((retry == null) != (previous == null)) throw InputFailure(InputError.INVALID_INPUT)
         if (retry != null && (previous != lastRun || retry !in latest || required != lastRequirement)) {
             throw InputFailure(InputError.DENIED)
         }
         if (required != null) validate(required)
+        grant?.reserve()
         val run = "r${Uuid.random()}"
         val next = job.sources.associate { source ->
             val observed = if (retry == null || retry == source.id) read(source, run) else latest.getValue(source.id)
             source.id to observed
         }
+        val expired = grant?.let { permission ->
+            next.filterValues { it.started.elapsedNow() >= permission.maxAge }.keys
+        }.orEmpty()
         val results = next.map { (id, value) ->
-            value.compact(id, required?.takeIf { it.source == id }, retry != null && retry != id)
+            value.compact(id, required?.takeIf { it.source == id }, retry != null && retry != id, id in expired, online)
         }
         val failed = results.count { it.text("status") == "failed" }
         val incomplete = results.any { it.text("status") != "ok" }
@@ -81,9 +92,13 @@ internal class Refresh(private val job: PreparedJob) {
                 put("run", run)
                 put("readAttempts", fetched.size)
                 put("decodedBytes", fetched.sumOf { it.bytes })
-                put("requests", 0)
+                put("requests", fetched.sumOf { it.requests })
                 put("incomplete", incomplete)
-                put("freshness", "unknown")
+                put("freshness", when {
+                    expired.isNotEmpty() -> "expired"
+                    !online || failed > 0 -> "unknown"
+                    else -> "within_window"
+                })
                 put("exit", exit)
             }
         }
@@ -108,27 +123,29 @@ internal class Refresh(private val job: PreparedJob) {
         val rule = job.recipe(source)
         val records = mutableListOf<JsonObject>()
         val report = Report(null, run = run) { records += it }
-        val document = try {
-            Document(source.id, rule, job.read(source), null)
+        val started = TimeSource.Monotonic.markNow()
+        val page = try {
+            grant?.read(source.id) ?: Snapshot(job.read(source), null)
         } catch (failure: InputFailure) {
-            val code = if (failure.reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED"
-            report.failure(source.id, rule, code)
-            null
+            Snapshot(error = if (failure.reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED")
         }
         val observed = Clock.System.now().toString()
-        document?.let(report::evaluate)
+        val document = page.html?.let { Document(source.id, rule, it, page.base) }
+        if (document == null) report.failure(source.id, rule, page.error, snapshot = page)
+        else report.evaluate(document)
         report.finish()
-        return Observation(records.first(), document, document?.html?.encodeToByteArray()?.size ?: 0, observed)
+        val count = page.capture?.get("requests")?.jsonPrimitive?.int ?: 0
+        return Observation(records.first(), document, page.html?.encodeToByteArray()?.size ?: 0, observed, started, count)
     }
 }
 
-private fun Observation.compact(source: String, required: Requirement?, reused: Boolean): JsonObject {
+private fun Observation.compact(source: String, required: Requirement?, reused: Boolean, expired: Boolean, online: Boolean): JsonObject {
     val rows = record.getValue("rows").jsonArray
     val matches = required == null || rows.singleOrNull()?.jsonObject?.text(required.field) == required.value
     val fits = rows.toString().encodeToByteArray().size <= DISPLAY_BYTES
     val status = when {
         record.text("status") == "failed" -> "failed"
-        !fits || !matches || record.text("status") != "ok" -> "needs_review"
+        expired || !fits || !matches || record.text("status") != "ok" -> "needs_review"
         else -> "ok"
     }
     val refs = record.getValue("evidence").jsonArray
@@ -142,12 +159,14 @@ private fun Observation.compact(source: String, required: Requirement?, reused: 
         put("rowsOmitted", !fits)
         put("coverage", record.getValue("coverage"))
         put("recovery", when {
+            expired || (online && status == "failed") -> "REFRESH_SOURCE"
             status == "failed" -> "REPLACE_INPUT"
             !fits -> "NARROW_PROJECTION"
             status == "needs_review" -> "CHECK_SOURCE"
             else -> "NONE"
         })
         putJsonArray("issues") {
+            if (expired) add("STALE_INPUT")
             if (!fits) add("OUTPUT_LIMIT")
             if (!matches) add("REQUIREMENT_UNMET")
             diagnostics.take(DISPLAY_REFS).forEach { add(it.jsonObject.getValue("code")) }
