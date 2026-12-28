@@ -35,6 +35,12 @@ class InspectionTest {
 
     @Test
     fun rejectsContradictoryOrUnsupportedMetadata() {
+        for (invalid in listOf("null", "true", "1", "\"  \"")) {
+            val html = page.replace("\"EUR\"", invalid)
+            val result = inspectDocument(html, "sku", 12, 4096)
+            assertTrue(result.getValue("incomplete").jsonPrimitive.boolean)
+            assertFalse(result.getValue("priceConflict").jsonPrimitive.boolean)
+        }
         for (extra in listOf(""""sku":"other",""", """"itemOffered":{"sku":"other"},""")) {
             val result = inspectDocument(page.replace("\"price\":", extra + "\"price\":"), "sku", 12, 4096)
             assertFalse(result.getValue("priceConflict").jsonPrimitive.boolean)

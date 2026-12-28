@@ -103,9 +103,10 @@ private class Inspection(private val bytes: Int, private val count: Int, private
                 continue
             }
             val value = (offer["price"] as? JsonPrimitive)?.content?.takeIf(decimal::matches)
-            if (value == null || offer["priceCurrency"] !is JsonPrimitive) incomplete = true
+            val currency = (offer["priceCurrency"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            if (value == null || currency.isNullOrBlank()) incomplete = true
             val relation = relation(sku, product, offer)
-            val comparable = relation == Variant.SELECTED && value != null && offer["priceCurrency"] == JsonPrimitive("EUR")
+            val comparable = relation == Variant.SELECTED && value != null && currency == "EUR"
             val differs = comparable && prices.any { it != value.euroCents() }
             if (differs) conflict = true
             if (!showMetadata) continue
