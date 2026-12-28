@@ -427,6 +427,13 @@ class Command(unittest.TestCase):
             result = self.invoke("inspect", option, value, data=data, status=3)
             self.assertLessEqual(len(result.stdout), 256)
             self.assertTrue(decode(result.stdout)["incomplete"])
+        oversized = b"x" * 65537
+        path = self.files / "large.html"
+        path.write_bytes(oversized)
+        self.reject("INVALID_LIMIT", "inspect", path)
+        too_large = self.invoke("inspect", "-", data=oversized, status=2)
+        self.assertEqual(b"", too_large.stdout)
+        self.assertEqual("INVALID_LIMIT", decode(too_large.stderr)["code"])
         self.reject("INVALID_LIMIT", "inspect", "--limit", "0")
         self.reject("INVALID_LIMIT", "inspect", "--max-bytes", "255")
         self.reject("CAPABILITY_UNAVAILABLE", "inspect", "https://secret.example")

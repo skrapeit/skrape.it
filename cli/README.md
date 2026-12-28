@@ -184,8 +184,9 @@ all agree. A missing conflict flag is no guarantee of a correct price.
 The default is 12 suggestions and 4,096 UTF-8 bytes including the newline.
 The ranges are 1–24 and 256–16,384. Check `inputBytes` against the output
 size. Exit 3 and `incomplete: true` indicate a truncated scan, an unreadable
-metadata block or an exhausted budget. There are no automatic follow-up
-requests. The usual 65,536-byte document limit applies.
+metadata block, unsupported product structures or an exhausted scan or output
+budget. There are no automatic follow-up requests. Files and stdin over
+65,536 bytes fail preflight with exit 2 and `INVALID_LIMIT`.
 
 ## Evaluate a saved page
 

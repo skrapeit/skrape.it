@@ -34,6 +34,36 @@ class InspectionTest {
     }
 
     @Test
+    fun rejectsContradictoryOrUnsupportedMetadata() {
+        for (extra in listOf(""""sku":"other",""", """"itemOffered":{"sku":"other"},""")) {
+            val result = inspectDocument(page.replace("\"price\":", extra + "\"price\":"), "sku", 12, 4096)
+            assertFalse(result.getValue("priceConflict").jsonPrimitive.boolean)
+            assertEquals(JsonPrimitive("unknown"), result.getValue("candidates").jsonArray.last().jsonObject["variant"])
+        }
+        for (data in listOf("""{"@graph":[]}""", """{"@type":"Product","offers":[]}""")) {
+            val html = "<script type='application/ld+json'>$data</script>"
+            assertTrue(inspectDocument(html, "sku", 12, 4096).getValue("incomplete").jsonPrimitive.boolean)
+        }
+    }
+
+    @Test
+    fun keepsPublicConflictsWhenPrivateMatchesSuppressSuggestions() {
+        val privateContent = """
+            <div hidden data-sku="sku">
+              <i data-eur-cents="11111"></i>
+              <script type="application/ld+json">
+                {"@type":"Product","sku":"sku","offers":{"price":"222.22","priceCurrency":"EUR"}}
+              </script>
+            </div>
+        """.trimIndent()
+        val result = inspectDocument(page + privateContent, "sku", 12, 4096)
+        assertTrue(result.getValue("priceConflict").jsonPrimitive.boolean)
+        assertFalse("metadata" in result.toString() || "data-eur-cents" in result.toString())
+        val agreeing = inspectDocument(page.replace("489.00", "499.00") + privateContent, "sku", 12, 4096)
+        assertFalse(agreeing.getValue("priceConflict").jsonPrimitive.boolean)
+    }
+
+    @Test
     fun excludesInstructionsAndDoesNotInterpretScript() {
         val hostile = """
             <form><input value=secret><h1>123456</h1></form>

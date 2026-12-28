@@ -5,7 +5,9 @@ import it.skrape.selects.Doc
 import it.skrape.selects.DocElement
 import kotlinx.serialization.json.*
 
+/** Maximum candidate count in one report. */
 public const val INSPECT_COUNT: Int = 24
+/** Maximum UTF-8 bytes per report, including the final newline. */
 public const val INSPECT_BYTES: Int = 16384
 
 // Emit only known selectors. No page-provided class, identifier or free-form instruction becomes output.
@@ -19,7 +21,14 @@ private val decimal = Regex("""[0-9]{1,10}([.][0-9]{1,2})?""")
 private val date = Regex("""[0-9]{4}-[0-9]{2}-[0-9]{2}([T ][0-9]{2}:[0-9]{2})?""")
 private const val JSON_LD = "script[type='application/ld+json']"
 
-/** Suggest selectors over inert markup. Counts are exact, excerpts are untrusted and may be absent. */
+/**
+ * Suggest selectors over inert markup. Counts are exact, excerpts are untrusted and may be absent.
+ * Only explicit identifiers agreeing with [sku] participate in comparisons.
+ * The report is incomplete if parsing, scan limits, unsupported product structures or the output
+ * budget prevent a full inspection. Documents over 65,536 UTF-8 bytes yield an incomplete empty report.
+ *
+ * @throws IllegalArgumentException if [limit] is outside 1..24 or [maxBytes] outside 256..16,384.
+ */
 public fun inspectDocument(html: String, sku: String?, limit: Int, maxBytes: Int): JsonObject {
     require(limit in 1..INSPECT_COUNT && maxBytes in 256..INSPECT_BYTES)
     val inputBytes = html.encodeToByteArray().size
@@ -53,13 +62,15 @@ private class Inspection(private val bytes: Int, private val count: Int, private
         val shortlist = mutableListOf<JsonObject>()
         for (selector in rows + fields) {
             val matches = document.findAll(selector)
-            if (matches.isEmpty() || matches.any { it.privateContext() }) continue
+            if (matches.isEmpty()) continue
             if (selector in rows && matches.size < 2 && !selector.startsWith("[")) continue
+            val visible = matches.filterNot { it.privateContext() }
             if (selector == "[data-eur-cents]") {
-                for (match in matches) {
+                for (match in visible) {
                     if (match.matchesSku(sku) && !match.stale()) match.cents()?.let(prices::add)
                 }
             }
+            if (visible.size != matches.size) continue
             shortlist += buildJsonObject {
                 put("kind", if (selector in rows) "row" else "field")
                 put("selector", selector)
@@ -75,6 +86,7 @@ private class Inspection(private val bytes: Int, private val count: Int, private
         conflict = prices.size > 1
         val scripts = document.findAll(JSON_LD)
         if (scripts.size > 8) incomplete = true
+        val showMetadata = scripts.none { it.privateContext() }
         for ((index, script) in scripts.take(8).withIndex()) {
             if (script.privateContext()) continue
             val product = try {
@@ -83,24 +95,26 @@ private class Inspection(private val bytes: Int, private val count: Int, private
                 incomplete = true
                 continue
             }
+            if ("@graph" in product || product["@type"] is JsonArray) incomplete = true
             if (product["@type"] != JsonPrimitive("Product")) continue
-            val variant = (product["sku"] as? JsonPrimitive)?.takeIf { it.isString }?.content
             val offer = product["offers"] as? JsonObject
-            val value = (offer?.get("price") as? JsonPrimitive)?.content?.takeIf(decimal::matches)
-            val relation = when {
-                sku == null || variant.isNullOrBlank() -> "unknown"
-                variant == sku -> "selected"
-                else -> "different"
+            if (offer == null || ("itemOffered" in offer && offer["itemOffered"] !is JsonObject)) {
+                incomplete = true
+                continue
             }
-            val comparable = relation == "selected" && value != null && offer["priceCurrency"] == JsonPrimitive("EUR")
+            val value = (offer["price"] as? JsonPrimitive)?.content?.takeIf(decimal::matches)
+            if (value == null || offer["priceCurrency"] !is JsonPrimitive) incomplete = true
+            val relation = relation(sku, product, offer)
+            val comparable = relation == Variant.SELECTED && value != null && offer["priceCurrency"] == JsonPrimitive("EUR")
             val differs = comparable && prices.any { it != value.euroCents() }
             if (differs) conflict = true
+            if (!showMetadata) continue
             shortlist += buildJsonObject {
                 put("kind", "metadata")
                 put("selector", JSON_LD)
                 put("matched", scripts.size)
                 put("index", index + 1)
-                put("variant", relation)
+                put("variant", relation.name.lowercase())
                 put("conflict", differs)
                 if (value != null) put("excerpt", value)
             }
@@ -119,6 +133,17 @@ private class Inspection(private val bytes: Int, private val count: Int, private
         }
         return result()
     }
+}
+
+private enum class Variant { SELECTED, DIFFERENT, UNKNOWN }
+
+private fun relation(sku: String?, product: JsonObject, offer: JsonObject): Variant {
+    if (sku == null) return Variant.UNKNOWN
+    val productSku = product["sku"] as? JsonPrimitive ?: return Variant.UNKNOWN
+    if (!productSku.isString || productSku.content.isBlank()) return Variant.UNKNOWN
+    val item = offer["itemOffered"] as? JsonObject
+    if (listOfNotNull(offer["sku"], item?.get("sku")).any { it != productSku }) return Variant.UNKNOWN
+    return if (productSku.content == sku) Variant.SELECTED else Variant.DIFFERENT
 }
 
 private fun DocElement.privateContext(): Boolean = (listOf(this) + parents).any {
