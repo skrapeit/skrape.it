@@ -2,10 +2,18 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
+
+
+from jsonschema import ValidationError
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "contracts"))
+from skrape_wire import SCHEMA, check_stream, decode
 
 
 FIXTURES = Path(__file__).with_name("fixtures")
@@ -58,6 +66,25 @@ def decide(record):
     return dict(result, decision="confirmed", reason="matched", deliveredEUR=money(price + delivery), deliveredCents=price + delivery)
 
 
+def validate(data, exit_code):
+    response = decode(data)
+    SCHEMA["response"].validate(response)
+    summary, records = response["summary"], response["results"]
+    check_stream([*records, summary], list(TARGETS))
+    if summary["exit"] != exit_code:
+        raise ValueError("exit mismatch")
+    return summary, records
+
+
+def verify_decision(path, report):
+    with open(path, "rb", opener=lambda name, flags: os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as file:
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 8 * 1024 * 1024:
+            raise ValueError("invalid comparison file")
+        if decode(file.read(8 * 1024 * 1024 + 1)) != report:
+            raise ValueError("policy, run or decision changed")
+
+
 def compare(binary, job=FIXTURES / "job.json", *, save=None, replay=None):
     if replay is not None:
         args = ["replay", replay, "--offline"]
@@ -68,23 +95,22 @@ def compare(binary, job=FIXTURES / "job.json", *, save=None, replay=None):
     process = subprocess.run([binary, *args], capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
     if process.returncode not in (0, 3, 4) or not process.stdout:
         raise ValueError("skrape could not evaluate the job or verify the saved run")
-    response = json.loads(process.stdout)
-    summary, records = response["summary"], response["results"]
-    if (summary["resultVersion"] != 1 or summary["kind"] != "summary"
-            or summary["exit"] != process.returncode or summary["total"] != len(TARGETS)
-            or [item["source"] for item in records] != list(TARGETS)
-            or any(item["run"] != summary["run"] or item["resultVersion"] != 1
-                   or item["kind"] != "source" for item in records)):
-        raise ValueError("inconsistent results or unexpected shop identities")
+    summary, records = validate(process.stdout, process.returncode)
     offers = [decide(item) for item in records]
     confirmed = [item for item in offers if item["decision"] == "confirmed"]
     minimum = min((item["deliveredCents"] for item in confirmed), default=None)
     winners = [item["source"] for item in confirmed if item["deliveredCents"] == minimum]
-    return {
-        "run": summary["run"], "extractionExit": summary["exit"],
+    report = {
+        "policyVersion": 1, "run": summary["run"], "extractionExit": summary["exit"],
         "requested": {"model": "Nova X1 black 256 GB", "shopIds": TARGETS, **REQUIRED},
         "cheapestConfirmed": winners, "offers": offers,
     }
+    if replay is not None:
+        verify_decision(replay / "comparison.json", report)
+    elif save is not None:
+        with (save / "comparison.json").open("x", encoding="utf-8") as file:
+            json.dump(report, file)
+    return report
 
 
 def main():
@@ -99,7 +125,7 @@ def main():
         parser.error("--replay takes its rules from the archive")
     try:
         report = compare(args.binary, args.job or FIXTURES / "job.json", save=args.save, replay=args.replay)
-    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+    except (OSError, ValidationError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         print(f"Comparison unavailable ({type(error).__name__})", file=sys.stderr)
         return 2
     print(json.dumps(report, indent=2))

@@ -9,7 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from test_contracts import EXAMPLES, SCHEMA, check_stream, decode, read
+from skrape_wire import EXAMPLES, SCHEMA, check_stream, decode, read
 
 
 class Command(unittest.TestCase):

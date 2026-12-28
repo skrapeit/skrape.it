@@ -9,7 +9,9 @@ import sys
 import tempfile
 import unittest
 
-from compare import FIXTURES, cents, compare, decide
+from jsonschema import ValidationError
+
+from compare import FIXTURES, cents, compare, decide, validate
 
 
 BINARY = Path(os.environ["SKRAPE"]).resolve()
@@ -68,6 +70,28 @@ class Comparison(unittest.TestCase):
         self.assertEqual(report, self.invoke("--replay", self.saved, status=3))
         (self.saved / "page-0.html").write_text("<p>different</p>")
         self.invoke("--replay", self.saved, status=2)
+
+    def test_reject_inconsistent_reports_and_changed_policy(self):
+        compare(BINARY, self.job, save=self.saved)
+        records = [json.loads(line) for line in (self.saved / "results.jsonl").read_text().splitlines()]
+        response = {"summary": records[-1], "results": records[:-1]}
+        data = json.dumps(response)
+        validate(data, 0)
+        for key, value in [("failed", 1), ("unresolved", 1), ("coverage", "partial"), ("exit", 4)]:
+            changed = {"results": records[:-1], "summary": {**records[-1], key: value}}
+            with self.assertRaises((ValueError, ValidationError)):
+                validate(json.dumps(changed), changed["summary"]["exit"])
+        with self.assertRaises(ValueError):
+            validate(data.replace('"prices":', '"prices": [], "prices":'), 0)
+        with self.assertRaises(ValidationError):
+            validate(data.replace('"evidenceVersion": 1', '"evidenceVersion": 2'), 0)
+        with self.assertRaises(ValidationError):
+            validate(data.replace('"evidenceVersion":', '"extra": true, "evidenceVersion":'), 0)
+        path = self.saved / "comparison.json"
+        original = json.loads(path.read_text())
+        for key, value in [("policyVersion", 2), ("run", "another"), ("cheapestConfirmed", ["D"])]:
+            path.write_text(json.dumps({**original, key: value}))
+            self.invoke("--replay", self.saved, status=2)
 
     def test_recover_price_then_tie(self):
         self.change("job.json", '"d.html"', '"d-corrected.html"')
@@ -132,17 +156,17 @@ class Comparison(unittest.TestCase):
 
         def digests(folder):
             entry = json.loads((folder / "manifest.json").read_text())["sources"][0]
-            return entry["inputSha256"], entry["recipeSha256"]
+            return entry
 
         old, moved, fixed, new = map(digests, [
             self.saved, self.root / "layout", self.root / "repaired", self.root / "new-price",
         ])
-        self.assertNotEqual(old[0], moved[0])
-        self.assertEqual(old[1], moved[1])
-        self.assertEqual(moved[0], fixed[0])
-        self.assertNotEqual(moved[1], fixed[1])
-        self.assertNotEqual(fixed[0], new[0])
-        self.assertEqual(fixed[1], new[1])
+        self.assertNotEqual(old["inputSha256"], moved["inputSha256"])
+        self.assertEqual(old["recipeSha256"], moved["recipeSha256"])
+        self.assertEqual(moved["inputSha256"], fixed["inputSha256"])
+        self.assertNotEqual(moved["recipeSha256"], fixed["recipeSha256"])
+        self.assertNotEqual(fixed["inputSha256"], new["inputSha256"])
+        self.assertEqual(fixed["recipeSha256"], new["recipeSha256"])
 
 
 if __name__ == "__main__":
