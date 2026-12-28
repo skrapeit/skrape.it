@@ -15,6 +15,7 @@ private val blocks = setOf(
 )
 private val headings = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 private val lists = setOf("ul", "ol")
+private val markers = mapOf("em" to "*", "i" to "*", "strong" to "**", "b" to "**", "code" to "`")
 
 /**
  * Convert a parsed document or selected element to Markdown, without loading linked resources.
@@ -42,16 +43,59 @@ private class MarkdownWriter(
 ) {
     fun render(root: DomTreeElement): String {
         val output = MarkdownOutput(limit)
-        if (root is DocElement) output.element(root, 1) else output.children(root, 0)
+        if (root is DocElement) {
+            val siblings = Siblings(output, 1)
+            siblings.element(root)
+            siblings.finish()
+        } else {
+            output.children(root, 0)
+        }
         return output.toString()
     }
 
     private fun MarkdownOutput.children(parent: DomTreeElement, depth: Int) {
-        parent.forEachChildNode(::text) { child -> element(child, depth + 1) }
+        val siblings = Siblings(this, depth + 1, parent is DocElement && parent.tagName == "li")
+        parent.forEachChildNode(siblings::text, siblings::element)
+        siblings.finish()
     }
 
-    private fun MarkdownOutput.element(node: DocElement, depth: Int) {
-        if (node.skip(depth)) return
+    // Consecutive runs of the same style need a single pair of delimiters. In particular,
+    // closing and reopening inline code would put the intervening backticks in the text.
+    private inner class Siblings(
+        private val output: MarkdownOutput,
+        private val depth: Int,
+        private val inListItem: Boolean = false,
+    ) {
+        private var pending: InlineRun? = null
+
+        fun text(value: String) {
+            finish()
+            output.text(value)
+        }
+
+        fun element(node: DocElement) {
+            if (node.skip(depth)) return
+            val marker = markers[node.tagName]
+            if (marker != pending?.marker) finish()
+            if (marker == null) {
+                output.element(node, depth, inListItem)
+            } else {
+                val run = pending ?: InlineRun(marker, MarkdownOutput(limit)).also { pending = it }
+                if (marker == "`") run.body.rawChildren(node, depth) else run.body.children(node, depth)
+            }
+        }
+
+        fun finish() {
+            val run = pending ?: return
+            if (run.marker == "`") output.code(run.body.toString(), fenced = false)
+            else output.marked(run.body, run.marker)
+            pending = null
+        }
+    }
+
+    private class InlineRun(val marker: String, val body: MarkdownOutput)
+
+    private fun MarkdownOutput.element(node: DocElement, depth: Int, inListItem: Boolean) {
         when (val tag = node.tagName) {
             in blocks -> block { children(node, depth) }
             in headings -> block {
@@ -59,10 +103,19 @@ private class MarkdownWriter(
                 space()
                 children(node, depth)
             }
-            in lists -> block { list(node, depth) }
+            in lists -> if (inListItem) {
+                // Only an ordered list starting at one can interrupt a paragraph.
+                if (tag == "ol") paragraph() else line()
+                list(node, depth)
+                line()
+            } else {
+                block { list(node, depth) }
+            }
             "blockquote" -> block { quote(node, depth) }
-            "pre" -> block { code(node, depth, fenced = true) }
-            "code" -> code(node, depth, fenced = false)
+            "pre" -> block {
+                val body = MarkdownOutput(limit).apply { rawChildren(node, depth) }
+                code(body.toString(), fenced = true)
+            }
             "br" -> hardBreak()
             "hr" -> block { literal("---") }
             "td", "th" -> {
@@ -82,11 +135,9 @@ private class MarkdownWriter(
 
     private fun MarkdownOutput.inline(node: DocElement, depth: Int) {
         when (node.tagName) {
-            "em", "i" -> marked(node, depth, "*")
-            "strong", "b" -> marked(node, depth, "**")
             "a" -> {
                 val url = if (links) node.webUrl("href") else null
-                if (url == null) children(node, depth) else marked(node, depth, "[", url)
+                if (url == null) children(node, depth) else marked(renderChildren(node, depth), "[", url)
             }
             "img" -> if (images) {
                 val alt = node.attribute("alt").orEmpty()
@@ -106,11 +157,10 @@ private class MarkdownWriter(
     private fun renderChildren(node: DocElement, depth: Int): MarkdownOutput =
         MarkdownOutput(limit).apply { children(node, depth) }
 
-    private fun MarkdownOutput.marked(node: DocElement, depth: Int, marker: String, url: String? = null) {
-        val body = renderChildren(node, depth)
+    private fun MarkdownOutput.marked(body: MarkdownOutput, marker: String, url: String? = null) {
         if (body.leadingSpace) space()
         if (body.length > 0) {
-            literal(marker)
+            literal(marker, startsLink = url != null)
             literal(if (url == null) body.toString() else body.linkLabel())
             if (url == null) literal(marker) else destination(url)
         }
@@ -132,17 +182,7 @@ private class MarkdownWriter(
         node.forEachChildNode({}) { item ->
             if (item.tagName == "li" && !item.skip(depth + 1)) {
                 val marker = if (ordered) (number++).toString() + ". " else "- "
-                val body = MarkdownOutput(limit)
-                item.forEachChildNode(body::text) { child ->
-                    if (child.tagName in lists && !child.skip(depth + 2)) {
-                        // Only an ordered list starting at one can interrupt a paragraph.
-                        if (child.tagName == "ol") body.paragraph() else body.line()
-                        body.list(child, depth + 2)
-                        body.line()
-                    } else {
-                        body.element(child, depth + 2)
-                    }
-                }
+                val body = renderChildren(item, depth + 1)
                 line()
                 literal(marker)
                 body.toString().lineSequence().forEachIndexed { index, part ->
@@ -156,8 +196,7 @@ private class MarkdownWriter(
         }
     }
 
-    private fun MarkdownOutput.code(node: DocElement, depth: Int, fenced: Boolean) {
-        val content = MarkdownOutput(limit).apply { rawChildren(node, depth) }.toString()
+    private fun MarkdownOutput.code(content: String, fenced: Boolean) {
         if (content.isEmpty()) return
         val ticks = "`".repeat(maxOf(if (fenced) 3 else 1, longestBacktickRun(content) + 1))
         literal(ticks)
@@ -176,7 +215,7 @@ private class MarkdownWriter(
     }
 
     private fun MarkdownOutput.rawChildren(node: DocElement, depth: Int) {
-        node.forEachChildNode(::literal) { child ->
+        node.forEachChildNode({ literal(it) }) { child ->
             if (!child.skip(depth + 1)) {
                 if (child.tagName == "br") literal("\n") else rawChildren(child, depth + 1)
             }

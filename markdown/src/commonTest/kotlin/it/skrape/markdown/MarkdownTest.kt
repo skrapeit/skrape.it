@@ -119,6 +119,29 @@ class MarkdownTest {
     }
 
     @Test
+    fun combinesAdjacentInlineRunsWithoutLeakingMarkersIntoText() {
+        val doc = htmlDocument(
+            "<strong>a</strong><b>b</b> <em>c</em><i>d</i> <code>e</code><code>f</code>" +
+                "<ul><li><code>a`</code><code>`b</code></li></ul>",
+        )
+        assertEquals("**ab** *cd* `ef`\n\n- ```a``b```", doc.toMarkdown())
+        assertEquals("**a**", doc.findSingle("strong").toMarkdown())
+    }
+
+    @Test
+    fun preservesExclamationMarksAndBracketsInRawCode() {
+        val doc = htmlDocument("<pre>!<b>[</b></pre><code>!<span>[</span></code>")
+        val expected = """
+            ```
+            ![
+            ```
+
+            `![`
+        """.trimIndent()
+        assertEquals(expected, doc.toMarkdown())
+    }
+
+    @Test
     fun ignoresInertAndHiddenContentAndRecoversMalformedMarkup() {
         val doc = htmlDocument("""
             <body><script>bad()</script><style>bad</style><template><a>bad</a></template>

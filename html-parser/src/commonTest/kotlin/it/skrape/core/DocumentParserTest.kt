@@ -18,7 +18,8 @@ import kotlin.test.assertTrue
 class DocumentParserTest {
     @Test
     fun visitsMixedChildrenOnceInParsedOrderWithoutDescending() {
-        val paragraph = htmlDocument("<p> A &amp; <b>bold</b><!-- note --> B<br>end<script>secret</script>").findSingle("p")
+        val html = "<p> A &amp; <b>bold</b><!-- note --> B<br>end<script>secret</script>"
+        val paragraph = htmlDocument(html).findSingle("p")
         val events = mutableListOf<String>()
         paragraph.forEachChildNode(
             onText = { events += it },

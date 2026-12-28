@@ -39,10 +39,10 @@ internal class MarkdownOutput(private val limit: Int) {
         }
     }
 
-    fun literal(text: String) {
+    fun literal(text: String, startsLink: Boolean = false) {
         if (text.isEmpty()) return
         // A literal exclamation mark followed by a generated link would create an image.
-        flush(escapePrevious = if (text == "[") '!' else null)
+        flush(escapePrevious = if (startsLink) '!' else null)
         checkLength(text.length)
         value.append(text)
     }
