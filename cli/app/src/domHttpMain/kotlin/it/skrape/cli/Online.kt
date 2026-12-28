@@ -18,7 +18,7 @@ internal fun DomWorker.online(): ((String, ActionPlan?) -> Snapshot?)? = { raw, 
 
 internal suspend fun DomWorker.connected(url: String, client: SessionClient) {
     val target = destination(url) ?: throw InputFailure(InputError.DENIED)
-    OnlineCapture(target, client).visit(this, null)
+    OnlineCapture(target, client).visit(this, null) ?: throw SessionEnd("DENIED")
 }
 
 private class OnlineCapture(private val initial: Destination, private val client: SessionClient? = null) {
@@ -53,6 +53,10 @@ private class OnlineCapture(private val initial: Destination, private val client
             // Diagnostics must never include a page URL, script, response or cookie.
             failed(reason ?: "TRANSPORT")
         } ?: return null
+        if (client != null) {
+            if (client.pending) throw SessionEnd(reason ?: result.error)
+            return result
+        }
         return record(result)
     }
 

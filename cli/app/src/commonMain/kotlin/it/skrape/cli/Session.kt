@@ -46,7 +46,7 @@ internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
         val start = browser().session ?: throw ReplayFailure("CAPABILITY_UNAVAILABLE")
         val plan = plan(actions ?: invalid(), emptyList(), parameters) ?: invalid()
         val rule = Recipe.parse(readFile(recipe ?: invalid(), DEFINITION_BYTES))
-        if (readDefinition(rule.definition)["expectRows"] != JsonPrimitive(1)) invalid()
+        if (!rule.expectsSingleRow) invalid()
         val html = local?.let { readFile(it, DOCUMENT_BYTES) }
         root.exit = start(SessionOptions(html, url, plan, rule, mode, limit))
     }

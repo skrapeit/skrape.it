@@ -65,7 +65,9 @@ def compare(host, root, source):
     assert before["rows"][0]["cents"] == 39900 and not before["complete"]
     assert client.call("inspect")["actions"][0]["matched"] == 1
     assert client.call("act", step=1, selector="#other")["code"] == "INVALID_INPUT"
-    assert client.call("act", step=5)["code"] == "ACTION_TARGET_COUNT"
+    assert client.call("act", step=5) == {
+        "code": "ACTION_TARGET_COUNT", "retryable": False, "step": 5, "revision": 0, "matched": 0,
+    }
     first = {"op": "act", **client.handle, "step": 1}
     # Two writers both observed revision zero. Exactly one mutation may commit.
     client.send(first)
@@ -131,6 +133,26 @@ def others(host, root, origin):
     assert REQUESTS == [(RULES, None), ("/deny", None)]
     REQUESTS.clear()
 
+    blocked = Client(host, "--url", origin + "/hidden", "--allow-network", steps=steps)
+    assert blocked.call("open")["code"] == "ROBOTS"
+    blocked.finish(4)
+    assert REQUESTS == [(RULES, None)]
+    REQUESTS.clear()
+
+    for path in ("/focus-change", "/remove", "/fill-move"):
+        stale = Client(host, "--url", origin + path, "--allow-network")
+        stale.call("open")
+        assert stale.call("act", step=1)["revision"] == 1
+        failure = stale.call("act", step=2)
+        assert failure["code"] == "ACTION_UNCERTAIN" and failure["step"] == 2 and failure["revision"] == 1
+        assert failure["lastObservation"]["step"] == 1 and len(failure["lastObservation"]["htmlSha256"]) == 64
+        stale.finish(4)
+        expected = [(RULES, None), (path, None)]
+        if path == "/fill-move":
+            expected.append(("/other-form", None))
+        assert REQUESTS == expected, REQUESTS
+        REQUESTS.clear()
+
     # Start-up, discovery and a disconnect may not acquire the approved page.
     cancelled = Client(host, *online, steps=steps, mode="--mcp")
     cancelled.send({"jsonrpc": "2.0", "id": 0, "method": "ping"})
@@ -144,7 +166,7 @@ def others(host, root, origin):
     slow.send({"op": "act", **slow.handle, "step": 1})
     try:
         assert BLOCKED.wait(6)
-        assert slow.reply() == {"code": "ACTION_UNCERTAIN", "retryable": False}
+        assert slow.reply() == {"code": "ACTION_UNCERTAIN", "retryable": False, "step": 1, "revision": 0}
         slow.finish(4)
     finally:
         DONE.set()
@@ -205,7 +227,9 @@ def limits(host, root):
     assert not incomplete.call("extract")["complete"]
     incomplete.finish()
 
-    prompt = subprocess.run([host, "session", PAGE, *RECIPE, *PLAN],
+    decimal = root / "decimal.json"
+    decimal.write_text(RECIPE[1].read_text().replace('"expectRows": 1', '"expectRows": 1e0'))
+    prompt = subprocess.run([host, "session", PAGE, "--recipe", decimal, *PLAN],
                             input=b"inspect\nact 1\nexport\nclose\n", capture_output=True, timeout=8, check=True)
     assert b"skrape [" in prompt.stderr
     export = json.loads(prompt.stdout.splitlines()[-2])["bundle"]
@@ -235,10 +259,11 @@ def mcp(host):
 
     opened = call(3, "open")["observation"]
     handle = {"session": opened["session"], "ifRevision": 0}
-    assert call(4, "act", step=1, **handle)["observation"]["revision"] == 1
-    assert call(5, "act", step=1, **handle)["error"]["code"] == "STALE_REVISION"
+    assert call(4, "act", step=1.5, **handle)["error"]["code"] == "INVALID_INPUT"
+    assert call(5, "act", step=1.0, session=opened["session"], ifRevision=0.0)["observation"]["revision"] == 1
+    assert call(6, "act", step=1, **handle)["error"]["code"] == "STALE_REVISION"
     handle["ifRevision"] = 1
-    assert call(6, "close", **handle)["observation"]["closed"]
+    assert call(7, "close", **handle)["observation"]["closed"]
     client.finish()
 
 

@@ -51,8 +51,10 @@ internal class SessionClient(private val options: SessionOptions) {
     private var frames = 0
     private var id: JsonPrimitive? = null
     private var mutating = false
-    private var pending = false
+    var pending = false
+        private set
     private var failed = false
+    private var live: LivePage? = null
 
     fun finish(): Int = when {
         pending -> fail("ACQUISITION_FAILED")
@@ -73,6 +75,7 @@ internal class SessionClient(private val options: SessionOptions) {
         val initial = perform(base, null, snapshot, document)
         if (initial.html == null) throw SessionEnd(initial.error)
         val page = LivePage(options, initial)
+        live = page
         reply(page.opened())
         while (!page.closed) {
             val args = next(page) ?: return
@@ -89,7 +92,7 @@ internal class SessionClient(private val options: SessionOptions) {
 
     fun fail(reason: String): Int {
         val code = if (mutating) "ACTION_UNCERTAIN" else reason
-        if (pending) reply(sessionError(code))
+        if (pending) reply(live?.failure(code) ?: sessionError(code))
         else send("$code\n", STDERR_FILENO)
         return 4
     }
