@@ -21,6 +21,10 @@ on:
       - "browser/dom/worker/**"
       - "browser/dom/protocol/**"
       - "browser/dom/src/**"
+      - "cli/app/**"
+      - "cli/engine/**"
+      - "cli/http/**"
+      - "cli/settings.gradle.kts"
       - "examples/published-kmp/**"
       - "tools/verification/**"
 
@@ -34,7 +38,7 @@ concurrency:
 jobs:
   contracts:
     runs-on: macos-26
-    timeout-minutes: 55
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -61,6 +65,8 @@ jobs:
         run: bash tools/verification/check-native-dom.sh
       - name: Run the published JVM and macOS online consumers outside the checkout
         run: bash tools/verification/check-native-online.sh 0.0.0-native-contracts
+      - name: Check CLI grants and the HTTP provider against the staged library
+        run: bash tools/verification/check-cli-http.sh 0.0.0-native-contracts
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-contract-tests
@@ -120,3 +126,14 @@ jobs:
           target="${{ matrix.target }}"
           digest=$(awk -v target="$target" '$2 == target {print $1}' SHA256SUMS)
           python3 fixture.py ./online "$target" "$digest"
+      - name: Verify the HTTP CLI with an isolated shop
+        if: matrix.target == 'linuxX64'
+        working-directory: linuxX64/cli-http
+        shell: bash
+        run: |
+          chmod +x policy skrape-public skrape-fixture
+          ./policy | tee policy.log
+          grep -F 'DestinationPolicyTest.rejectsPrivateAndSpecialAddressesBeforeConnecting' policy.log
+          ldd ./skrape-public | tee linkage.log
+          ! grep -Eq 'not found|libcurl|libssl|libcrypto' linkage.log || exit 1
+          python3 check.py ./skrape-public ./skrape-fixture quote.html
