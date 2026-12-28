@@ -20,6 +20,7 @@ CANCEL = threading.Event()
 CLOSED = threading.Event()
 TIMED_OUT = threading.Event()
 RULES = b"User-agent: *\nDisallow: /hidden\n"
+ORDERED = "?a=1&b=2&a=3&flag&flag"
 ENV = dict(os.environ, NO_PROXY="*", no_proxy="*", http_proxy="http://127.0.0.1:1")
 ENV.pop("SKRAPE_FIXTURE_CA", None)
 
@@ -48,6 +49,10 @@ class Shop(BaseHTTPRequestHandler):
             self.send(status=307, location=self.server.forbidden)
         elif path == "/policy":
             self.send(status=308, location="/hidden")
+        elif path == "/fragment":
+            self.send(status=302, location="#details")
+        elif path == "/ordered":
+            self.send(status=303, location="/quote" + ORDERED)
         elif path == "/latin":
             self.send(b'<span id="price">5 Pf\xfcnd</span>', encoding="iso-8859-1")
         elif path == "/loop":
@@ -132,10 +137,15 @@ def checks(origin):
     info = result["capture"]
     assert info["requestedUrl"] == origin + "/start" and info["finalUrl"] == origin + "/quote"
     assert info["status"] == 200 and info["sha256"] == hashlib.sha256(QUOTE).hexdigest()
+    fetch("/ordered" + ORDERED, ["/ordered" + ORDERED, "/quote" + ORDERED])
+    failed = invoke(FIXTURE, *get, "http://unresolved.invalid/", exit_code=4)["results"][0]["capture"]
+    assert failed["requests"] == 0 and failed["reason"] == "TRANSPORT" and failed["status"] is None
     latin = fetch("/latin", ["/latin"])
     assert latin["capture"]["encoding"] == "ISO-8859-1" and latin["rows"] == [{"value": "5 Pfünd"}]
     fetch("/hidden", [], "ROBOTS")
-    fetch("/policy", ["/policy"], "ROBOTS")
+    denied = fetch("/policy", ["/policy"], "ROBOTS")["capture"]
+    assert denied["status"] == 308 and denied["finalUrl"] == origin + "/policy"
+    fetch("/fragment", ["/fragment"], "REDIRECT")
     fetch("/denied", ["/denied"], "REDIRECT")
     fetch("/loop", ["/loop"] * 4, "LIMIT_REACHED")
     assert fetch("/error", ["/error"], "HTTP_STATUS")["capture"]["status"] == 429
@@ -145,6 +155,8 @@ def checks(origin):
     fetch("/large", ["/large"], "LIMIT_REACHED")
     fetch("/timeout", ["/timeout"], "TIMEOUT")
     assert TIMED_OUT.wait(3)
+    RULES = ("User-agent: *\nDisallow: /quote" + ORDERED + "$\n").encode()
+    fetch("/quote" + ORDERED, [], "ROBOTS")
     RULES = b"User-agent: SkrapeIt\nDisallow: /quo*\n"
     fetch("/quote", [], "ROBOTS")
 

@@ -45,6 +45,10 @@ and raw response bodies are never added to diagnostics.
 Failed acquisition returns exit 4, partial coverage and no rows. Inspect
 `capture.reason` for policy, status, timeout, transport or size failures.
 A denied redirect retains the redirect status. The denied URL is never loaded.
+The exact encoded query, including repeated flags and interleaved keys, is
+shared between the robots check and the library request. A fragment-only
+redirect stops before another request. A DNS failure returns `TRANSPORT`
+with zero requests. A private DNS answer is an authorization failure.
 If no response headers were available, status is null. A successful fetch can
 still have unresolved fields and exit 3. No retries, browser fallback, cookies
 between requests or stored page bytes are implied. Local extraction is inert

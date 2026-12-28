@@ -9,5 +9,8 @@ import platform.posix.getenv
 internal fun caBundle(): String? = getenv("SKRAPE_FIXTURE_CA")?.toKString()
 
 // Linked exclusively into skrape-fixture. The reserved name is never resolved.
-internal fun resolveGrantedHost(url: Url): String? =
-    if (url.host == "offer.invalid" && url.port in 1024..65535) "127.0.0.1" else null
+internal fun resolveGrantedHost(url: Url): String? = when {
+    url.host == "unresolved.invalid" -> throw HostResolutionFailure()
+    url.host == "offer.invalid" && url.port in 1024..65535 -> "127.0.0.1"
+    else -> null
+}

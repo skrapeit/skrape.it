@@ -15,9 +15,9 @@ internal actual fun acquire(raw: String): Capture? = runBlocking {
     val capture = Acquisition(initial)
     try {
         withTimeout(HTTP_SECONDS.seconds) {
-            val address = withContext(Dispatchers.IO) { resolveGrantedHost(initial) } ?: return@withTimeout null
+            val address = withContext(Dispatchers.IO) { resolveGrantedHost(initial.url) } ?: return@withTimeout null
             ensureActive()
-            withConnectionGrant(initial, address, capture::received) { fetcher -> capture.fetch(fetcher) }
+            withConnectionGrant(initial.url, address, capture::received) { fetcher -> capture.fetch(fetcher) }
         }
     } catch (_: TimeoutCancellationException) {
         capture.failed("TIMEOUT")
@@ -26,6 +26,8 @@ internal actual fun acquire(raw: String): Capture? = runBlocking {
     } catch (_: it.skrape.SkrapeTimeoutException) {
         capture.failed("TIMEOUT")
     } catch (error: FetchException) {
+        // The current Native preview exposes its byte-limit failure as an IOException.
+        // Pin this mapping to the staged fetcher with the chunk and oversize fixtures.
         if (error.cause?.message == "Response exceeded $RESPONSE_BYTES bytes") capture.failed("LIMIT_REACHED")
         else capture.failed("TRANSPORT")
     } catch (_: Exception) {
@@ -34,7 +36,7 @@ internal actual fun acquire(raw: String): Capture? = runBlocking {
     }
 }
 
-private class Acquisition(private val initial: Url) {
+private class Acquisition(private val initial: Destination) {
     private var current = initial
     private var status: Int? = null
     private var charset: String? = null
@@ -45,21 +47,24 @@ private class Acquisition(private val initial: Url) {
     }
 
     suspend fun fetch(transport: suspend (Request) -> SkrapeResponse): Capture {
-        val rules = request(transport, initial.origin() + "/robots.txt")
+        val rules = request(transport, initial.origin + "/robots.txt")
         val robots = when (rules.status.code) {
             404, 410 -> Robots("")
             200 -> Robots(rules.body)
             else -> return failed("ROBOTS")
         }
+        status = null
+        var target = initial
         while (true) {
+            if (!robots.allows(target.path)) return failed("ROBOTS")
+            current = target
             status = null
-            if (!robots.allows(current.fullPath)) return failed("ROBOTS")
-            val response = request(transport, current.toString())
+            val response = request(transport, current.requestUrl)
             when (response.status.code) {
                 301, 302, 303, 307, 308 -> {
                     val location = response.headerValues("Location").singleOrNull() ?: return failed("REDIRECT")
                     if (requests == REQUEST_LIMIT) return failed("LIMIT_REACHED")
-                    current = current.redirect(location) ?: return failed("REDIRECT")
+                    target = current.redirect(location) ?: return failed("REDIRECT")
                 }
                 200 -> return document(response)
                 206 -> return failed("INCOMPLETE_INPUT")
@@ -89,7 +94,7 @@ private class Acquisition(private val initial: Url) {
         }
         val body = response.body
         if (body.length > DOCUMENT_BYTES || body.encodeToByteArray().size > DOCUMENT_BYTES) return failed("LIMIT_REACHED")
-        return Capture.Page(body, current.redacted(), metadata(html = body))
+        return Capture.Page(body, current.redacted, metadata(html = body))
     }
 
     fun failed(reason: String): Capture.Failure {
@@ -102,8 +107,8 @@ private class Acquisition(private val initial: Url) {
 
     private fun metadata(html: String? = null, reason: String? = null): JsonObject =
         buildJsonObject {
-            put("requestedUrl", initial.redacted())
-            put("finalUrl", current.redacted())
+            put("requestedUrl", initial.redacted)
+            put("finalUrl", current.redacted)
             put("status", status)
             put("capturedAt", Clock.System.now().toString())
             put("encoding", charset)

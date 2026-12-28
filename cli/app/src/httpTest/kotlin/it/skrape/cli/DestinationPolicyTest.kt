@@ -20,9 +20,9 @@ class DestinationPolicyTest {
     @Test
     fun keepsRedirectsOnTheGrantedOriginAndDropsSecrets() {
         val page = assertNotNull(destination("https://store.example/cart/start?key=hidden#fragment"))
-        assertEquals("https://store.example/cart/start", page.redacted())
-        assertEquals("https://store.example/cart/done", page.redirect("done")?.redacted())
-        assertEquals("https://store.example/done", page.redirect("/done")?.redacted())
+        assertEquals("https://store.example/cart/start", page.redacted)
+        assertEquals("https://store.example/cart/done", page.redirect("done")?.redacted)
+        assertEquals("https://store.example/done", page.redirect("/done")?.redacted)
         for (target in listOf(
             "http://store.example/", "//other.example/", "https://store.example:8443", "https://user@store.example",
             "file:///test", "//store.example\\@other.example", "/public/../private", "/%2e%2e/private",

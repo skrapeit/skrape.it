@@ -21,7 +21,7 @@ internal fun resolveGrantedHost(url: Url): String? {
             ai_socktype = SOCK_STREAM
         }
         val records = alloc<CPointerVar<addrinfo>>()
-        if (getaddrinfo(url.host + ".", null, hints, records.ptr) != 0) return@memScoped null
+        if (getaddrinfo(url.host + ".", null, hints, records.ptr) != 0) throw HostResolutionFailure()
         defer { freeaddrinfo(records.value) }
         var record = records.value
         var pinned: String? = null
@@ -35,6 +35,6 @@ internal fun resolveGrantedHost(url: Url): String? {
             if (pinned == null) pinned = ip
             record = info.ai_next
         }
-        pinned
+        pinned ?: throw HostResolutionFailure()
     }
 }
