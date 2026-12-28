@@ -37,7 +37,7 @@ internal actual fun readFile(path: String, limit: Int): String =
 
 private val fileFlags = O_RDONLY or O_NOFOLLOW or O_NONBLOCK or O_CLOEXEC
 
-internal actual fun withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> Int): Int {
+internal actual fun <T> withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> T): T {
     val directory = path.substringBeforeLast('/', ".").ifEmpty { "/" }
     val name = path.substringAfterLast('/')
     val root = open(directory, O_RDONLY or O_DIRECTORY or O_CLOEXEC)

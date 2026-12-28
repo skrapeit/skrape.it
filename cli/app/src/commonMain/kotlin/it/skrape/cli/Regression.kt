@@ -147,25 +147,16 @@ private fun compareSource(
         unresolved(problem)
         return@buildJsonObject
     }
-    val prior = old.rows.withIndex().associateBy { it.value.getValue(key) }
-    val next = new.rows.withIndex().associateBy { it.value.getValue(key) }
     val changes = mutableListOf<JsonObject>()
     val uncertain = mutableListOf<JsonObject>()
-    for (id in prior.keys + next.keys) {
-        val left = prior[id]
-        val right = next[id]
+    for ((id, left, right, kind) in compareRows(key, old.rows, new.rows)) {
         val leftRow = left?.index?.plus(1)
         val rightRow = right?.index?.plus(1)
         val failure = old.diagnostics.find { it.row == leftRow } ?: new.diagnostics.find { it.row == rightRow }
-        if (failure == null && left?.value == right?.value) continue
+        if (failure == null && kind == null) continue
         val row = buildJsonObject {
             put("identity", id)
-            put("kind", when {
-                failure != null -> "unresolved"
-                left == null -> "added"
-                right == null -> "removed"
-                else -> "changed"
-            })
+            put("kind", if (failure != null) "unresolved" else kind)
             if (failure != null) put("reason", failure.code.name)
             put("old", left?.value ?: JsonNull)
             put("new", right?.value ?: JsonNull)
@@ -181,6 +172,30 @@ private fun compareSource(
         put("reason", "UNRESOLVED_ROWS")
     } else {
         put("status", if (changes.isEmpty()) "unchanged" else "changed")
+    }
+}
+
+internal data class RowComparison(
+    val identity: JsonElement,
+    val left: IndexedValue<JsonObject>?,
+    val right: IndexedValue<JsonObject>?,
+    val kind: String?,
+)
+
+/** Call only after resolving ambiguous and duplicate identities on each side. */
+internal fun compareRows(key: String, old: List<JsonObject>, new: List<JsonObject>): List<RowComparison> {
+    val prior = old.withIndex().associateBy { it.value.getValue(key) }
+    val next = new.withIndex().associateBy { it.value.getValue(key) }
+    return (prior.keys + next.keys).map { id ->
+        val left = prior[id]
+        val right = next[id]
+        val kind = when {
+            left == null -> "added"
+            right == null -> "removed"
+            left.value == right.value -> null
+            else -> "changed"
+        }
+        RowComparison(id, left, right, kind)
     }
 }
 

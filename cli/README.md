@@ -12,6 +12,9 @@ The host can replace a failed capture and request only that source again.
 For a [controlled online refresh](mcp/README.md#refresh-an-approved-online-job),
 approve the sources and a call budget separately.
 
+For a bounded multi-page vacancy comparison, try the experimental
+[`listing` command](http/listings.md) with local captures or an approved HTTP origin.
+
 ## Run the local CLI
 
 The [#412](https://github.com/skrapeit/skrape.it/issues/412) development

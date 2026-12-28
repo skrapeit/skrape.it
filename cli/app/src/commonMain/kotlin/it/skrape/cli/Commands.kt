@@ -14,7 +14,7 @@ internal enum class InputError { INVALID_INPUT, INVALID_LIMIT, INPUT_MISSING, DE
 internal class InputFailure(val reason: InputError) : Exception()
 internal expect fun readFile(path: String, limit: Int): String
 internal expect fun readStdin(): String
-internal expect fun withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> Int): Int
+internal expect fun <T> withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> T): T
 
 internal fun execute(args: Array<String>): Int {
     // Clikt may report trailing arguments before reporting a missing subcommand.
@@ -22,7 +22,7 @@ internal fun execute(args: Array<String>): Int {
     val root = Skrape()
     val command = root.versionOption(CLI_VERSION).subcommands(
         Extract(root), Run(root), Replay(root), Explain(), Capabilities(),
-        Validate(root), TestJob(root), Diff(root), Inspect(root), Mcp(root), Session(root),
+        Validate(root), TestJob(root), Diff(root), Inspect(root), Mcp(root), Session(root), Listing(root),
     )
     return try {
         command.parse(if (args.isEmpty()) arrayOf("--help") else args)
