@@ -10,17 +10,23 @@ import java.util.concurrent.Executors
 
 internal actual suspend fun HttpClient.fetch(request: Request): SkrapeResponse = readResponse(request)
 
-internal actual fun defaultFetch(followsRedirects: Boolean): suspend (Request) -> SkrapeResponse {
-    val client = HttpClient {
-        configureDefaultClient(followsRedirects)
-        engine {
-            if (this is OkHttpConfig) config {
-                dispatcher(daemonDispatcher())
-                addInterceptor(sendMutationsOnce)
-            }
+internal actual fun defaultFetch(followsRedirects: Boolean): suspend (Request) -> SkrapeResponse =
+    defaultHttpClient(followsRedirects)::fetch
+
+internal fun defaultHttpClient(
+    followsRedirects: Boolean,
+    createDispatcher: () -> Dispatcher = ::daemonDispatcher,
+): HttpClient = HttpClient {
+    configureDefaultClient(followsRedirects)
+    engine {
+        if (this !is OkHttpConfig) return@engine
+        // Ktor runs config for each timeout variant. Keep the pool scoped to this engine.
+        val sharedDispatcher = createDispatcher()
+        config {
+            dispatcher(sharedDispatcher)
+            addInterceptor(sendMutationsOnce)
         }
     }
-    return client::fetch
 }
 
 // Match OkHttp's cached pool without keeping a finished CLI alive for its 60-second idle timeout.
