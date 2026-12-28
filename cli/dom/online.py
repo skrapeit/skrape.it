@@ -64,6 +64,10 @@ class Shop(BaseHTTPRequestHandler):
             DONE.wait(10)
             return
         elif self.path == "/wait":
+            body = """<button id="last">Next</button><script>
+                      document.querySelector('#last').addEventListener('click', () => fetch('/resource-timeout'));
+                      </script>"""
+        elif self.path == "/navigation-timeout":
             body = '<a id="last" href="/resource-timeout">Next</a>'
         elif self.path == "/shop":
             body = OFFER
@@ -176,7 +180,8 @@ def exercise(host, root, origin):
         assert REQUESTS == expected, REQUESTS
 
     # Exercise both the worker exchange and the outer deadline, which starts before robots.
-    for path, first in (("/wait", "assert:#last"), ("/expiry", "click:#next")):
+    for path, first in (("/wait", "assert:#last"), ("/navigation-timeout", "assert:#last"),
+                        ("/expiry", "click:#next")):
         if path == "/expiry":
             DEADLINE.set()
         archive = root / path[1:]

@@ -91,8 +91,7 @@ private class OnlineCapture(private val initial: Destination) {
         } catch (_: it.skrape.SkrapeTimeoutException) {
             deny("TIMEOUT")
         } catch (failure: it.skrape.fetcher.FetchException) {
-            if (failure.cause?.message == "Response exceeded $RESPONSE_BYTES bytes") deny("LIMIT_REACHED")
-            deny("TRANSPORT")
+            deny(failure.captureReason())
         }
         if (response.header("Content-Range") != null || response.status.code == 206) deny("INCOMPLETE_INPUT")
         val size = response.binaryBody?.size ?: response.body.encodeToByteArray().size

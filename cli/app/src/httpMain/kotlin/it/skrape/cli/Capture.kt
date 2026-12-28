@@ -27,13 +27,15 @@ internal actual fun acquire(raw: String): Capture? = runBlocking {
     } catch (error: FetchException) {
         // The current Native preview exposes its byte-limit failure as an IOException.
         // Pin this mapping to the staged fetcher with the chunk and oversize fixtures.
-        if (error.cause?.message == "Response exceeded $RESPONSE_BYTES bytes") capture.failed("LIMIT_REACHED")
-        else capture.failed("TRANSPORT")
+        capture.failed(error.captureReason())
     } catch (_: Exception) {
         // Engine diagnostics can contain the raw URL, proxy, response headers or DNS data.
         capture.failed("TRANSPORT")
     }
 }
+
+internal fun FetchException.captureReason(): String =
+    if (cause?.message == "Response exceeded $RESPONSE_BYTES bytes") "LIMIT_REACHED" else "TRANSPORT"
 
 internal fun SkrapeResponse.robots(): Robots? = when (status.code) {
     404, 410 -> Robots("")
