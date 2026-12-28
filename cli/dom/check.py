@@ -131,6 +131,15 @@ def check_plan(host, directory):
     assert invoke(host, *args, *(["--step", "click:#black"] * 33), status=2) == "INVALID_LIMIT"
     assert invoke(host, "extract", "--css", "#offer", *steps, status=2) == "CAPABILITY_UNAVAILABLE"
     assert invoke(host, *args, "--step", "enter", "--step", "unknown", status=2) == "INVALID_INPUT"
+    assert invoke(host, *args, "--step", "unknown", "--step", "enter:x", status=2) == "UNSUPPORTED_OPERATION"
+    protected = directory / "action-protected"
+    sensitive = html + b'<script>history.replaceState({}, "", "/?private-marker")</script>'
+    invoke(host, *args, "--base-url", "https://shop.example/phone", *steps, "--param", "region=DE",
+           "--save", protected, "--save-inputs", data=sensitive, status=4)
+    source = json.loads((protected / "manifest.json").read_bytes())["sources"][0]
+    assert source["rendererVersion"] and source["planSha256"] and source["checkpointsSha256"]
+    assert not (protected / "page-0.html").exists()
+    assert all(b"private-marker" not in p.read_bytes() for p in protected.iterdir())
     for action in ("wait", "assert"):
         page = html + b'<article data-ready="yes"></article>'
         invoke(host, *args, "--step", action + ":article[data-ready=yes]", data=page)

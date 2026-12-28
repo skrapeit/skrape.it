@@ -26,7 +26,7 @@ private fun flaggedStep(value: String): JsonObject = buildJsonObject {
     val type = value.substringBefore(':')
     put("type", type)
     if (type == "enter") {
-        if (value != type) invalidPlan()
+        if (value != type) put("selector", value.substringAfter(':'))
     } else {
         val rest = value.substringAfter(':', "")
         if (type == "fill") {

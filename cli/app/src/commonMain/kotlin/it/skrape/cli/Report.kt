@@ -38,7 +38,7 @@ internal class Report(
 
     fun evaluate(document: Document) {
         if (archive != null && document.base != null && !document.base.safeBase()) {
-            failure(document.id, document.rule, "ACQUISITION_FAILED")
+            failure(document.id, document.rule, "ACQUISITION_FAILED", renderer = document.renderer, proof = document.proof)
             return
         }
         archive?.add(document)
@@ -57,13 +57,14 @@ internal class Report(
         capture: JsonObject? = null,
         snapshot: Snapshot? = null,
         renderer: String? = null,
+        proof: ActionProof? = snapshot?.proof,
     ) {
-        archive?.add(Document(source, rule, null, null, capture, renderer, snapshot?.proof))
+        archive?.add(Document(source, rule, null, null, capture, renderer, proof))
         val issue = buildJsonObject {
             diagnostic(source, code).forEach { (key, value) -> put(key, value) }
             snapshot?.step?.let { put("step", it) }
             snapshot?.matched?.let { put("matched", it) }
-            snapshot?.proof?.last?.let { put("lastObservation", it) }
+            if (snapshot?.step != null) proof?.last?.let { put("lastObservation", it) }
         }
         record(source, emptyList(), listOf(issue), complete = false, capture = capture)
     }
