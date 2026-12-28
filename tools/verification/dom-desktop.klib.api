@@ -1,0 +1,13 @@
+
+// Targets: [linux, macosArm64]
+final class it.skrape.browser.dom/DomPageSession : kotlin/AutoCloseable { // it.skrape.browser.dom/DomPageSession|null[0]
+    constructor <init>(it.skrape.browser.dom/DomWorker, kotlin/String, kotlin/String = ...) // it.skrape.browser.dom/DomPageSession.<init>|<init>(it.skrape.browser.dom.DomWorker;kotlin.String;kotlin.String){}[0]
+
+    final fun close() // it.skrape.browser.dom/DomPageSession.close|close(){}[0]
+    final suspend fun snapshot(kotlin/Function1<it.skrape.browser/BrowserActions, kotlin/Unit> = ...): it.skrape.browser.dom/RenderedDocument // it.skrape.browser.dom/DomPageSession.snapshot|snapshot(kotlin.Function1<it.skrape.browser.BrowserActions,kotlin.Unit>){}[0]
+}
+
+// Targets: [linux, macosArm64]
+final class it.skrape.browser.dom/DomWorker { // it.skrape.browser.dom/DomWorker|null[0]
+    constructor <init>(kotlin/ByteArray, kotlin/String) // it.skrape.browser.dom/DomWorker.<init>|<init>(kotlin.ByteArray;kotlin.String){}[0]
+}

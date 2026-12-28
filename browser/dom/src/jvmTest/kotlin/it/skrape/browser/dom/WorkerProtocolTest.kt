@@ -31,7 +31,7 @@ class WorkerProtocolTest {
     }.toByteArray()
 
     private suspend fun exchange(data: ByteArray, steps: List<BrowserStep> = emptyList()): RenderedDocument =
-        WorkerProtocol(ByteArrayInputStream(data), ByteArrayOutputStream())
+        jvmProtocol(ByteArrayInputStream(data), ByteArrayOutputStream())
             .exchange("https://example.test/", "", steps, offline)
 
     @Test

@@ -1,4 +1,5 @@
 import dev.detekt.gradle.Detekt
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import java.io.OutputStream
 import java.net.URI
 import java.security.DigestInputStream
@@ -12,7 +13,40 @@ plugins {
 
 val domTests = providers.gradleProperty("domTests").orNull == "true"
 
+val nativeContracts = providers.gradleProperty("nativeContracts").orNull == "true"
+
 kotlin {
+    if (nativeContracts) {
+        // Use the very same sandbox profile as the bundled JVM launcher.
+        val profile = providers.fileContents(layout.projectDirectory.file("src/jvmMain/resources/it/skrape/dom/native.sb")).asText
+        val generated = layout.buildDirectory.dir("generated/worker")
+        val sandbox = tasks.register("generateWorkerSandbox") {
+            inputs.property("profile", profile)
+            outputs.dir(generated)
+            doLast {
+                val value = profile.get().replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+                generated.get().file("profile.h").asFile.writeText("#define WORKER_PROFILE \"$value\"\n")
+            }
+        }
+        applyDefaultHierarchyTemplate()
+        val desktop = sourceSets.create("desktopMain") {
+            dependsOn(sourceSets.commonMain.get())
+            dependencies { implementation(libs.okio) }
+        }
+        for (name in listOf("macosArm64", "linuxX64", "linuxArm64")) {
+            val main = (targets.getByName(name) as KotlinNativeTarget).compilations.getByName("main")
+            main.defaultSourceSet.dependsOn(desktop)
+            main.cinterops.create("launcher") {
+                val sources = file("src/desktopMain/c")
+                definitionFile.set(sources.resolve("launcher.def"))
+                includeDirs(sources, generated.get().asFile)
+                tasks.named(interopProcessingTaskName) {
+                    dependsOn(sandbox)
+                    inputs.files(sources, generated)
+                }
+            }
+        }
+    }
     sourceSets {
         commonMain { kotlin.srcDir("protocol") }
         commonMain.dependencies {
@@ -122,7 +156,6 @@ val verifyWorkers = tasks.register("verifyWorkers") {
 
 // A local desktop rehearsal stages only KMP metadata and Native libraries.
 // Never exempt the JVM artifact that actually embeds the worker.
-val nativeContracts = providers.gradleProperty("nativeContracts").orNull == "true"
 tasks.withType<AbstractPublishToMaven>().configureEach {
     if (!nativeContracts || this !is PublishToMavenLocal || name == "publishJvmPublicationToMavenLocal") {
         dependsOn(verifyWorkers)

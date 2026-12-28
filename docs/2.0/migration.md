@@ -376,6 +376,9 @@ Use `page.links.associate { it.text to it.url }` only when the last URL for each
 
 ## Browser rendering
 
+Existing JVM sessions need no source changes. The [desktop Native preview](../decisions/0007-native-dom-worker.md)
+adds an explicit worker argument on its own targets and keeps the release artifacts unchanged.
+
 For script-driven extraction on Apple Silicon and Linux JVMs, the optional
 [DOM backend](../../browser/dom/README.md) bundles its own JavaScript engine.
 Add `it.skrape:skrapeit-browser-dom`, import `it.skrape.browser.dom.domBrowser`

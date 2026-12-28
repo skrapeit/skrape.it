@@ -14,13 +14,19 @@ for module in fetcher:base browser browser:dom; do
   tasks+=(":${module}:macosArm64Test" ":${module}:internalDumpKotlinAbi"
           ":${module}:linkDebugTestLinuxX64" ":${module}:linkDebugTestLinuxArm64")
 done
+tasks+=(":browser:dom:detektDesktopMainSourceSet")
 ./gradlew -PnativeContracts=true -PmavenCentralPublishing=false "-PVERSION_NAME=$version" \
   "-Dmaven.repo.local=$repo" "${tasks[@]}"
 for project in fetcher/base browser browser/dom; do
   dump="${project##*/}.klib.api"
-  # Only the list of targets may change. Compare all declarations with the reviewed ABI.
-  diff -u "$project/api/$dump" \
-    <(sed '2s/, linuxArm64, linuxX64, macosArm64//g' "$project/build/kotlin/abi/$dump")
+  # Desktop DOM adds two explicit public types. Keep all existing signatures in the comparison.
+  expected() {
+    cat "$project/api/$dump"
+    if [[ $project == browser/dom ]]; then cat tools/verification/dom-desktop.klib.api; fi
+  }
+  diff -u <(expected) \
+    <(sed '2s/, linuxArm64, linuxX64, macosArm64//g; 3{/^\/\/ Alias: linux => \[linuxArm64, linuxX64\]$/d;}' \
+      "$project/build/kotlin/abi/$dump")
 done
 ./gradlew :verification:verifyNativeContracts
 ./gradlew -p examples/published-kmp -PnativeContracts=true \
