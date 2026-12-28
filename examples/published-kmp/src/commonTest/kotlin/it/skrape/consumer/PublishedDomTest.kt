@@ -7,6 +7,7 @@ import it.skrape.browser.dom.RenderedDocument
 import it.skrape.browser.dom.ScriptNavigation
 import it.skrape.browser.extract
 import it.skrape.browser.skrape
+import it.skrape.core.pageMetadata
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
 import kotlinx.coroutines.test.runTest
@@ -42,7 +43,10 @@ class PublishedDomTest {
                 url = page
                 actions { waitFor("title") }
             }
-            extract { titleText }
+            extract {
+                assertEquals("Hallo", pageMetadata().title)
+                titleText
+            }
         }
         assertEquals("Hallo", title)
 

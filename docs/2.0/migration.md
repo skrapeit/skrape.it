@@ -13,6 +13,10 @@ It resolves the published coordinates and serves its HTTP pages locally.
 
 ## HTML recovery and XML character conversion
 
+The development build adds [`pageMetadata`](extractors.md#read-a-link-preview) to the standalone
+parser. Existing `titleText` calls keep their behavior. The new extractor returns a nullable title,
+retains competing declarations and resolves URLs without loading resources.
+
 `DocElement.textContent` is an optional [DOM-compatible text accessor](extractors.md#choose-the-text-to-extract).
 Existing `text`, `ownText` and `wholeText` calls keep their whitespace and line break behavior.
 
