@@ -76,6 +76,9 @@ Switch to `PlaywrightBackend()` or `CdpBackend(pathToShell)` with the correspond
 All three support the same click and wait. For a service you control, the [container example](../../examples/playwright-jvm/README.md)
 serves Remote requests with Chromium. A [custom renderer](custom.md) can implement the same contract.
 
+In the development build after 2.0.0-rc.3, [direct CDP actions](../../browser/cdp/README.md#css-actions-and-shadow-roots)
+can also target controls inside open shadow roots. The returned HTML still contains the light DOM.
+
 For a script-heavy feed on the JVM, import `it.skrape.browser.dom.DomResourceProfile`
 and try `domBrowser(profile = DomResourceProfile.EXTENDED, parallelism = 2)`.
 The [execution profile](../../browser/dom/reference.md#execution-profiles) changes the

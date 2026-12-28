@@ -36,15 +36,19 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Path
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import strikt.api.expectThat
 import strikt.api.expectThrows
+import strikt.assertions.contains
 import strikt.assertions.isEqualTo
 import strikt.assertions.isFalse
 import strikt.assertions.isNotEmpty
+import strikt.assertions.isNotNull
 import strikt.assertions.isNull
 import strikt.assertions.isTrue
+import strikt.assertions.message
 
 @Tag("native-browser-runtime")
 @Execution(SAME_THREAD)
@@ -87,6 +91,77 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
             expectThat(page.url).isEqualTo(fixture.url + "/result")
             expectThat(fixture.proxyRequests.any { it.path == "/result" }).isTrue()
         }
+    }
+
+    @Test
+    suspend fun chromiumInteractsWithNestedOpenRootsAndSerializesOnlyLightDom() {
+        val result = components {
+            waitFor("#query")
+            fill("#query", "Kotlin")
+            click("#apply")
+        }
+        result.htmlDocument {
+            expectThat(findSingle("output").text).isEqualTo("Kotlin")
+            expectThat(findFirstOrNull("#query") { text }).isNull()
+            expectThat(findFirstOrNull("#apply") { text }).isNull()
+        }
+    }
+
+    @Test
+    suspend fun chromiumPrefersDocumentThenOpenRootsInBreadthFirstHostOrder() {
+        val result = components {
+            click(".choice")
+            javascript("document.querySelector('.choice').remove()")
+            click(".choice")
+            javascript("document.querySelector('#first').shadowRoot.querySelector('.choice').remove()")
+            click(".choice")
+        }
+        expectThat(result.htmlDocument { findSingle("output").text }).isEqualTo("document first second")
+    }
+
+    @Test
+    suspend fun chromiumRechecksTheFirstMatchWhenAConnectedButtonLosesPriorityDuringLayout() {
+        val result = components { click("#current") }
+        expectThat(result.htmlDocument { findSingle("output").text }).isEqualTo("latest")
+    }
+
+    @Test
+    suspend fun chromiumClicksAnOpenHostAndWaitsForItsMovingControlToSettle() {
+        val result = components {
+            click("#start")
+            waitFor("#moving")
+            click("#moving")
+        }
+        expectThat(result.htmlDocument { findSingle("output").text }).isEqualTo("started settled")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["#coveredInside", "#coveredOutside"])
+    fun chromiumRejectsCoveredShadowControls(selector: String) {
+        expectThrows<BrowserFailure> { components { click(selector) } }
+            .message.isNotNull().contains("outside its clickable area")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["#closed", "#missing"])
+    fun chromiumBoundsSearchForClosedOrMissingControls(selector: String) {
+        expectThrows<BrowserTimeout> {
+            components(timeout = 2.seconds) { waitFor(selector) }
+        }
+    }
+
+    @Test
+    fun chromiumReportsAnInvalidSelectorInsteadOfWaiting() {
+        expectThrows<BrowserFailure> { components { waitFor("[") } }
+            .message.isNotNull().contains("selector")
+    }
+
+    private suspend fun components(
+        timeout: Duration = 10.seconds,
+        steps: BrowserActions.() -> Unit,
+    ) = NativeBrowserFixture().use { fixture ->
+        val request = BrowserRequest(fixture.url + "/components", timeout = timeout).apply { actions(steps) }
+        chromium().render(request)
     }
 
     @Test
@@ -231,6 +306,9 @@ internal class NativeBrowserFixture : AutoCloseable {
     val opened = CompletableDeferred<Unit>()
 
     init {
+        server.createContext("/components") {
+            it.reply(200, checkNotNull(javaClass.getResource("/cdp-components.html")).readText())
+        }
         server.createContext("/start") { it.redirect("/form") }
         server.createContext("/form") {
             opened.complete(Unit)
