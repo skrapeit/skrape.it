@@ -73,6 +73,15 @@ internal fun CoreCliktCommand.value(vararg names: String, help: String) =
         values.singleOrNull()
     }
 
+private class DestinationFiles(val format: Format, val path: String?, val snapshots: Boolean) {
+    fun process(job: String? = null, block: (Report) -> Int): Int {
+        if (path == null) return block(Report(format))
+        return directory(path, create = true) { files ->
+            block(Report(format, Archive(files, snapshots, job)))
+        }
+    }
+}
+
 private abstract class LocalCommand(name: String, private val root: Skrape) : CoreCliktCommand(name) {
     private val save by value("--save", help = "Save results and rules in a new private directory")
     private val snapshots by option("--save-inputs", help = "Also retain complete input snapshots").flag()
@@ -95,14 +104,11 @@ private abstract class LocalCommand(name: String, private val root: Skrape) : Co
             url != null && !url.isHttpUrl() -> preflight("INVALID_INPUT")
             snapshots && save == null -> preflight("INVALID_INPUT")
             save != null && url != null && !url.safeBase() -> preflight("DENIED")
-            else -> {
-                val archive = save?.let { Archive(it, snapshots) }
-                process(Report(selected, archive), url)
-            }
+            else -> process(DestinationFiles(selected, save, snapshots), url)
         }
     }
 
-    abstract fun process(report: Report, baseUrl: String?): Int
+    abstract fun process(output: DestinationFiles, baseUrl: String?): Int
 }
 
 private class Extract(root: Skrape) : LocalCommand("extract", root) {
@@ -119,7 +125,7 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
 
     override fun help(context: Context): String = "Extract one field with --css or apply a complete --recipe."
 
-    override fun process(report: Report, baseUrl: String?): Int {
+    override fun process(output: DestinationFiles, baseUrl: String?): Int {
         val id = source ?: "input"
         if (!Job.validId(id) || file == "") return preflight("INVALID_INPUT")
         val path = recipe
@@ -134,18 +140,22 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
             if (!networkEnabled) return preflight("CAPABILITY_UNAVAILABLE")
             if (input != null || baseUrl != null || target == null) return preflight("INVALID_INPUT")
             if (!network) return preflight("DENIED")
-            val capture = acquire(target) ?: return preflight("DENIED")
-            when (capture) {
-                is Capture.Page -> report.evaluate(Document(id, rule, capture.html, capture.base, capture.metadata))
-                is Capture.Failure -> report.failure(id, rule, capture.code, capture.metadata)
+            return output.process { report ->
+                val capture = acquire(target) ?: throw InputFailure(InputError.DENIED)
+                when (capture) {
+                    is Capture.Page -> report.evaluate(Document(id, rule, capture.html, capture.base, capture.metadata))
+                    is Capture.Failure -> report.failure(id, rule, capture.code, capture.metadata)
+                }
+                report.finish()
             }
-            return report.finish()
         }
         if (input?.contains("://") == true) return preflight("CAPABILITY_UNAVAILABLE")
-        report.local(id, rule, baseUrl) {
-            if (input == null || input == "-") readStdin() else readFile(input, DOCUMENT_BYTES)
+        return output.process { report ->
+            report.local(id, rule, baseUrl) {
+                if (input == null || input == "-") readStdin() else readFile(input, DOCUMENT_BYTES)
+            }
+            report.finish()
         }
-        return report.finish()
     }
 
     private fun shortcut(selector: String): Recipe {
@@ -172,9 +182,8 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
 
     override fun help(context: Context): String = "Run a job in source order. Resolve files beside JOB."
 
-    override fun process(report: Report, baseUrl: String?): Int = withJobFiles(file) { manifest, read ->
+    override fun process(output: DestinationFiles, baseUrl: String?): Int = withJobFiles(file) { manifest, read ->
         val job = Job.parse(manifest)
-        report.archive?.job = manifest
         val recipes = mutableMapOf<String, Recipe>()
         // Compile all rules before acquiring the first document.
         for (source in job.sources) {
@@ -188,10 +197,12 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
                 return@withJobFiles preflight(error.reason.name, source = source.id)
             }
         }
-        for (source in job.sources) {
-            report.local(source.id, recipes.getValue(source.recipe), baseUrl) { read(source.file, DOCUMENT_BYTES) }
+        output.process(manifest) { report ->
+            for (source in job.sources) {
+                report.local(source.id, recipes.getValue(source.recipe), baseUrl) { read(source.file, DOCUMENT_BYTES) }
+            }
+            report.finish()
         }
-        report.finish()
     }
 }
 

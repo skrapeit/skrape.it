@@ -61,11 +61,12 @@
       "items": {"$ref": "evidence.schema.json"}
     },
     "evidenceTruncated": {"type": "boolean"},
-    "continuation": {"$ref": "common.schema.json#/$defs/id"}
+    "continuation": {"$ref": "common.schema.json#/$defs/id"},
+    "continuationUnavailable": {"const": "RUN_NOT_SAVED"}
   },
   "if": {"properties": {"evidenceTruncated": {"const": true}}},
-  "then": {"required": ["continuation"]},
-  "else": {"properties": {"continuation": false}},
+  "then": {"oneOf": [{"required": ["continuation"]}, {"required": ["continuationUnavailable"]}]},
+  "else": {"properties": {"continuation": false, "continuationUnavailable": false}},
   "oneOf": [
     {"properties": {
       "status": {"const": "ok"}, "coverage": {"const": "complete"}, "diagnostics": {"maxItems": 0}

@@ -28,7 +28,7 @@ internal class Replay(private val root: Skrape) : CoreCliktCommand("replay") {
         }
         val replacement = recipe?.let { Recipe.parse(readFile(it, DEFINITION_BYTES)) }
         val format = if (lines) Format.JSONL else Format.JSON
-        val report = if (replacement == null) Report(format, run = verified.run) else Report(format)
+        val report = if (replacement == null) Report(format, run = verified.run, retained = true) else Report(format)
         for (page in verified.pages) {
             report.evaluate(if (replacement == null) page else Document(page.id, replacement, page.html, page.base, page.capture))
         }
@@ -55,7 +55,17 @@ private fun RunFiles.checked(name: String, size: Int, expected: JsonElement?): S
 }
 
 internal fun restore(saved: String, inputs: String?): VerifiedRun = directory(saved) { files ->
-    val manifest = readDefinition(files.read("manifest.json", DEFINITION_BYTES))
+    val manifest = try {
+        readDefinition(files.read("manifest.json", DEFINITION_BYTES))
+    } catch (failure: InputFailure) {
+        when (failure.reason) {
+            InputError.INPUT_MISSING -> throw ReplayFailure("INPUT_MISSING", "/manifest.json")
+            InputError.DENIED -> throw failure
+            else -> changed("/manifest.json")
+        }
+    } catch (_: DefinitionException) {
+        changed("/manifest.json")
+    }
     val settings = settings()
     for ((key, expected) in settings) if (manifest[key] != expected) incompatible("/$key")
     if (manifest.keys != settings.keys + setOf("run", "jobSha256", "resultSha256", "sources")) incompatible()
@@ -74,16 +84,32 @@ internal fun restore(saved: String, inputs: String?): VerifiedRun = directory(sa
         }
     }
     val pages = if (inputs != null) directory(inputs, block = ::load) else load(null)
-    // Regenerate the entire canonical stream before releasing any rows. No stored values are executed.
+    // Check the stream digest above, then compare the authoritative observations structurally.
     var offset = 0
-    val verifier = Report(null, run = run) { line ->
-        if (!results.startsWith(line, offset)) changed("/results.jsonl")
-        offset += line.length
+    val verifier = Report(null, run = run, retained = true) { actual ->
+        val end = results.indexOf('\n', offset)
+        if (end < 0) changed("/results.jsonl")
+        val expected = try {
+            readRecord(results.substring(offset, end))
+        } catch (_: DefinitionException) {
+            changed("/results.jsonl")
+        }
+        if (expected["run"] != JsonPrimitive(run) || expected.observations() != actual.observations()) {
+            changed("/results.jsonl")
+        }
+        offset = end + 1
     }
     pages.forEach(verifier::evaluate)
     verifier.finish()
     if (offset != results.length) changed("/results.jsonl")
     VerifiedRun(run, pages)
+}
+
+private fun JsonObject.observations(): Map<String, JsonElement> {
+    val result = (this - "continuation").toMutableMap()
+    val capture = this["capture"] as? JsonObject
+    if (capture != null) result["capture"] = JsonObject(capture - "capturedAt")
+    return result
 }
 
 private fun loadPage(
@@ -97,15 +123,14 @@ private fun loadPage(
     val rule = Recipe.parse(files.checked("recipe-$index.json", DEFINITION_BYTES, entry["recipeSha256"]))
     val base = if (entry["baseUrl"] == JsonNull) null else entry.string("baseUrl")
     if (base != null && !base.safeBase()) incompatible("/baseUrl")
-    val retention = entry.string("retention")
+    val retention = Retention.entries.find { it.wire == entry.string("retention") } ?: incompatible("/retention")
     val digest = entry["inputSha256"]
     val html = when (retention) {
-        "snapshot" -> files.checked("page-$index.html", DOCUMENT_BYTES, digest)
-        "reference" -> approved?.checked(source.file, DOCUMENT_BYTES, digest)
+        Retention.SNAPSHOT -> files.checked("page-$index.html", DOCUMENT_BYTES, digest)
+        Retention.REFERENCE -> approved?.checked(source.file, DOCUMENT_BYTES, digest)
             ?: throw ReplayFailure("INPUT_MISSING", "/retention")
-        "missing" -> throw ReplayFailure("INPUT_MISSING", "/retention")
-        "redacted" -> throw ReplayFailure("INPUT_REDACTED", "/retention")
-        else -> incompatible("/retention")
+        Retention.MISSING -> throw ReplayFailure("INPUT_MISSING", "/retention")
+        Retention.REDACTED -> throw ReplayFailure("INPUT_REDACTED", "/retention")
     }
     val metadata = entry["capture"]?.let { it as? JsonObject ?: incompatible("/capture") }
     if (metadata != null) metadata.checkCapture(base, digest)

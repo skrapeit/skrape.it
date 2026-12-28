@@ -123,7 +123,7 @@ internal actual fun <T> directory(path: String, create: Boolean, block: (RunFile
             override fun write(name: String, value: String) {
                 check(create && Job.validId(name))
                 val output = newFile(fd, name)
-                if (output < 0) failOpen()
+                if (output < 0) throw OutputFailure()
                 try {
                     sendBytes(output, value)
                 } finally {

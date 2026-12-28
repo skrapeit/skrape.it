@@ -116,6 +116,8 @@ def checks(origin):
     local = invoke(FIXTURE, *flags, "--base-url", origin, data=QUOTE)["results"][0]
     assert local["rows"] == [{"value": "19.95"}] and "capture" not in local
     assert invoke(FIXTURE, "replay", origin, exit_code=2) == "INVALID_INPUT"
+    with tempfile.TemporaryDirectory() as existing:
+        assert invoke(FIXTURE, *get, origin + "/quote", "--save", existing, exit_code=2) == "DENIED"
     assert not REQUESTS
 
     def fetch(page, paths, error=None):

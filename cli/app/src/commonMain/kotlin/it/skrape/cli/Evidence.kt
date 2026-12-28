@@ -6,7 +6,7 @@ import kotlinx.serialization.json.*
 
 internal const val PAGE_SIZE = 16
 
-internal fun JsonObjectBuilder.putEvidence(source: String, groups: List<MatchGroup>, run: String, offset: Int = 0) {
+internal fun JsonObjectBuilder.putEvidence(source: String, groups: List<MatchGroup>, run: String?, offset: Int = 0) {
     var skip = offset
     var emitted = 0
     putJsonArray("evidence") {
@@ -35,7 +35,8 @@ internal fun JsonObjectBuilder.putEvidence(source: String, groups: List<MatchGro
     val next = offset + emitted
     val more = next < groups.sumOf { it.count }
     put("evidenceTruncated", more)
-    if (more) put("continuation", cursor(run, source, next))
+    if (more && run != null) put("continuation", cursor(run, source, next))
+    if (more && run == null) put("continuationUnavailable", "RUN_NOT_SAVED")
 }
 
 private fun cursor(run: String, source: String, offset: Int) =

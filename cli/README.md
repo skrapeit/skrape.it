@@ -80,7 +80,9 @@ Look up the selector at the zero-based rule pointer. A missing match has a
 diagnostic instead. All evidence raw values are redacted. Rows still contain
 the selected values. Use `--continuation TOKEN` with the same saved run and
 source to read the next 16 references. Tokens expire with the saved files.
-An unsaved run has no persistent continuation state.
+An unsaved run or replacement rule returns `continuationUnavailable` with
+`RUN_NOT_SAVED` when truncated. To page through those matches, save an
+extraction with the desired rule on the same input.
 
 `--save DIR` writes a new private directory with the original job, numbered
 rules, canonical JSON Lines results and a [manifest](contracts/v1/saved-run.schema.json)

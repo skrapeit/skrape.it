@@ -1,5 +1,6 @@
 """Run the packaged native command in a fresh directory, without a usable PATH."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -201,6 +202,25 @@ class Command(unittest.TestCase):
         (saved / "manifest.json").write_text(json.dumps(manifest))
         self.reject("INCOMPATIBLE_REPLAY", "replay", saved)
 
+    def test_digest_check_and_semantic_comparison_are_independent(self):
+        args = ["extract", "--css", "p", "--save-inputs", "--save", "sample"]
+        self.invoke(*args, data=b"<p>123</p>")
+        path = self.root / "sample"
+        lines = [decode(s) for s in (path / "results.jsonl").read_bytes().splitlines()]
+
+        def update():
+            payload = "".join(json.dumps(line, sort_keys=True) + "\n" for line in lines).encode()
+            (path / "results.jsonl").write_bytes(payload)
+            manifest = read(path / "manifest.json")
+            manifest["resultSha256"] = hashlib.sha256(payload).hexdigest()
+            (path / "manifest.json").write_text(json.dumps(manifest))
+
+        update()
+        self.invoke("replay", path)
+        lines[0]["rows"][0]["value"] = "999"
+        update()
+        self.reject("INPUT_CHANGED", "replay", path)
+
     def test_explicit_approval_and_private_paths(self):
         saved = self.root / "references"
         job = self.files / "job.json"
@@ -245,6 +265,15 @@ class Command(unittest.TestCase):
         self.invoke(*command, "new", data=page, status=3)
         self.reject("INVALID_INPUT", "explain", "new", "--continuation", token)
         self.invoke("replay", "old", status=3)
+        for args in (["extract", "--recipe", rule], ["replay", "old", "--recipe", rule]):
+            record = self.response(self.invoke(*args, data=page, status=3))[0]
+            self.assertEqual("RUN_NOT_SAVED", record["continuationUnavailable"])
+            self.assertNotIn("continuation", record)
+        manifest = self.root / "old" / "manifest.json"
+        manifest.write_bytes(b'{"truncated"')
+        self.assertEqual("/manifest.json", self.reject("INPUT_CHANGED", "replay", "old", "--check")["pointer"])
+        manifest.unlink()
+        self.assertEqual("/manifest.json", self.reject("INPUT_MISSING", "replay", "old", "--check")["pointer"])
 
     def test_job_cannot_escape_directory_or_block_on_fifo(self):
         for name in ("a.html", "d.html"):

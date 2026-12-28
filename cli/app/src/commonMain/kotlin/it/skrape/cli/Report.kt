@@ -25,9 +25,10 @@ internal fun preflight(code: String, pointer: String = "", source: String? = nul
 // Stream one bounded source at a time, keeping only the counters for the final summary.
 internal class Report(
     private val format: Format?,
-    val archive: Archive? = null,
+    private val archive: Archive? = null,
     private val run: String = "r${Uuid.random()}",
-    private val verify: ((String) -> Unit)? = null,
+    private val retained: Boolean = archive != null,
+    private val verify: ((JsonObject) -> Unit)? = null,
 ) {
     private val pending = mutableListOf<() -> Unit>()
     private var total = 0
@@ -79,11 +80,11 @@ internal class Report(
             put("coverage", if (complete) "complete" else "partial")
             put("rows", JsonArray(rows))
             put("diagnostics", JsonArray(diagnostics))
-            putEvidence(source, matches, run)
+            putEvidence(source, matches, run.takeIf { retained })
             capture?.let { put("capture", it) }
         }
         archive?.append(result)
-        verify?.invoke("$result\n")
+        verify?.invoke(result)
         val first = total++ == 0
         if (format == null) return
         fun emit() {
@@ -134,7 +135,7 @@ internal class Report(
         }
         archive?.finish(run, summary)
         pending.forEach { it() }
-        verify?.invoke("$summary\n")
+        verify?.invoke(summary)
         when (format) {
             null -> Unit
             Format.JSON -> writeText("],\"summary\":$summary}\n")
