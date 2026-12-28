@@ -52,7 +52,7 @@ with zero requests. A private DNS answer is an authorization failure.
 If no response headers were available, status is null. A successful fetch can
 still have unresolved fields and exit 3. No retries, browser fallback, cookies
 between requests or stored page bytes are implied. Local extraction is inert
-even in this build. Saved-run replay remains [#413](https://github.com/skrapeit/skrape.it/issues/413).
+even in this build. [Offline replay](../README.md#save-and-verify-a-run) checks the saved decoded HTML and performs no HTTP requests.
 
 ## Limits and connection policy
 

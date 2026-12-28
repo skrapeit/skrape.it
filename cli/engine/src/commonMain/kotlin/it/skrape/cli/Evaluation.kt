@@ -30,9 +30,19 @@ public data class Diagnostic(
 public class Evaluation internal constructor(
     public val rows: List<JsonObject>,
     public val diagnostics: List<Diagnostic>,
+    public val evidence: List<MatchGroup> = emptyList(),
 ) {
     public val complete: Boolean get() = diagnostics.none { it.code == RunCode.LIMIT_REACHED }
 }
+
+/** A compact range of references, including candidates for ambiguous fields. No page data. */
+public class MatchGroup internal constructor(
+    public val row: Int,
+    public val field: String,
+    public val rule: String,
+    public val count: Int,
+    public val conversion: String,
+)
 
 private const val MAX_HTML_UNITS = 64 * 1024
 /** Maximum effective base length in UTF-16 code units. */
@@ -100,6 +110,7 @@ private fun Doc.withinBudget(): Boolean {
 private class Projection(private val links: Links) {
     private val rows = mutableListOf<JsonObject>()
     private val diagnostics = mutableListOf<Diagnostic>()
+    private val evidence = mutableListOf<MatchGroup>()
     private var checks = 0
     private var values = 0
     private var points = 0
@@ -112,7 +123,7 @@ private class Projection(private val links: Links) {
             }
             if (!readRow(row, index + 1, fields)) break
         }
-        return Evaluation(rows.toList(), diagnostics.toList())
+        return Evaluation(rows.toList(), diagnostics.toList(), evidence.toList())
     }
 
     private fun readRow(row: DocElement, ordinal: Int, fields: List<Field>): Boolean {
@@ -129,6 +140,9 @@ private class Projection(private val links: Links) {
             if (failure != null) {
                 diagnostics += Diagnostic(failure, path, candidates.size, ordinal, field.key)
                 if (failure == RunCode.LIMIT_REACHED) break
+            }
+            if (candidates.isNotEmpty()) {
+                evidence += MatchGroup(ordinal, field.key, path, candidates.size, field.type.name.lowercase())
             }
             completed++
         }

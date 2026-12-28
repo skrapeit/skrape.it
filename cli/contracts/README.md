@@ -132,8 +132,10 @@ use the diagnostic's source, row, field and count. Never fabricate a raw value.
 Return at most 16 references per source page in row, field and candidate
 order. Limit each raw value to 128 Unicode code points. Redact sensitive,
 unapproved or longer values with `redacted: true` and omit `raw`. If more
-references exist, set `evidenceTruncated` and supply a bounded, expiring,
-caller-scoped continuation handle. Shortening evidence alone changes neither
+references exist, set `evidenceTruncated`. For saved runs supply a bounded,
+caller-scoped continuation handle that expires with the archive. Stateless
+commands (including a replacement recipe) return `continuationUnavailable`
+with `RUN_NOT_SAVED` in its place. They keep no hidden input cache. Shortening evidence alone changes neither
 coverage nor status. Never clip a scalar to make it look complete.
 
 The host enforces finite limits before and during processing. If a limit cuts
@@ -180,7 +182,10 @@ a plan digest and version if used. Record capture time, region, requested
 and final URLs and renderer version when safely known. Use null for unknowns.
 Do not store secrets in URLs. A manifest retains no HTML by itself. Use
 `reference` for caller-approved originals and `snapshot` only with explicit
-permission to retain bytes.
+permission to retain bytes. The local preview also records failed acquisitions
+as `missing` with a null input digest. HTTP sources can include the same
+bounded `capture` object as the result record. Strict readers must support
+these additions before handling failed and HTTP acquisitions.
 
 Replay only the final captured documents offline. Never repeat navigation,
 plans or external actions. Reject missing, changed, redacted or incompatible

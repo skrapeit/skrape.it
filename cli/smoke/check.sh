@@ -23,14 +23,14 @@ case "$(uname -sm)" in
         otool -L skrape probe
         xcrun vtool -show-build skrape
         bash run.sh /usr/bin/sandbox-exec -D "BINARY=$PWD/skrape" -D "METER=$PWD/measure" \
-            -D "PROBE=$PWD/probe" -f offline.sb > samples
+            -D "PROBE=$PWD/probe" -D "RUNS=$PWD/empty" -f offline.sb > samples
         ;;
     "Linux x86_64")
         cc -Wall -Wextra -Werror -O2 measure.c -o measure
         chmod 755 .
         readelf -d skrape probe | grep NEEDED
         readelf --version-info skrape | grep -oE 'GLIBC_[0-9.]+' | sort -Vu
-        docker run --rm --network=none --read-only --cap-drop=ALL --user=65534:65534 \
+        docker run --rm --network=none --read-only --tmpfs /probe/empty:rw,noexec,nosuid,nodev,size=2m,mode=1777 --cap-drop=ALL --user=65534:65534 \
             --security-opt=no-new-privileges -v "$PWD:/probe:ro" -w /probe \
             ubuntu:24.04@sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a \
             bash -c 'cat /etc/os-release >&2; getconf GNU_LIBC_VERSION >&2; exec bash run.sh' > samples

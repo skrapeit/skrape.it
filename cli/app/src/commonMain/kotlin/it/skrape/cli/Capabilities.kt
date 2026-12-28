@@ -23,7 +23,7 @@ private fun capabilities(): JsonObject = buildJsonObject {
     put("recipeVersion", 1)
     put("resultVersion", 1)
     put("diagnosticVersion", 1)
-    put("commands", strings("extract", "run", "capabilities"))
+    put("commands", strings("extract", "run", "capabilities", "replay", "explain"))
     put("inputs", if (networkEnabled) strings("stdin", "file", "job", "url") else strings("stdin", "file", "job"))
     putJsonArray("formats") { Format.entries.forEach { add(it.name.lowercase()) } }
     put("operations", strings("css", "text", "attr"))
@@ -39,12 +39,15 @@ private fun capabilities(): JsonObject = buildJsonObject {
         put("transportBytes", RESPONSE_BYTES)
     }
     put("browser", false)
-    put("evidence", false)
-    put("replay", false)
+    put("evidence", true)
+    put("replay", true)
+    put("savedRunVersion", 1)
     putJsonObject("limits") {
         put("documentBytes", DOCUMENT_BYTES)
         put("definitionBytes", DEFINITION_BYTES)
         put("sources", Job.MAX_SOURCES)
+        put("savedResultBytes", RESULT_BYTES)
+        put("evidencePage", PAGE_SIZE)
         evaluationLimits().forEach { (name, value) -> put(name, value) }
     }
 }

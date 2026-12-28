@@ -20,6 +20,19 @@ class RecipeTest {
     private val offer = Recipe.parse(examples.getValue("offer.json"))
 
     @Test
+    fun keepsConflictingMatchesInOrderWithoutChoosingAValue() {
+        val result = offer.evaluate(examples.getValue("d.html"))
+        assertEquals(listOf("variant", "price"), result.evidence.map { it.field })
+        val price = result.evidence.last()
+        assertEquals(1, price.row)
+        assertEquals("/fields/1", price.rule)
+        assertEquals(2, price.count)
+        assertEquals("uint", price.conversion)
+        assertFalse("price" in result.rows.single())
+        assertEquals(1, offer.evaluate(examples.getValue("a.html")).evidence.last().count)
+    }
+
+    @Test
     fun evaluatesTheContractExamplesLikeTheKotlinExtractor() {
         val records = examples.getValue("results.jsonl").lines()
         for ((index, file) in listOf("a.html", "d.html", "missing.html").withIndex()) {

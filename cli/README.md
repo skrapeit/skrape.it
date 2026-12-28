@@ -62,9 +62,62 @@ single diagnostic on stderr and empty stdout. All sources failing or a
 broken output pipe gives exit 4. Always check the summary and process exit.
 
 This local build reports `CAPABILITY_UNAVAILABLE` for bound inputs, URL
-acquisition and browser actions. Evidence and replay are unavailable.
-The v1 records therefore carry empty evidence lists. Recipe outputs may
-contain sensitive data. Select only the fields you need.
+acquisition and browser actions. Select only the fields you need.
+
+## Save and verify a run
+
+```sh
+"$binary" run cli/contracts/v1/examples/job.json --save offers --save-inputs
+"$binary" replay offers --check
+"$binary" replay offers --offline
+"$binary" explain offers --source D
+```
+
+The example intentionally exits 3 on run and replay. Shop D has two prices.
+`explain` identifies both nodes as `D/1/price/1` and `D/1/price/2`. The
+locator is a row, field and candidate ordinal under the exact saved recipe.
+Look up the selector at the zero-based rule pointer. A missing match has a
+diagnostic instead. All evidence raw values are redacted. Rows still contain
+the selected values. Use `--continuation TOKEN` with the same saved run and
+source to read the next 16 references. Tokens expire with the saved files.
+An unsaved run or replacement rule returns `continuationUnavailable` with
+`RUN_NOT_SAVED` when truncated. To page through those matches, save an
+extraction with the desired rule on the same input.
+
+`--save DIR` writes a new private directory with the original job, numbered
+rules, canonical JSON Lines results and a [manifest](contracts/v1/saved-run.schema.json)
+written last. An extract shortcut generates a single-source job referencing
+`input.html`. This alone saves **no HTML**. Approve an original directory
+again with `replay DIR --inputs ORIGINALS`. Files must be regular files
+with matching bytes. For stdin or an HTTP response, provide the exact decoded
+document as `ORIGINALS/input.html` or opt into `--save-inputs` during capture.
+A missing acquisition has no digest and cannot be replayed.
+
+Use only a trusted parent directory and public, credential-free bases and
+rules. Bases containing a query, fragment or path parameters cannot be saved.
+URLs from the HTTP provider omit queries and fragments. Job filenames, rules,
+selected fields and opt-in snapshots can contain personal data. Do not select
+tokens or save private pages. Permissions are at most 0700 and 0600. The v1
+limits allow up to 64 pages of 64 KiB, 64 recipes of 128 KiB, 128 KiB each
+for job and manifest, and 8 MiB of results per directory. There is no global
+cache or automatic cleanup. Delete the directory, including incomplete saves,
+when it is no longer needed. Keep trusted copies. Digests detect changes but
+cannot authenticate a replacement archive.
+
+Replay is always offline and checks every component before emitting any row.
+`--check` returns availability or a preflight error naming the first missing,
+changed, redacted or incompatible component. Use the same CLI and parser build.
+Exact replay reproduces the original run ID, results and exit status. To
+test the effect of a different rule on the very same pages, run
+
+```sh
+"$binary" replay offers --recipe cli/contracts/v1/examples/first-price.json
+```
+
+This control selects the first price on D and produces 46900. The saved
+baseline still reports both candidates. That difference comes from the
+selector and gives no evidence that the actual price changed. The new
+evaluation gets a fresh ID. No command rewrites the baseline.
 
 ## Evaluate a saved page
 

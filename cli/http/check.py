@@ -115,7 +115,14 @@ def checks(origin):
     # Re-evaluating a saved page and resolving links never loads a remote URL.
     local = invoke(FIXTURE, *flags, "--base-url", origin, data=QUOTE)["results"][0]
     assert local["rows"] == [{"value": "19.95"}] and "capture" not in local
-    assert invoke(FIXTURE, "replay", origin, exit_code=2) == "CAPABILITY_UNAVAILABLE"
+    assert invoke(FIXTURE, "replay", origin, exit_code=2) == "INVALID_INPUT"
+    with tempfile.TemporaryDirectory() as existing:
+        assert invoke(FIXTURE, *get, origin + "/quote", "--save", existing, exit_code=2) == "DENIED"
+        retry = Path(existing) / "retry"
+        assert invoke(FIXTURE, *get, "http://localhost/", "--save", retry, exit_code=2) == "DENIED"
+        assert not retry.exists()
+        invoke(FIXTURE, *flags, "--save", retry, data=QUOTE)
+        assert (retry / "manifest.json").is_file()
     assert not REQUESTS
 
     def fetch(page, paths, error=None):
@@ -137,6 +144,16 @@ def checks(origin):
     info = result["capture"]
     assert info["requestedUrl"] == origin + "/start" and info["finalUrl"] == origin + "/quote"
     assert info["status"] == 200 and info["sha256"] == hashlib.sha256(QUOTE).hexdigest()
+    with tempfile.TemporaryDirectory() as root:
+        saved = Path(root) / "run"
+        original = invoke(FIXTURE, *get, origin + start, "--save", saved, "--save-inputs")
+        requests_before_replay = len(REQUESTS)
+        assert all(SECRET.encode() not in file.read_bytes() for file in saved.iterdir())
+        assert invoke(FIXTURE, "replay", saved, "--offline") == original
+        assert invoke(PUBLIC, "replay", saved) == original
+        (saved / "page-0.html").unlink()
+        assert invoke(FIXTURE, "replay", saved, exit_code=2) == "INPUT_MISSING"
+        assert len(REQUESTS) == requests_before_replay
     fetch("/ordered" + ORDERED, ["/ordered" + ORDERED, "/quote" + ORDERED])
     failed = invoke(FIXTURE, *get, "http://unresolved.invalid/", exit_code=4)["results"][0]["capture"]
     assert failed["requests"] == 0 and failed["reason"] == "TRANSPORT" and failed["status"] is None

@@ -29,8 +29,14 @@ private val parser = Json {
     exceptionsWithDebugInfo = false
 }
 
-internal fun readDefinition(json: String): JsonObject {
-    if (json.length > MAX_DEFINITION_UNITS) reject("", PreflightCode.INVALID_LIMIT)
+/** Read a bounded JSON object, rejecting duplicate keys and excessive nesting. */
+public fun readDefinition(json: String): JsonObject = parseObject(json, MAX_DEFINITION_UNITS)
+
+/** Parse one result line, allowing space for expanded rows and diagnostic objects. */
+public fun readRecord(json: String): JsonObject = parseObject(json, 2 * 1024 * 1024)
+
+private fun parseObject(json: String, units: Int): JsonObject {
+    if (json.length > units) reject("", PreflightCode.INVALID_LIMIT)
     val members = json.memberCount()
     val root = try {
         parser.parseToJsonElement(json) as? JsonObject ?: reject("")
