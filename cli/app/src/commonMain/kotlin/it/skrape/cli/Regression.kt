@@ -42,16 +42,22 @@ internal class TestJob(root: Skrape) : Comparison("test", root) {
 
     override fun compare(identity: String): Int = withPreparedJob(job) { prepared ->
         val before = restore(against ?: return@withPreparedJob preflight("MISSING_PARAMETER"), inputs)
+        val problems = mutableMapOf<String, String>()
         val bases = before.pages.associate { it.id to it.base }
         val current = prepared.sources.map { source ->
             val html = try {
                 prepared.read(source)
-            } catch (_: InputFailure) {
+            } catch (error: InputFailure) {
+                problems[source.id] = when (error.reason) {
+                    InputError.INVALID_LIMIT -> "LIMIT_REACHED"
+                    InputError.INPUT_MISSING -> "INPUT_MISSING"
+                    else -> "ACQUISITION_FAILED"
+                }
                 null
             }
             Document(source.id, prepared.recipe(source), html, bases[source.id])
         }
-        differences(identity, before.pages, current, failChanges = true)
+        differences(identity, before.pages, current, failChanges = true, problems = problems)
     }
 }
 
@@ -69,14 +75,20 @@ internal class Diff(root: Skrape) : Comparison("diff", root) {
     }
 }
 
-private fun differences(identity: String, before: List<Document>, after: List<Document>, failChanges: Boolean): Int {
+private fun differences(
+    identity: String,
+    before: List<Document>,
+    after: List<Document>,
+    failChanges: Boolean,
+    problems: Map<String, String> = emptyMap(),
+): Int {
     val old = before.associateBy { it.id }
     val new = after.associateBy { it.id }
     var unresolved = 0
     var changes = 0
     val entries = buildJsonArray {
         for (source in old.keys + new.keys) {
-            val result = compareSource(source, identity, old[source], new[source])
+            val result = compareSource(source, identity, old[source], new[source], problems[source])
             if ("reason" in result) unresolved++
             changes += (result["changes"] as? JsonArray)?.size ?: 0
             add(result)
@@ -95,18 +107,28 @@ private fun differences(identity: String, before: List<Document>, after: List<Do
     return exit
 }
 
-private fun compareSource(source: String, key: String, a: Document?, b: Document?): JsonObject = buildJsonObject {
+private fun compareSource(
+    source: String,
+    key: String,
+    before: Document?,
+    after: Document?,
+    error: String?,
+): JsonObject = buildJsonObject {
     put("source", source)
+    val old = before?.takeIf { it.html != null }?.evaluation
+    val new = after?.takeIf { it.html != null }?.evaluation
     fun unresolved(reason: String) {
         put("status", "unresolved")
         put("reason", reason)
+        references("old", source, old)
+        references("new", source, new)
     }
-    if (a == null || b == null || a.html == null || b.html == null) {
-        unresolved("INPUT_MISSING")
+    if (before == null || after == null || old == null || new == null) {
+        unresolved(error ?: "INPUT_MISSING")
         return@buildJsonObject
     }
-    val ruleChanged = readDefinition(a.rule.definition) != readDefinition(b.rule.definition)
-    val inputChanged = a.html != b.html || a.base != b.base
+    val ruleChanged = readDefinition(before.rule.definition) != readDefinition(after.rule.definition)
+    val inputChanged = before.html != after.html || before.base != after.base
     val control = when {
         ruleChanged && inputChanged -> "mixed"
         ruleChanged -> "rule"
@@ -114,44 +136,51 @@ private fun compareSource(source: String, key: String, a: Document?, b: Document
         else -> "unchanged"
     }
     put("control", control)
-    val old = a.evaluation
-    val new = b.evaluation
     val problem = when {
         control == "mixed" -> "INCONCLUSIVE"
-        !old.complete || !new.complete -> "INCOMPLETE_INPUT"
+        !old.complete || !new.complete -> "LIMIT_REACHED"
+        !before.rule.declaresScalar(key) || !after.rule.declaresScalar(key) -> "MISSING_KEY"
         else -> old.identityError(key) ?: new.identityError(key)
-            ?: (old.diagnostics.firstOrNull() ?: new.diagnostics.firstOrNull())?.code?.name
+            ?: (old.diagnostics + new.diagnostics).firstOrNull { it.row == null }?.code?.name
     }
     if (problem != null) {
         unresolved(problem)
-        references("old", source, old)
-        references("new", source, new)
         return@buildJsonObject
     }
-    val changes = rowChanges(source, key, old, new)
-    put("status", if (changes.isEmpty()) "unchanged" else "changed")
-    put("changes", changes)
-}
-
-private fun rowChanges(source: String, key: String, old: Evaluation, new: Evaluation): JsonArray = buildJsonArray {
     val prior = old.rows.withIndex().associateBy { it.value.getValue(key) }
     val next = new.rows.withIndex().associateBy { it.value.getValue(key) }
+    val changes = mutableListOf<JsonObject>()
+    val uncertain = mutableListOf<JsonObject>()
     for (id in prior.keys + next.keys) {
         val left = prior[id]
         val right = next[id]
-        if (left?.value == right?.value) continue
-        addJsonObject {
+        val leftRow = left?.index?.plus(1)
+        val rightRow = right?.index?.plus(1)
+        val failure = old.diagnostics.find { it.row == leftRow } ?: new.diagnostics.find { it.row == rightRow }
+        if (failure == null && left?.value == right?.value) continue
+        val row = buildJsonObject {
             put("identity", id)
             put("kind", when {
+                failure != null -> "unresolved"
                 left == null -> "added"
                 right == null -> "removed"
                 else -> "changed"
             })
+            if (failure != null) put("reason", failure.code.name)
             put("old", left?.value ?: JsonNull)
             put("new", right?.value ?: JsonNull)
-            references("old", source, old.takeIf { left != null }, left?.index?.plus(1))
-            references("new", source, new.takeIf { right != null }, right?.index?.plus(1))
+            references("old", source, old.takeIf { left != null }, leftRow)
+            references("new", source, new.takeIf { right != null }, rightRow)
         }
+        if (failure == null) changes += row else uncertain += row
+    }
+    put("changes", JsonArray(changes))
+    put("unresolvedRows", JsonArray(uncertain))
+    if (uncertain.isNotEmpty()) {
+        put("status", "unresolved")
+        put("reason", "UNRESOLVED_ROWS")
+    } else {
+        put("status", if (changes.isEmpty()) "unchanged" else "changed")
     }
 }
 
@@ -173,7 +202,7 @@ private fun JsonObjectBuilder.references(prefix: String, source: String, record:
         for (group in matches) {
             for (candidate in 1..group.count) {
                 if (emitted++ >= PAGE_SIZE) return@putJsonArray
-                add("$source/${group.row}/${group.field}/$candidate")
+                add(group.reference(source, candidate))
             }
         }
     }

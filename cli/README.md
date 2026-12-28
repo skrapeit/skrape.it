@@ -147,14 +147,16 @@ approve original input directories with `--inputs` on test or
 component fails replay before any comparison is returned.
 
 - `validate` checks the same ordered job and all rules as run. It examines
-  path metadata, refuses aliases and special files and allows missing page
+  path metadata, refuses aliased names, hard links and special files and allows missing page
   files. It never reads page contents. `test` uses each baseline base URL
   when evaluating a current fixture. Both accept only local job inputs.
 - Use a nonblank scalar that is unique per source. Reordering rows alone
   has no effect. `added`, `removed` and `changed` require complete,
-  unambiguous rows on both sides. A missing source, ambiguous value,
-  truncated capture, missing key or duplicate key makes the source
-  unresolved. No removal follows from an unresolved source.
+  inputs and valid keys on both sides. A missing source, truncated capture,
+  missing key or duplicate key prevents all removals for that source.
+  Ambiguous non-key fields appear in `unresolvedRows` by identity. Other
+  confirmed changes remain visible. At most 16 evidence references per
+  side of a row are included. Check the truncation flags before expanding.
 - Use `variant.html`, `missing.html` and `ambiguous.html` in place of
   `offer.html`, or substitute `events.html` for `listing.html`.
   On a fixed input a recipe edit is recorded as `rule`. If both input and

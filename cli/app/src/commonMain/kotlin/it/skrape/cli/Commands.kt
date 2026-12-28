@@ -182,7 +182,7 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
 
     override fun help(context: Context): String = "Run a job in source order. Resolve files beside JOB."
 
-    override fun process(output: DestinationFiles, baseUrl: String?): Int = withPreparedJob(file, validatePaths = false) { job ->
+    override fun process(output: DestinationFiles, baseUrl: String?): Int = withPreparedJob(file) { job ->
         output.process(job.manifest) { report ->
             for (source in job.sources) {
                 report.local(source.id, job.recipe(source), baseUrl) { job.read(source) }
@@ -204,14 +204,25 @@ internal class PreparedJob(
 
 internal fun withPreparedJob(
     path: String,
-    validatePaths: Boolean = true,
     run: (PreparedJob) -> Int,
 ): Int = withJobFiles(path) { manifest, read, inspect ->
     val job = Job.parse(manifest)
+    val pages = job.sources.map { it.file.lowercase() }.toSet()
+    val name = path.substringAfterLast('/').lowercase()
+    if (name in pages || job.sources.any { it.recipe.lowercase() in pages || it.recipe.lowercase() == name }) {
+        return@withJobFiles preflight("DENIED", "/sources")
+    }
+    for (source in job.sources) {
+        try {
+            inspect(source.file)
+            inspect(source.recipe)
+        } catch (error: InputFailure) {
+            return@withJobFiles preflight(error.reason.name, source = source.id)
+        }
+    }
     val recipes = mutableMapOf<String, Recipe>()
     for (source in job.sources) {
         try {
-            if (validatePaths) inspect(source.file)
             if (source.recipe !in recipes) {
                 recipes[source.recipe] = Recipe.parse(read(source.recipe, DEFINITION_BYTES))
             }

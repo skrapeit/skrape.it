@@ -10,7 +10,7 @@ compilerOpts.linux = -D_GNU_SOURCE
 static inline int safeReference(int root, const char *name) {
     struct stat status;
     if (fstatat(root, name, &status, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT;
-    return S_ISREG(status.st_mode);
+    return S_ISREG(status.st_mode) && status.st_nlink == 1;
 }
 
 static inline int newFolder(const char *path) {
