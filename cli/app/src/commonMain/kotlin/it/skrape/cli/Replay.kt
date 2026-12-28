@@ -142,6 +142,10 @@ private fun loadPage(
 }
 
 private fun JsonObject.checkCapture(base: String?, digest: JsonElement?) {
+    if (this["kind"] == JsonPrimitive("supplied")) {
+        if (verifyHandoff(digest ?: incompatible("/capture")) != base) incompatible("/capture")
+        return
+    }
     if (keys != setOf("requestedUrl", "finalUrl", "capturedAt", "status", "requests", "sha256", "encoding") ||
         !string("requestedUrl").safeBase() || string("finalUrl") != base ||
         Instant.parseOrNull(string("capturedAt")) == null || this["status"] != JsonPrimitive(200) ||

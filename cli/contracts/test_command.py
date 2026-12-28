@@ -156,6 +156,45 @@ class Command(unittest.TestCase):
         self.reject("INVALID_INPUT", "extrct")
         self.reject("INVALID_INPUT", "extrct", "secret.html")
 
+    def test_verify_supplied_capture_before_extraction(self):
+        body = b'<a href="part">Part</a>'
+        path = self.files / "capture.json"
+        capture = {
+            "kind": "supplied", "handoffVersion": 1, "renderer": "moli", "rendererVersion": "1.1.34",
+            "finalUrl": "https://shop.example/selected/", "status": 200, "capturedAt": "2026-01-02T10:00:00Z",
+            "upstreamExit": 0, "complete": True, "sha256": hashlib.sha256(body).hexdigest(),
+        }
+        path.write_text(json.dumps(capture))
+        page = self.files / "page.html"
+        page.write_bytes(body)
+        args = ["extract", "--handoff", path, "--css", "a"]
+        saved = self.root / "supplied"
+        result = self.invoke(*args, page, "--attr", "href", "--type", "url", "--save", saved, "--save-inputs")
+        observed = self.response(result)[0]
+        self.assertEqual([{"value": "https://shop.example/selected/part"}], observed["rows"])
+        self.assertEqual(capture, observed["capture"])
+        manifest = read(saved / "manifest.json")
+        SCHEMA["saved-run"].validate(manifest)
+        self.assertEqual(capture, manifest["sources"][0]["capture"])
+        self.assertEqual(result.stdout, self.invoke("replay", saved, "--offline").stdout)
+        self.reject("DENIED", *args, "--allow-network")
+        self.reject("DENIED", *args, "--base-url", "https://elsewhere.example/")
+        self.reject("DENIED", *args, "--engine", "dom")
+        self.reject("INPUT_CHANGED", *args)
+        for edit in [{"cookies": "secret"}, {"upstreamExit": 1}, {"status": 206}, {"status": 404},
+                     {"complete": False}, {"capturedAt": "not a time"}, {"renderer": None}]:
+            path.write_text(json.dumps(capture | edit))
+            self.reject("INVALID_INPUT", *args, page)
+        for private in ["https://secret@shop.example/", "https://shop.example/?secret", "file:///secret"]:
+            path.write_text(json.dumps(capture | {"finalUrl": private}))
+            self.reject("DENIED", *args, page)
+        unknown = capture | dict.fromkeys(["renderer", "rendererVersion", "finalUrl", "status", "capturedAt"])
+        path.write_text(json.dumps(unknown))
+        self.assertEqual(unknown, self.response(self.invoke(*args, data=body))[0]["capture"])
+        manifest["sources"][0]["capture"]["status"] = 404
+        (saved / "manifest.json").write_text(json.dumps(manifest))
+        self.reject("INVALID_INPUT", "replay", saved)
+
     def test_snapshot_replay_and_new_rule(self):
         saved = self.root / "private run"
         ids = ["A", "D", "M"]
