@@ -1,0 +1,119 @@
+package it.skrape.cli
+
+import io.ktor.http.*
+import it.skrape.fetcher.*
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
+import okio.ByteString.Companion.encodeUtf8
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+
+internal actual val networkEnabled = true
+
+internal actual fun acquire(raw: String): Capture? = runBlocking {
+    val initial = destination(raw) ?: return@runBlocking null
+    val capture = Acquisition(initial)
+    try {
+        withTimeout(HTTP_SECONDS.seconds) {
+            val address = withContext(Dispatchers.IO) { resolveGrantedHost(initial.url) } ?: return@withTimeout null
+            ensureActive()
+            withConnectionGrant(initial.url, address, capture::received) { fetcher -> capture.fetch(fetcher) }
+        }
+    } catch (_: TimeoutCancellationException) {
+        capture.failed("TIMEOUT")
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: it.skrape.SkrapeTimeoutException) {
+        capture.failed("TIMEOUT")
+    } catch (error: FetchException) {
+        // The current Native preview exposes its byte-limit failure as an IOException.
+        // Pin this mapping to the staged fetcher with the chunk and oversize fixtures.
+        if (error.cause?.message == "Response exceeded $RESPONSE_BYTES bytes") capture.failed("LIMIT_REACHED")
+        else capture.failed("TRANSPORT")
+    } catch (_: Exception) {
+        // Engine diagnostics can contain the raw URL, proxy, response headers or DNS data.
+        capture.failed("TRANSPORT")
+    }
+}
+
+private class Acquisition(private val initial: Destination) {
+    private var current = initial
+    private var status: Int? = null
+    private var charset: String? = null
+    private var requests = 0
+
+    fun received(value: Int) {
+        status = value.takeIf { it in 100..599 }
+    }
+
+    suspend fun fetch(transport: suspend (Request) -> SkrapeResponse): Capture {
+        val rules = request(transport, initial.origin + "/robots.txt")
+        val robots = when (rules.status.code) {
+            404, 410 -> Robots("")
+            200 -> Robots(rules.body)
+            else -> return failed("ROBOTS")
+        }
+        status = null
+        var target = initial
+        while (true) {
+            if (!robots.allows(target.path)) return failed("ROBOTS")
+            current = target
+            status = null
+            val response = request(transport, current.requestUrl)
+            when (response.status.code) {
+                301, 302, 303, 307, 308 -> {
+                    val location = response.headerValues("Location").singleOrNull() ?: return failed("REDIRECT")
+                    if (requests == REQUEST_LIMIT) return failed("LIMIT_REACHED")
+                    target = current.redirect(location) ?: return failed("REDIRECT")
+                }
+                200 -> return document(response)
+                206 -> return failed("INCOMPLETE_INPUT")
+                else -> return failed("HTTP_STATUS")
+            }
+        }
+    }
+
+    private suspend fun request(transport: suspend (Request) -> SkrapeResponse, url: String): SkrapeResponse {
+        requests++
+        return transport(Request(
+            url = url, followRedirects = false, userAgent = "SkrapeIt/0.2",
+            headers = mapOf("Connection" to "close", "Accept-Encoding" to "identity"),
+            timeout = 8.seconds,
+        ))
+    }
+
+    private fun document(response: SkrapeResponse): Capture {
+        if (response.header("Content-Range") != null) return failed("INCOMPLETE_INPUT")
+        val type = response.header("Content-Type")?.let { ContentType.parse(it) }
+        if (type != null && !type.match(ContentType.Text.Html) && !type.match(ContentType.Text.Plain) &&
+            !type.match("application/xhtml+xml")) return failed("CONTENT_TYPE")
+        charset = when (type?.parameter("charset")?.uppercase()) {
+            null, "UTF-8", "UTF8" -> "UTF-8"
+            "ISO-8859-1", "ISO_8859_1", "LATIN1" -> "ISO-8859-1"
+            else -> return failed("CONTENT_TYPE")
+        }
+        val body = response.body
+        if (body.length > DOCUMENT_BYTES || body.encodeToByteArray().size > DOCUMENT_BYTES) return failed("LIMIT_REACHED")
+        return Capture.Page(body, current.redacted, metadata(html = body))
+    }
+
+    fun failed(reason: String): Capture.Failure {
+        val code = when (reason) {
+            "LIMIT_REACHED", "INCOMPLETE_INPUT" -> reason
+            else -> "ACQUISITION_FAILED"
+        }
+        return Capture.Failure(code, metadata(reason = reason))
+    }
+
+    private fun metadata(html: String? = null, reason: String? = null): JsonObject =
+        buildJsonObject {
+            put("requestedUrl", initial.redacted)
+            put("finalUrl", current.redacted)
+            put("status", status)
+            put("capturedAt", Clock.System.now().toString())
+            put("encoding", charset)
+            put("sha256", html?.encodeUtf8()?.sha256()?.hex())
+            put("requests", requests)
+            reason?.let { put("reason", it) }
+        }
+}

@@ -30,18 +30,24 @@ internal class Report(private val format: Format) {
     private var failed = 0
     private var partial = false
 
-    fun evaluated(source: String, evaluation: Evaluation) {
+    fun evaluated(source: String, evaluation: Evaluation, capture: JsonObject? = null) {
         val diagnostics = evaluation.diagnostics.map { issue ->
             diagnostic(source, issue.code.name, issue)
         }
-        record(source, evaluation.rows, diagnostics, evaluation.complete)
+        record(source, evaluation.rows, diagnostics, evaluation.complete, capture)
     }
 
-    fun failure(source: String, code: String) {
-        record(source, emptyList(), listOf(diagnostic(source, code)), complete = false)
+    fun failure(source: String, code: String, capture: JsonObject? = null) {
+        record(source, emptyList(), listOf(diagnostic(source, code)), complete = false, capture = capture)
     }
 
-    private fun record(source: String, rows: List<JsonObject>, diagnostics: List<JsonObject>, complete: Boolean) {
+    private fun record(
+        source: String,
+        rows: List<JsonObject>,
+        diagnostics: List<JsonObject>,
+        complete: Boolean,
+        capture: JsonObject?,
+    ) {
         val status = when {
             !complete && rows.isEmpty() -> {
                 failed++
@@ -66,6 +72,7 @@ internal class Report(private val format: Format) {
             put("diagnostics", JsonArray(diagnostics))
             put("evidence", JsonArray(emptyList()))
             put("evidenceTruncated", false)
+            capture?.let { put("capture", it) }
         }
         when (format) {
             Format.JSON -> {

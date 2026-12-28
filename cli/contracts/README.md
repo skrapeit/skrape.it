@@ -116,6 +116,12 @@ text yield `""`. Apply `type` independently to each value.
 
 A [source record](v1/result.schema.json) carries a run ID, source ID, ordered
 rows, structured run diagnostics and [evidence](v1/evidence.schema.json).
+The [HTTP preview](../http/README.md) also supplies the optional `capture`
+object. Its SHA-256 covers the UTF-8 bytes of the decoded document. A failed
+acquisition has a reason and a null digest. Local records omit `capture`.
+The original preview schema rejects the new property. Update strict validators
+before enabling URL acquisition. A capture description alone cannot replay a page.
+
 Within a run, the reference `D/1/price/2` means source D, first row, field
 `price`, second matched node. Ordinals are one-based, scoped to this input
 and rule. Use explicit domain keys for comparisons across documents.

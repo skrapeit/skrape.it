@@ -1,5 +1,10 @@
 plugins { alias(libs.plugins.kotlinMultiplatform) }
 
+val http = providers.gradleProperty("cliHttp").orNull
+require(http == null || http in listOf("public", "fixture"))
+val staged = providers.gradleProperty("skrapeitVersion")
+require(http == null || staged.isPresent) { "HTTP requires explicit staged Native coordinates." }
+
 // Keep staged parser versions distinguishable from a local composite build.
 val buildInfo = tasks.register("buildInfo") {
     val version = providers.gradleProperty("skrapeitVersion").orElse("checkout")
@@ -19,7 +24,7 @@ kotlin {
     for (platform in listOf(macosArm64(), linuxX64())) {
         platform.compilations.getByName("main").cinterops.create("localFiles")
         platform.binaries.executable {
-            baseName = "skrape"
+            baseName = if (http == null) "skrape" else "skrape-$http"
             entryPoint = "it.skrape.cli.main"
         }
         platform.binaries.executable("probe") {
@@ -29,9 +34,30 @@ kotlin {
     }
     sourceSets {
         commonMain { kotlin.srcDir(buildInfo) }
+        if (http != null) {
+            nativeTest {
+                kotlin.srcDir("src/httpTest/kotlin")
+                dependencies { implementation(kotlin("test")) }
+            }
+        }
         commonMain.dependencies {
             implementation(project(":engine"))
             implementation(libs.clikt.core)
+        }
+        nativeMain {
+            if (http == null) {
+                kotlin.srcDir("src/offlineMain/kotlin")
+            } else {
+                kotlin.srcDir("src/httpMain/kotlin")
+                kotlin.srcDir("src/${http}Main/kotlin")
+                dependencies {
+                    implementation("it.skrape:skrapeit-fetcher-async:${staged.get()}")
+                    implementation("io.ktor:ktor-client-curl:${libs.versions.ktor.get()}")
+                    implementation("io.ktor:ktor-network:${libs.versions.ktor.get()}")
+                    implementation(libs.kotlinx.coroutines.core)
+                    implementation(libs.okio)
+                }
+            }
         }
     }
 }

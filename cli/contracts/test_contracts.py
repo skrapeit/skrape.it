@@ -95,6 +95,20 @@ class Contracts(unittest.TestCase):
         self.records = [decode(line) for line in data.decode("utf-8").split("\n")[:-1]]
         *self.results, self.summary = self.records
 
+    def test_public_capture_has_redacted_urls_and_a_bounded_identity(self):
+        capture = {
+            "requestedUrl": "https://shop.example/start", "finalUrl": "https://shop.example/product",
+            "requests": 3, "status": 200, "encoding": "UTF-8", "capturedAt": "2026-01-01T10:00:00Z",
+            "sha256": sha256((EXAMPLES / "a.html").read_bytes()).hexdigest(),
+        }
+        schema = SCHEMA["result"]
+        record = self.results[0] | {"capture": capture}
+        schema.validate(record)
+        for invalid in ({"finalUrl": "https://site.example/item?key=secret"},
+                        {"requestedUrl": "https://user@site.example/"}, {"requests": 6},
+                        {"sha256": None}, {"reason": "TRANSPORT"}, {"cookies": []}):
+            self.assertFalse(schema.is_valid(record | {"capture": capture | invalid}))
+
     def test_strict_json_before_schema_validation(self):
         for text in ('{"source":"A","source":"B"}', '{"rows":[{"price":1,"price":2}]}',
                      '{"price":NaN}', '{"price":Infinity}'):
