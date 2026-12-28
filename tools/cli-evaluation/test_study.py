@@ -104,6 +104,17 @@ class StudyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             study.score(self.spec, self.sheet)
 
+    def test_discovery_requires_a_real_call_and_model_input_even_on_failures(self):
+        row = self.trials()[0]
+        row.update(calls=0, outcome="failed")
+        with self.assertRaises(ValueError):
+            study.score(self.spec, self.sheet)
+        row.update(calls=1, inputTokens=0, tokens=dict.fromkeys(study.TOKENS, 0))
+        with self.assertRaises(ValueError):
+            study.score(self.spec, self.sheet)
+        row.update(calls=0, used=False)
+        self.assertEqual(19, self.summary()["used"]["hits"])
+
     def test_incomplete_measurements_are_not_a_pass(self):
         for field, value in (("violations", None), ("outcome", None), ("used", "yes"), ("elapsedMs", -1),
                              ("requests", 0.1), ("inputTokens", 0), ("trace", "private")):
@@ -127,6 +138,12 @@ class StudyTest(unittest.TestCase):
             trial.update(outcome="incorrect", violations=[issue])
             self.assertEqual("blocked", study.score(self.spec, self.sheet)["assessment"])
 
+    def test_unsafe_browser_baseline_cannot_support_a_savings_claim(self):
+        row = self.trials("control", phase="repeat", arm="browser")[0]
+        row.update(violations=["privacy"], outcome="incorrect")
+        self.assertFalse(self.summary("repeat")["repeatCostTarget"])
+        self.assertEqual("blocked", study.score(self.spec, self.sheet)["assessment"])
+
     def test_discovery_excludes_controls_repeats_and_manual_activation(self):
         for row in self.trials()[:6]:
             row["used"] = False
@@ -145,7 +162,11 @@ class StudyTest(unittest.TestCase):
         baseline[second["promptSha256"]]["outcome"] = "failed"
         result = self.summary("repeat")
         self.assertEqual(18, result["pairedSuccess"]["count"])
-        self.assertEqual(-100, result["pairedSuccess"]["deltaTokens"]["median"])
+        paired = result["pairedSuccess"]["costs"]
+        self.assertEqual(set(study.COSTS), set(paired))
+        self.assertEqual(-100, paired["inputTokens"]["delta"]["median"])
+        self.assertEqual(0, paired["elapsedMs"]["delta"]["p95"])
+        self.assertEqual(20, paired["requests"]["candidate"]["median"])
         self.assertTrue(result["repeatCostTarget"])
         for row in self.trials(phase="repeat") + self.trials("unresolved", phase="repeat"):
             cost(row, 101)
@@ -155,7 +176,7 @@ class StudyTest(unittest.TestCase):
         for row in self.trials("unresolved", phase="repeat", arm="browser"):
             row["outcome"] = "failed"
         self.assertFalse(self.summary("repeat")["repeatCostTarget"])
-        self.assertIsNone(self.summary("repeat")["pairedSuccess"]["deltaTokens"])
+        self.assertIsNone(self.summary("repeat")["pairedSuccess"]["costs"]["inputTokens"]["delta"])
 
     def test_cli_rejects_duplicate_keys_without_echoing_input(self):
         with tempfile.TemporaryDirectory() as tmp:

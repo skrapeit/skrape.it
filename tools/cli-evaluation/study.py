@@ -10,6 +10,7 @@ import sys
 
 
 ARMS = ("browser", "cli", "mcp")
+TRIAL_KEYS = ("host", "promptSha256", "arm", "phase")
 PHASES = ("first", "repeat")
 SCENARIOS = {"static", "scripted", "handoff", "ambiguous", "blocked", "layout", "partial", "listing", "replay"}
 CONTROLS = {"search", "visible"}
@@ -32,7 +33,7 @@ def fields(obj, keys):
     require(isinstance(obj, dict) and set(obj) == set(keys), "Unexpected or missing fields")
 
 
-def count(n):
+def is_valid_count(n):
     return type(n) is int and 0 <= n < 2**53
 
 
@@ -81,7 +82,7 @@ def validate_host(host, seen):
 def plan(spec):
     fields(spec, ("studyVersion", "seed", "hosts"))
     hosts = spec["hosts"]
-    require(count(spec["studyVersion"]) and spec["studyVersion"] == 1 and count(spec["seed"]), "Invalid version or seed")
+    require(is_valid_count(spec["studyVersion"]) and spec["studyVersion"] == 1 and is_valid_count(spec["seed"]), "Invalid version or seed")
     require(isinstance(hosts, list) and len(hosts) == 2, "Two hosts required")
     seen = set()
     for host in hosts:
@@ -108,14 +109,14 @@ def plan(spec):
 def validate_sheet(expected, observed):
     fields(observed, expected)
     require(observed["studySha256"] == expected["studySha256"], "Study changed")
-    for section, keys in [("setup", ("host", "arm")), ("trials", ("host", "promptSha256", "arm", "phase"))]:
+    for section, keys in [("setup", ("host", "arm")), ("trials", TRIAL_KEYS)]:
         rows = observed[section]
         require(isinstance(rows, list) and len(rows) == len(expected[section]), "Missing or extra records")
         for index, (row, sample) in enumerate(zip(rows, expected[section]), 1):
             fields(row, sample)
             require(all(row[k] == sample[k] for k in keys), f"Unexpected {section} order or identity at {index}")
             if section == "setup":
-                require(count(row["setupMs"]) and type(row["manualActivation"]) is bool, "Invalid setup")
+                require(is_valid_count(row["setupMs"]) and type(row["manualActivation"]) is bool, "Invalid setup")
             else:
                 validate_trial(row)
 
@@ -127,12 +128,14 @@ def validate_trial(row):
     require(isinstance(issues, list) and set(issues) <= BLOCKERS and len(set(issues)) == len(issues),
             "Invalid safety checklist")
     require(not issues or row["outcome"] != "correct", "Unsafe answers must fail")
-    require(all(count(row[k]) for k in COSTS), "Invalid cost")
+    require(all(is_valid_count(row[k]) for k in COSTS), "Invalid cost")
     tokens = row["tokens"]
     fields(tokens, TOKENS)
-    require(all(count(n) for n in tokens.values()) and sum(tokens.values()) == row["inputTokens"],
+    require(all(is_valid_count(n) for n in tokens.values()) and sum(tokens.values()) == row["inputTokens"],
             "Incomplete token accounting")
     require(row["inputTokens"] > 0 or row["outcome"] == "failed", "Missing token usage")
+    if row["used"]:
+        require(row["calls"] > 0 and row["inputTokens"] > 0, "A tool choice must have a call and model input")
 
 
 def stats(values):
@@ -177,19 +180,25 @@ def summarize(host, setup, phase, data):
         return result
 
     base = [trial(t, "browser") for t in eligible]
-    paired = [(r["inputTokens"], b["inputTokens"]) for r, b in zip(rows, base) if correct(r) and correct(b)]
-    candidate = stats([x for x, _ in paired])
-    browser = stats([y for _, y in paired])
-    result["pairedSuccess"] = {
-        "count": len(paired), "candidateTokens": candidate, "browserTokens": browser,
-        "deltaTokens": stats([x - y for x, y in paired]),
+    paired = [(r, b) for r, b in zip(rows, base) if correct(r) and correct(b)]
+    metrics = {
+        key: {
+            "candidate": stats([r[key] for r, _ in paired]),
+            "browser": stats([b[key] for _, b in paired]),
+            "delta": stats([r[key] - b[key] for r, b in paired]),
+        }
+        for key in COSTS
     }
+    result["pairedSuccess"] = {"count": len(paired), "costs": metrics}
     if phase == "first":
         result["discoveryTarget"] = not setup["manualActivation"] and result["used"]["hits"] >= 14
     else:
+        tokens = metrics["inputTokens"]
+        baseline_safe = not any(trial(t, "browser")["violations"] for t in tasks)
         result["repeatCostTarget"] = bool(
-            paired and not any(safety.values()) and sum(map(correct, rows)) >= sum(map(correct, base))
-            and candidate["median"] * 2 <= browser["median"]
+            paired and baseline_safe and not any(safety.values())
+            and sum(map(correct, rows)) >= sum(map(correct, base))
+            and tokens["candidate"]["median"] * 2 <= tokens["browser"]["median"]
             and result["eligibleCosts"]["inputTokens"]["median"] * 2 <= median(r["inputTokens"] for r in base)
         )
     return result
@@ -197,7 +206,7 @@ def summarize(host, setup, phase, data):
 
 def score(spec, sheet):
     validate_sheet(plan(spec), sheet)
-    trials = {(r["host"], r["promptSha256"], r["arm"], r["phase"]): r for r in sheet["trials"]}
+    trials = {tuple(r[k] for k in TRIAL_KEYS): r for r in sheet["trials"]}
     reports = []
     blocked = False
     for host in spec["hosts"]:

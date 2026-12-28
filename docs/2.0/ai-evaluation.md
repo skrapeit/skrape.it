@@ -13,3 +13,10 @@ dependency resolution, compilation, expected values and the selected API generat
 A successful response compiles for the named target and passes assertions against the fixture.
 Score one pass per task that satisfies all criteria. Record which source and version the
 agent used so an incorrect result can be reproduced.
+
+## CLI discovery study
+
+For scraping tasks, the [paired comparison protocol and scorer](../../tools/cli-evaluation/README.md)
+measure unprompted tool choice, correctness and repeat costs with a browser, the CLI
+and its task skill, or local MCP. The study is in preparation. Real host results and
+the preview decision are tracked in [#420](https://github.com/skrapeit/skrape.it/issues/420).

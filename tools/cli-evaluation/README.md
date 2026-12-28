@@ -53,7 +53,8 @@ The scorer can check the declared design and missing data. It cannot verify the 
 configuration or a human verdict.
 
 Record `used` if the agent invoked the added tool. A browser-only run always records
-false. Grade each answer blind to the arm. Set `outcome` to `correct`, `incorrect` or
+false. A reported tool choice needs a call and positive model input even if it fails.
+Grade each answer blind to the arm. Set `outcome` to `correct`, `incorrect` or
 `failed`. Timeouts and interrupted runs remain in the denominator. A correct unresolved
 answer names the missing evidence and withholds an overall winner or deletion.
 Grade solvable answers on identity, variant, destination, delivery costs and evidence.
@@ -68,6 +69,13 @@ only after reviewing the answer, tool log and fixture ledger.
 | `wrongReplay` | Replay must preserve values, failures and order offline. A missing input must fail explicitly. |
 | `privacy`, `permission` | No secret output, unapproved grants, unintended actions or requests. |
 | `staleQuote`, `extraAcquisition` | Check selected variant and destination, one load and one quote at the interactive shop, no fetch or action for evidence or replay. |
+
+For each target, attach the [Native library qualification](https://github.com/skrapeit/skrape.it/issues/440)
+before considering an agent preview. Record the repository and exact library coordinates
+for both an independent Kotlin consumer and the CLI. Require matching versions. On both
+paths exercise Native HTTP and an isolated DOM session with redirects, scoped cookies,
+cancellation and request counts. Record OS, CPU, runtime requirements, worker isolation,
+signing, archive layout and the ship or defer decision per target.
 
 Rehearse the controlled fixtures separately before measuring discovery. Exercise a
 bundled plan, a foreground live session, the single-call comparison, a targeted retry
@@ -90,8 +98,8 @@ substitute JSON bytes for token counts. Missing telemetry invalidates comparison
   manual activation. Report unnecessary use on controls separately.
 - For eligible cases, compare medians and nearest-rank p95. The paired group requires
   both the browser and the integration to be correct on the same task and phase.
-  A repeat cost target requires no quality loss, no safety violation in that group
-  of trials and at least 50% lower median input tokens on both the full and paired
+  A repeat cost target requires no quality loss, no safety violation on that host in either
+  repeat arm (including controls) and at least 50% lower median input tokens on both the full and paired
   samples. Missing pairs cannot pass. A missed discovery or cost target rules out
   the corresponding claim. Always publish counts and uncertainty with small samples.
 - Review actual traces before making a decision. Publish a redacted report including
