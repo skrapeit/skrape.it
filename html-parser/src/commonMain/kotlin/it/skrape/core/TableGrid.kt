@@ -94,7 +94,8 @@ private fun List<DomElement>.tableRows(limit: Int): List<SourceRow> = buildList 
 private fun layout(rows: List<SourceRow>, widthLimit: Int): List<Cell> = buildList {
     val occupiedUntil = IntArray(widthLimit)
     var groupEnd = 0
-    for ((y, source) in rows.withIndex()) {
+    for (y in rows.indices) {
+        val source = rows[y]
         while (groupEnd < rows.size && rows[groupEnd].group === source.group) groupEnd++
         var x = 0
         for (cell in source.row.children) {
