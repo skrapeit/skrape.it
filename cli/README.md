@@ -1,5 +1,68 @@
 # skrape{it} CLI development
 
+## Run the local CLI
+
+The [#412](https://github.com/skrapeit/skrape.it/issues/412) development
+build reads UTF-8 files or stdin on macOS ARM64 and glibc Linux x64. Follow
+the [build instructions](#build-and-try-it) below and keep the resulting
+`binary` variable. The executable runs without an installed JVM, browser
+or account. From the repository root try these examples.
+
+```sh
+"$binary" --help
+"$binary" --version
+"$binary" capabilities --json
+printf '<h1>Offer</h1>' | "$binary" extract - --css h1 --one
+"$binary" extract cli/smoke/offer.html --css 'main .now' --attr data-eur-cents --type uint --key price
+"$binary" extract --recipe cli/contracts/v1/examples/offer.json --table < cli/contracts/v1/examples/a.html
+"$binary" run cli/contracts/v1/examples/job.json --jsonl
+```
+
+The one-field shortcut requires exactly one match. It compiles the selector
+as the row rule in a [v1 recipe](contracts/v1/recipe.schema.json), then
+reads the row's own text or attribute into `value` by default. The price
+example yields `{"price":49900}` and ignores the accessory. To reproduce it
+with `--recipe`, save the following as a UTF-8 file.
+
+```json
+{
+  "recipeVersion": 1,
+  "selector": "main .now",
+  "expectRows": 1,
+  "fields": [
+    {"key": "price", "css": "", "attr": "data-eur-cents", "type": "uint", "expect": "one"}
+  ]
+}
+```
+
+Use `--source ID` to replace the default ID `input` for one document. Pass
+`--base-url https://shop.example/path/` to either command for relative
+`url` conversions. It applies to all inputs of the command. No URL is fetched.
+
+The [example job](contracts/v1/examples/job.json) names a recipe and a file
+per source. Each name must be a [simple ID](contracts/README.md#reading-the-contracts)
+in the job's directory. Only use directories you approve for reading. The
+process holds that directory open and refuses symbolic links and special files.
+It validates all recipes before reading a page. An invalid rule rejects the
+entire job. An unreadable page fails just its source. Input limits are
+65,536 bytes per page, 131,072 per job or recipe and 64 sources per run.
+Use `capabilities` to inspect versions, operations and other budgets. A
+parser version of `checkout` means the local composite build.
+
+Choose `--format json` (default), `--format jsonl` or `--format table`.
+The flags `--json`, `--jsonl` and `--table` are equivalent shortcuts.
+The [wire format](contracts/README.md#source-records-evidence-and-output)
+keeps source order and ends with a summary. Run diagnostics also appear on
+stderr as JSON Lines. The example job exits 3 with A resolved and D and M
+requiring review. A complete success exits 0. Preflight exits 2 with a
+single diagnostic on stderr and empty stdout. All sources failing or a
+broken output pipe gives exit 4. Always check the summary and process exit.
+
+This local build reports `CAPABILITY_UNAVAILABLE` for bound inputs, URL
+acquisition and browser actions. Evidence and replay are unavailable.
+The v1 records therefore carry empty evidence lists. Recipe outputs may
+contain sensitive data. Select only the fields you need.
+
 ## Evaluate a saved page
 
 The shared [engine](engine/src/commonMain/kotlin/it/skrape/cli) evaluates
@@ -32,9 +95,8 @@ no network requests.
 On [d.html](contracts/v1/examples/d.html), `variant` survives and `price`
 is absent. The diagnostic reports `FIELD_COUNT` at `/fields/1`, row 1,
 with 2 matches. Coverage is complete because every field was checked.
-Always inspect diagnostics before using a value. Job handling, wire records
-and evidence storage belong to [#412](https://github.com/skrapeit/skrape.it/issues/412)
-and [#413](https://github.com/skrapeit/skrape.it/issues/413).
+Always inspect diagnostics before using a value. Evidence is tracked in
+[#413](https://github.com/skrapeit/skrape.it/issues/413).
 
 ### Engine limits
 
@@ -89,23 +151,32 @@ require network access. On macOS select the full Xcode installation.
 On Apple Silicon run
 
 ```sh
-./gradlew -p cli --max-workers=2 :engine:jvmTest :engine:macosArm64Test :app:linkReleaseExecutableMacosArm64
-binary=cli/app/build/bin/macosArm64/releaseExecutable/skrape.kexe
+./gradlew -p cli --max-workers=2 :engine:jvmTest :engine:macosArm64Test \
+  :app:linkReleaseExecutableMacosArm64 :app:linkProbeReleaseExecutableMacosArm64
+target=macosArm64
+binary=cli/app/build/bin/$target/releaseExecutable/skrape.kexe
 ```
 
 On Linux x64 run
 
 ```sh
-./gradlew -p cli --max-workers=2 :engine:jvmTest :engine:linuxX64Test :app:linkReleaseExecutableLinuxX64
-binary=cli/app/build/bin/linuxX64/releaseExecutable/skrape.kexe
+./gradlew -p cli --max-workers=2 :engine:jvmTest :engine:linuxX64Test \
+  :app:linkReleaseExecutableLinuxX64 :app:linkProbeReleaseExecutableLinuxX64
+target=linuxX64
+binary=cli/app/build/bin/$target/releaseExecutable/skrape.kexe
 ```
 
 Check the output and run the offline test on the corresponding host.
 
 ```sh
-"$binary" < cli/smoke/offer.html  # 49900
-bash cli/smoke/check.sh "$binary"
+probe=cli/app/build/bin/$target/probeReleaseExecutable/probe.kexe
+"$probe" < cli/smoke/offer.html  # 49900
+bash cli/smoke/check.sh "$binary" "$probe"
 ```
+
+To check the packaged CLI as a subprocess, set up the [test environment](contracts/README.md#check-the-examples)
+and run `SKRAPE="$binary" cli/contracts/build/venv/bin/python cli/contracts/test_command.py -v`.
+Only the test harness needs Python.
 
 ### Repeat the measurements
 
@@ -116,7 +187,7 @@ an empty home and cache directory and an unusable `PATH`. No global install,
 JVM, Node, Python or browser is needed by the executable.
 
 - **macOS ARM64** uses [a sandbox profile](smoke/offline.sb) that denies
-  network access and file writes. Only the meter and probe may execute.
+  network access and file writes. Only the CLI, meter and probe may execute.
   The harness uses Xcode and `sandbox-exec`.
 - **Linux x64** runs unprivileged in a read-only Ubuntu 24.04 container
   pinned by digest with `--network=none` and all capabilities dropped.
@@ -147,7 +218,8 @@ oldest supported OS. Use the job summaries for measurements on native hardware.
 wrapper and version catalog and has no publishing plugin. The dependency
 points from the CLI to the [standalone parser](../html-parser/README.md).
 `:engine` consumes `it.skrape:skrapeit-html-parser` and its transitive DSL
-through public APIs. `:app` owns native stdin and process exit.
+through public APIs. `:app` uses [Clikt Core](https://ajalt.github.io/clikt/advanced/#core-module)
+for command parsing and owns native input, output and process exit.
 
 By default a composite build maps the published coordinates to the current
 checkout. To use a [staged repository](../CONTRIBUTE.md#install-project-into-local-maven-repository),

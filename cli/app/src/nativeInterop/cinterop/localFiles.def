@@ -1,0 +1,9 @@
+package = it.skrape.cli.files
+compilerOpts.linux = -D_GNU_SOURCE
+---
+#include <fcntl.h>
+
+// Kotlin/Native's POSIX bindings omit the variadic openat function.
+static inline int openLocal(int root, const char *name, int flags) {
+    return openat(root, name, flags);
+}

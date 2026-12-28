@@ -2,6 +2,11 @@
 # Runs inside the Linux container or with the macOS sandbox command as arguments.
 set -euo pipefail
 
+# Test the shipped command inside the same isolation boundary as the fixed probe.
+result=$(env -i HOME="$PWD/empty" XDG_CACHE_HOME="$PWD/empty" PATH=/nonexistent "$@" \
+    ./skrape extract - --css 'main .now' --attr data-eur-cents --type uint --key price < offer.html)
+[[ $result == *'"rows":[{"price":49900}]'* && $result == *'"exit":0}'* ]]
+
 probe() {
     env -i HOME="$PWD/empty" XDG_CACHE_HOME="$PWD/empty" PATH=/nonexistent "$@" ./measure
 }

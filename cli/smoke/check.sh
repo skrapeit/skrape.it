@@ -6,28 +6,29 @@ export LC_ALL=C
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 cp "$1" "$dir/skrape"
+cp "$2" "$dir/probe"
 cp "$(dirname "$0")"/{measure.c,offer.html,offline.sb,run.sh} "$dir"
 cd -P "$dir"
-chmod 755 skrape
+chmod 755 skrape probe
 mkdir empty
 
-file skrape
-wc -c skrape offer.html
-shasum -a 256 skrape offer.html
+file skrape probe
+wc -c skrape probe offer.html
+shasum -a 256 skrape probe offer.html
 
 case "$(uname -sm)" in
     "Darwin arm64")
         xcrun --sdk macosx clang -Wall -Wextra -Werror -O2 measure.c -o measure
         sw_vers
-        otool -L skrape
+        otool -L skrape probe
         xcrun vtool -show-build skrape
         bash run.sh /usr/bin/sandbox-exec -D "BINARY=$PWD/skrape" -D "METER=$PWD/measure" \
-            -f offline.sb > samples
+            -D "PROBE=$PWD/probe" -f offline.sb > samples
         ;;
     "Linux x86_64")
         cc -Wall -Wextra -Werror -O2 measure.c -o measure
         chmod 755 .
-        readelf -d skrape | grep NEEDED
+        readelf -d skrape probe | grep NEEDED
         readelf --version-info skrape | grep -oE 'GLIBC_[0-9.]+' | sort -Vu
         docker run --rm --network=none --read-only --cap-drop=ALL --user=65534:65534 \
             --security-opt=no-new-privileges -v "$PWD:/probe:ro" -w /probe \

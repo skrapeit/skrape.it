@@ -35,7 +35,8 @@ public class Evaluation internal constructor(
 }
 
 private const val MAX_HTML_UNITS = 64 * 1024
-private const val MAX_BASE_UNITS = 2048
+/** Maximum effective base length in UTF-16 code units. */
+public const val MAX_BASE_UNITS: Int = 2048
 private const val MAX_ELEMENTS = 4096
 private const val MAX_DEPTH = 96
 private const val MAX_ROWS = 100
@@ -44,6 +45,23 @@ private const val MAX_SCALAR_POINTS = 4096
 private const val MAX_FIELD_CHECKS = 1024
 private const val MAX_VALUES = 4096
 private const val MAX_VALUE_POINTS = 65536
+
+/** Machine-readable budgets for a single evaluation. Input bytes are limited by the caller. */
+public fun evaluationLimits(): Map<String, Int> = mapOf(
+    "documentUnits" to MAX_HTML_UNITS,
+    "baseUrlUnits" to MAX_BASE_UNITS,
+    "fields" to MAX_FIELDS,
+    "selectorCodePoints" to MAX_SELECTOR_POINTS,
+    "selectorOperators" to MAX_SELECTOR_OPERATORS,
+    "elements" to MAX_ELEMENTS,
+    "depth" to MAX_DEPTH,
+    "rows" to MAX_ROWS,
+    "matchesPerField" to MAX_MATCHES_PER_FIELD,
+    "fieldChecks" to MAX_FIELD_CHECKS,
+    "convertedCandidates" to MAX_VALUES,
+    "scalarCodePoints" to MAX_SCALAR_POINTS,
+    "totalCodePoints" to MAX_VALUE_POINTS,
+)
 
 internal fun evaluateDocument(recipe: Recipe, html: String, baseUrl: String?): Evaluation {
     if (html.length > MAX_HTML_UNITS || baseUrl.orEmpty().length > MAX_BASE_UNITS) return overBudget()
