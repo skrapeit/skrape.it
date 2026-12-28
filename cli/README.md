@@ -119,6 +119,49 @@ baseline still reports both candidates. That difference comes from the
 selector and gives no evidence that the actual price changed. The new
 evaluation gets a fresh ID. No command rewrites the baseline.
 
+## Validate and regression-test local fixtures
+
+From the repository root, exercise a shop and event listing with the
+[fixture job](contracts/regression/job.json). Work in a fresh directory
+for the two baselines.
+
+```sh
+fixtures=$(mktemp -d)
+cp cli/contracts/regression/* "$fixtures/"
+"$binary" validate "$fixtures/job.json"
+"$binary" run "$fixtures/job.json" --save "$fixtures/old" --save-inputs
+"$binary" test "$fixtures/job.json" --against "$fixtures/old" --key id
+cp "$fixtures/amount.html" "$fixtures/offer.html"
+"$binary" run "$fixtures/job.json" --save "$fixtures/new" --save-inputs
+"$binary" diff "$fixtures/old" "$fixtures/new" --key id
+"$binary" test "$fixtures/job.json" --against "$fixtures/old" --key id
+```
+
+The last test exits 3 because the same SKU changed from 49900 to 50190.
+`diff` returns the old and new typed row, evidence IDs and a control of
+`input`. It exits 0 on confirmed changes and 3 for unresolved sources.
+`test` also exits 3 on any confirmed change. The `comparisonVersion: 1`
+response is JSON. Both commands are read-only. For reference-only archives
+approve original input directories with `--inputs` on test or
+`--old-inputs` and `--new-inputs` on diff. A missing or corrupt saved
+component fails replay before any comparison is returned.
+
+- `validate` checks the same ordered job and all rules as run. It examines
+  path metadata, refuses aliases and special files and allows missing page
+  files. It never reads page contents. `test` uses each baseline base URL
+  when evaluating a current fixture. Both accept only local job inputs.
+- Use a nonblank scalar that is unique per source. Reordering rows alone
+  has no effect. `added`, `removed` and `changed` require complete,
+  unambiguous rows on both sides. A missing source, ambiguous value,
+  truncated capture, missing key or duplicate key makes the source
+  unresolved. No removal follows from an unresolved source.
+- Use `variant.html`, `missing.html` and `ambiguous.html` in place of
+  `offer.html`, or substitute `events.html` for `listing.html`.
+  On a fixed input a recipe edit is recorded as `rule`. If both input and
+  rule change, `mixed` is inconclusive. Run the new rule on the original
+  bytes and the original rule on the new bytes separately before attributing
+  a change. Ignore timestamps and run IDs. Only explicit new saves create baselines.
+
 ## Evaluate a saved page
 
 The shared [engine](engine/src/commonMain/kotlin/it/skrape/cli) evaluates

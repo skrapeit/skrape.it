@@ -275,6 +275,83 @@ class Command(unittest.TestCase):
         manifest.unlink()
         self.assertEqual("/manifest.json", self.reject("INPUT_MISSING", "replay", "old", "--check")["pointer"])
 
+    def fixtures(self):
+        path = self.root / "cases"
+        shutil.copytree(EXAMPLES.parent.parent / "regression", path)
+        self.invoke("run", path / "job.json", "--save", "before", "--save-inputs")
+        return path
+
+    def test_validates_all_recipes_and_identities_without_opening_pages(self):
+        folder = self.fixtures()
+        job = folder / "job.json"
+        (folder / "offer.html").unlink()
+        self.assertTrue(decode(self.invoke("validate", job).stdout)["valid"])
+        self.assertFalse((folder / "offer.html").exists())
+        (folder / "offer.html").symlink_to(self.files / "a.html")
+        self.reject("DENIED", "validate", job)
+        self.reject("DENIED", "test", job, "--against", "before", "--key", "id")
+        (folder / "offer.html").unlink()
+        data = read(job)
+        data["sources"][0]["id"] = "Events"
+        job.write_text(json.dumps(data))
+        self.reject("DUPLICATE_ID", "validate", job)
+        data["sources"][0] = {"id": "Shop", "file": "../secret", "recipe": "offer.json"}
+        job.write_text(json.dumps(data))
+        self.reject("INVALID_INPUT", "validate", job)
+        data["sources"][0] = {"id": "Shop", "input": "live", "recipe": "offer.json"}
+        job.write_text(json.dumps(data))
+        self.reject("CAPABILITY_UNAVAILABLE", "validate", job)
+        data["sources"].pop(0)
+        job.write_text(json.dumps(data))
+        rule = read(folder / "listing.json")
+        rule["fields"][0]["expect"] = "first"
+        (folder / "listing.json").write_text(json.dumps(rule))
+        self.reject("UNSUPPORTED_OPERATION", "validate", job)
+        self.reject("MISSING_PARAMETER", "diff", "before", "before")
+
+    def test_fixture_controls_variants_ambiguity_and_missing_pages(self):
+        folder = self.fixtures()
+        args = ["test", folder / "job.json", "--against", "before", "--key", "id"]
+        original = (self.root / "before" / "results.jsonl").read_bytes()
+        self.assertEqual(0, decode(self.invoke(*args).stdout)["changes"])
+        for name, changes in (("amount", ["changed"]), ("variant", ["removed", "added"])):
+            shutil.copyfile(folder / (name + ".html"), folder / "offer.html")
+            report = decode(self.invoke(*args, status=3).stdout)["sources"][0]
+            self.assertEqual("input", report["control"])
+            self.assertEqual(changes, [c["kind"] for c in report["changes"]])
+            self.assertIn("Shop/1/cents/1", report["changes"][0]["oldEvidence"])
+        for name in ("ambiguous", "missing", None):
+            if name:
+                shutil.copyfile(folder / (name + ".html"), folder / "offer.html")
+            else:
+                (folder / "offer.html").unlink()
+            report = decode(self.invoke(*args, status=3).stdout)
+            self.assertEqual(0, report["changes"])
+            self.assertEqual("unresolved", report["sources"][0]["status"])
+        self.assertEqual(original, (self.root / "before" / "results.jsonl").read_bytes())
+
+    def test_keyed_diff_respects_coverage_and_rule_controls(self):
+        folder = self.fixtures()
+        job = folder / "job.json"
+        rule = read(folder / "offer.json")
+        rule["fields"][1]["css"] = "i"
+        (folder / "offer.json").write_text(json.dumps(rule))
+        shutil.copyfile(folder / "events.html", folder / "listing.html")
+        self.invoke("run", job, "--save", "new", "--save-inputs")
+        left, right = decode(self.invoke("diff", "before", "new", "--key", "id").stdout)["sources"]
+        self.assertEqual("rule", left["control"])
+        self.assertEqual(48900, left["changes"][0]["new"]["cents"])
+        self.assertEqual(["removed", "added"], [c["kind"] for c in right["changes"]])
+        self.assertEqual(["tue", "sat"], [c["identity"] for c in right["changes"]])
+        self.assertIn("Events/2/event/1", right["changes"][1]["newEvidence"])
+        shutil.copyfile(folder / "amount.html", folder / "offer.html")
+        for text, reason in (('<li id="a">X</li>' * 2, "DUPLICATE_KEY"), ("<li>X</li>", "MISSING_KEY"),
+                             ('<li id="a">X</li>' * 101, "INCOMPLETE_INPUT")):
+            (folder / "listing.html").write_text(text)
+            report = decode(self.invoke("test", job, "--against", "before", "--key", "id", status=3).stdout)
+            self.assertEqual(["INCONCLUSIVE", reason], [s["reason"] for s in report["sources"]])
+            self.assertEqual(0, report["changes"])
+
     def test_job_cannot_escape_directory_or_block_on_fifo(self):
         for name in ("a.html", "d.html"):
             (self.files / name).unlink()

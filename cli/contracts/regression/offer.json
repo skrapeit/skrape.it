@@ -1,0 +1,1 @@
+{"recipeVersion":1,"selector":"main","expectRows":1,"fields":[{"key":"id","css":"","attr":"data-sku","expect":"one"},{"key":"cents","css":"b","type":"uint","expect":"one"}]}

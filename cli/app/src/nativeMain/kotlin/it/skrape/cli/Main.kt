@@ -35,7 +35,7 @@ internal actual fun readFile(path: String, limit: Int): String =
 
 private val fileFlags = O_RDONLY or O_NOFOLLOW or O_NONBLOCK or O_CLOEXEC
 
-internal actual fun withJobFiles(path: String, run: (String, (String, Int) -> String) -> Int): Int {
+internal actual fun withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> Int): Int {
     val directory = path.substringBeforeLast('/', ".").ifEmpty { "/" }
     val name = path.substringAfterLast('/')
     val root = open(directory, O_RDONLY or O_DIRECTORY or O_CLOEXEC)
@@ -43,7 +43,9 @@ internal actual fun withJobFiles(path: String, run: (String, (String, Int) -> St
     try {
         // Pin the caller's directory. Job references are validated single names.
         fun read(name: String, limit: Int) = readRegular(openLocal(root, name, fileFlags), limit)
-        return run(read(name, DEFINITION_BYTES), ::read)
+        return run(read(name, DEFINITION_BYTES), ::read) { reference ->
+            if (safeReference(root, reference) == 0) throw InputFailure(InputError.DENIED)
+        }
     } finally {
         close(root)
     }
