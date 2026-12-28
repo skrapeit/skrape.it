@@ -1,0 +1,8 @@
+{
+  "rows": [
+    {"sku": "NX-BLACK", "price": "0049900"},
+    {"sku": "NX-WHITE", "price": ""},
+    {"sku": "NX-BLACK", "price": "0052900"}
+  ],
+  "truncated": false
+}

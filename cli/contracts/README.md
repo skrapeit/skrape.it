@@ -16,6 +16,9 @@ ranking follows from these records. All examples are original synthetic fixtures
 under the [repository license](../../LICENSE). Version strings in the
 [example manifest](v1/examples/saved-run.json) are illustrative.
 
+The [Studio data attribute example](studio/README.md) shows a reversible,
+offline subset with explicit limits. It creates no feed or network grant.
+
 ## Reading the contracts
 
 Use UTF-8 JSON with unique member names. Load the [Draft 2020-12 schemas](v1/)

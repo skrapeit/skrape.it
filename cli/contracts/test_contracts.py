@@ -95,6 +95,53 @@ class Contracts(unittest.TestCase):
         self.records = [decode(line) for line in data.decode("utf-8").split("\n")[:-1]]
         *self.results, self.summary = self.records
 
+    def test_studio_profile_rejects_lossy_mappings(self):
+        from studio_profile import Unsupported, to_local, to_studio
+
+        request = read(V1.parent / "studio" / "request.json")
+        binding = to_local(request)
+        SCHEMA["recipe"].validate(binding["recipe"])
+        self.assertEqual(request, to_studio(binding))
+        for field, change in [("css", "h2"), ("attr", "href"), ("attr", ""), ("attr", "data-total"),
+                              ("key", "price"), ("key", "not.portable")]:
+            altered = read(V1.parent / "studio" / "request.json")
+            altered["fields"][0][field] = change
+            with self.assertRaises(Unsupported) as failure:
+                to_local(altered)
+            index = 1 if change == "price" else 0
+            self.assertEqual(f"/fields/{index}/{field}", failure.exception.pointer)
+        for key, value in [("type", "uint"), ("expect", "many"), ("expect", "optional")]:
+            edited = to_local(request)
+            edited["recipe"]["fields"][0][key] = value
+            with self.assertRaises(Unsupported) as failure:
+                to_studio(edited)
+            self.assertEqual("/fields/0/" + key, failure.exception.pointer)
+        for extra in [{"selector": "article:first"}, {"url": "https://private@shop.example/items"},
+                      {"mode": "browser"}, {"schedule": 60}, {"fields": request["fields"] * 6}]:
+            with self.assertRaises(Unsupported):
+                to_local(request | extra)
+        with self.assertRaises(Unsupported):
+            to_studio(binding | {"recipe": binding["recipe"] | {"expectRows": 1}})
+        with self.assertRaises(Unsupported):
+            to_studio(binding | {"profile": "next"})
+
+    def test_studio_profile_requires_complete_equal_results(self):
+        from studio_profile import Unsupported, to_local, verify
+
+        binding = to_local(read(V1.parent / "studio" / "request.json"))
+        valid = read(V1.parent / "studio" / "result.json")
+        local = {"rows": valid["rows"], "status": "ok", "coverage": "complete", "diagnostics": []}
+        self.assertEqual(3, verify(binding, local, valid)["verifiedRows"])
+        for bad in [{"truncated": True}, {"rows": list(reversed(valid["rows"]))}, {"rows": []}]:
+            with self.assertRaises(Unsupported):
+                verify(binding, local, valid | bad)
+        with self.assertRaises(Unsupported):
+            verify(binding, local | {"coverage": "partial"}, valid)
+        for rows in [[{"sku": "a", "price": "1"}] * 101, [{"sku": "🐈" * 751, "price": "1"}],
+                     [{"sku": "a", "price": "1" * 1500}] * 100, [{"sku": None, "price": "1"}]]:
+            with self.assertRaises(Unsupported):
+                verify(binding, local | {"rows": rows}, {"rows": rows})
+
     def test_public_capture_has_redacted_urls_and_a_bounded_identity(self):
         capture = {
             "requestedUrl": "https://shop.example/start", "finalUrl": "https://shop.example/product",

@@ -52,6 +52,18 @@ class Command(unittest.TestCase):
         self.assertEqual(errors, [decode(line) for line in process.stderr.splitlines()])
         return result["results"]
 
+    def test_studio_data_attributes_survive_local_round_trip(self):
+        from studio_profile import to_local, to_studio, verify
+
+        fixtures = Path(__file__).parent / "studio"
+        request = read(fixtures / "request.json")
+        binding = to_local(request)
+        recipe = self.files / "imported.json"
+        recipe.write_text(json.dumps(binding["recipe"]))
+        result = self.response(self.invoke("extract", fixtures / "page.html", "--recipe", recipe))[0]
+        self.assertEqual(3, verify(binding, result, read(fixtures / "result.json"))["verifiedRows"])
+        self.assertEqual(request, to_studio(binding))
+
     def test_help_version_and_capabilities(self):
         help_text = self.invoke("--help").stdout
         self.assertEqual(help_text, self.invoke().stdout)
