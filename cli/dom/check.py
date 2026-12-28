@@ -38,7 +38,8 @@ def verify(archive, directory):
     assert (directory / "notices" / "QUICKJS-LICENSE").is_file()
     assert (directory / "kotlin-native-licenses" / "LICENSE.txt").is_file()
     assert (directory / "THIRD-PARTY-NOTICES.txt").is_file()
-    assert "kotlinx.coroutines" in (directory / "CLI-NOTICES.txt").read_text()
+    notices = (directory / "CLI-NOTICES.txt").read_text().splitlines()
+    assert "kotlinx.coroutines by JetBrains" in notices and "Ktor HTTP by JetBrains" in notices
     assert (directory / "native.sb").is_file() and (directory / "lockdown.c").is_file()
 
 
@@ -139,6 +140,14 @@ def check(directory, layout):
     assert changed["results"][0]["rows"] == [{"value": "https://shop.example/updated/offer"}]
     assert json.loads((folder / "manifest.json").read_bytes())["sources"][0]["baseUrl"] == "https://shop.example/updated/"
     assert invoke(link, "replay", folder) == changed
+    query = history.replace(b"/updated/", b"/updated/?private-marker#detail")
+    args = ["extract", "--engine", "dom", "--base-url", "https://shop.example/old/",
+            "--css", "a", "--attr", "href", "--type", "url"]
+    resolved = invoke(link, *args, data=query)
+    assert resolved["results"][0]["rows"] == [{"value": "https://shop.example/updated/offer"}]
+    protected = directory / "protected"
+    invoke(link, *args, "--save", protected, data=query, status=4)
+    assert all(b"private-marker" not in p.read_bytes() for p in protected.iterdir())
     cancelled(link)
     if sys.platform == "linux":
         clean_linux(directory)

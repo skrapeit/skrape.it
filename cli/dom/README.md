@@ -28,7 +28,10 @@ Local extraction is inert unless you pass `--engine dom` on `extract`.
 The offline engine accepts files and stdin, loads no external resources,
 does not follow a navigation and has no access to the HTTP provider.
 The base URL is supplied to the session. Same-origin history changes update
-the extraction and replay base. Synthetic inline origins stay private. A script error, quota failure,
+the extraction and replay base. Synthetic inline origins stay private.
+Query, fragment and path parameters are allowed on a live, unsaved base.
+A history change to such a base fails the source when saving to keep the
+address out of the archive. A script error, quota failure,
 navigation or oversized output fails the source. Never fall back to stale
 HTML. Both input and snapshot have a 64 KiB budget. Evidence and optional
 snapshot storage describe the **final rendered HTML**. The manifest records

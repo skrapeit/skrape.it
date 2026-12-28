@@ -43,7 +43,7 @@ private fun DomWorker.render(html: String, base: String?): Snapshot = runBlockin
                     result.navigation != null || result.scriptErrors.isNotEmpty() -> Snapshot()
                     result.html.encodeToByteArray().size > DOCUMENT_BYTES -> Snapshot(error = "LIMIT_REACHED")
                     base == null && result.url.startsWith("https://inline.invalid/") -> Snapshot(result.html)
-                    !result.url.safeBase() -> Snapshot()
+                    !result.url.isHttpUrl() || result.url.length > MAX_BASE_UNITS -> Snapshot()
                     else -> Snapshot(result.html, result.url)
                 }
             }

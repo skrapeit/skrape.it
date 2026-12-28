@@ -16,7 +16,7 @@ for target in macosArm64 linuxX64; do
         cp "cli/app/build/bin/$target/releaseExecutable/skrape-$kind.kexe" "$stage/skrape"
         chmod 755 "$stage/skrape"
         cp LICENSE cli/CLI-NOTICES.txt "$stage/"
-        printf '\\nkotlinx.coroutines by JetBrains\\nhttps://github.com/Kotlin/kotlinx.coroutines\\nKtor HTTP by JetBrains\\nhttps://github.com/ktorio/ktor\\n' >> "$stage/CLI-NOTICES.txt"
+        printf '\nkotlinx.coroutines by JetBrains\nhttps://github.com/Kotlin/kotlinx.coroutines\nKtor HTTP by JetBrains\nhttps://github.com/ktorio/ktor\n' >> "$stage/CLI-NOTICES.txt"
         cp -R "$(cat cli/app/build/konan.txt)/licenses" "$stage/kotlin-native-licenses"
         cp "cli/build/dom/payload/$target/"{*LICENSE,*NOTICES.txt} "$stage/notices/"
         cp html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt "$stage/THIRD-PARTY-NOTICES.txt"
