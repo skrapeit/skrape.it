@@ -65,7 +65,11 @@ Use `--plan` or `--step` exclusively. Supply each named parameter once.
 
 Up to 32 ordered steps run on one document. Click and fill accept simple
 ASCII ID selectors, checked for exactly one match in the serialized light
-DOM. Enter immediately follows fill. Wait and assert accept an ID or
+DOM. Enter immediately follows fill. It requires the very same connected, focused
+control in the original document and form. Focus changes, removal and
+navigation invalidate the target. An older worker without the guarded
+operation fails closed. Ordinary Kotlin `press(Key.Enter)` keeps its
+focused-element semantics. Wait and assert accept an ID or
 lowercase tag with up to four exact unquoted data-attribute conditions.
 Use explicit markers for the postcondition. Wait uses the worker's bounded
 timer queue. Assert makes no changes. Shadow trees and frames are outside
