@@ -36,7 +36,6 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Path
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import strikt.api.expectThat
@@ -145,8 +144,13 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
     @ParameterizedTest
     @ValueSource(strings = ["#closed", "#missing"])
     fun chromiumBoundsSearchForClosedOrMissingControls(selector: String) {
-        expectThrows<BrowserTimeout> {
-            components(timeout = 2.seconds) { waitFor(selector) }
+        NativeBrowserFixture().use { fixture ->
+            val request = BrowserRequest(fixture.url + "/components", timeout = 2.seconds)
+            request.actions { waitFor(selector) }
+            expectThrows<BrowserTimeout> { chromium().render(request) }
+            expectThat(fixture.opened.isCompleted)
+                .describedAs("Chromium reached the component fixture before timing out")
+                .isTrue()
         }
     }
 
@@ -156,11 +160,8 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
             .message.isNotNull().contains("selector")
     }
 
-    private suspend fun components(
-        timeout: Duration = 10.seconds,
-        steps: BrowserActions.() -> Unit,
-    ) = NativeBrowserFixture().use { fixture ->
-        val request = BrowserRequest(fixture.url + "/components", timeout = timeout).apply { actions(steps) }
+    private suspend fun components(steps: BrowserActions.() -> Unit) = NativeBrowserFixture().use { fixture ->
+        val request = BrowserRequest(fixture.url + "/components", timeout = 10.seconds).apply { actions(steps) }
         chromium().render(request)
     }
 
@@ -308,6 +309,7 @@ internal class NativeBrowserFixture : AutoCloseable {
     init {
         server.createContext("/components") {
             it.reply(200, checkNotNull(javaClass.getResource("/cdp-components.html")).readText())
+            opened.complete(Unit)
         }
         server.createContext("/start") { it.redirect("/form") }
         server.createContext("/form") {
