@@ -50,6 +50,8 @@ case "$(uname -sm)/$target" in
             -D "PROBE=$PWD/skrape" -D "RUNS=$PWD/empty" -f offline.sb
         ;;
     "Linux x86_64/linuxX64")
+        # Docker cannot create a nested tmpfs mount point inside a read-only bind.
+        mkdir empty
         chmod 755 .
         docker run --rm --network=none --read-only --tmpfs /candidate/empty:rw,noexec,nosuid,nodev,size=2m,mode=1777 \
             --cap-drop=ALL --user=65534:65534 --security-opt=no-new-privileges -v "$PWD:/candidate:ro" -w /candidate \
