@@ -70,6 +70,7 @@ internal suspend fun perform(
     base: String?,
     plan: ActionPlan?,
     snapshot: suspend (BrowserActions.() -> Unit) -> RenderedDocument,
+    beforeStep: ((Snapshot) -> Unit)? = null,
 ): Snapshot {
     var current = snapshot {}
     current.problem()?.let { return it }
@@ -84,6 +85,10 @@ internal suspend fun perform(
     for ((index, step) in plan?.steps.orEmpty().withIndex()) {
         val number = index + 1
         val wait = step.operation == Operation.WAIT
+        beforeStep?.invoke(Snapshot(
+            base = current.url, error = if (wait) "WAIT_TIMEOUT" else "ACTION_UNCERTAIN",
+            step = number, proof = proof(),
+        ))
         if (!wait && step.operation != Operation.ENTER) {
             step.rejectTarget(current.html, number)?.let { return it.copy(proof = proof()) }
         }

@@ -9,6 +9,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
+from time import sleep
 
 FIXTURES = Path(__file__).resolve().parent
 PRICE = ["--css", "#offer", "--type", "uint", "--attr", "data-eur-cents"]
@@ -25,6 +26,7 @@ RULES = "/robots.txt"
 REQUESTS = []
 BLOCKED = Event()
 DONE = Event()
+DEADLINE = Event()
 
 
 class Shop(BaseHTTPRequestHandler):
@@ -34,7 +36,35 @@ class Shop(BaseHTTPRequestHandler):
     def do_GET(self):
         REQUESTS.append((self.path, self.headers.get("Cookie")))
         if self.path == RULES:
+            if DEADLINE.is_set():
+                sleep(6)
             body = "User-agent: *\nDisallow: /hidden\n"
+        elif self.path in ("/intercept", "/truncated"):
+            target = "/hidden" if self.path == "/intercept" else "/partial"
+            body = """<button id="next">Next</button><a id="bad" href="/unexpected">skip</a>
+                      <script>
+                        document.querySelector('#next').addEventListener('click', () => {
+                          fetch('TARGET').catch(() => {});
+                        });
+                      </script>""".replace("TARGET", target)
+        elif self.path == "/partial":
+            self.send_response(206)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        elif self.path == "/large":
+            body = "X" * 65537
+        elif self.path == "/expiry":
+            sleep(6)
+            body = '<a id="next" href="/pause">Next</a>'
+        elif self.path == "/pause":
+            sleep(4)
+            body = '<a id="last" href="/waiting">Last</a>'
+        elif self.path in ("/waiting", "/resource-timeout"):
+            DONE.wait(10)
+            return
+        elif self.path == "/wait":
+            body = '<a id="last" href="/resource-timeout">Next</a>'
         elif self.path == "/shop":
             body = OFFER
         elif self.path == "/redirect":
@@ -115,6 +145,23 @@ def exercise(host, root, origin):
     assert changed["capture"]["finalUrl"] == origin + "/cart/order"
     assert REQUESTS == [(RULES, None), ("/move", None), ("/cart/order", "cart=42")]
 
+    REQUESTS.clear()
+    check = invoke(host, *url("/move"), "--step", "click:#next", "--step", "assert:#missing", status=4)
+    assert check["results"][0]["capture"]["finalUrl"] == origin + "/cart/order"
+    assert check["results"][0]["diagnostics"][0]["step"] == 2
+
+    for path, error in (("/partial", "INCOMPLETE_INPUT"), ("/large", "LIMIT_REACHED")):
+        failure = invoke(host, *url(path), status=4)["results"][0]
+        assert failure["diagnostics"][0]["code"] == error and failure["capture"]["reason"] == error
+    hidden = invoke(host, *url("/hidden"), status=4)["results"][0]
+    assert hidden["capture"]["reason"] == "ROBOTS" and hidden["capture"]["status"] is None
+
+    for path, error in (("/intercept", "ROBOTS"), ("/truncated", "INCOMPLETE_INPUT")):
+        REQUESTS.clear()
+        rejected = invoke(host, *url(path), "--step", "click:#next", "--step", "click:#bad", status=4)["results"][0]
+        assert rejected["diagnostics"][0]["step"] == 1 and rejected["capture"]["reason"] == error, rejected
+        assert REQUESTS == [(RULES, None), (path, None)] + ([("/partial", None)] if path == "/truncated" else [])
+
     for path in ("/deny", "/cross", "/cycle", "/bounce"):
         REQUESTS.clear()
         failed = invoke(host, *url(path), "--step", "click:#next", status=4)["results"][0]
@@ -127,6 +174,19 @@ def exercise(host, root, origin):
             expected += [("/loop", None)] * 3
             assert failed["capture"]["reason"] == "LIMIT_REACHED"
         assert REQUESTS == expected, REQUESTS
+
+    # Exercise both the worker exchange and the outer deadline, which starts before robots.
+    for path, first in (("/wait", "assert:#last"), ("/expiry", "click:#next")):
+        if path == "/expiry":
+            DEADLINE.set()
+        archive = root / path[1:]
+        expired = invoke(host, *url(path), "--step", first, "--step", "click:#last",
+                         "--save", archive, "--save-inputs", status=4)["results"][0]
+        DEADLINE.clear()
+        issue = expired["diagnostics"][0]
+        assert expired["capture"]["reason"] == "TIMEOUT" and issue["code"] == "ACTION_UNCERTAIN", expired
+        assert issue["step"] == 2 and issue["lastObservation"]["step"] == 1
+        assert json.loads((archive / "checkpoints-0.json").read_text())["observations"] == [issue["lastObservation"]]
 
     REQUESTS.clear()
     with subprocess.Popen([host, *url("/slow"), "--step", "click:#next"],

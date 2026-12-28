@@ -24,7 +24,11 @@ import kotlin.time.TimeSource
  * [allowUrl] before each navigation, redirect and resource. Require same-origin URLs and restrict
  * egress in [fetch], a cancellable single-hop transport honoring the timeout and disabling redirects.
  * One private cookie jar and [timeout] cover the entire session, including idle time between calls.
- * Each exchange with a worker also has a five-second limit. A failed exchange ends the session.
+ * Each exchange with a worker also has a five-second limit. At most eight documents, 64 actions
+ * and 64 frames share a session. A full navigation can consume multiple frames in one call.
+ * The final frame closes the session, as does a failed or cancelled exchange.
+ *
+ * @throws IllegalArgumentException if [timeout] is not a positive whole number of milliseconds.
  */
 public class DomOnlineSession(
     private val worker: DomWorker,
@@ -50,7 +54,14 @@ public class DomOnlineSession(
     private var remainingActions = WorkerWire.ACTIONS
     private var remainingFrames = WorkerWire.FRAMES
 
-    /** Run only new actions. A same-origin GET replaces the worker and consumes only confirmed steps. */
+    /**
+     * Run only new actions. A same-origin GET replaces the worker and consumes only confirmed steps.
+     *
+     * @throws IllegalStateException after closure.
+     * @throws IllegalArgumentException if the remaining action budget is exceeded.
+     * @throws BrowserTimeout if the session or exchange expires.
+     * @throws it.skrape.browser.BrowserFailure on denied navigation, exhausted frames or worker failure.
+     */
     public suspend fun snapshot(actions: BrowserActions.() -> Unit = {}): RenderedDocument = exchanges.withLock {
         check(!closed.load()) { "Online session is closed" }
         var completed = false

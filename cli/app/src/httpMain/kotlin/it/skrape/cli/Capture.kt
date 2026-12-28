@@ -4,7 +4,6 @@ import io.ktor.http.*
 import it.skrape.fetcher.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
-import okio.ByteString.Companion.encodeUtf8
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -102,22 +101,33 @@ private class Acquisition(private val initial: Destination) {
     }
 
     fun failed(reason: String): Capture.Failure {
-        val code = when (reason) {
-            "LIMIT_REACHED", "INCOMPLETE_INPUT" -> reason
-            else -> "ACQUISITION_FAILED"
-        }
-        return Capture.Failure(code, metadata(reason = reason))
+        return Capture.Failure(acquisitionCode(reason), metadata(reason = reason))
     }
 
     private fun metadata(html: String? = null, reason: String? = null): JsonObject =
-        buildJsonObject {
-            put("requestedUrl", initial.redacted)
-            put("finalUrl", current.redacted)
-            put("status", status)
-            put("capturedAt", Clock.System.now().toString())
-            put("encoding", charset)
-            put("sha256", html?.encodeUtf8()?.sha256()?.hex())
-            put("requests", requests)
-            reason?.let { put("reason", it) }
-        }
+        captureMetadata(initial, current, status, requests, charset, html, reason)
+}
+
+internal fun acquisitionCode(reason: String?): String = when (reason) {
+    "LIMIT_REACHED", "INCOMPLETE_INPUT" -> reason
+    else -> "ACQUISITION_FAILED"
+}
+
+internal fun captureMetadata(
+    initial: Destination,
+    current: Destination,
+    status: Int?,
+    requests: Int,
+    encoding: String?,
+    html: String?,
+    reason: String?,
+): JsonObject = buildJsonObject {
+    put("requestedUrl", initial.redacted)
+    put("finalUrl", current.redacted)
+    put("status", status?.takeIf { it in 100..599 })
+    put("capturedAt", Clock.System.now().toString())
+    put("encoding", encoding)
+    put("sha256", html?.digest())
+    put("requests", requests)
+    reason?.let { put("reason", it) }
 }
