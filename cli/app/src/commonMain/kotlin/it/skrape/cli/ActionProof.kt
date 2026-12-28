@@ -3,6 +3,8 @@ package it.skrape.cli
 import kotlinx.serialization.json.*
 
 internal class ActionProof(val plan: String, val checkpoints: String) {
+    val last: JsonElement? get() = readDefinition(checkpoints)["observations"]?.jsonArray?.lastOrNull()
+
     // Offline replay validates the receipt and final DOM. It never replays input events.
     fun verify(finalDigest: String) {
         val steps = parseSteps(readDefinition(plan))

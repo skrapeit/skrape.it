@@ -130,6 +130,26 @@ def check_plan(host, directory):
     assert invoke(host, *args, "--step", "click:#black", "--plan", "shop-b.json", status=2) == "INVALID_INPUT"
     assert invoke(host, *args, *(["--step", "click:#black"] * 33), status=2) == "INVALID_LIMIT"
     assert invoke(host, "extract", "--css", "#offer", *steps, status=2) == "CAPABILITY_UNAVAILABLE"
+    assert invoke(host, *args, "--step", "enter", "--step", "unknown", status=2) == "INVALID_INPUT"
+    for action in ("wait", "assert"):
+        page = html + b'<article data-ready="yes"></article>'
+        invoke(host, *args, "--step", action + ":article[data-ready=yes]", data=page)
+    invalid = directory / "plan.json"
+    for change in ({"planVersion": "1"}, {"steps": [{}]}, {"steps": [{"type": True}]}):
+        invalid.write_text(json.dumps({"planVersion": 1, "steps": [{"type": "click", "selector": "#black"}], **change}))
+        assert invoke(host, *args, "--plan", invalid, status=2) == "INVALID_INPUT"
+    invalid.write_text('{"planVersion":1e0,"steps":[{"type":"assert","selector":"#offer"}]}')
+    invoke(host, *args, "--plan", invalid, data=html)
+    partial = directory / "partial"
+    failure = invoke(host, *args, *steps[:-1], steps[-1].replace("BLACK", "black"), "--param", "region=DE",
+                     "--save", partial, "--save-inputs", data=html, status=4)["results"][0]
+    assert not failure["rows"]
+    problem = failure["diagnostics"][0]
+    assert problem["step"] == 5 and problem["matched"] == 0
+    latest = json.loads((partial / "checkpoints-0.json").read_bytes())["observations"]
+    assert len(latest) == 4 and latest[-1] == problem["lastObservation"]
+    assert not (partial / "page-0.html").exists()
+    assert invoke(host, "replay", partial, status=2) == "INPUT_MISSING"
     for markup, actions, code, number, matched in [
         (html + b'<button id="black">second</button>', steps, "ACTION_TARGET_COUNT", 3, 2),
         (html, ["--step", "assert:#offer[data-region=DE]"], "ACTION_TARGET_COUNT", 1, 0),

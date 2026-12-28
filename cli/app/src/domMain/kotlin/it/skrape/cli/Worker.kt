@@ -67,11 +67,18 @@ private suspend fun DomPageSession.perform(base: String?, plan: ActionPlan?): Sn
     var current = snapshot()
     current.problem()?.let { return it }
     val observations = mutableListOf<JsonObject>()
+    fun proof() = plan?.let {
+        val receipt = buildJsonObject {
+            put("planSha256", it.definition.digest())
+            put("observations", JsonArray(observations))
+        }
+        ActionProof(it.definition, receipt.toString())
+    }
     for ((index, step) in plan?.steps.orEmpty().withIndex()) {
         val number = index + 1
         val wait = step.operation == Operation.WAIT
         if (!wait && step.operation != Operation.ENTER) {
-            step.rejectTarget(current.html, number)?.let { return it }
+            step.rejectTarget(current.html, number)?.let { return it.copy(proof = proof()) }
         }
         if (step.operation != Operation.ASSERT) {
             current = try {
@@ -85,25 +92,18 @@ private suspend fun DomPageSession.perform(base: String?, plan: ActionPlan?): Sn
                     }
                 }
             } catch (_: BrowserTimeout) {
-                return Snapshot(error = if (wait) "WAIT_TIMEOUT" else "ACTION_UNCERTAIN", step = number)
+                return Snapshot(error = if (wait) "WAIT_TIMEOUT" else "ACTION_UNCERTAIN", step = number, proof = proof())
             } catch (failure: BrowserFailure) {
                 val absent = wait && failure.message.orEmpty().contains("missing target")
-                return Snapshot(error = if (absent) "WAIT_TIMEOUT" else "ACTION_UNCERTAIN", step = number)
+                return Snapshot(error = if (absent) "WAIT_TIMEOUT" else "ACTION_UNCERTAIN", step = number, proof = proof())
             }
         }
-        current.problem(number)?.let { return it }
-        if (wait) step.rejectTarget(current.html, number)?.let { return it }
+        current.problem(number)?.let { return it.copy(proof = proof()) }
+        if (wait) step.rejectTarget(current.html, number)?.let { return it.copy(proof = proof()) }
         observations += checkpoint(index, step, current.html.digest())
     }
-    val proof = plan?.let {
-        val receipt = buildJsonObject {
-            put("planSha256", it.definition.digest())
-            put("observations", JsonArray(observations))
-        }
-        ActionProof(it.definition, receipt.toString())
-    }
     val finalBase = current.url.takeUnless { base == null && it.startsWith("https://inline.invalid/") }
-    return Snapshot(current.html, finalBase, proof = proof)
+    return Snapshot(current.html, finalBase, proof = proof())
 }
 
 private fun RenderedDocument.problem(step: Int? = null): Snapshot? = when {
@@ -114,6 +114,6 @@ private fun RenderedDocument.problem(step: Int? = null): Snapshot? = when {
 }
 
 private fun Action.rejectTarget(html: String, step: Int): Snapshot? {
-    val count = count(html) ?: return Snapshot(error = "LIMIT_REACHED", step = step)
+    val count = targetCount(html, selector) ?: return Snapshot(error = "LIMIT_REACHED", step = step)
     return if (count == 1) null else Snapshot(error = "ACTION_TARGET_COUNT", step = step, matched = count)
 }

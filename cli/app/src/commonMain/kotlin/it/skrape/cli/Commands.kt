@@ -242,6 +242,6 @@ private fun Report.local(
         return
     }
     val snapshot = provider?.render?.invoke(content, baseUrl, actions) ?: Snapshot(content, baseUrl)
-    if (snapshot.html == null) failure(id, rule, snapshot.error, step = snapshot.step, matched = snapshot.matched)
+    if (snapshot.html == null) failure(id, rule, snapshot.error, snapshot = snapshot, renderer = provider?.identity)
     else evaluate(Document(id, rule, snapshot.html, snapshot.base, renderer = provider?.identity, proof = snapshot.proof))
 }

@@ -12,11 +12,21 @@
     "source": {"$ref": "common.schema.json#/$defs/id"},
     "pointer": {"type": "string", "pattern": "^(?:/[^/~]*(?:~[01][^/~]*)*)*$", "maxLength": 256},
     "step": {"type": "integer", "minimum": 1, "maximum": 32},
+    "lastObservation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["step", "type", "htmlSha256"],
+      "properties": {
+        "step": {"type": "integer", "minimum": 1, "maximum": 31},
+        "type": {"enum": ["click", "fill", "enter", "wait", "assert"]},
+        "matched": {"const": 1},
+        "htmlSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$", "maxLength": 64}
+      }
+    },
     "row": {"$ref": "common.schema.json#/$defs/count", "minimum": 1},
     "field": {"$ref": "common.schema.json#/$defs/id"},
     "matched": {"$ref": "common.schema.json#/$defs/count"}
   },
-  "dependentRequired": {"field": ["row", "matched"]},
+  "dependentRequired": {"field": ["row", "matched"], "lastObservation": ["step"]},
   "if": {"properties": {"phase": {"const": "preflight"}}},
   "then": {
     "required": ["pointer"],

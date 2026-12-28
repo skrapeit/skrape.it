@@ -55,14 +55,15 @@ internal class Report(
         rule: Recipe,
         code: String,
         capture: JsonObject? = null,
-        step: Int? = null,
-        matched: Int? = null,
+        snapshot: Snapshot? = null,
+        renderer: String? = null,
     ) {
-        archive?.add(Document(source, rule, null, null, capture))
+        archive?.add(Document(source, rule, null, null, capture, renderer, snapshot?.proof))
         val issue = buildJsonObject {
             diagnostic(source, code).forEach { (key, value) -> put(key, value) }
-            step?.let { put("step", it) }
-            matched?.let { put("matched", it) }
+            snapshot?.step?.let { put("step", it) }
+            snapshot?.matched?.let { put("matched", it) }
+            snapshot?.proof?.last?.let { put("lastObservation", it) }
         }
         record(source, emptyList(), listOf(issue), complete = false, capture = capture)
     }
