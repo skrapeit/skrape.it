@@ -5,6 +5,11 @@ require(dom == null || dom in setOf("companion", "embedded"))
 val http = providers.gradleProperty("cliHttp").orNull
 require(http == null || http in listOf("public", "fixture"))
 val staged = providers.gradleProperty("skrapeitVersion")
+val localVersion = providers.gradleProperty("cliRelease").orNull
+if (localVersion != null) {
+    require(http == null && dom == null && !staged.isPresent) { "A local preview must be built offline from source." }
+    require(Regex("""(?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*)""").matches(localVersion))
+}
 require(dom == null || (staged.isPresent && http == null)) { "Use explicit staged coordinates for the offline DOM build." }
 require(http == null || staged.isPresent) { "HTTP requires explicit staged Native coordinates." }
 
@@ -13,18 +18,39 @@ val buildInfo = tasks.register("buildInfo") {
     val version = providers.gradleProperty("skrapeitVersion").orElse("checkout")
     val generated = layout.buildDirectory.dir("generated/buildInfo")
     inputs.property("parserVersion", version)
+    val preview = localVersion ?: "0.1.0-dev"
+    inputs.property("previewVersion", preview)
     outputs.dir(generated)
     doLast {
         val source = generated.get().file("BuildInfo.kt").asFile
         source.parentFile.mkdirs()
         val bytes = version.get().toByteArray().joinToString()
-        source.writeText("package it.skrape.cli\ninternal val parserVersion = byteArrayOf($bytes).decodeToString()\n")
+        source.writeText(
+            "package it.skrape.cli\ninternal val parserVersion = byteArrayOf($bytes).decodeToString()\n" +
+                "internal const val previewVersion = \"$preview\"\n"
+        )
     }
 }
 
 kotlin {
     jvmToolchain(25)
     for (platform in listOf(macosArm64(), linuxX64())) {
+        val target = platform.name
+        val compile = platform.compilations.getByName("main").compileDependencyConfigurationName
+        val external = configurations.getByName(compile).incoming.artifacts.resolvedArtifacts.map { artifacts ->
+            artifacts.mapNotNull { artifact ->
+                val module = artifact.id.componentIdentifier as? ModuleComponentIdentifier
+                module?.let { "${it.group}:${it.module}:${it.version}" }
+            }.distinct().sorted()
+        }
+        tasks.register("${target}Components") {
+            val components = layout.buildDirectory.file("components/$target.txt")
+            inputs.property("external", external)
+            outputs.file(components)
+            doLast {
+                components.get().asFile.writeText(external.get().joinToString("\n", postfix = "\n"))
+            }
+        }
         platform.compilations.getByName("main").cinterops.create("localFiles")
         if (dom != null) {
             val directory = rootProject.layout.buildDirectory.dir("dom/$dom/${platform.name}")

@@ -5,6 +5,9 @@ The default build works offline. For an explicitly granted URL input, see the
 To render scripted local HTML with the optional isolated worker, see the
 [DOM package rehearsal](dom/README.md).
 
+For packaged builds see the [offline quickstart](release/QUICKSTART.md),
+[preview rehearsal](release/README.md) and [agent skill](../skills/skrape-cli/SKILL.md).
+
 ## Run the local CLI
 
 The [#412](https://github.com/skrapeit/skrape.it/issues/412) development

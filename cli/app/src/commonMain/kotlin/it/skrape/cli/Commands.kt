@@ -6,7 +6,7 @@ import com.github.ajalt.clikt.parameters.arguments.optional
 import com.github.ajalt.clikt.parameters.options.*
 import kotlinx.serialization.json.*
 
-internal val CLI_VERSION get() = if (networkEnabled || domPackaged) "0.2.0-dev" else "0.1.0-dev"
+internal val CLI_VERSION get() = if (networkEnabled || domPackaged) "0.2.0-dev" else previewVersion
 internal const val DOCUMENT_BYTES = 64 * 1024
 internal const val DEFINITION_BYTES = 128 * 1024
 

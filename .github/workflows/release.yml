@@ -42,27 +42,25 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get latest tag
+      - name: Find the previous library release on master
         id: previous_tag
-        uses: WyriHaximus/github-action-get-previous-tag@v2.1.0
-        with:
-          fallback: 0.0.0
+        run: bash .github/scripts/library-base.sh >> "$GITHUB_OUTPUT"
 
       - name: Get next version from conventional commits
-        if: inputs.release_type == 'automatic'
+        if: steps.previous_tag.outputs.changed == 'true' && inputs.release_type == 'automatic'
         id: version_by_conventional_commit
         uses: ietf-tools/semver-action@v1.12.0
         with:
           token: ${{ github.token }}
           branch: ${{ github.sha }}
-          fromTag: ${{ steps.previous_tag.outputs.tag != '0.0.0' && steps.previous_tag.outputs.tag || '' }}
+          fromTag: ${{ steps.previous_tag.outputs.tag }}
           noNewCommitBehavior: warn
           noVersionBumpBehavior: warn
           skipInvalidTags: true
           fallbackTag: 0.0.0
 
       - name: Get next version from selected release type
-        if: inputs.release_type != 'automatic' && inputs.release_type != '2.0.0' && inputs.release_type != '2.0.0-rc.3'
+        if: steps.previous_tag.outputs.changed == 'true' && inputs.release_type != 'automatic' && inputs.release_type != '2.0.0' && inputs.release_type != '2.0.0-rc.3'
         id: version_by_fragment
         uses: christian-draeger/increment-semantic-version@1.2.3
         with:
@@ -70,6 +68,7 @@ jobs:
           version-fragment: ${{ inputs.release_type }}
 
       - name: Validate release version before publishing
+        if: steps.previous_tag.outputs.changed == 'true'
         id: release_version
         env:
           PREVIOUS_VERSION: ${{ steps.previous_tag.outputs.tag }}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Extract with skrape"
+  short_description: "Extract and verify fields from captured HTML offline"
+  default_prompt: "Use $skrape-cli to extract comparable rows from my saved pages and show the evidence for unresolved values."

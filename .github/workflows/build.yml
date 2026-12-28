@@ -17,6 +17,10 @@ on:
     paths-ignore:
       - "**/*.md"
       - "LICENSE"
+      - "cli/**"
+      - "skills/skrape-cli/**"
+      - ".github/workflows/cli-*.yml"
+      - "docs/cli/**"
   pull_request:
     branches: [ "master" ]
     paths-ignore:
@@ -436,11 +440,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get latest tag
+      - name: Find the previous library release on master
         id: previous_tag
-        uses: WyriHaximus/github-action-get-previous-tag@v2.1.0
-        with:
-          fallback: 0.0.0
+        run: bash .github/scripts/library-base.sh >> "$GITHUB_OUTPUT"
 
       - name: Create snapshot version
         id: version_by_fragment
