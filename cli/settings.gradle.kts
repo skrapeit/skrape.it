@@ -16,7 +16,12 @@ require(repository.isPresent == version.isPresent) {
 
 dependencyResolutionManagement {
     versionCatalogs {
-        create("libs") { from(files("../gradle/libs.versions.toml")) }
+        create("libs") {
+            from(files("../gradle/libs.versions.toml"))
+            if (providers.gradleProperty("cliHttp").isPresent) {
+                version("ktor", file("../gradle/native-ktor.version").readText().trim())
+            }
+        }
     }
     repositories {
         if (repository.isPresent) {

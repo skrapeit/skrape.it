@@ -6,7 +6,7 @@ import com.github.ajalt.clikt.parameters.arguments.optional
 import com.github.ajalt.clikt.parameters.options.*
 import kotlinx.serialization.json.*
 
-internal const val CLI_VERSION = "0.1.0-dev"
+internal val CLI_VERSION get() = if (networkEnabled) "0.2.0-dev" else "0.1.0-dev"
 internal const val DOCUMENT_BYTES = 64 * 1024
 internal const val DEFINITION_BYTES = 128 * 1024
 
@@ -52,7 +52,11 @@ private fun CliktError.unavailableCapability(): Boolean = when (this) {
 private class Skrape : CoreNoOpCliktCommand("skrape") {
     var exit = 0
 
-    override fun help(context: Context): String = "Read saved UTF-8 HTML without a network connection or browser."
+    override fun help(context: Context): String = if (networkEnabled) {
+        "Read saved HTML or opt into one HTTP origin with extract --url URL --allow-network."
+    } else {
+        "Read saved UTF-8 HTML without a network connection or browser."
+    }
     override fun helpEpilog(context: Context): String = """
         printf '<h1>Offer</h1>' | skrape extract - --css h1 --one
         skrape extract --recipe offer.json a.html
@@ -93,6 +97,8 @@ private abstract class LocalCommand(name: String, private val root: Skrape) : Co
 }
 
 private class Extract(root: Skrape) : LocalCommand("extract", root) {
+    private val url by value("--url", help = "Fetch one public HTTP(S) URL with the HTTP build")
+    private val network by option("--allow-network", help = "Permit GET requests to the URL's origin").flag()
     private val file by argument("FILE", help = "Read stdin when omitted or -").optional()
     private val source by value("--source", help = "Source ID (default input)")
     private val recipe by value("--recipe", help = "Path to a v1 recipe instead of shortcut flags")
@@ -114,6 +120,18 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
             else -> Recipe.parse(readFile(path, DEFINITION_BYTES))
         }
         val input = file
+        val target = url
+        if (target != null || network) {
+            if (!networkEnabled) return preflight("CAPABILITY_UNAVAILABLE")
+            if (input != null || baseUrl != null || target == null) return preflight("INVALID_INPUT")
+            if (!network) return preflight("DENIED")
+            val capture = acquire(target) ?: return preflight("DENIED")
+            when (capture) {
+                is Capture.Page -> report.evaluated(id, rule.evaluate(capture.html, capture.base), capture.metadata)
+                is Capture.Failure -> report.failure(id, capture.code, capture.metadata)
+            }
+            return report.finish()
+        }
         if (input?.contains("://") == true) return preflight("CAPABILITY_UNAVAILABLE")
         report.local(id, rule, baseUrl) {
             if (input == null || input == "-") readStdin() else readFile(input, DOCUMENT_BYTES)

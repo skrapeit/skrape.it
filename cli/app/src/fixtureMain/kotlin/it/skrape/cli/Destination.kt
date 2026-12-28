@@ -1,0 +1,13 @@
+package it.skrape.cli
+
+import io.ktor.http.Url
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.toKString
+import platform.posix.getenv
+
+@OptIn(ExperimentalForeignApi::class)
+internal fun caBundle(): String? = getenv("SKRAPE_FIXTURE_CA")?.toKString()
+
+// Linked exclusively into skrape-fixture. The reserved name is never resolved.
+internal fun resolveGrantedHost(url: Url): String? =
+    if (url.host == "offer.invalid" && url.port in 1024..65535) "127.0.0.1" else null

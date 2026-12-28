@@ -24,13 +24,20 @@ private fun capabilities(): JsonObject = buildJsonObject {
     put("resultVersion", 1)
     put("diagnosticVersion", 1)
     put("commands", strings("extract", "run", "capabilities"))
-    put("inputs", strings("stdin", "file", "job"))
+    put("inputs", if (networkEnabled) strings("stdin", "file", "job", "url") else strings("stdin", "file", "job"))
     putJsonArray("formats") { Format.entries.forEach { add(it.name.lowercase()) } }
     put("operations", strings("css", "text", "attr"))
     put("conversions", strings("string", "uint", "url"))
     put("expect", strings("one", "optional", "many"))
     put("encoding", "UTF-8")
-    put("network", false)
+    put("network", networkEnabled)
+    if (networkEnabled) putJsonObject("http") {
+        put("grant", "--allow-network")
+        put("scope", "same-origin")
+        put("requests", REQUEST_LIMIT)
+        put("timeoutSeconds", HTTP_SECONDS)
+        put("transportBytes", RESPONSE_BYTES)
+    }
     put("browser", false)
     put("evidence", false)
     put("replay", false)

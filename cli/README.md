@@ -1,5 +1,8 @@
 # skrape{it} CLI development
 
+The default build works offline. For an explicitly granted URL input, see the
+[HTTP preview](http/README.md) and its destination and response limits.
+
 ## Run the local CLI
 
 The [#412](https://github.com/skrapeit/skrape.it/issues/412) development
