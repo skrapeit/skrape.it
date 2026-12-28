@@ -20,8 +20,8 @@ private val lists = setOf("ul", "ol")
  * Convert a parsed document or selected element to Markdown, without loading linked resources.
  * By default [includeLinks] and [includeImages] preserve HTTP(S) destinations resolved against the
  * document base. Disabling links keeps their labels. Disabling images drops them including alt text.
- * Scripts, styles, navigation, hidden elements and templates are omitted. Other unsupported tags
- * are unwrapped. Sanitize any downstream rendered HTML separately.
+ * Skips `head`, `nav`, `script`, `style`, `template`, `noscript`, `iframe`, `svg` and elements with
+ * the `hidden` attribute. Other unsupported tags are unwrapped. Sanitize rendered HTML separately.
  *
  * @throws IllegalArgumentException if [maxLength] is outside 1..1,000,000 (the default maximum),
  * the output exceeds that many UTF-16 code units or the traversal exceeds 64 nested elements.
@@ -55,7 +55,8 @@ private class MarkdownWriter(
         when (val tag = node.tagName) {
             in blocks -> block { children(node, depth) }
             in headings -> block {
-                literal("#".repeat(tag.last().digitToInt()) + " ")
+                literal("#".repeat(tag.last().digitToInt()))
+                space()
                 children(node, depth)
             }
             in lists -> block { list(node, depth) }
@@ -102,19 +103,22 @@ private class MarkdownWriter(
         }
     }
 
+    private fun renderChildren(node: DocElement, depth: Int): MarkdownOutput =
+        MarkdownOutput(limit).apply { children(node, depth) }
+
     private fun MarkdownOutput.marked(node: DocElement, depth: Int, marker: String, url: String? = null) {
-        val body = MarkdownOutput(limit).apply { children(node, depth) }
+        val body = renderChildren(node, depth)
         if (body.leadingSpace) space()
         if (body.length > 0) {
             literal(marker)
-            literal(body.toString())
+            literal(if (url == null) body.toString() else body.linkLabel())
             if (url == null) literal(marker) else destination(url)
         }
         if (body.trailingSpace) space()
     }
 
     private fun MarkdownOutput.quote(node: DocElement, depth: Int) {
-        val body = MarkdownOutput(limit).apply { children(node, depth) }
+        val body = renderChildren(node, depth)
         for (part in body.toString().lineSequence()) {
             line()
             literal(if (part.isEmpty()) ">" else "> ")
@@ -131,7 +135,8 @@ private class MarkdownWriter(
                 val body = MarkdownOutput(limit)
                 item.forEachChildNode(body::text) { child ->
                     if (child.tagName in lists && !child.skip(depth + 2)) {
-                        body.line()
+                        // Only an ordered list starting at one can interrupt a paragraph.
+                        if (child.tagName == "ol") body.paragraph() else body.line()
                         body.list(child, depth + 2)
                         body.line()
                     } else {
@@ -154,7 +159,7 @@ private class MarkdownWriter(
     private fun MarkdownOutput.code(node: DocElement, depth: Int, fenced: Boolean) {
         val content = MarkdownOutput(limit).apply { rawChildren(node, depth) }.toString()
         if (content.isEmpty()) return
-        val ticks = "`".repeat(maxOf(if (fenced) 3 else 1, longestRun(content) + 1))
+        val ticks = "`".repeat(maxOf(if (fenced) 3 else 1, longestBacktickRun(content) + 1))
         literal(ticks)
         if (fenced) {
             literal("\n")
@@ -179,12 +184,18 @@ private class MarkdownWriter(
     }
 }
 
+// A blank line ends a CommonMark link. Keep the text of block-level labels on one line.
+private fun MarkdownOutput.linkLabel(): String = toString().lineSequence()
+    .map { it.trimStart('#').trim() }
+    .filter { it.isNotEmpty() }
+    .joinToString(" ")
+
 private fun DocElement.skip(depth: Int): Boolean {
     require(depth <= MAX_DEPTH) { "Markdown nesting exceeds $MAX_DEPTH elements" }
     return tagName in omitted || hasAttribute("hidden")
 }
 
-private fun longestRun(content: String): Int {
+private fun longestBacktickRun(content: String): Int {
     var count = 0
     var longest = 0
     for (c in content) {

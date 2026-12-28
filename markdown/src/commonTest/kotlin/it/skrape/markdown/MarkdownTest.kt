@@ -26,7 +26,7 @@ class MarkdownTest {
         "Read **this** *first* and [start](https://docs.example/start).",
         "![Logo](https://docs.example/guides/logo.png)",
         listOf("> One  ", "> two", ">", "> Three").joinToString("\n"),
-        listOf("- Install", "  3. JVM", "  4. Native", "- Run").joinToString("\n"),
+        listOf("- Install", "", "  3. JVM", "  4. Native", "- Run").joinToString("\n"),
         """
             ````
             val x = "```"
@@ -71,6 +71,32 @@ class MarkdownTest {
         assertEquals("[Go](https://ex.org/) now", doc.toMarkdown(includeImages = false))
         assertEquals("Go now", doc.toMarkdown(includeLinks = false, includeImages = false))
         assertEquals("relative", htmlDocument("<a href='story'>relative</a>").toMarkdown())
+    }
+
+    @Test
+    fun keepsLinksAfterExclamationMarksAndJoinsBlockLabels() {
+        val doc = htmlDocument(
+            "<p>Wait!<a href='/a'>Go</a></p><a href='/b'><h2>Offer</h2><p>Read more</p></a>",
+            baseUri = "https://ex.org/",
+        )
+        val expected = """
+            Wait\![Go](https://ex.org/a)
+
+            [Offer Read more](https://ex.org/b)
+        """.trimIndent()
+        assertEquals(expected, doc.toMarkdown(includeImages = false))
+        assertFailsWith<IllegalArgumentException> { doc.toMarkdown(maxLength = expected.length - 1) }
+    }
+
+    @Test
+    fun keepsLiteralCharacterReferencesAndTrimsHeadingWhitespace() {
+        val doc = htmlDocument("<h1>   News  </h1><p>a&amp;#47;b &amp;amp; c &amp; d</p>")
+        val expected = """
+            # News
+
+            a\&#47;b \&amp; c & d
+        """.trimIndent()
+        assertEquals(expected, doc.toMarkdown())
     }
 
     @Test

@@ -31,7 +31,8 @@ internal class MarkdownOutput(private val limit: Int) {
             if (c.isWhitespace()) {
                 space()
             } else {
-                flush()
+                // Prevent a renderer from decoding an HTML character reference a second time.
+                flush(escapePrevious = if (c == '#' || c.isLetter()) '&' else null)
                 if (value.needsEscape(c)) append('\\')
                 append(c)
             }
@@ -40,7 +41,8 @@ internal class MarkdownOutput(private val limit: Int) {
 
     fun literal(text: String) {
         if (text.isEmpty()) return
-        flush()
+        // A literal exclamation mark followed by a generated link would create an image.
+        flush(escapePrevious = if (text == "[") '!' else null)
         checkLength(text.length)
         value.append(text)
     }
@@ -62,8 +64,12 @@ internal class MarkdownOutput(private val limit: Int) {
         append(')')
     }
 
-    private fun flush() {
+    private fun flush(escapePrevious: Char? = null) {
         if (value.isNotEmpty()) {
+            if (separator.isEmpty() && value.last() == escapePrevious) {
+                checkLength(1)
+                value.insert(value.lastIndex, '\\')
+            }
             checkLength(separator.length)
             value.append(separator)
         }

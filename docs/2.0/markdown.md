@@ -60,7 +60,8 @@ Links and images are enabled by default. The converter resolves relative URLs
 against the document base and emits only absolute HTTP or HTTPS destinations.
 For other URLs, it keeps link labels and uses image alt text. Set `includeLinks`
 to `false` to keep just the link text. Set `includeImages` to `false` to drop
-images and their alt text.
+images and their alt text. A link that wraps multiple blocks uses one line
+for its label, with spaces between blocks and no heading markers.
 
 `maxLength` counts UTF-16 code units. It must be positive and defaults to the
 maximum of 1,000,000. An invalid limit, output beyond the limit or nesting
