@@ -17,20 +17,15 @@ internal fun withPreparedJob(
     val job = Job.parse(manifest)
     val pages = job.sources.map { it.file.lowercase() }.toSet()
     val name = path.substringAfterLast('/').lowercase()
-    if (name in pages || job.sources.any { it.recipe.lowercase() in pages || it.recipe.lowercase() == name }) {
-        return@withJobFiles preflight("DENIED", "/sources")
-    }
-    for (source in job.sources) {
-        try {
-            inspect(source.file)
-            inspect(source.recipe)
-        } catch (error: InputFailure) {
-            return@withJobFiles preflight(error.reason.name, source = source.id)
-        }
-    }
     val recipes = mutableMapOf<String, Recipe>()
     for (source in job.sources) {
         try {
+            val recipe = source.recipe.lowercase()
+            if (source.file.lowercase() == name || recipe == name || recipe in pages) {
+                return@withJobFiles preflight("DENIED", "/sources", source.id)
+            }
+            inspect(source.file)
+            inspect(source.recipe)
             if (source.recipe !in recipes) {
                 recipes[source.recipe] = Recipe.parse(read(source.recipe, DEFINITION_BYTES))
             }

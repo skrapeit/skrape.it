@@ -385,6 +385,17 @@ class Command(unittest.TestCase):
         errors = decode(self.invoke("diff", "empty", "empty", "--key", "typo", status=3).stdout)
         self.assertEqual("MISSING_KEY", errors["sources"][1]["reason"])
 
+    def test_first_source_error_precedes_a_later_unsafe_path(self):
+        folder = self.fixtures()
+        (folder / "listing.html").unlink()
+        os.mkfifo(folder / "listing.html")
+        rule = read(folder / "offer.json")
+        rule["selector"] = "["
+        (folder / "offer.json").write_text(json.dumps(rule))
+        for command in ("run", "validate"):
+            issue = self.reject("INVALID_CSS", command, folder / "job.json")
+            self.assertEqual("Shop", issue["source"])
+
     def test_rejects_aliased_rules_before_reading_them(self):
         folder = self.fixtures()
         job = folder / "job.json"
