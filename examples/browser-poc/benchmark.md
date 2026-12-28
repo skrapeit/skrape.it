@@ -26,6 +26,11 @@ outbound networking disabled and fixed CPU, memory and task limits. Linux with r
 and cgroup v2 gives the most complete measurements. The harness launches only the configured
 binaries. It does not configure a firewall or provision a browser.
 
+For Docker, use [`docker run --init`](https://docs.docker.com/engine/containers/multi-service_container/)
+so the container reaps orphaned browser processes. Without an init process, repeated Chromium
+launches can exhaust the task limit. If failures cluster late in a run, check `pids.events` in
+the container's cgroup and keep the affected observations separate from a fresh run.
+
 ## Check correctness
 
 ```sh
