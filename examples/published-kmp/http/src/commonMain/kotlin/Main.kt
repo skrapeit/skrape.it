@@ -6,7 +6,7 @@ import io.ktor.client.plugins.api.createClientPlugin
 import it.skrape.SkrapeTimeoutException
 import it.skrape.fetcher.*
 import kotlinx.coroutines.*
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 internal expect fun fixtureClient(certificates: String): HttpClient
 internal expect val desktopNative: Boolean
@@ -66,7 +66,8 @@ private suspend fun checkRedirects(origin: String) {
         )
         check(HttpFetcher.fetch(credentialed).body == "guest")
         expectFailure<SkrapeTimeoutException> {
-            HttpFetcher.fetch(Request(url = "$origin/deadline", timeout = 500.milliseconds))
+            // Each hop takes 2.5 s. A fresh deadline per redirect would let both finish.
+            HttpFetcher.fetch(Request(url = "$origin/deadline", timeout = 4.seconds))
         }
     }
 }
@@ -106,7 +107,7 @@ private suspend fun checkMutations(origin: String) {
         expectFailure<CancellationException> { response { status.code } }
     }
     expectFailure<SkrapeTimeoutException> {
-        HttpFetcher.fetch(Request(url = "$origin/slow", timeout = 500.milliseconds))
+        HttpFetcher.fetch(Request(url = "$origin/slow", timeout = 2.seconds))
     }
     expectFailure<FetchException> { HttpFetcher.fetch(Request(url = "$origin/truncated")) }
     check(HttpFetcher.fetch(Request(url = "$origin/healthy")).body == "ok")

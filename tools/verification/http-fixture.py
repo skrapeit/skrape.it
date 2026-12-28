@@ -12,6 +12,8 @@ from threading import Event, Thread
 from time import sleep
 
 LIMIT = 4 * 1024 * 1024
+# Leave 1.5 s for the second request to reach the server under the shared 4 s deadline.
+REDIRECT_HOP_SECONDS = 2.5
 CREDENTIALS = {
     "Authorization": "Bearer fixture",
     "Proxy-Authorization": "Basic dGVzdDp0ZXN0",
@@ -78,10 +80,10 @@ class Handler(BaseHTTPRequestHandler):
             leaked = any(name in self.headers for name in CREDENTIALS)
             self.send(b"leaked" if leaked else b"guest")
         elif self.path == "/deadline":
-            sleep(0.35)
+            sleep(REDIRECT_HOP_SECONDS)
             self.send(status=302, Location="/late")
         elif self.path == "/late":
-            sleep(0.35)
+            sleep(REDIRECT_HOP_SECONDS)
             self.send(b"late")
         elif self.path == "/quote":
             self.send("Grüße".encode("latin-1"), 418, Content_Type="text/plain; charset=ISO-8859-1",
@@ -162,7 +164,7 @@ def run(directory):
         for server in (http, tls, other):
             Thread(target=server.serve_forever, daemon=True).start()
         origins = [f"http://127.0.0.1:{http.server_port}", f"https://127.0.0.1:{tls.server_port}"]
-        subprocess.run([*sys.argv[1:], *origins, directory], timeout=30, check=True,
+        subprocess.run([*sys.argv[1:], *origins, directory], timeout=60, check=True,
                        env={**os.environ, "no_proxy": "127.0.0.1", "NO_PROXY": "127.0.0.1"})
         blocked.setblocking(False)
         try:
