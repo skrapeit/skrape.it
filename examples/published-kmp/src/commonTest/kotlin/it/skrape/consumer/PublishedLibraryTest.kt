@@ -126,13 +126,14 @@ class PublishedLibraryTest {
     fun usesTheFinalUrlForRelativeLinksAfterRedirects() = runTest {
         val result = HttpFetcher.fetch(Request(url = "http://127.0.0.1:18765/redirect"))
 
-        val metadata = result.htmlDocument(pageMetadata)
-        assertEquals("Published library", metadata.title)
-        assertEquals("http://127.0.0.1:18765/redirected/article", metadata.canonicalUrl)
         assertEquals(200, result.status.code)
         assertEquals("http://127.0.0.1:18765/redirected/page", result.baseUri)
-        assertEquals("http://127.0.0.1:18765/redirected/article", result.htmlDocument {
-            "a" { findFirst { absoluteUrl("href") } }
-        })
+        result.htmlDocument {
+            val metadata = pageMetadata()
+            val article = "http://127.0.0.1:18765/redirected/article"
+            assertEquals("Published library", metadata.title)
+            assertEquals(article, metadata.canonicalUrl)
+            assertEquals(article, "a" { findFirst { absoluteUrl("href") } })
+        }
     }
 }

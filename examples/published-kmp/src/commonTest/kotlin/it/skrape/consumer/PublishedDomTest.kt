@@ -43,8 +43,10 @@ class PublishedDomTest {
                 url = page
                 actions { waitFor("title") }
             }
-            assertEquals("Hallo", extract(pageMetadata).title)
-            extract { titleText }
+            extract {
+                assertEquals("Hallo", pageMetadata().title)
+                titleText
+            }
         }
         assertEquals("Hallo", title)
 
