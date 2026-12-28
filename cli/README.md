@@ -64,6 +64,9 @@ broken output pipe gives exit 4. Always check the summary and process exit.
 This local build reports `CAPABILITY_UNAVAILABLE` for bound inputs, URL
 acquisition and browser actions. Select only the fields you need.
 
+The [four-shop example](examples/four-shops/README.md) shows how a host can
+compare delivered prices, handle ambiguous offers and replay a decision.
+
 ## Save and verify a run
 
 ```sh

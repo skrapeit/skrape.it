@@ -84,6 +84,9 @@ jobs:
           cli/contracts/build/venv/bin/python -m pip install --only-binary=:all: -r cli/contracts/requirements.txt
           SKRAPE=cli/build/smoke/skrape cli/contracts/build/venv/bin/python cli/contracts/test_command.py -v
 
+      - name: Compare four shops with the packaged executable
+        run: SKRAPE=cli/build/smoke/skrape python3 cli/examples/four-shops/test_comparison.py -v
+
       - uses: actions/upload-artifact@v7
         with:
           name: probe-${{ matrix.os }}
