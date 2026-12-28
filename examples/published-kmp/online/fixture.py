@@ -19,7 +19,7 @@ SCRIPT = b"""
             price.id = 'price'
             price.textContent = '19.95'
             document.querySelector('main').appendChild(price)
-        }, 40)
+        }, 375) // Only the pending wait after navigation advances past 250 ms.
     }
 """
 INTEGRITY = "sha256-" + b64encode(sha256(SCRIPT).digest()).decode()

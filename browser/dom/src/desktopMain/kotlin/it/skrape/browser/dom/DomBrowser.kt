@@ -9,12 +9,16 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /**
- * Render online with one isolated [worker] process per document and at most [parallelism] processes.
+ * Render online with one isolated [worker] process per document. Each backend limits concurrent
+ * workers to [parallelism] (default 8). HTTP requests can run independently of this limit.
+ * [configureNavigation] customizes navigation requests and does nothing by default.
  * Supply HttpFetcher::fetch from skrapeit-fetcher-async as [fetch], or a single-hop transport
  * that honors the remaining timeout, disables redirects and never retries uncertain actions.
  * [allowUrl] must restrict every destination. Also constrain network access outside the application.
  * A new render has a fresh cookie jar. A failed or cancelled render is never resumed automatically.
  * Browser policy mode rejects SHA-384 requirements on Native when no supported digest can authorize them.
+ *
+ * @throws IllegalArgumentException if [parallelism] is less than one.
  */
 @Suppress("InjectDispatcher")
 public fun domBrowser(
