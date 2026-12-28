@@ -5,7 +5,6 @@ on:
     paths:
       - ".github/workflows/cli-native.yml"
       - "cli/**"
-      - "!cli/contracts/**"
       - "dsl/**"
       - "html-parser/**"
       - "gradle/**"
@@ -57,7 +56,7 @@ jobs:
             exit 1
           fi
 
-      - name: Test the shared extractor and link the native app
+      - name: Check recipe and Kotlin fixture parity and link the native app
         run: ./gradlew -p cli --max-workers=2 :engine:jvmTest ":engine:${TARGET}Test" ":app:$LINK" --stacktrace
 
       - name: Collect the test binary and harness

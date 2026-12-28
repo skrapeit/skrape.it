@@ -118,6 +118,7 @@ class Contracts(unittest.TestCase):
 
     def test_examples(self):
         SCHEMA["recipe"].validate(self.recipe)
+        SCHEMA["recipe"].validate(read(EXAMPLES / "integer-count.json"))
         unique(self.recipe["fields"], "key")
         SCHEMA["job"].validate(self.job)
         SCHEMA["diagnostic"].validate(read(EXAMPLES / "diagnostic.json"))

@@ -1,4 +1,69 @@
-# Native parser probe
+# skrape{it} CLI development
+
+## Evaluate a saved page
+
+The shared [engine](engine/src/commonMain/kotlin/it/skrape/cli) evaluates
+[v1 recipes](contracts/README.md#evaluating-one-recipe) over decoded HTML on
+the JVM, macOS ARM64 and Linux x64. For example, pass the contents of
+[offer.json](contracts/v1/examples/offer.json) and
+[a.html](contracts/v1/examples/a.html) to this function.
+
+```kotlin
+import it.skrape.cli.Recipe
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+
+fun priceCents(rule: String, html: String): Long {
+    val recipe = Recipe.parse(rule)
+    val result = recipe.evaluate(html, baseUrl = "https://shop.example/products/")
+    check(result.complete && result.diagnostics.isEmpty())
+    return result.rows.single().getValue("price").jsonPrimitive.long  // 49900
+}
+```
+
+Parse all recipes before processing a job. `RecipeException` reports a
+preflight code and a JSON Pointer. Reuse an accepted recipe across documents.
+Each evaluation uses the [standalone parser](../html-parser/README.md)
+and returns ordered JSON rows and diagnostics. Pass the effective base
+explicitly. An embedded `<base>` cannot replace it. URL conversion supports
+HTTP(S) host names, IPv4 and bracketed hexadecimal IPv6 addresses. It makes
+no network requests.
+
+On [d.html](contracts/v1/examples/d.html), `variant` survives and `price`
+is absent. The diagnostic reports `FIELD_COUNT` at `/fields/1`, row 1,
+with 2 matches. Coverage is complete because every field was checked.
+Always inspect diagnostics before using a value. Job handling, wire records
+and evidence storage belong to [#412](https://github.com/skrapeit/skrape.it/issues/412)
+and [#413](https://github.com/skrapeit/skrape.it/issues/413).
+
+### Engine limits
+
+These are per-document preview limits for the decoded data. The host must
+separately budget input bytes, serialized output, time and memory.
+
+| What the engine counts | Maximum |
+| --- | --- |
+| Recipe, HTML and effective base in UTF-16 code units | 131,072 / 65,536 / 2,048 |
+| Fields and Unicode code points per selector | 32 / 1,024 |
+| Parsed elements including the document root and maximum depth below it | 4,096 / 96 |
+| Rows and matches per field | 100 / 256 |
+| Field checks and converted candidates | 1,024 / 4,096 |
+| Unicode code points per scalar and in total, counting the longer of raw and converted | 4,096 / 65,536 |
+
+Preflight also caps each selector at 64 occurrences of whitespace,
+`:`, `>`, `+`, `~` and `(` combined. To bound work, the preview excludes
+selectors containing `:matches`, `~=`, backslashes or multiple `:has(`
+tokens. It also rejects combinations of `:has(` with `+` or `~` to avoid
+repeated scans of following siblings. These checks include literal text. A run that hits a limit reports
+`LIMIT_REACHED` and `complete == false`. Completed fields remain available.
+The engine never clips a scalar or returns half a list.
+
+Run the [shared tests](engine/src/commonTest/kotlin/it/skrape/cli) with
+the commands below. Gradle embeds the checked-in contract examples in
+the test binaries so the native targets and JVM compare the same inputs
+with both the Kotlin API and the expected v1 rows and diagnostics.
+
+## Native parser probe
 
 [Issue #410](https://github.com/skrapeit/skrape.it/issues/410) tests one
 question. Can a single executable read a saved offer in an empty environment
@@ -12,9 +77,9 @@ selects exactly one `main[data-offer='Schwarz – 256 GB']`, then exactly one
 It prints the ASCII digits in `data-eur-cents` followed by a newline.
 Invalid UTF-8, oversized input and unresolved offers exit 1 with empty stdout.
 Use synthetic inputs only. The rule and exit behavior are specific to this
-experiment. There is no general recipe runner or release yet.
+experiment. The probe executable still runs only this fixed rule.
 
-## Build and try it
+### Build and try it
 
 Use the repository [build prerequisites](../CONTRIBUTE.md) and run from its
 root. The build uses Gradle 9.9.4, Kotlin 2.5.0, JDK 25 and the default
@@ -42,7 +107,7 @@ Check the output and run the offline test on the corresponding host.
 bash cli/smoke/check.sh "$binary"
 ```
 
-## Repeat the measurements
+### Repeat the measurements
 
 The [probe workflow](../.github/workflows/cli-native.yml) downloads the
 binary and test files to fresh runners without a repository checkout. The
