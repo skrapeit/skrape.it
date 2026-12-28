@@ -28,3 +28,21 @@ kotlin {
         into(layout.buildDirectory.dir("jvm"))
     }
 }
+
+// Check the selected graph, including the actual engine inherited from the staged KMP module.
+val expectedKtor = libs.versions.ktor.get()
+mapOf(
+    "linuxArm64CompileKlibraries" to "ktor-client-curl-linuxarm64",
+    "linuxX64CompileKlibraries" to "ktor-client-curl-linuxx64",
+    "macosArm64CompileKlibraries" to "ktor-client-darwin-macosarm64",
+    "jvmRuntimeClasspath" to "ktor-client-okhttp-jvm",
+).forEach { (configuration, engine) ->
+    configurations.named(configuration) {
+        incoming.afterResolve {
+            val modules = resolutionResult.allComponents.mapNotNull { it.moduleVersion }.filter { it.group == "io.ktor" }
+            check(modules.any { it.name == engine } && modules.all { it.version == expectedKtor }) {
+                "Expected $engine and Ktor $expectedKtor in $configuration, got $modules"
+            }
+        }
+    }
+}

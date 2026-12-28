@@ -11,6 +11,8 @@ import platform.Security.*
 
 internal actual val desktopNative = true
 
+internal actual fun threadCount(): Int? = null
+
 internal actual fun fixtureClient(certificates: String): HttpClient = HttpClient(Darwin) {
     followRedirects = false
     engine {

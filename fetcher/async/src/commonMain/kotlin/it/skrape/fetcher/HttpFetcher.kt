@@ -42,6 +42,7 @@ public object HttpFetcher : Fetcher<Request> {
     /**
      * Use a caller-owned client. Configure redirects, timeout support, proxies and TLS on that client.
      * The fetcher rejects request-level proxy overrides and leaves the client open.
+     * The same body limit and transport error handling apply as for default clients.
      */
     public fun withClient(client: HttpClient): Fetcher<Request> =
         object : Fetcher<Request> {
@@ -53,7 +54,7 @@ public object HttpFetcher : Fetcher<Request> {
         }
 }
 
-internal expect val responseByteLimit: Long?
+internal expect suspend fun HttpClient.fetch(request: Request): SkrapeResponse
 
 internal expect fun defaultFetch(followsRedirects: Boolean): suspend (Request) -> SkrapeResponse
 
@@ -65,7 +66,7 @@ internal fun HttpClientConfig<*>.configureDefaultClient(followsRedirects: Boolea
     install(HttpTimeout)
 }
 
-internal suspend fun HttpClient.fetch(request: Request, limit: Long? = responseByteLimit): SkrapeResponse {
+internal suspend fun HttpClient.readResponse(request: Request, limit: Long? = null): SkrapeResponse {
     val builder = request.toHttpRequest()
     if (limit == null) return request(builder).toSkrapeResponse()
     return prepareRequest(builder).execute { response ->

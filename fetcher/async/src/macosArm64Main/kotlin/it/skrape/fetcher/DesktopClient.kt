@@ -13,5 +13,8 @@ internal actual fun defaultFetch(followsRedirects: Boolean): suspend (Request) -
             }
         }
     }
-    return client::fetchDesktop
+    return client::fetch
 }
+
+internal actual suspend fun HttpClient.fetch(request: Request): SkrapeResponse =
+    readResponse(request, DESKTOP_RESPONSE_BYTES)

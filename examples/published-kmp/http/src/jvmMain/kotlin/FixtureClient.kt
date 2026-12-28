@@ -11,6 +11,8 @@ import javax.net.ssl.X509TrustManager
 
 internal actual val desktopNative = false
 
+internal actual fun threadCount(): Int? = null
+
 internal actual fun fixtureClient(certificates: String): HttpClient {
     val anchors = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
         load(null)

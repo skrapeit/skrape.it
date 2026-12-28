@@ -8,7 +8,7 @@ import okhttp3.RequestBody
 import okio.BufferedSink
 import java.util.concurrent.Executors
 
-internal actual val responseByteLimit: Long? = null
+internal actual suspend fun HttpClient.fetch(request: Request): SkrapeResponse = readResponse(request)
 
 internal actual fun defaultFetch(followsRedirects: Boolean): suspend (Request) -> SkrapeResponse {
     val client = HttpClient {

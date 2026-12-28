@@ -82,8 +82,8 @@ class HttpFetcherContractTest {
         try {
             val request = Request(url = "http://127.0.0.1:${server.address.port}/")
             val limit = bytes.size.toLong()
-            expectThrows<IOException> { client.fetch(request, limit - 1) }
-            expectThat(client.fetch(request, limit).body).isEqualTo("Grüße")
+            expectThrows<IOException> { client.readResponse(request, limit - 1) }
+            expectThat(client.readResponse(request, limit).body).isEqualTo("Grüße")
         } finally {
             client.close()
             server.stop(0)

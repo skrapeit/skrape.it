@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 from threading import Event, Thread
+from time import sleep
 
 LIMIT = 4 * 1024 * 1024
 requests = Counter()
@@ -25,7 +26,7 @@ class Handler(BaseHTTPRequestHandler):
             super().handle()
         except (BrokenPipeError, ConnectionResetError):
             # The default client must abort the untrusted TLS connection.
-            if not isinstance(self.connection, ssl.SSLSocket):
+            if not isinstance(self.connection, ssl.SSLSocket) and self.path != "/late":
                 raise
 
     def send(self, body=b"", status=200, **headers):
@@ -56,6 +57,27 @@ class Handler(BaseHTTPRequestHandler):
             self.send(status=302, Location=self.server.blocked.replace("http://", "ftp://"))
         elif self.path in ("/loop", "/redirect"):
             self.send(status=302, Location="/loop" if self.path == "/loop" else "/quote")
+        elif self.path.startswith("/chain/"):
+            codes = [301, 302, 303, 307, 308]
+            index = int(self.path.rsplit("/", 1)[1])
+            if index == len(codes):
+                self.send(b"complete")
+            else:
+                self.send(b"next", codes[index], Location=str(index + 1))
+        elif self.path == "/private":
+            if self.headers.get("Authorization") != "Bearer fixture" or self.headers.get("Cookie") != "cart=42":
+                self.send(status=400)
+            else:
+                self.send(status=302, Location=self.server.other)
+        elif self.path == "/guest":
+            leaked = "Cookie" in self.headers or "Authorization" in self.headers
+            self.send(b"leaked" if leaked else b"guest")
+        elif self.path == "/deadline":
+            sleep(0.35)
+            self.send(status=302, Location="/late")
+        elif self.path == "/late":
+            sleep(0.35)
+            self.send(b"late")
         elif self.path == "/quote":
             self.send("Grüße".encode("latin-1"), 418, Content_Type="text/plain; charset=ISO-8859-1",
                       Set_Cookie="cart=42; HttpOnly", X_Trace="quote")
@@ -70,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "100")
             self.end_headers()
             self.wfile.write(b"incomplete")
-        elif self.path == "/healthy":
+        elif self.path in ("/healthy", "/worker"):
             self.send(b"ok")
         elif self.path == "/trusted" and isinstance(self.connection, ssl.SSLSocket):
             self.send(b"verified")
@@ -125,12 +147,14 @@ def certificate(directory):
 
 def run(directory):
     local = ("127.0.0.1", 0)
-    with ThreadingHTTPServer(local, Handler) as http, ThreadingHTTPServer(local, Handler) as tls, socket.socket() as blocked:
+    with ThreadingHTTPServer(local, Handler) as http, ThreadingHTTPServer(local, Handler) as tls, \
+            ThreadingHTTPServer(local, Handler) as other, socket.socket() as blocked:
         blocked.bind(local)
         blocked.listen()
         http.blocked = f"http://127.0.0.1:{blocked.getsockname()[1]}/forbidden"
+        http.other = f"http://127.0.0.1:{other.server_port}/guest"
         tls.socket = certificate(directory).wrap_socket(tls.socket, server_side=True)
-        for server in (http, tls):
+        for server in (http, tls, other):
             Thread(target=server.serve_forever, daemon=True).start()
         origins = [f"http://127.0.0.1:{http.server_port}", f"https://127.0.0.1:{tls.server_port}"]
         subprocess.run([*sys.argv[1:], *origins, directory], timeout=30, check=True,
@@ -148,11 +172,14 @@ def run(directory):
         requests.pop("/started", None)
         expected = Counter({path: 1 for path in (
             "/blocked", "/quote", "/create", "/cancel", "/slow",
-            "/trusted", "/limit", "/overflow", "/rejected", "/truncated",
+            "/trusted", "/rejected", "/truncated",
         )})
-        expected.update({"/redirect": 2, "/send": 2, "/loop": 20, "/fail": 8, "/healthy": 9})
+        expected.update({"/redirect": 2, "/send": 2, "/loop": 20, "/fail": 8, "/healthy": 11, "/limit": 2, "/overflow": 2})
+        expected.update(f"/chain/{i}" for i in range(6))
         if sys.argv[1] != "java":
-            expected["/protocol"] = 1
+            expected.update(["/protocol", "/private", "/guest", "/deadline", "/late"])
+            if sys.platform == "linux":
+                expected["/worker"] = 32
         if requests != expected:
             raise RuntimeError(f"Expected {expected}, got {requests}")
 

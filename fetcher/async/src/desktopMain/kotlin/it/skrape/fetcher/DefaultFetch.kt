@@ -1,37 +1,36 @@
 package it.skrape.fetcher
 
-import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.api.SendingRequest
 import io.ktor.client.plugins.api.createClientPlugin
+import io.ktor.http.HttpHeaders
 import io.ktor.http.URLProtocol
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
+import io.ktor.http.Url
+import io.ktor.util.AttributeKey
 
 // Match the maximum document size accepted by domBrowser before decoding text.
-internal actual val responseByteLimit: Long? = 4L * 1024 * 1024
+internal const val DESKTOP_RESPONSE_BYTES: Long = 4L * 1024 * 1024
 
 // Native engines can speak other protocols. Validate every send, including Ktor redirects.
 private val httpOnly = createClientPlugin("SkrapeHttpOnly") {
+    val origin = AttributeKey<Url>("skrape.origin")
     on(SendingRequest) { request, _ ->
-        val protocol = request.url.protocol
-        require(protocol == URLProtocol.HTTP || protocol == URLProtocol.HTTPS) { "Expected HTTP or HTTPS" }
+        val target = request.url.build()
+        require(target.protocol == URLProtocol.HTTP || target.protocol == URLProtocol.HTTPS) {
+            "Expected HTTP or HTTPS"
+        }
+        val initial = request.attributes.computeIfAbsent(origin) { target }
+        if (target.host != initial.host || target.port != initial.port || target.protocol != initial.protocol) {
+            request.headers.remove(HttpHeaders.Authorization)
+            request.headers.remove(HttpHeaders.ProxyAuthorization)
+            request.headers.remove(HttpHeaders.Cookie)
+        }
     }
 }
 
 internal fun HttpClientConfig<*>.configureDesktopClient(followsRedirects: Boolean) {
     configureDefaultClient(followsRedirects)
     install(httpOnly)
-}
-
-internal suspend fun HttpClient.fetchDesktop(request: Request): SkrapeResponse = try {
-    fetch(request)
-} catch (error: IllegalStateException) {
-    // Ktor Curl reports connection and TLS failures as IllegalStateException.
-    if (error is CancellationException) throw error
-    currentCoroutineContext().ensureActive()
-    throw FetchException("HTTP transport failed", error)
 }
 
 internal actual suspend fun fetchViaProxy(request: Request, proxy: ProxyConfig): SkrapeResponse =

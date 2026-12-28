@@ -6,7 +6,7 @@
 
 ## Scope
 
-Qualify the existing HTTP API separately from the Kotlin 2.0.0 publication matrix.
+Qualify the existing HTTP API separately from the library's 2.0.0 publication matrix.
 The opt-in build stages `it.skrape:skrapeit-fetcher-async:0.0.0-native-contracts`
 in `build/native-contracts`. Use that local repository exclusively for `it.skrape`.
 The [combined consumer check](https://github.com/skrapeit/skrape.it/issues/440)
@@ -33,7 +33,9 @@ on **every** request. A 3xx returns the status, headers and body. The browser
 owns redirect checks, cookie scope and the remaining deadline. Direct HTTP
 calls default to Ktor redirects for GET and HEAD with a 20-send limit.
 The desktop defaults permit only HTTP and HTTPS, including redirect targets.
-Use one-hop requests with an application policy for untrusted destinations.
+Automatic redirects share one request deadline. On an origin change they
+drop the Authorization, Proxy-Authorization and Cookie headers. Use one-hop
+requests with an application policy for untrusted destinations.
 
 A desktop response is limited to 4 MiB of body bytes read from the engine,
 before character decoding. This applies to text, binary and supplied clients.
@@ -51,7 +53,7 @@ outcome unknown.
 
 ## Engines and runtime dependencies
 
-The consumer selects engines from Ktor 3.6.2 through
+The consumer selects engines from Ktor 3.6.3 through
 `io.ktor:ktor-client-engine-defaults`. The desktop library names each engine
 explicitly to keep it stable if other dependencies add engines.
 
@@ -69,18 +71,31 @@ parser consumer has no HTTP engine dependency and its Linux binary needs
 neither libz nor libcrypt. Keep parser-only distributions separate. Recheck
 static library versions, licenses and updates when packaging the HTTP client.
 
-The Linux default creates and closes a Curl engine per fetch, including the
-redirect chain. With Ktor 3.6.2 a reused Curl engine intermittently surfaced
-an earlier dropped POST as the failure of a subsequent transfer in the
-x64 container. The regression fixture alternates failures and successful
-reads and counts every POST. This isolation costs connection reuse between
-fetches. Darwin retains its shared clients.
+Use the [preview Ktor pin](../../gradle/native-ktor.version) for every Ktor
+component in both the opt-in build and the independent HTTP consumer.
+The consumer checks the resolved engines and their complete Ktor graphs.
+Regular release builds continue to use the main version catalog.
+
+Ktor Curl 3.6.2 could cancel the wrong transfer after a dropped POST or
+a redirect. Its [3.6.3 implementation](https://repo.maven.apache.org/maven2/io/ktor/ktor-client-curl/3.6.3/ktor-client-curl-3.6.3-sources.jar)
+checks the transfer identity when processing a cancellation. The defaults
+reuse shared clients on both platforms. Creating and closing a new Curl
+engine for every send caused the Linux thread count to grow with each request.
+The consumer checks that thread count stays bounded across a further 32
+requests after warm-up.
 
 The Native default rejects `Request.proxyConfig` before connecting. For custom
 trust or proxy settings use `HttpFetcher.withClient(client)`. The caller owns
 that client, its retry behavior, timeout plugin and redirect configuration.
 For a one-hop transport configure `followRedirects = false` on the **client**.
 Avoid retry plugins for mutations. Close a supplied client after the last call.
+
+Both the shared API and `withClient` report connection and TLS failures as
+`FetchException` and preserve cancellation. Ktor Curl 3.6.3 reports some
+transfer failures as a plain `IllegalStateException`. The Linux adapter
+recognizes the Curl engine and its connection, certificate and proxy
+diagnostics. Unrelated `IllegalStateException` instances thrown by caller
+plugins propagate unchanged. Recheck these diagnostics when upgrading Ktor.
 
 ## Reproduce
 
@@ -94,7 +109,9 @@ their respective architectures and inspects a minimal Ubuntu 24.04 image.
 
 [The fixture](../../tools/verification/http-fixture.py) uses ephemeral loopback
 ports and creates a temporary CA for one injected client. The default must
-reject it, then the injected client must verify it and remain usable. This
+reject it, as must a supplied client without the test root. A second supplied
+client explicitly trusts that root. The fixture checks reuse after TLS and
+size failures, plugin exceptions, cancellation and ownership until close. This
 leaves the host trust store unchanged. A separate listening socket detects
 a forbidden redirect even if no HTTP request was sent. The server verifies
 exact request counts and observes the connections closing after cancellation
