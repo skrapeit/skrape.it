@@ -88,24 +88,19 @@ function addOption(this: Element, option: Element, before?: number | Element | n
 }
 
 // The CLI can opt in to an Enter bound to the exact control filled in this document.
-let armed: { ticket: string, element: Element, form: Element | null, id: string } | undefined
-let filled: typeof armed
+let filled: { ticket: string, element: Element, form: Element | null, id: string } | undefined
 
 // A user edit updates the native control before listeners run, bypassing page-defined setters.
-Object.assign(window, {
-  FileList,
-  fillControl(el: Element, value: string) {
-    if (!el.matches('input,textarea') || el.disabled || el.hasAttribute('readonly') ||
-        /^(checkbox|radio|hidden|file|button|submit)$/i.test(el.type)) throw Error('non-text target')
-    const target = armed
-    armed = undefined
-    el.focus()
-    fields.set(el, value)
-    el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
-    el.dispatchEvent(new Event('change', { bubbles: true }))
-    if (target?.element === el) filled = target
-  },
-})
+function fillControl(el: Element, value: string) {
+  if (!el.matches('input,textarea') || el.disabled || el.hasAttribute('readonly') ||
+      /^(checkbox|radio|hidden|file|button|submit)$/i.test(el.type)) throw Error('non-text target')
+  el.focus()
+  fields.set(el, value)
+  el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+  el.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+Object.assign(window, { FileList, fillControl })
 Object.defineProperties(Element.prototype, {
   selectionStart: {
     get() {
@@ -337,12 +332,15 @@ function dispatchEnter(checkTarget?: () => void) {
 
 // Each host fill gets a fresh ticket. Page calls to fillControl cannot grant Enter on another node.
 Object.defineProperties(window, {
-  armControl: {
-    value(ticket: string, id: string) {
-      const element = document.getElementById(id)
-      if (!element) throw Error('missing target')
-      armed = { ticket, element, form: element.form, id }
+  fillForEnter: {
+    value(ticket: string, id: string, value: string) {
+      const elements = document.querySelectorAll('#' + id)
+      if (elements.length !== 1) throw Error('missing target')
+      const element = elements[0]
+      const target = { ticket, element, form: element.form, id }
       filled = undefined
+      fillControl(element, value)
+      filled = target
     },
   },
   enterControl: {

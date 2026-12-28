@@ -2,7 +2,7 @@ package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserStep
 
-private fun String.jsLiteral(): String = buildString {
+internal fun String.jsLiteral(): String = buildString {
     append("'")
     for (char in this@jsLiteral) append("\\u").append(char.code.toUShort().toHexString())
     append("'")

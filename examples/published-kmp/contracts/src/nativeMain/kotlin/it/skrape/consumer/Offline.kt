@@ -6,6 +6,9 @@ import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.dom.DomPageSession
 import it.skrape.browser.dom.DomWorker
+import it.skrape.browser.dom.DomFilledControl
+import it.skrape.browser.dom.fillForEnter
+import it.skrape.browser.dom.pressEnter
 import kotlinx.coroutines.*
 import okio.FileSystem
 import okio.Path.Companion.toPath
@@ -24,6 +27,18 @@ fun main(args: Array<String>) = runBlocking {
     val worker = DomWorker(image = bytes, sha256 = digest)
     bytes[0] = bytes[0].inc()
     expectFailure<BrowserFailure> { DomWorker(bytes, digest) }
+    val form = """<input id="region"><b id="quote">old</b>
+        <script>document.getElementById('region').addEventListener('keydown', function() {
+          document.getElementById('quote').textContent = this.value
+        })</script>""".trimIndent()
+    DomPageSession(worker, form).use { page ->
+        lateinit var region: DomFilledControl
+        page.snapshot { region = fillForEnter(id = "region", value = "No ' extra script") }
+        val updated = page.snapshot { pressEnter(region) }
+        check("No ' extra script" in updated.html)
+        expectFailure<BrowserFailure> { page.snapshot { pressEnter(region) } }
+    }
+    noChildren()
     checkOnline(worker)
     noChildren()
 
