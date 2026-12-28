@@ -31,6 +31,12 @@ class JsonLdTest {
     }
 
     @Test
+    fun rejectsNonAsciiLookalikesInMediaTypes() {
+        val html = """<script type="application/ld+jſon">{}</script>"""
+        assertTrue(htmlDocument(html).extract(jsonLdBlocks).isEmpty())
+    }
+
+    @Test
     fun keepsRepeatedAndTemplateScriptsAsSeparateBlocks() {
         val script = """<script type="application/ld+json">{}</script>"""
         val blocks = htmlDocument("<template>$script</template>$script").extract(jsonLdBlocks)

@@ -2,13 +2,15 @@
 
 package it.skrape.core
 
+import it.skrape.internal.parser.asciiLowercase
+
 private const val MAX_LENGTH = 1_000_000
 private const val MAX_DEPTH = 64
 
 /**
  * Collect all `application/ld+json` scripts from a document or selected subtree in parsed order.
  * Includes a selected script itself and scripts inside templates. The media type is matched
- * case-insensitively without parameters. Empty and invalid blocks are retained.
+ * without parameters and ignores ASCII case. Empty and invalid blocks are retained.
  *
  * `page.extract(jsonLdBlocks)` reads inline data only. It never executes a script, follows
  * a `src` or resolves a JSON-LD context.
@@ -18,7 +20,7 @@ public val jsonLdBlocks: Extractor<List<JsonLdBlock>> = extractor {
     buildList {
         scripts.forEachIndexed { index, script ->
             val type = script.attribute("type")?.substringBefore(';')?.trim { it in " \t\r\n\u000C" }
-            if (type.equals("application/ld+json", ignoreCase = true)) {
+            if (type?.asciiLowercase() == "application/ld+json") {
                 add(JsonLdBlock(index, script.textContent))
             }
         }

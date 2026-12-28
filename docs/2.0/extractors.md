@@ -316,7 +316,7 @@ check(blocks.last().raw == "{bad")
 The extractor visits scripts in parsed order, including those inside templates.
 Selecting a subtree limits the search to that element and its descendants.
 `scriptIndex` starts at zero and counts **all** scripts in that scope. Media
-type matching ignores case, surrounding ASCII whitespace and parameters after
+type matching ignores ASCII case, surrounding HTML whitespace and parameters after
 the semicolon. `raw` keeps the parser's script text, including whitespace,
 duplicates and empty blocks. The extractor runs no code and follows no `src`.
 
@@ -345,8 +345,11 @@ reads a root object or array and one level of `@graph` arrays. It keeps
 malformed and oversized blocks for inspection. It maps only `Product` objects
 with the selected SKU, one offer, consistent identifiers and a EUR price
 string with two decimal places. It converts prices to cents and flags each
-disagreement with the selected page price. Unknown entities, other variants
-and incomplete offers cannot override that price.
+disagreement with the selected page price. It compares only when exactly one
+current price is identifiable from the shop's markup. It excludes hidden or
+stale nodes and conflicting identifiers on the price or its ancestors.
+This is a markup rule and does not evaluate CSS. Unknown entities, other
+variants and incomplete offers cannot override the selected price.
 
 This example reads JSON fields directly. It does not expand terms, resolve
 references or fetch remote `@context` documents.

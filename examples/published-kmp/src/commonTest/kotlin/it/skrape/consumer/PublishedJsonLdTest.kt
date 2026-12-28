@@ -4,6 +4,7 @@ import it.skrape.core.JsonLdBlock
 import it.skrape.core.extract
 import it.skrape.core.htmlDocument
 import it.skrape.core.jsonLdBlocks
+import it.skrape.selects.DocElement
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PublishedJsonLdTest {
@@ -62,6 +64,23 @@ class PublishedJsonLdTest {
     }
 
     @Test
+    fun requiresAnUnambiguousCurrentPriceForTheSelectedSku() {
+        for (different in listOf(
+            page.replace("<b ", "<b aria-hidden='true' "),
+            page.replace("<b ", "<b data-sku='other' "),
+            page.replace("<main", "<article data-offer='other'><main"),
+            page.replace("<main ", "<main hidden "),
+            page.replace("<b ", "<del><b ").replace("</b>", "</b></del>"),
+            page.replace("<b ", "<b data-stale "),
+            page.replace("</main>", "<b data-eur-cents='50000'>500</b></main>"),
+        )) {
+            val report = compareOffers(different)
+            assertNull(report.visibleCents)
+            assertTrue(report.conflicts.isEmpty())
+        }
+    }
+
+    @Test
     fun retainsRejectedBlocksAndDecodesLaterProducts() {
         val deep = "[".repeat(17) + "]".repeat(17)
         val broken = """<script type="application/ld+json">{bad</script>"""
@@ -78,19 +97,19 @@ class PublishedJsonLdTest {
 private data class ProductOffer(val sku: String, val eurCents: Long, val scriptIndex: Int)
 
 private class PriceReport(
-    val visibleCents: Long,
+    val visibleCents: Long?,
     val matching: List<ProductOffer>,
     val rejected: List<JsonLdBlock>,
 ) {
-    val conflicts = matching.filter { it.eurCents != visibleCents }
+    val conflicts = if (visibleCents == null) emptyList() else matching.filter { it.eurCents != visibleCents }
 }
 
 private fun compareOffers(html: String): PriceReport {
     val page = htmlDocument(html)
     val selected = page.findSingle("main[data-sku]")
     val sku = requireNotNull(selected.attribute("data-sku")?.takeIf { it.isNotBlank() })
-    val price = selected.findSingle("b[data-eur-cents]")
-    val visibleCents = requireNotNull(price.attribute("data-eur-cents")?.toLongOrNull())
+    val price = selected.findAll("b[data-eur-cents]").filter { it.isCurrentPriceFor(sku) }.singleOrNull()
+    val visibleCents = price?.attribute("data-eur-cents")?.takeIf { it.all { c -> c in '0'..'9' } }?.toLongOrNull()
     val matching = mutableListOf<ProductOffer>()
     val rejected = mutableListOf<JsonLdBlock>()
     for (block in page.extract(jsonLdBlocks)) {
@@ -106,6 +125,16 @@ private fun compareOffers(html: String): PriceReport {
         }
     }
     return PriceReport(visibleCents, matching, rejected)
+}
+
+private val excludedPriceTags = setOf("del", "s", "template", "noscript")
+
+// The shop identifies the selected variant on main. A more local identifier must agree.
+private fun DocElement.isCurrentPriceFor(sku: String): Boolean = (listOf(this) + parents).none { node ->
+    node.tagName in excludedPriceTags ||
+        node.hasAttribute("hidden") || node.hasAttribute("data-stale") ||
+        node.attribute("aria-hidden").equals("true", ignoreCase = true) ||
+        listOfNotNull(node.attribute("data-sku"), node.attribute("data-offer")).any { it != sku }
 }
 
 // Inspect the root objects and one level of @graph. Leave @context and references untouched.
