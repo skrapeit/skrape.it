@@ -19,6 +19,29 @@ val buildInfo = tasks.register("buildInfo") {
     }
 }
 
+// Publish self-contained tool schemas with no runtime file or network resolution.
+val toolContracts = tasks.register("toolContracts") {
+    val contracts = layout.projectDirectory.dir("../contracts/v1")
+    val files = listOf("common", "recipe", "response", "result", "diagnostic", "summary", "evidence")
+        .map { contracts.file("$it.schema.json") }
+    inputs.files(files).withPathSensitivity(PathSensitivity.NAME_ONLY)
+    val generated = layout.buildDirectory.dir("generated/toolContracts")
+    outputs.dir(generated)
+    doLast {
+        val source = generated.get().file("Contracts.kt").asFile
+        source.parentFile.mkdirs()
+        source.writeText(buildString {
+            appendLine("package it.skrape.cli")
+            appendLine("internal val toolContracts = mapOf(")
+            for (file in files) {
+                val json = file.asFile.readText().replace("$", "\${'$'}")
+                appendLine("    \"${file.asFile.name}\" to \"\"\"$json\"\"\",")
+            }
+            appendLine(")")
+        })
+    }
+}
+
 kotlin {
     jvmToolchain(25)
     for (platform in listOf(macosArm64(), linuxX64())) {
@@ -33,7 +56,10 @@ kotlin {
         }
     }
     sourceSets {
-        commonMain { kotlin.srcDir(buildInfo) }
+        commonMain {
+            kotlin.srcDir(buildInfo)
+            kotlin.srcDir(toolContracts)
+        }
         if (http != null) {
             nativeTest {
                 kotlin.srcDir("src/httpTest/kotlin")

@@ -506,6 +506,16 @@ class Command(unittest.TestCase):
         for spec in tools.values():
             for schema in ("inputSchema", "outputSchema"):
                 Draft202012Validator.check_schema(spec[schema])
+        accepts = Draft202012Validator(tools["extract_rows"]["inputSchema"]).is_valid
+        field = recipe["fields"][0]
+        for invalid in [recipe | {"selector": ""}, recipe | {"expectRows": -1},
+                        recipe | {"fields": [field | {"key": "1bad"}]},
+                        recipe | {"fields": [field | {"type": "url"}]}]:
+            self.assertFalse(SCHEMA["recipe"].is_valid(invalid))
+            self.assertFalse(accepts({"document": "A", "recipe": invalid}))
+        self.assertFalse(Draft202012Validator(tools["extract_rows"]["outputSchema"]).is_valid({
+            "untrusted": True, "report": {"results": False, "summary": 0},
+        }))
         send("tools/call", {"name": "download"}, error=-32602)
         send("unknown", error=-32601)
 
@@ -530,9 +540,11 @@ class Command(unittest.TestCase):
         call("extract_rows", "INVALID_INPUT", document="A", recipe=recipe, path="secret")
         call("extract_rows", "INVALID_INPUT", document="A", recipe=recipe, allowNetwork=True)
         call("extract_rows", "INVALID_CSS", document="A", recipe=recipe | {"selector": "secret["})
+        bad_field = recipe["fields"][1] | {"css": "secret["}
+        problem = call("extract_rows", "INVALID_CSS", document="A", recipe=recipe | {"fields": [field, bad_field]})
+        self.assertEqual("/fields/1/css", problem["error"]["pointer"])
         call("explain_result", "DENIED", run="stale")
-        rules = self.files / "compact.json"
-        rules.write_text(json.dumps(recipe, separators=(",", ":")))
+        rules = self.files / "offer.json"
         saved = self.root / "saved"
         cli = self.response(self.invoke(
             "extract", "-", "--source", "A", "--recipe", rules, "--save", saved, "--save-inputs", data=html,
@@ -542,7 +554,10 @@ class Command(unittest.TestCase):
         run = report["summary"]["run"]
         self.assertEqual(cli | {"run": run}, report["results"][0])
         explanation = call("explain_result", run=run)["explanation"]
-        self.assertEqual(decode(self.invoke("explain", saved).stdout) | {"run": run}, explanation)
+        cli_evidence = decode(self.invoke("explain", saved).stdout)
+        self.assertEqual(hashlib.sha256(rules.read_bytes()).hexdigest(), cli_evidence["recipeSha256"])
+        compact = json.dumps(recipe, separators=(",", ":")).encode()
+        self.assertEqual(cli_evidence | {"run": run, "recipeSha256": hashlib.sha256(compact).hexdigest()}, explanation)
         call("explain_result", "INVALID_INPUT", run=run, continuation="forged")
         call("extract_rows", "LIMIT_REACHED", document="A", recipe={
             "recipeVersion": 1, "selector": "p", "expectRows": "many",

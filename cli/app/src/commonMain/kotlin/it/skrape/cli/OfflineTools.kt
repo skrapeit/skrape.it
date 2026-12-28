@@ -28,13 +28,13 @@ internal class OfflineTools(private val documents: Map<String, String>) {
 
     fun call(name: String, arguments: JsonObject): JsonObject? = try {
         when (name) {
-            "inspect_page" -> inspect(arguments)
-            "extract_rows" -> extract(arguments)
-            "explain_result" -> explain(arguments)
+            INSPECT_PAGE -> inspect(arguments)
+            EXTRACT_ROWS -> extract(arguments)
+            EXPLAIN_RESULT -> explain(arguments)
             else -> null
         }
     } catch (failure: DefinitionException) {
-        failure(failure.code.name)
+        failure(failure.code.name, failure.pointer)
     } catch (failure: InputFailure) {
         failure(failure.reason.name)
     } catch (failure: ToolFailure) {
@@ -47,9 +47,9 @@ internal class OfflineTools(private val documents: Map<String, String>) {
         args.only("document", "sku", "limit", "maxBytes")
         val markup = document(args.text("document") ?: invalid())
         val sku = args.optional("sku")
-        if (sku != null && !sku.matches(Regex("[A-Za-z0-9._-]{1,64}"))) invalid()
-        val count = args.budget("limit", 1..INSPECT_COUNT, 12)
-        val maximum = args.budget("maxBytes", 256..INSPECT_BYTES, 4096)
+        if (sku != null && !skuPattern.matches(sku)) invalid()
+        val count = args.budget("limit", candidateLimits, DEFAULT_COUNT)
+        val maximum = args.budget("maxBytes", inspectionLimits, DEFAULT_BYTES)
         return result("inspection", inspectDocument(markup, sku, count, maximum))
     }
 
@@ -81,7 +81,10 @@ internal class OfflineTools(private val documents: Map<String, String>) {
     }
 }
 
-private fun failure(code: String): JsonObject = result("error", buildJsonObject { put("code", code) })
+private fun failure(code: String, pointer: String = ""): JsonObject = result("error", buildJsonObject {
+    put("code", code)
+    put("pointer", pointer)
+})
 
 private fun result(name: String, payload: JsonObject): JsonObject {
     val structured = buildJsonObject {

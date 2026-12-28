@@ -6,6 +6,12 @@ import com.github.ajalt.clikt.parameters.arguments.optional
 import com.github.ajalt.clikt.parameters.options.*
 import kotlinx.serialization.json.*
 
+internal const val DEFAULT_COUNT = 12
+internal const val DEFAULT_BYTES = 4096
+internal val skuPattern = Regex("[A-Za-z0-9._-]{1,64}")
+internal val candidateLimits = 1..INSPECT_COUNT
+internal val inspectionLimits = 256..INSPECT_BYTES
+
 internal class Inspect(private val root: Skrape) : CoreCliktCommand("inspect") {
     private val file by argument("FILE").optional()
     private val limit by value("--limit", help = "Maximum suggestions (1 to 24, default 12)")
@@ -16,10 +22,10 @@ internal class Inspect(private val root: Skrape) : CoreCliktCommand("inspect") {
     override fun help(context: Context) = "Inspect inert HTML for bounded selector suggestions. Never execute scripts."
 
     override fun run() {
-        val count = budget(limit, 12, 1..INSPECT_COUNT)
-        val maximum = budget(bytes, 4096, 256..INSPECT_BYTES)
+        val count = budget(limit, DEFAULT_COUNT, candidateLimits)
+        val maximum = budget(bytes, DEFAULT_BYTES, inspectionLimits)
         val sku = selected
-        if (sku != null && !sku.matches(Regex("[A-Za-z0-9._-]{1,64}"))) throw InputFailure(InputError.INVALID_INPUT)
+        if (sku != null && !skuPattern.matches(sku)) throw InputFailure(InputError.INVALID_INPUT)
         val path = file
         if (path?.contains("://") == true) {
             root.exit = preflight("CAPABILITY_UNAVAILABLE")
