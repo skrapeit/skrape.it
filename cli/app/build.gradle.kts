@@ -5,14 +5,14 @@ require(dom == null || dom in setOf("companion", "embedded"))
 val http = providers.gradleProperty("cliHttp").orNull
 require(http == null || http in listOf("public", "fixture"))
 val staged = providers.gradleProperty("skrapeitVersion")
+require(dom == null || (staged.isPresent && http == null)) { "Use explicit staged coordinates for the offline DOM build." }
+require(http == null || staged.isPresent) { "HTTP requires explicit staged Native coordinates." }
 val localVersion = providers.gradleProperty("cliRelease").orNull
 if (localVersion != null) {
     require(localVersion.length <= 64)
     require(http == null && dom == null && !staged.isPresent) { "A local preview must be built offline from source." }
     require(Regex("""(?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*)""").matches(localVersion))
 }
-require(dom == null || (staged.isPresent && http == null)) { "Use explicit staged coordinates for the offline DOM build." }
-require(http == null || staged.isPresent) { "HTTP requires explicit staged Native coordinates." }
 
 // Keep staged parser versions distinguishable from a local composite build.
 val buildInfo = tasks.register("buildInfo") {
