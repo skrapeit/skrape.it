@@ -3,7 +3,8 @@
 The default build works offline. For an explicitly granted URL input, see the
 [HTTP preview](http/README.md) and its destination and response limits.
 To render scripted local HTML with the optional isolated worker, see the
-[DOM package rehearsal](dom/README.md).
+[DOM package rehearsal](dom/README.md). Keep a page alive between commands
+with a [foreground DOM session](dom/session.md) over a prompt, JSON Lines or MCP.
 
 For a bounded local multi-source refresh, use
 [`run --compact` or MCP `run_job`](mcp/README.md#refresh-a-reviewed-local-job).

@@ -23,7 +23,8 @@ private fun capabilities(): JsonObject = buildJsonObject {
     put("recipeVersion", 1)
     put("resultVersion", 1)
     put("diagnosticVersion", 1)
-    put("commands", strings("extract", "run", "capabilities", "replay", "explain", "validate", "test", "diff", "inspect", "mcp"))
+    val commands = strings("extract", "run", "capabilities", "replay", "explain", "validate", "test", "diff", "inspect", "mcp")
+    put("commands", if (domPackaged) JsonArray(commands + JsonPrimitive("session")) else commands)
     putJsonObject("mcp") {
         put("transport", "stdio")
         put("protocolVersion", MCP_VERSION)
@@ -54,6 +55,7 @@ private fun capabilities(): JsonObject = buildJsonObject {
         put("reason", provider.reason)
         put("layout", provider.layout)
         put("plans", provider.render != null)
+        put("session", provider.session != null)
         put("maxSteps", MAX_STEPS)
         put("workerSha256", provider.identity)
         put("network", provider.visit != null)

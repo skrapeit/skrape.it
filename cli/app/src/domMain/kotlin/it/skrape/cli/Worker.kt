@@ -34,7 +34,7 @@ internal actual fun browser(): BrowserProvider {
     // Check isolation and the library protocol against inert data before accepting a page.
     val ready = worker.render("<p id='probe'>ready</p>", null, null)
     if (ready.html == null) return unavailable("ISOLATION_UNAVAILABLE")
-    return BrowserProvider("READY", layout, digest, worker::render, worker.online())
+    return BrowserProvider("READY", layout, digest, worker::render, worker.online(), worker::foreground)
 }
 
 private fun DomWorker.render(html: String, base: String?, plan: ActionPlan?): Snapshot = supervised {
@@ -70,9 +70,10 @@ internal suspend fun perform(
     base: String?,
     plan: ActionPlan?,
     snapshot: suspend (BrowserActions.() -> Unit) -> RenderedDocument,
+    initial: RenderedDocument? = null,
     beforeStep: ((Snapshot) -> Unit)? = null,
 ): Snapshot {
-    var current = snapshot {}
+    var current = initial ?: snapshot {}
     current.problem()?.let { return it }
     val observations = mutableListOf<JsonObject>()
     fun proof() = plan?.let {

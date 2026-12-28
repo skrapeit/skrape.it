@@ -11,6 +11,7 @@ internal class BrowserProvider(
     val identity: String? = null,
     val render: ((String, String?, ActionPlan?) -> Snapshot)? = null,
     val visit: ((String, ActionPlan?) -> Snapshot?)? = null,
+    val session: ((SessionOptions) -> Int)? = null,
 )
 
 internal data class Snapshot(

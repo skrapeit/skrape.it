@@ -40,9 +40,9 @@ internal class Mcp(private val root: Skrape) : CoreCliktCommand("mcp") {
     }
 
     private fun serve(tools: OfflineTools) {
-        val server = Connection(tools)
+        val server = Connection()
         readFrames { line ->
-            server.receive(line)?.let { writeText("$it\n") }
+            server.receive(line, tools::list) { _, name, args -> tools.call(name, args) }?.let { writeText("$it\n") }
         }
     }
 }
@@ -51,10 +51,14 @@ internal fun JsonObject.text(name: String): String? = (get(name) as? JsonPrimiti
 
 private enum class Phase { NEW, INITIALIZING, READY }
 
-private class Connection(private val tools: OfflineTools) {
+internal class Connection {
     private var phase = Phase.NEW
 
-    fun receive(line: String?): JsonObject? {
+    fun receive(
+        line: String?,
+        list: () -> JsonObject,
+        call: (JsonPrimitive, String, JsonObject) -> JsonObject?,
+    ): JsonObject? {
         val message = try {
             line?.let(::readEnvelope)
         } catch (_: DefinitionException) {
@@ -97,21 +101,23 @@ private class Connection(private val tools: OfflineTools) {
             phase != Phase.READY -> return error(id, -32002, "Initialize first")
             method == "tools/list" -> {
                 if ("cursor" in params) return error(id, -32602, "Unknown cursor")
-                tools.list()
+                list()
             }
             method == "tools/call" -> {
                 val name = params.text("name") ?: return error(id, -32602, "Specify a tool")
                 val arguments = params["arguments"] ?: JsonObject(emptyMap())
                 if (arguments !is JsonObject || "task" in params) return error(id, -32602, "Invalid tool call")
-                tools.call(name, arguments) ?: return error(id, -32602, "Unknown tool")
+                call(id, name, arguments) ?: return error(id, -32602, "Unknown tool")
             }
             else -> return error(id, -32601, "Method not found")
         }
-        return buildJsonObject {
-            put("jsonrpc", "2.0")
-            put("id", id)
-            put("result", result)
-        }
+        return response(id, result)
+    }
+
+    fun response(id: JsonPrimitive, result: JsonObject) = buildJsonObject {
+        put("jsonrpc", "2.0")
+        put("id", id)
+        put("result", result)
     }
 
     private fun error(id: JsonElement, code: Int, message: String): JsonObject = buildJsonObject {

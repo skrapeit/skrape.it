@@ -7,31 +7,46 @@ import platform.posix.*
 
 // Discard an oversized line through its delimiter. Never reinterpret its suffix as another call.
 internal actual fun readFrames(consume: (String?) -> Unit) {
-    val chunk = ByteArray(8192)
-    val frame = ByteArray(DEFINITION_BYTES)
-    var length = 0
-    while (true) {
-        val count = chunk.usePinned { read(STDIN_FILENO, it.addressOf(0), chunk.size.toULong()) }
-        if (count < 0 && errno == EINTR) continue
-        if (count < 0) throw InputFailure(InputError.DENIED)
-        if (count == 0L) {
-            if (length != 0) consume(null)
-            return
-        }
-        for (index in 0 until count.toInt()) {
-            val byte = chunk[index]
+    val input = FrameReader()
+    while (!input.closed) {
+        val frame = input.next()
+        if (!input.closed) consume(frame)
+    }
+}
+
+internal class FrameReader {
+    private val chunk = ByteArray(8192)
+    private val frame = ByteArray(DEFINITION_BYTES)
+    private var start = 0
+    private var end = 0
+    var closed = false
+        private set
+
+    fun next(beforeRead: () -> Unit = {}): String? {
+        var length = 0
+        while (true) {
+            if (start == end) {
+                beforeRead()
+                val count = chunk.usePinned { read(STDIN_FILENO, it.addressOf(0), chunk.size.toULong()) }
+                if (count < 0 && errno == EINTR) continue
+                if (count < 0) throw InputFailure(InputError.DENIED)
+                if (count == 0L) {
+                    closed = length == 0
+                    return null
+                }
+                start = 0
+                end = count.toInt()
+            }
+            val byte = chunk[start++]
             if (byte == '\n'.code.toByte()) {
-                val message = try {
+                return try {
                     if (length <= frame.size) frame.decodeToString(endIndex = length, throwOnInvalidSequence = true) else null
                 } catch (_: CharacterCodingException) {
                     null
                 }
-                consume(message)
-                length = 0
-            } else if (length <= frame.size) {
-                if (length < frame.size) frame[length] = byte
-                length++
             }
+            if (length < frame.size) frame[length] = byte
+            if (length <= frame.size) length++
         }
     }
 }

@@ -16,7 +16,12 @@ internal fun DomWorker.online(): ((String, ActionPlan?) -> Snapshot?)? = { raw, 
     }
 }
 
-private class OnlineCapture(private val initial: Destination) {
+internal suspend fun DomWorker.connected(url: String, client: SessionClient) {
+    val target = destination(url) ?: throw InputFailure(InputError.DENIED)
+    OnlineCapture(target, client).visit(this, null)
+}
+
+private class OnlineCapture(private val initial: Destination, private val client: SessionClient? = null) {
     private var requests = 0
     private var status: Int? = null
     private var reason: String? = null
@@ -33,7 +38,12 @@ private class OnlineCapture(private val initial: Destination) {
                     run(worker, plan, transport)
                 }
             }
-        } catch (_: TimeoutCancellationException) {
+        } catch (failure: OutputFailure) {
+            throw failure
+        } catch (failure: SessionEnd) {
+            throw failure
+        } catch (expired: TimeoutCancellationException) {
+            if (client != null) throw SessionEnd("SESSION_EXPIRED")
             failed("TIMEOUT")
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -71,6 +81,10 @@ private class OnlineCapture(private val initial: Destination) {
             return response
         }
         return DomOnlineSession(worker, initial.requestUrl, ::fetch, ::allowed, HTTP_SECONDS.seconds).use { page ->
+            if (client != null) {
+                client.serve(initial.redacted, page::snapshot)
+                return@use Snapshot()
+            }
             perform(initial.redacted, plan, { steps ->
                 try {
                     page.snapshot(steps)
