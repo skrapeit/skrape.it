@@ -6,7 +6,7 @@ import com.github.ajalt.clikt.parameters.arguments.optional
 import com.github.ajalt.clikt.parameters.options.*
 import kotlinx.serialization.json.*
 
-internal val CLI_VERSION get() = if (networkEnabled) "0.2.0-dev" else "0.1.0-dev"
+internal val CLI_VERSION get() = if (networkEnabled || domPackaged) "0.2.0-dev" else "0.1.0-dev"
 internal const val DOCUMENT_BYTES = 64 * 1024
 internal const val DEFINITION_BYTES = 128 * 1024
 
@@ -112,6 +112,7 @@ private abstract class LocalCommand(name: String, private val root: Skrape) : Co
 }
 
 private class Extract(root: Skrape) : LocalCommand("extract", root) {
+    private val engine by value("--engine", help = "Use html (default) or an explicitly packaged offline dom worker")
     private val url by value("--url", help = "Fetch one public HTTP(S) URL with the HTTP build")
     private val network by option("--allow-network", help = "Permit GET requests to the URL's origin").flag()
     private val file by argument("FILE", help = "Read stdin when omitted or -").optional()
@@ -136,6 +137,16 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
         }
         val input = file
         val target = url
+        if (engine == "dom") {
+            if (target != null || network || input?.contains("://") == true) return preflight("DENIED")
+            val provider = browser()
+            if (provider.render == null) return preflight("CAPABILITY_UNAVAILABLE")
+            return output.process { report ->
+                report.local(id, rule, baseUrl, provider) { localInput(input) }
+                report.finish()
+            }
+        }
+        if (engine != null && engine != "html") return preflight("CAPABILITY_UNAVAILABLE")
         if (target != null || network) {
             if (!networkEnabled) return preflight("CAPABILITY_UNAVAILABLE")
             if (input != null || baseUrl != null || target == null) return preflight("INVALID_INPUT")
@@ -151,12 +162,13 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
         }
         if (input?.contains("://") == true) return preflight("CAPABILITY_UNAVAILABLE")
         return output.process { report ->
-            report.local(id, rule, baseUrl) {
-                if (input == null || input == "-") readStdin() else readFile(input, DOCUMENT_BYTES)
-            }
+            report.local(id, rule, baseUrl) { localInput(input) }
             report.finish()
         }
     }
+
+    private fun localInput(path: String?) =
+        if (path == null || path == "-") readStdin() else readFile(path, DOCUMENT_BYTES)
 
     private fun shortcut(selector: String): Recipe {
         val definition = buildJsonObject {
@@ -192,12 +204,22 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
     }
 }
 
-private fun Report.local(id: String, rule: Recipe, baseUrl: String?, read: () -> String) {
+private fun InputFailure.acquisitionCode() = if (reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED"
+
+private fun Report.local(
+    id: String,
+    rule: Recipe,
+    baseUrl: String?,
+    provider: OfflineBrowser? = null,
+    read: () -> String,
+) {
     val content = try {
         read()
     } catch (error: InputFailure) {
-        failure(id, rule, if (error.reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED")
+        failure(id, rule, error.acquisitionCode())
         return
     }
-    evaluate(Document(id, rule, content, baseUrl))
+    val snapshot = provider?.render?.invoke(content, baseUrl) ?: Snapshot(content, baseUrl)
+    if (snapshot.html == null) failure(id, rule, snapshot.error)
+    else evaluate(Document(id, rule, snapshot.html, snapshot.base, renderer = provider?.identity))
 }

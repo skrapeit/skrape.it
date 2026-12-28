@@ -21,6 +21,8 @@ on:
       - "browser/dom/protocol/**"
       - "browser/dom/src/**"
       - "cli/app/**"
+      - "cli/dom/**"
+      - "cli/CLI-NOTICES.txt"
       - "cli/engine/**"
       - "cli/gradle.properties"
       - "cli/http/**"
@@ -38,7 +40,7 @@ concurrency:
 jobs:
   contracts:
     runs-on: macos-26
-    timeout-minutes: 65
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -67,6 +69,8 @@ jobs:
         run: bash tools/verification/check-native-online.sh 0.0.0-native-contracts
       - name: Check CLI grants and the HTTP provider against the staged library
         run: bash tools/verification/check-cli-http.sh 0.0.0-native-contracts
+      - name: Package and test the two isolated DOM CLI layouts
+        run: bash tools/verification/check-cli-dom.sh 0.0.0-native-contracts
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-contract-tests
@@ -85,7 +89,7 @@ jobs:
           - target: linuxArm64
             os: ubuntu-24.04-arm
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -137,3 +141,7 @@ jobs:
           ldd ./skrape-public | tee linkage.log
           ! grep -Eq 'not found|libcurl|libssl|libcrypto' linkage.log || exit 1
           python3 check.py ./skrape-public ./skrape-fixture quote.html
+      - name: Verify the signed rehearsal archives, offline rendering and cleanup
+        if: matrix.target == 'linuxX64'
+        working-directory: linuxX64/dom-cli
+        run: python3 check.py linuxX64

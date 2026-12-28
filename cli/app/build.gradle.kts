@@ -1,8 +1,11 @@
 plugins { alias(libs.plugins.kotlinMultiplatform) }
 
+val dom = providers.gradleProperty("cliDom").orNull
+require(dom == null || dom in setOf("companion", "embedded"))
 val http = providers.gradleProperty("cliHttp").orNull
 require(http == null || http in listOf("public", "fixture"))
 val staged = providers.gradleProperty("skrapeitVersion")
+require(dom == null || (staged.isPresent && http == null)) { "Use explicit staged coordinates for the offline DOM build." }
 require(http == null || staged.isPresent) { "HTTP requires explicit staged Native coordinates." }
 
 // Keep staged parser versions distinguishable from a local composite build.
@@ -23,8 +26,20 @@ kotlin {
     jvmToolchain(25)
     for (platform in listOf(macosArm64(), linuxX64())) {
         platform.compilations.getByName("main").cinterops.create("localFiles")
+        if (dom != null) {
+            val directory = rootProject.layout.buildDirectory.dir("dom/$dom/${platform.name}")
+            platform.compilations.getByName("main").cinterops.create("image") {
+                definitionFile.set(file("src/nativeInterop/cinterop/image.def"))
+                includeDirs(directory.get().asFile)
+                tasks.named(interopProcessingTaskName) { inputs.dir(directory) }
+            }
+        }
         platform.binaries.executable {
-            baseName = if (http == null) "skrape" else "skrape-$http"
+            baseName = when {
+                dom != null -> "skrape-$dom"
+                http != null -> "skrape-$http"
+                else -> "skrape"
+            }
             entryPoint = "it.skrape.cli.main"
         }
         platform.binaries.executable("probe") {
@@ -46,6 +61,15 @@ kotlin {
             implementation(libs.okio)
         }
         nativeMain {
+            if (dom == null) {
+                kotlin.srcDir("src/inertMain/kotlin")
+            } else {
+                kotlin.srcDir("src/domMain/kotlin")
+                dependencies {
+                    implementation("it.skrape:skrapeit-browser-dom:${staged.get()}")
+                    implementation(libs.kotlinx.coroutines.core)
+                }
+            }
             if (http == null) {
                 kotlin.srcDir("src/offlineMain/kotlin")
             } else {

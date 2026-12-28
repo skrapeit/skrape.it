@@ -38,7 +38,14 @@ private fun capabilities(): JsonObject = buildJsonObject {
         put("timeoutSeconds", HTTP_SECONDS)
         put("transportBytes", RESPONSE_BYTES)
     }
-    put("browser", false)
+    val provider = browser()
+    put("browser", provider.render != null)
+    putJsonObject("dom") {
+        put("reason", provider.reason)
+        put("layout", provider.layout)
+        put("workerSha256", provider.identity)
+        put("network", false)
+    }
     put("evidence", true)
     put("replay", true)
     put("savedRunVersion", 1)

@@ -27,6 +27,7 @@ internal class Document(
     val html: String?,
     val base: String?,
     val capture: JsonObject? = null,
+    val renderer: String? = null,
 ) {
     val evaluation by lazy { rule.evaluate(checkNotNull(html), base) }
 
@@ -37,7 +38,8 @@ internal class Document(
         put("inputSha256", html?.digest())
         put("baseUrl", base)
         put("retention", retention.wire)
-        for (key in listOf("requestedUrl", "finalUrl", "capturedAt", "rendererVersion", "region")) {
+        put("rendererVersion", renderer)
+        for (key in listOf("requestedUrl", "finalUrl", "capturedAt", "region")) {
             put(key, capture?.get(key) ?: JsonNull)
         }
         capture?.let { put("capture", it) }
