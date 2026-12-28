@@ -118,6 +118,11 @@ def checks(origin):
     assert invoke(FIXTURE, "replay", origin, exit_code=2) == "INVALID_INPUT"
     with tempfile.TemporaryDirectory() as existing:
         assert invoke(FIXTURE, *get, origin + "/quote", "--save", existing, exit_code=2) == "DENIED"
+        retry = Path(existing) / "retry"
+        assert invoke(FIXTURE, *get, "http://localhost/", "--save", retry, exit_code=2) == "DENIED"
+        assert not retry.exists()
+        invoke(FIXTURE, *flags, "--save", retry, data=QUOTE)
+        assert (retry / "manifest.json").is_file()
     assert not REQUESTS
 
     def fetch(page, paths, error=None):

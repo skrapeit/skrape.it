@@ -3,9 +3,17 @@ compilerOpts.linux = -D_GNU_SOURCE
 ---
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 static inline int newFolder(const char *path) {
     return mkdir(path, 0700);
+}
+
+// Drop only an empty reservation that still names the directory opened for this request.
+static inline void cancelFolder(int root, const char *path) {
+    struct stat expected, actual;
+    if (fstat(root, &expected) == 0 && lstat(path, &actual) == 0 &&
+        expected.st_dev == actual.st_dev && expected.st_ino == actual.st_ino) rmdir(path);
 }
 
 static inline int newFile(int root, const char *name) {

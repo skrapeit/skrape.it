@@ -131,6 +131,9 @@ internal actual fun <T> directory(path: String, create: Boolean, block: (RunFile
                 }
             }
         })
+    } catch (failure: InputFailure) {
+        if (create) cancelFolder(fd, path)
+        throw failure
     } finally {
         close(fd)
     }
