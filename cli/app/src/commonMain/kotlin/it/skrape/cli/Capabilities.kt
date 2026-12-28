@@ -46,7 +46,7 @@ private fun capabilities(): JsonObject = buildJsonObject {
         put("plans", provider.render != null)
         put("maxSteps", MAX_STEPS)
         put("workerSha256", provider.identity)
-        put("network", false)
+        put("network", provider.visit != null)
     }
     put("evidence", true)
     put("replay", true)

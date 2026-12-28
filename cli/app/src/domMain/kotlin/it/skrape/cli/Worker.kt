@@ -2,6 +2,7 @@
 
 package it.skrape.cli
 
+import it.skrape.browser.BrowserActions
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
@@ -16,10 +17,10 @@ import kotlinx.coroutines.*
 
 internal actual val domPackaged = true
 
-internal actual fun browser(): OfflineBrowser {
+internal actual fun browser(): BrowserProvider {
     val digest = checkNotNull(worker_hash()?.toKString())
     val layout = if (worker_embedded() == 1) "embedded" else "companion"
-    fun unavailable(reason: String) = OfflineBrowser(reason, layout, digest)
+    fun unavailable(reason: String) = BrowserProvider(reason, layout, digest)
     val image = ByteArray(worker_size())
     when (image.usePinned { worker_copy(it.addressOf(0)) }) {
         1 -> return unavailable("WORKER_MISSING")
@@ -33,24 +34,26 @@ internal actual fun browser(): OfflineBrowser {
     // Check isolation and the library protocol against inert data before accepting a page.
     val ready = worker.render("<p id='probe'>ready</p>", null, null)
     if (ready.html == null) return unavailable("ISOLATION_UNAVAILABLE")
-    return OfflineBrowser("READY", layout, digest, worker::render)
+    return BrowserProvider("READY", layout, digest, worker::render, worker.online())
 }
 
-private fun DomWorker.render(html: String, base: String?, plan: ActionPlan?): Snapshot = runBlocking {
-    watch_stop()
-    val pending = async(Dispatchers.IO) {
-        try {
-            DomPageSession(this@render, html, base ?: "https://inline.invalid/").use { page ->
-                page.perform(base, plan)
-            }
-        } catch (_: BrowserTimeout) {
-            Snapshot()
-        } catch (_: BrowserFailure) {
-            Snapshot()
-        } catch (_: IllegalArgumentException) {
-            Snapshot()
+private fun DomWorker.render(html: String, base: String?, plan: ActionPlan?): Snapshot = supervised {
+    try {
+        DomPageSession(this@render, html, base ?: "https://inline.invalid/").use { page ->
+            perform(base, plan, page::snapshot)
         }
+    } catch (_: BrowserTimeout) {
+        Snapshot()
+    } catch (_: BrowserFailure) {
+        Snapshot()
+    } catch (_: IllegalArgumentException) {
+        Snapshot()
     }
+}
+
+internal fun <T> supervised(block: suspend () -> T): T = runBlocking {
+    watch_stop()
+    val pending = async(Dispatchers.IO) { block() }
     try {
         while (!pending.isCompleted && stop_signal() == 0) delay(5)
         if (stop_signal() != 0) {
@@ -63,8 +66,12 @@ private fun DomWorker.render(html: String, base: String?, plan: ActionPlan?): Sn
     }
 }
 
-private suspend fun DomPageSession.perform(base: String?, plan: ActionPlan?): Snapshot {
-    var current = snapshot()
+internal suspend fun perform(
+    base: String?,
+    plan: ActionPlan?,
+    snapshot: suspend (BrowserActions.() -> Unit) -> RenderedDocument,
+): Snapshot {
+    var current = snapshot {}
     current.problem()?.let { return it }
     val observations = mutableListOf<JsonObject>()
     fun proof() = plan?.let {

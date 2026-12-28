@@ -31,7 +31,7 @@
         "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "maxLength": 64},
         "reason": {"enum": [
           "ROBOTS", "REDIRECT", "HTTP_STATUS", "CONTENT_TYPE", "INCOMPLETE_INPUT",
-          "TIMEOUT", "TRANSPORT", "LIMIT_REACHED"
+          "TIMEOUT", "TRANSPORT", "LIMIT_REACHED", "DOM"
         ]}
       },
       "if": {"required": ["reason"]},

@@ -36,6 +36,18 @@ internal actual fun acquire(raw: String): Capture? = runBlocking {
     }
 }
 
+internal fun SkrapeResponse.robots(): Robots? = when (status.code) {
+    404, 410 -> Robots("")
+    200 -> Robots(body)
+    else -> null
+}
+
+internal fun grantedRequest(url: String, template: Request? = null) = Request(
+    url = url, followRedirects = false, userAgent = "SkrapeIt/0.2",
+    headers = mapOf("Connection" to "close", "Accept-Encoding" to "identity") + template?.headers.orEmpty(),
+    timeout = minOf(8.seconds, template?.timeout ?: 8.seconds),
+)
+
 private class Acquisition(private val initial: Destination) {
     private var current = initial
     private var status: Int? = null
@@ -48,11 +60,7 @@ private class Acquisition(private val initial: Destination) {
 
     suspend fun fetch(transport: suspend (Request) -> SkrapeResponse): Capture {
         val rules = request(transport, initial.origin + "/robots.txt")
-        val robots = when (rules.status.code) {
-            404, 410 -> Robots("")
-            200 -> Robots(rules.body)
-            else -> return failed("ROBOTS")
-        }
+        val robots = rules.robots() ?: return failed("ROBOTS")
         status = null
         var target = initial
         while (true) {
@@ -75,11 +83,7 @@ private class Acquisition(private val initial: Destination) {
 
     private suspend fun request(transport: suspend (Request) -> SkrapeResponse, url: String): SkrapeResponse {
         requests++
-        return transport(Request(
-            url = url, followRedirects = false, userAgent = "SkrapeIt/0.2",
-            headers = mapOf("Connection" to "close", "Accept-Encoding" to "identity"),
-            timeout = 8.seconds,
-        ))
+        return transport(grantedRequest(url))
     }
 
     private fun document(response: SkrapeResponse): Capture {

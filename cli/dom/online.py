@@ -1,0 +1,164 @@
+"""Exercise the combined worker and single-origin HTTP grant against one local shop."""
+
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from threading import Event, Thread
+
+FIXTURES = Path(__file__).resolve().parent
+PRICE = ["--css", "#offer", "--type", "uint", "--attr", "data-eur-cents"]
+PLAN = ["--plan", FIXTURES / "shop-b.json", "--param", "region=DE"]
+BASE = ["extract", "--engine", "dom", *PRICE]
+OFFER = (FIXTURES / "shop-b.html").read_text().replace(
+    'offer.setAttribute("data-eur-cents", "48900");',
+    """fetch('/cart/quote').then(r => r.text()).then(value => {
+          offer.setAttribute('data-eur-cents', value);
+          offer.setAttribute('data-ready', 'yes');
+        });""",
+).replace('offer.setAttribute("data-ready", "yes");', '')
+RULES = "/robots.txt"
+REQUESTS = []
+BLOCKED = Event()
+DONE = Event()
+
+
+class Shop(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        REQUESTS.append((self.path, self.headers.get("Cookie")))
+        if self.path == RULES:
+            body = "User-agent: *\nDisallow: /hidden\n"
+        elif self.path == "/shop":
+            body = OFFER
+        elif self.path == "/redirect":
+            self.send_response(302)
+            self.send_header("Location", "/hidden")
+            self.end_headers()
+            return
+        elif self.path == "/cart/quote":
+            body = "48900" if self.headers.get("Cookie") == "cart=42" else "0"
+        elif self.path in ("/move", "/deny", "/cross", "/cycle", "/slow", "/bounce"):
+            target = {"/move": "/cart/order", "/deny": "/hidden", "/cross": "http://other.invalid/private-marker",
+                      "/cycle": "/loop", "/slow": "/stall", "/bounce": "/redirect"}[self.path]
+            body = f'<a id="next" href="{target}">Next</a>'
+        elif self.path == "/loop":
+            body = '<script>location.href="/loop"</script>'
+        elif self.path == "/cart/order":
+            body = """<button id="finish">Buy</button><main id="offer" data-eur-cents="39900"></main>
+                      <script>
+                        document.querySelector('#finish').addEventListener('click', () => {
+                          document.querySelector('#offer').setAttribute('data-eur-cents', '49900');
+                        });
+                      </script>"""
+        elif self.path == "/stall":
+            BLOCKED.set()
+            DONE.wait(10)
+            return
+        else:
+            self.send_error(404)
+            return
+        data = body.encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        if self.path in ("/move", "/shop"):
+            self.send_header("Set-Cookie", "cart=42; HttpOnly; Path=/cart")
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def invoke(host, *args, status=0):
+    result = subprocess.run([host, *args], input=b"", capture_output=True, timeout=25)
+    assert result.returncode == status, (args, result.returncode, result.stderr[:300])
+    assert b"private-marker" not in result.stderr + result.stdout
+    assert b"cart=42" not in result.stderr + result.stdout
+    if status == 2:
+        assert not result.stdout
+        return json.loads(result.stderr)["code"]
+    return json.loads(result.stdout)
+
+
+def exercise(host, root, origin):
+    def url(path):
+        return [*BASE, "--url", origin + path, "--allow-network"]
+
+    assert invoke(host, "capabilities")["dom"]["network"]
+    assert invoke(host, *BASE, "--url", origin + "/shop", status=2) == "DENIED"
+    assert invoke(host, *url("/shop"), "--step", "click:.many", status=2) == "INVALID_CSS"
+    assert not REQUESTS
+    saved = root / "saved"
+    report = invoke(host, *url("/shop"), *PLAN, "--save", saved, "--save-inputs")
+    result = report["results"][0]
+    assert result["rows"] == [{"value": 48900}]
+    assert result["capture"]["requests"] == 3 and result["capture"]["finalUrl"] == origin + "/shop"
+    assert REQUESTS == [(RULES, None), ("/shop", None), ("/cart/quote", "cart=42")]
+    assert not any(b"cart=42" in f.read_bytes() for f in saved.iterdir())
+
+    REQUESTS.clear()
+    flags = ["--step", "fill:#region=region", "--param", "region=DE", "--step", "enter",
+             "--step", "click:#black", "--step", "wait:#offer[data-ready=yes]",
+             "--step", "assert:#offer[data-sku=BLACK-256-X1][data-region=DE]"]
+    repeated = invoke(host, *url("/shop"), *flags)["results"][0]
+    assert repeated["rows"] == result["rows"] and repeated["capture"]["sha256"] == result["capture"]["sha256"]
+    assert REQUESTS == [(RULES, None), ("/shop", None), ("/cart/quote", "cart=42")]
+    REQUESTS.clear()
+    changed = invoke(host, *url("/move"), "--step", "click:#next", "--step", "click:#finish",
+                     "--step", "assert:#offer[data-eur-cents=49900]")["results"][0]
+    assert changed["rows"] == [{"value": 49900}]
+    assert changed["capture"]["finalUrl"] == origin + "/cart/order"
+    assert REQUESTS == [(RULES, None), ("/move", None), ("/cart/order", "cart=42")]
+
+    for path in ("/deny", "/cross", "/cycle", "/bounce"):
+        REQUESTS.clear()
+        failed = invoke(host, *url(path), "--step", "click:#next", status=4)["results"][0]
+        assert failed["diagnostics"][0]["step"] == 1 and not failed["rows"]
+        assert failed["diagnostics"][0]["code"] == "ACTION_UNCERTAIN"
+        expected = [(RULES, None), (path, None)]
+        if path == "/bounce":
+            expected.append(("/redirect", None))
+        if path == "/cycle":
+            expected += [("/loop", None)] * 3
+            assert failed["capture"]["reason"] == "LIMIT_REACHED"
+        assert REQUESTS == expected, REQUESTS
+
+    REQUESTS.clear()
+    with subprocess.Popen([host, *url("/slow"), "--step", "click:#next"],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        try:
+            assert BLOCKED.wait(8)
+            process.send_signal(signal.SIGINT)
+            assert process.communicate(timeout=5) == (b"", b"")
+            assert process.returncode == 130
+        finally:
+            DONE.set()
+            if process.poll() is None:
+                process.kill()
+    assert REQUESTS == [(RULES, None), ("/slow", None), ("/stall", None)]
+    return report
+
+
+if __name__ == "__main__":
+    host = Path(sys.argv[1]).resolve()
+    os.environ.update(NO_PROXY="*", no_proxy="*")
+    with TemporaryDirectory() as work:
+        root = Path(work).resolve()
+        with ThreadingHTTPServer(("127.0.0.1", 0), Shop) as service:
+            origin = f"http://offer.invalid:{service.server_port}"
+            if len(sys.argv) > 2:
+                assert invoke(sys.argv[2], *BASE, "--url", origin + "/shop", "--allow-network", status=2) == "DENIED"
+            thread = Thread(target=service.serve_forever, daemon=True)
+            thread.start()
+            try:
+                first = exercise(host, root, origin)
+            finally:
+                service.shutdown()
+                thread.join()
+        assert invoke(host, "replay", root / "saved", "--offline") == first
+    print("Quote, scoped cookies, navigation, denial, limits, cancellation and offline replay passed")

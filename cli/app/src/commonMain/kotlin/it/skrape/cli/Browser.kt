@@ -1,13 +1,16 @@
 package it.skrape.cli
 
-internal expect val domPackaged: Boolean
-internal expect fun browser(): OfflineBrowser
+import kotlinx.serialization.json.JsonObject
 
-internal class OfflineBrowser(
+internal expect val domPackaged: Boolean
+internal expect fun browser(): BrowserProvider
+
+internal class BrowserProvider(
     val reason: String,
     val layout: String? = null,
     val identity: String? = null,
     val render: ((String, String?, ActionPlan?) -> Snapshot)? = null,
+    val visit: ((String, ActionPlan?) -> Snapshot?)? = null,
 )
 
 internal data class Snapshot(
@@ -17,6 +20,7 @@ internal data class Snapshot(
     val step: Int? = null,
     val matched: Int? = null,
     val proof: ActionProof? = null,
+    val capture: JsonObject? = null,
 )
 
 internal class Interrupted(val signal: Int) : Exception()

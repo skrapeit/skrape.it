@@ -137,7 +137,7 @@ private fun loadPage(
     val renderer = if (entry["rendererVersion"] == JsonNull) null else entry.string("rendererVersion")
     if (renderer != null && !Regex("[0-9a-f]{64}").matches(renderer)) incompatible("/rendererVersion")
     val proof = if ("planVersion" in entry) {
-        if (renderer == null || metadata != null) incompatible("/planVersion")
+        if (renderer == null || metadata?.containsKey("kind") == true) incompatible("/planVersion")
         val plan = files.checked("plan-$index.json", DEFINITION_BYTES, entry["planSha256"])
         val checkpoints = files.checked("checkpoints-$index.json", DEFINITION_BYTES, entry["checkpointsSha256"])
         ActionProof(plan, checkpoints).also { it.verify(html.digest()) }

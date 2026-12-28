@@ -24,6 +24,8 @@ fun main(args: Array<String>) = runBlocking {
     val worker = DomWorker(image = bytes, sha256 = digest)
     bytes[0] = bytes[0].inc()
     expectFailure<BrowserFailure> { DomWorker(bytes, digest) }
+    checkOnline(worker)
+    noChildren()
 
     DomPageSession(worker, quoteHtml).use { page ->
         page.snapshot { fill("#sku", "sample") }

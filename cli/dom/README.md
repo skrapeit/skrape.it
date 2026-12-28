@@ -84,6 +84,48 @@ and final HTML digest, then evaluates only the final capture. It does
 not reconstruct intermediate HTML. Local digests cannot authenticate a
 wholesale replacement of the archive.
 
+## Try an explicitly granted online plan
+
+The local rehearsal also builds separate `dom-online` test executables.
+Use only the public variant for an approved shop. It combines the embedded
+worker with the [Native HTTP destination grant](../http/README.md).
+The fixture variant maps a reserved name to loopback for tests only.
+Neither is a release download.
+
+```sh
+binary=build/tests/macosArm64/dom-online/skrape-public
+"$binary" capabilities
+"$binary" extract --engine dom --url "$approved_offer" --allow-network \
+  --plan cli/dom/shop-b.json --param region=DE \
+  --css '#offer' --attr data-eur-cents --type uint --save selected --save-inputs
+"$binary" replay selected --offline
+```
+
+Check `dom.network` first. Use the sample plan only on an equivalent page.
+Grant a trusted public, read-only origin. The grant permits same-origin
+GETs initiated by page scripts and actions, including requests you did
+not name individually. Never submit private data. The host resolves once,
+checks robots rules and holds cookies in memory. Each navigation starts
+a new isolated worker with only the outstanding actions. The grant covers
+five requests including robots, a 20-second overall deadline and at most
+64 KiB per response. This prototype accepts 200 responses with UTF-8
+or unspecified encoding. It denies HTTP redirects. See the HTTP preview
+for limits on naming, networking and URL redaction. Its GET policy does
+not provide the full platform security model of a general web browser.
+
+A successful result records the effective public URL, request count,
+time and digest of the final serialized HTML. A failure can report
+`DOM` when a rendered result is unavailable. The CLI never repeats
+an uncertain click. Saving the final HTML may retain page content,
+including visible form data. Use a private directory and public fixtures.
+
+The [online test](online.py) verifies the same Shop B price and digest
+for flags and a stored plan. Each run reads robots once, loads one page
+and requests one quote with a path-scoped cookie. A second page checks
+that a navigation consumes the first click before the next one runs.
+The suite also covers blocked destinations, redirects, request exhaustion,
+cancellation and replay after server shutdown.
+
 ## Layout and isolation
 
 - The companion binary resolves its own real location through the OS and

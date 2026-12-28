@@ -116,7 +116,7 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
     private val steps by option("--step", help = "Append fill:#id=key, enter, click:#id, wait:CSS or assert:CSS")
         .transformAll { it }
     private val parameters by option("--param", help = "Bind a public fill parameter as key=value").transformAll { it }
-    private val engine by value("--engine", help = "Use html (default) or an explicitly packaged offline dom worker")
+    private val engine by value("--engine", help = "Use html (default) or an explicitly packaged dom worker")
     private val url by value("--url", help = "Fetch one public HTTP(S) URL with the HTTP build")
     private val network by option("--allow-network", help = "Permit GET requests to the URL's origin").flag()
     private val file by argument("FILE", help = "Read stdin when omitted or -").optional()
@@ -144,10 +144,24 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
         val input = file
         val target = url
         if (engine == "dom") {
-            if (target != null || network || input?.contains("://") == true) return preflight("DENIED")
+            if ((target != null || network) && (!network || !networkEnabled)) return preflight("DENIED")
+            if (network && (target == null || input != null || baseUrl != null)) return preflight("INVALID_INPUT")
+            if (input?.contains("://") == true) return preflight("DENIED")
             val actions = plan(savedPlan, steps, parameters)
             val provider = browser()
             if (provider.render == null) return preflight("CAPABILITY_UNAVAILABLE")
+            if (target != null) {
+                val visit = provider.visit ?: return preflight("CAPABILITY_UNAVAILABLE")
+                return output.process { report ->
+                    val page = visit(target, actions) ?: throw InputFailure(InputError.DENIED)
+                    if (page.html == null) {
+                        report.failure(id, rule, page.error, page.capture, page, provider.identity)
+                    } else {
+                        report.evaluate(Document(id, rule, page.html, page.base, page.capture, provider.identity, page.proof))
+                    }
+                    report.finish()
+                }
+            }
             return output.process { report ->
                 report.local(id, rule, baseUrl, provider, actions) { localInput(input) }
                 report.finish()
@@ -231,7 +245,7 @@ private fun Report.local(
     id: String,
     rule: Recipe,
     baseUrl: String?,
-    provider: OfflineBrowser? = null,
+    provider: BrowserProvider? = null,
     actions: ActionPlan? = null,
     read: () -> String,
 ) {
