@@ -2,7 +2,6 @@
 # Requires the local publications from check-native-contracts.sh on Apple Silicon.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-./gradlew -p browser/dom/worker bundleWorkers
 ./gradlew -p examples/published-kmp -PnativeContracts=true -PskrapeitVersion=0.0.0-native-contracts \
   "-PskrapeitRepository=$PWD/build/native-contracts" :contracts:linkDebugExecutableMacosArm64 \
   :contracts:linkDebugExecutableLinuxX64 :contracts:linkDebugExecutableLinuxArm64

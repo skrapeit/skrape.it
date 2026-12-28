@@ -10,6 +10,7 @@ on:
       - "gradle.properties"
       - "build.gradle.kts"
       - "settings.gradle.kts"
+      - "cli/engine/src/commonMain/**"
       - "dsl/**"
       - "html-parser/**"
       - "fetcher/base/**"
@@ -33,7 +34,7 @@ concurrency:
 jobs:
   contracts:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -58,6 +59,8 @@ jobs:
           done
       - name: Verify the offline DOM consumer and collect matching Linux workers
         run: bash tools/verification/check-native-dom.sh
+      - name: Run the published JVM and macOS online consumers outside the checkout
+        run: bash tools/verification/check-native-online.sh 0.0.0-native-contracts
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-contract-tests
@@ -109,3 +112,11 @@ jobs:
       - name: Exercise isolated sessions in a standalone Kotlin application
         working-directory: ${{ matrix.target }}/dom-worker
         run: bash check-worker.sh "${{ matrix.target }}"
+      - name: Check HTTP and online DOM parity with the CLI recipe engine
+        working-directory: ${{ matrix.target }}/online
+        shell: bash
+        run: |
+          chmod +x online
+          target="${{ matrix.target }}"
+          digest=$(awk -v target="$target" '$2 == target {print $1}' SHA256SUMS)
+          python3 fixture.py ./online "$target" "$digest"

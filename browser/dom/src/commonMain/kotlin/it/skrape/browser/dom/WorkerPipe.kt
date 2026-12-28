@@ -25,11 +25,6 @@ internal fun WorkerPipe.awaitReady() {
     requireBrowser(ready, "Incompatible or unconfined DOM worker")
 }
 
-internal interface WorkerChecks {
-    fun allowsInline(policy: ContentPolicy, operation: String, payload: String): Boolean
-    fun intact(resource: DocumentResponse, integrity: String): Boolean
-}
-
 internal interface WorkerCapture {
     val inert: Boolean
     val preview: Boolean

@@ -154,10 +154,4 @@ val verifyWorkers = tasks.register("verifyWorkers") {
     }
 }
 
-// A local desktop rehearsal stages only KMP metadata and Native libraries.
-// Never exempt the JVM artifact that actually embeds the worker.
-tasks.withType<AbstractPublishToMaven>().configureEach {
-    if (!nativeContracts || this !is PublishToMavenLocal || name == "publishJvmPublicationToMavenLocal") {
-        dependsOn(verifyWorkers)
-    }
-}
+tasks.withType<AbstractPublishToMaven>().configureEach { dependsOn(verifyWorkers) }

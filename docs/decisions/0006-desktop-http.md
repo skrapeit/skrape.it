@@ -9,8 +9,8 @@
 Qualify the existing HTTP API separately from the library's 2.0.0 publication matrix.
 The opt-in build stages `it.skrape:skrapeit-fetcher-async:0.0.0-native-contracts`
 in `build/native-contracts`. Use that local repository exclusively for `it.skrape`.
-The [combined consumer check](https://github.com/skrapeit/skrape.it/issues/440)
-will determine release readiness for online domBrowser.
+The [combined consumer check](0008-native-online.md)
+qualifies this transport with online domBrowser.
 
 ```kotlin
 import it.skrape.fetcher.HttpFetcher

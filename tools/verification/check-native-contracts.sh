@@ -4,15 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 version=0.0.0-native-contracts
 repo="$PWD/build/native-contracts"
-tasks=()
-for module in dsl html-parser fetcher:base fetcher:async browser browser:dom; do
-  for publication in KotlinMultiplatform MacosArm64 LinuxX64 LinuxArm64; do
-    tasks+=(":${module}:publish${publication}PublicationToMavenLocal")
-  done
-done
-for module in dsl fetcher:base fetcher:async; do
-  tasks+=(":${module}:publishJvmPublicationToMavenLocal")
-done
+# Rehearse a complete local release, including the JVM artifact with its verified worker resources.
+./gradlew -p browser/dom/worker bundleWorkers
+tasks=(publishToMavenLocal)
 tasks+=(":fetcher:async:internalDumpKotlinAbi" ":fetcher:async:detektDesktopMainSourceSet"
         ":fetcher:async:detektMacosArm64MainSourceSet" ":fetcher:async:detektLinuxMainSourceSet")
 for module in fetcher:base browser browser:dom; do
@@ -24,7 +18,7 @@ tasks+=(":browser:dom:detektDesktopMainSourceSet")
   "-Dmaven.repo.local=$repo" "${tasks[@]}"
 for project in fetcher/base fetcher/async browser browser/dom; do
   dump="${project##*/}.klib.api"
-  # Desktop DOM adds two explicit public types. Keep all existing signatures in the comparison.
+  # Desktop DOM adds desktop-only declarations. Keep all existing signatures in the comparison.
   expected() {
     cat "$project/api/$dump"
     if [[ $project == browser/dom ]]; then cat tools/verification/dom-desktop.klib.api; fi
