@@ -50,11 +50,13 @@ prove that the editor vacancy closed. An incomplete baseline suppresses all chan
   Preserve the source HTML for replay. Results can contain private job data.
 - The scalar key identifies the row even if it moves to another page. Identical
   repetitions share a row. Conflicting values for an ID exclude that ID, keep
-  the two observation digests and make the scan partial. The same keyed comparison
+  the two observation digests and make the scan partial. An unresolved row with
+  a readable ID also excludes that ID. A bad row leaves other finished observations
+  intact. The same keyed comparison
   as `diff` classifies added, changed and removed rows.
 - A complete scan includes `count`. Incomplete coverage omits it and gives a reason.
   Only trust an unchanged result when both scans completed. Exit 0 means complete
-  coverage of the declared chain, exit 2 a preflight error. A selector or marker
+  coverage of the declared chain, exit 2 a preflight error and exit 4 a failed output. A selector or marker
   that stopped describing the site can still mislead a complete scan. Review both
   against fixtures whenever the layout changes.
 
@@ -71,7 +73,8 @@ Redirects, fragments, other queries, cycles and arbitrary links cannot advance t
 
 Each scan accepts four pages and 128 KiB of decoded HTML in total, up to 64 KiB
 per page. HTTP checks robots before every page and makes at most eight requests,
-each subject to the transport limit in `capabilities`. The 20 s monotonic budget
+each subject to the separate transport limit in `capabilities` (4 MiB). The
+remaining decoded HTML budget applies before accepting each page for extraction. The 20 s monotonic budget
 also covers navigation. Lower it with `--timeout-ms`. The CLI checks elapsed time
 between local operations and gives HTTP the remaining budget. The output cap is 8 MiB.
 

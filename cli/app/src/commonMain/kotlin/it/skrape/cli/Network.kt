@@ -14,5 +14,5 @@ internal sealed interface Capture {
 }
 
 internal expect val networkEnabled: Boolean
-internal expect fun listingPage(raw: String, millis: Long): Capture?
+internal expect fun listingPage(raw: String, millis: Long, bytes: Int): Capture?
 internal expect fun acquire(raw: String): Capture?

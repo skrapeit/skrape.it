@@ -19,12 +19,12 @@ internal actual fun jobTarget(raw: String): String? {
 internal actual fun acquire(raw: String): Capture? =
     requestPage(raw, HTTP_SECONDS.seconds.inWholeMilliseconds, redirects = true)
 
-internal actual fun listingPage(raw: String, millis: Long): Capture? =
-    requestPage(raw, millis, redirects = false)
+internal actual fun listingPage(raw: String, millis: Long, bytes: Int): Capture? =
+    requestPage(raw, millis, redirects = false, documentBytes = bytes)
 
-private fun requestPage(raw: String, millis: Long, redirects: Boolean): Capture? = runBlocking {
+private fun requestPage(raw: String, millis: Long, redirects: Boolean, documentBytes: Int = DOCUMENT_BYTES): Capture? = runBlocking {
     val initial = destination(raw) ?: return@runBlocking null
-    val capture = Acquisition(initial)
+    val capture = Acquisition(initial, documentBytes)
     try {
         withTimeout(millis) {
             val address = withContext(Dispatchers.IO) { resolveGrantedHost(initial.url) } ?: return@withTimeout null
@@ -62,7 +62,7 @@ internal fun grantedRequest(url: String, template: Request? = null) = Request(
     timeout = minOf(8.seconds, template?.timeout ?: 8.seconds),
 )
 
-private class Acquisition(private val initial: Destination) {
+private class Acquisition(private val initial: Destination, private val documentBytes: Int) {
     private var current = initial
     private var status: Int? = null
     private var charset: String? = null
@@ -112,7 +112,7 @@ private class Acquisition(private val initial: Destination) {
             else -> return failed("CONTENT_TYPE")
         }
         val body = response.body
-        if (body.length > DOCUMENT_BYTES || body.encodeToByteArray().size > DOCUMENT_BYTES) return failed("LIMIT_REACHED")
+        if (body.length > documentBytes || body.encodeToByteArray().size > documentBytes) return failed("LIMIT_REACHED")
         return Capture.Page(body, current.redacted, metadata(html = body))
     }
 

@@ -13,6 +13,7 @@ internal class ListingScan(private val rules: ListingRules, val start: String) {
     private val pages = mutableListOf<JsonObject>()
     private val rows = linkedMapOf<JsonElement, JsonObject>()
     private val conflicts = mutableSetOf<JsonElement>()
+    private val unresolved = mutableSetOf<JsonElement>()
     private var bytes = 0
     private var requests = 0
     private var failure: String? = null
@@ -38,21 +39,19 @@ internal class ListingScan(private val rules: ListingRules, val start: String) {
                 null
             }
             requests += input?.metadata?.get("requests")?.jsonPrimitive?.int ?: 0
-            if (input !is Capture.Page) {
-                failure = failure ?: input?.metadata?.text("reason") ?: "INPUT_MISSING"
+            if (input !is Capture.Page || remaining() <= 0) {
+                failure = when {
+                    remaining() <= 0 -> "TIMEOUT"
+                    else -> failure ?: input?.metadata?.text("reason") ?: "INPUT_MISSING"
+                }
                 pages += buildJsonObject {
                     put("url", address)
                     put("reason", failure)
-                    if (input != null) put("capture", input.metadata)
+                    if (input != null && input.metadata.isNotEmpty()) put("capture", input.metadata)
                 }
                 return
             }
-            val size = input.html.encodeToByteArray().size
-            if (size > LISTING_BYTES - bytes || remaining() <= 0) {
-                failure = if (remaining() <= 0) "TIMEOUT" else "LIMIT_REACHED"
-                return
-            }
-            bytes += size
+            bytes += input.html.encodeToByteArray().size
             val next = record(address, input)
             if (remaining() <= 0) failure = "TIMEOUT"
             if (failure != null || next == null) return
@@ -67,8 +66,8 @@ internal class ListingScan(private val rules: ListingRules, val start: String) {
         val next = links.rows.singleOrNull()?.text("next")
         val problem = evaluation.diagnostics.firstOrNull()
         failure = when {
+            !evaluation.complete || !links.complete || end == null -> "LIMIT_REACHED"
             problem != null -> problem.code.name
-            !links.complete || end == null -> "LIMIT_REACHED"
             links.diagnostics.isNotEmpty() -> "INVALID_NEXT"
             links.rows.isEmpty() && end == 1 -> null
             next != null && end == 0 -> null
@@ -78,19 +77,25 @@ internal class ListingScan(private val rules: ListingRules, val start: String) {
             put("url", address)
             put("sha256", input.html.digest())
             if (input.metadata.isNotEmpty()) put("capture", input.metadata)
-            put("nextMatches", links.rows.size)
+            if (links.complete) put("nextMatches", links.rows.size)
             put("endMatches", end)
-            if (problem == null) putJsonArray("observations") {
+            putJsonArray("observations") {
                 for ((index, row) in evaluation.rows.withIndex()) {
-                    val id = row[rules.key] as? JsonPrimitive
-                    if (id == null || id == JsonNull || id.content.isBlank()) {
-                        failure = "MISSING_KEY"
+                    val id = row.rowIdentity(rules.key)
+                    if (id == null) {
+                        if (failure == null) failure = "MISSING_KEY"
                         continue
                     }
-                    val prior = rows[id]
-                    if (prior == null) rows[id] = row
-                    else if (prior != row) conflicts.add(id)
+                    val diagnostic = evaluation.diagnostics.firstOrNull { it.row == index + 1 }
+                    if (diagnostic != null) {
+                        unresolved.add(id)
+                    } else {
+                        val prior = rows[id]
+                        if (prior == null) rows[id] = row
+                        else if (prior != row) conflicts.add(id)
+                    }
                     addJsonObject {
+                        if (diagnostic != null) put("reason", diagnostic.code.name)
                         put("identity", id)
                         put("row", index + 1)
                         put("rowSha256", row.toString().digest())
@@ -102,7 +107,7 @@ internal class ListingScan(private val rules: ListingRules, val start: String) {
         return next
     }
 
-    private fun confirmed() = rows.filterKeys { it !in conflicts }.values.toList()
+    private fun confirmed() = rows.filterKeys { it !in conflicts && it !in unresolved }.values.toList()
 
     private fun report() = buildJsonObject {
         put("complete", complete)
@@ -112,6 +117,7 @@ internal class ListingScan(private val rules: ListingRules, val start: String) {
         put("decodedBytes", bytes)
         put("pages", JsonArray(pages))
         putJsonArray("conflicts") { conflicts.forEach { add(it) } }
+        putJsonArray("unresolved") { unresolved.forEach { add(it) } }
         put("rows", JsonArray(confirmed()))
     }
 
@@ -130,10 +136,10 @@ internal class ListingScan(private val rules: ListingRules, val start: String) {
                 val changes = buildJsonArray {
                     if (!before.complete) return@buildJsonArray
                     for ((id, left, right, kind) in compareRows(rules.key, before.confirmed(), confirmed())) {
-                        if (kind == null || (!complete && kind != "added")) continue
+                        if (kind == null || (!complete && kind != RowChange.ADDED)) continue
                         addJsonObject {
                             put("identity", id)
-                            put("kind", kind)
+                            put("kind", kind.wire)
                             put("old", left?.value ?: JsonNull)
                             put("new", right?.value ?: JsonNull)
                         }
@@ -149,7 +155,7 @@ internal class ListingScan(private val rules: ListingRules, val start: String) {
             put("exit", exit)
         }
         val text = response.toString()
-        if (text.encodeToByteArray().size > RESULT_BYTES) throw InputFailure(InputError.INVALID_LIMIT)
+        if (text.encodeToByteArray().size > RESULT_BYTES) throw OutputFailure()
         writeText("$text\n")
         return exit
     }

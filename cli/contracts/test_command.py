@@ -94,7 +94,11 @@ class Command(unittest.TestCase):
         self.reject("INVALID_INPUT", *args[:6], "button", "--end", "#end", "--captures", "new")
         new["pages"][0]["file"] = "../a"
         (self.root / "new").write_text(json.dumps(new))
-        self.reject("INVALID_INPUT", *args, "--captures", "new")
+        error = self.reject("INVALID_INPUT", *args, "--captures", "new", "--against", "old")
+        self.assertEqual("/pages/0/file", error["pointer"])
+        (self.root / "new").write_text(json.dumps(dict(old, listingVersion=9)))
+        error = self.reject("UNSUPPORTED_VERSION", *args, "--captures", "new")
+        self.assertEqual("/listingVersion", error["pointer"])
         (self.root / "a").unlink()
         (self.root / "a").symlink_to("b")
         self.reject("DENIED", *args, "--captures", "old")

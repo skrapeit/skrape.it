@@ -14,7 +14,7 @@ internal enum class InputError { INVALID_INPUT, INVALID_LIMIT, INPUT_MISSING, DE
 internal class InputFailure(val reason: InputError) : Exception()
 internal expect fun readFile(path: String, limit: Int): String
 internal expect fun readStdin(): String
-internal expect fun <T> withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> T): T
+internal expect fun withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> Int): Int
 
 internal fun execute(args: Array<String>): Int {
     // Clikt may report trailing arguments before reporting a missing subcommand.

@@ -156,7 +156,7 @@ private fun compareSource(
         if (failure == null && kind == null) continue
         val row = buildJsonObject {
             put("identity", id)
-            put("kind", if (failure != null) "unresolved" else kind)
+            put("kind", if (failure != null) "unresolved" else kind?.wire)
             if (failure != null) put("reason", failure.code.name)
             put("old", left?.value ?: JsonNull)
             put("new", right?.value ?: JsonNull)
@@ -175,11 +175,13 @@ private fun compareSource(
     }
 }
 
+internal enum class RowChange(val wire: String) { ADDED("added"), REMOVED("removed"), CHANGED("changed") }
+
 internal data class RowComparison(
     val identity: JsonElement,
     val left: IndexedValue<JsonObject>?,
     val right: IndexedValue<JsonObject>?,
-    val kind: String?,
+    val kind: RowChange?,
 )
 
 /** Call only after resolving ambiguous and duplicate identities on each side. */
@@ -190,20 +192,22 @@ internal fun compareRows(key: String, old: List<JsonObject>, new: List<JsonObjec
         val left = prior[id]
         val right = next[id]
         val kind = when {
-            left == null -> "added"
-            right == null -> "removed"
+            left == null -> RowChange.ADDED
+            right == null -> RowChange.REMOVED
             left.value == right.value -> null
-            else -> "changed"
+            else -> RowChange.CHANGED
         }
         RowComparison(id, left, right, kind)
     }
 }
 
+internal fun JsonObject.rowIdentity(key: String): JsonPrimitive? =
+    (get(key) as? JsonPrimitive)?.takeUnless { it == JsonNull || it.content.isBlank() }
+
 private fun Evaluation.identityError(key: String): String? {
     val seen = mutableSetOf<JsonPrimitive>()
     for (row in rows) {
-        val value = row[key] as? JsonPrimitive
-        if (value == null || value == JsonNull || value.content.isBlank()) return "MISSING_KEY"
+        val value = row.rowIdentity(key) ?: return "MISSING_KEY"
         if (!seen.add(value)) return "DUPLICATE_KEY"
     }
     return null

@@ -25,14 +25,22 @@ internal class Listing(private val root: Skrape) : CoreCliktCommand("listing") {
         if ((manifest == null) == (start == null)) invalid()
         if (network != (start != null)) throw InputFailure(InputError.DENIED)
         if (network && !networkEnabled) throw ReplayFailure("CAPABILITY_UNAVAILABLE")
-        val before = baseline?.let { rules.local(it) }
-        val after = if (start != null) {
-            if (jobTarget(start.substringBefore('?')) != start.substringBefore('?')) throw InputFailure(InputError.DENIED)
-            rules.scan(start, before) { address, millis, _ -> listingPage(address, millis) }
-        } else {
-            rules.local(checkNotNull(manifest), before)
+        fun compare(current: ListingSource): Int {
+            val prior = baseline ?: return current.scan(rules).emit(null)
+            return withCaptures(prior) { previous ->
+                if (previous.start != current.start) invalid("/start")
+                val before = previous.scan(rules)
+                current.scan(rules).emit(before)
+            }
         }
-        root.exit = after.emit(before)
+        root.exit = if (start != null) {
+            if (!listingAddress(start) || jobTarget(start.substringBefore('?')) != start.substringBefore('?')) {
+                throw InputFailure(InputError.DENIED)
+            }
+            compare(ListingSource(start) { address, millis, bytes -> listingPage(address, millis, bytes) })
+        } else {
+            withCaptures(checkNotNull(manifest), ::compare)
+        }
     }
 
     private fun deadline(): Long {
@@ -42,7 +50,7 @@ internal class Listing(private val root: Skrape) : CoreCliktCommand("listing") {
 }
 
 private fun missing(): Nothing = throw ReplayFailure("MISSING_PARAMETER")
-private fun invalid(): Nothing = throw InputFailure(InputError.INVALID_INPUT)
+private fun invalid(pointer: String = ""): Nothing = throw ReplayFailure("INVALID_INPUT", pointer)
 
 private val addressPattern = Regex("""https?://[a-z0-9.-]+(:[0-9]+)?/[a-zA-Z0-9_./~-]*(\?page=[0-9]{1,6})?""")
 private val anchorPattern = Regex("""a(\[rel=next]|[#.][A-Za-z][A-Za-z0-9_-]{0,63})""")
@@ -58,7 +66,8 @@ internal class ListingRules(path: String, val key: String, val next: String, val
     val link: Recipe
 
     init {
-        if (!rule.declaresScalar(key) || readDefinition(rule.definition).text("expectRows") != "many") invalid()
+        if (!rule.declaresScalar(key)) invalid("/fields")
+        if (!rule.expectsManyRows) invalid("/expectRows")
         if (!anchorPattern.matches(next) || !validTarget(end, mutation = true)) invalid()
         link = Recipe.parse(buildJsonObject {
             put("recipeVersion", 1)
@@ -75,34 +84,45 @@ internal class ListingRules(path: String, val key: String, val next: String, val
             }
         }.toString())
     }
-
-    fun local(path: String, before: ListingScan? = null): ListingScan =
-        withJobFiles(path) { manifest, read, inspect ->
-            val spec = readDefinition(manifest)
-            if (spec.keys != setOf("listingVersion", "start", "pages")) invalid()
-            if (spec["listingVersion"].countAt("/listingVersion") != 1L) throw ReplayFailure("UNSUPPORTED_VERSION")
-            val start = spec.text("start") ?: invalid()
-            val entries = spec["pages"] as? JsonArray ?: invalid()
-            if (entries.size !in 1..LISTING_PAGES) throw InputFailure(InputError.INVALID_LIMIT)
-            val origin = start.listingOrigin()
-            val files = mutableMapOf<String, String>()
-            val names = mutableSetOf(path.substringAfterLast('/').lowercase())
-            for (item in entries) {
-                val entry = item as? JsonObject ?: invalid()
-                if (entry.keys != setOf("url", "file")) invalid()
-                val address = entry.text("url") ?: invalid()
-                val name = entry.text("file") ?: invalid()
-                if (!listingAddress(address) || address.listingOrigin() != origin || !Job.validId(name) ||
-                    !names.add(name.lowercase()) || files.put(address, name) != null) invalid()
-                inspect(name)
-            }
-            scan(start, before) { address, _, bytes ->
-                files[address]?.let { Capture.Page(read(it, bytes), address, JsonObject(emptyMap())) }
-            }
-        }
-
-    fun scan(start: String, before: ListingScan?, load: (String, Long, Int) -> Capture?): ListingScan {
-        if (!listingAddress(start) || (before != null && before.start != start)) invalid()
-        return ListingScan(this, start).apply { visit(load) }
-    }
 }
+
+private class ListingSource(
+    val start: String,
+    val load: (String, Long, Int) -> Capture?,
+) {
+    fun scan(rules: ListingRules) = ListingScan(rules, start).apply { visit(load) }
+}
+
+private fun withCaptures(path: String, run: (ListingSource) -> Int): Int =
+    withJobFiles(path) { manifest, read, inspect ->
+        val spec = readDefinition(manifest)
+        if (spec.keys.any { it !in setOf("listingVersion", "start", "pages") }) invalid()
+        if (spec["listingVersion"].countAt("/listingVersion") != 1L) {
+            throw ReplayFailure("UNSUPPORTED_VERSION", "/listingVersion")
+        }
+        val start = spec.text("start")?.takeIf(::listingAddress) ?: invalid("/start")
+        val entries = spec["pages"] as? JsonArray ?: invalid("/pages")
+        if (entries.size !in 1..LISTING_PAGES) throw ReplayFailure("INVALID_LIMIT", "/pages")
+        val files = mutableMapOf<String, String>()
+        val names = mutableSetOf(path.substringAfterLast('/').lowercase())
+        for ((index, item) in entries.withIndex()) {
+            val pointer = "/pages/$index"
+            val entry = item as? JsonObject ?: invalid(pointer)
+            if (entry.keys.any { it != "url" && it != "file" }) invalid(pointer)
+            val address = entry.text("url") ?: invalid("$pointer/url")
+            if (!listingAddress(address) || address.listingOrigin() != start.listingOrigin() || address in files) {
+                invalid("$pointer/url")
+            }
+            val name = entry.text("file") ?: invalid("$pointer/file")
+            if (!Job.validId(name) || !names.add(name.lowercase())) invalid("$pointer/file")
+            try {
+                inspect(name)
+            } catch (error: InputFailure) {
+                throw ReplayFailure(error.reason.name, "$pointer/file")
+            }
+            files[address] = name
+        }
+        run(ListingSource(start) { address, _, bytes ->
+            files[address]?.let { Capture.Page(read(it, bytes), address, JsonObject(emptyMap())) }
+        })
+    }

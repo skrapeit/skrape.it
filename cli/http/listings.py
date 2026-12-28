@@ -131,7 +131,15 @@ def check(root, origin):
                          local=offline, reason="CONFLICTING_ID")
         assert not conflict["changes"] and conflict["current"]["conflicts"] == ["12"]
         assert [r["id"] for r in conflict["current"]["rows"]] == ["11"]
-        visit({FIRST: '<article>Job</article>' + END}, local=offline, reason="MISSING_ATTRIBUTE")
+        mixed = NEW.replace("Designer", "Chef") + '<article>Job</article>' + END
+        conflict = visit({FIRST: AFTER[FIRST], SECOND: mixed}, local=offline, reason="MISSING_ATTRIBUTE")
+        assert not conflict["changes"] and conflict["current"]["conflicts"] == ["12"]
+        assert conflict["current"]["pages"][1]["observations"][0]["identity"] == "12"
+        duplicate = NEW.replace("Designer", "x" * 4097)
+        unresolved = visit({FIRST: AFTER[FIRST], SECOND: duplicate + END}, local=offline, reason="LIMIT_REACHED")
+        assert not unresolved["changes"] and unresolved["current"]["unresolved"] == ["12"]
+        many = visit({FIRST: NEW + link(SECOND) * 101}, local=offline, reason="LIMIT_REACHED")
+        assert "nextMatches" not in many["current"]["pages"][0] and many["changes"][0]["identity"] == "12"
         visit({FIRST: CURRENT + link(FIRST)}, local=offline, reason="CYCLE")
         visit({FIRST: CURRENT + '<a href="/private">Other</a>'}, local=offline, reason="AMBIGUOUS_COVERAGE")
         visit({FIRST: link(SECOND) * 2}, local=offline, reason="AMBIGUOUS_COVERAGE")
@@ -145,8 +153,11 @@ def check(root, origin):
         assert offline or len(REQUESTS) == 8
         padded = {path: data.ljust(65536) for path, data in AFTER.items()}
         assert visit(padded, local=offline)["current"]["decodedBytes"] == 131072
-        visit({FIRST: link(SECOND).ljust(65536), SECOND: link("/c").ljust(65535), "/c": END},
-              local=offline, reason="LIMIT_REACHED")
+        overflow = visit({FIRST: link(SECOND).ljust(65536), SECOND: link("/c").ljust(65535), "/c": END},
+                         local=offline, reason="LIMIT_REACHED")
+        last = overflow["current"]["pages"][-1]
+        assert last["url"] == origin + "/c" and last["reason"] == "LIMIT_REACHED"
+        assert offline or last["capture"]["requests"] == 2 and last["capture"]["status"] == 200
 
     for href in ["//elsewhere.invalid/jobs", "http://offer.invalid:1/jobs", "/jobs#part"]:
         visit({FIRST: link(href)}, reason="DENIED")
@@ -157,7 +168,8 @@ def check(root, origin):
     assert REQUESTS == [ROBOTS, FIRST, ROBOTS]
     visit({FIRST: END}, "--timeout-ms", "20001", reject="INVALID_LIMIT")
     tick = monotonic()
-    visit({FIRST: link("/slow")}, "--timeout-ms", "1000", reason="TIMEOUT")
+    delayed = visit({FIRST: link("/slow")}, "--timeout-ms", "1000", reason="TIMEOUT")
+    assert delayed["current"]["pages"][-1]["url"] == origin + "/slow"
     assert monotonic() - tick < 3 and REQUESTS == [ROBOTS, FIRST, ROBOTS, "/slow"]
     print("Listing identity, coverage, limits and HTTP policy passed")
 
