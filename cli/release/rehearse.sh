@@ -12,10 +12,13 @@ package() {
     python3 cli/release/package.py "$target" "$tag" "$commit" "$@"
 }
 
-if [[ ${4:-} == --downloaded ]]; then
+if [[ $# == 4 ]]; then
     # Compare the downloaded payload with the exact build still on this runner.
+    diff -qr "$4" "$artifacts"
     package "$artifacts" --verify "$temp/verified"
 else
+    oversized="cli-v1.2.$(printf '%061d' 1 | tr 0 1)"
+    if python3 cli/release/package.py "$target" "$oversized" "$commit" "$temp/oversized" 2>/dev/null; then exit 1; fi
     package "$artifacts"
     # Prove the detached verification path using an ephemeral key only in rehearsal.
     openssl genrsa -out "$temp/test.key" 2048 2>/dev/null
@@ -29,12 +32,11 @@ else
     cp "$manifest" "$temp/changed"
     echo x >> "$temp/changed"
     if verify_signature "$temp/changed" >/dev/null 2>&1; then exit 1; fi
-    cp -R "$artifacts" "$temp/bad"
-    for archive in "$temp"/bad/*.tar.gz; do echo x >> "$archive"; done
-    if package "$temp/bad" --verify "$temp/rejected" 2>/dev/null; then exit 1; fi
-    cp -R "$artifacts" "$temp/wrong-inventory"
-    for bom in "$temp"/wrong-inventory/*.cdx.json; do echo x >> "$bom"; done
-    if package "$temp/wrong-inventory" --verify "$temp/untrusted" 2>/dev/null; then exit 1; fi
+    for suffix in tar.gz cdx.json; do
+        cp -R "$artifacts" "$temp/bad-$suffix"
+        for file in "$temp/bad-$suffix/"*."$suffix"; do echo x >> "$file"; done
+        if package "$temp/bad-$suffix" --verify "$temp/rejected-$suffix" 2>/dev/null; then exit 1; fi
+    done
     package "$artifacts" --verify "$temp/verified"
 fi
 

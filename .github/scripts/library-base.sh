@@ -15,12 +15,35 @@ if [[ ${#matches[@]} == 0 ]]; then
 fi
 previous=$(git describe --tags --first-parent --abbrev=0 "${matches[@]}" HEAD)
 echo "tag=$previous"
-# Skip increments for a range whose net changes are entirely CLI-specific.
-if git diff --quiet "$previous" HEAD -- . ':(exclude)cli/**' ':(exclude)skills/skrape-cli/**' \
-        ':(exclude).github/workflows/cli-*.yml' ':(exclude)docs/cli/**'; then
+library=(. ':(exclude)cli/**' ':(exclude)skills/skrape-cli/**' ':(exclude)tools/verification/check-cli-*.sh'
+         ':(exclude).github/workflows/cli-*.yml' ':(exclude)docs/cli/**')
+# Snapshots care about this push. A release cares about the entire range since the tag.
+base=${PUSH_BEFORE:-$previous}
+if git diff --quiet "$base" HEAD -- "${library[@]}"; then
     echo "changed=false"
 else
     status=$?
     [[ $status == 1 ]] || exit "$status"
     echo "changed=true"
+fi
+
+# Give the conventional-commit action only library subjects. Keep multiline
+# breaking notes meaningful without treating other body lines as new commits.
+if [[ ${1:-} == --subjects ]]; then
+    git log --no-merges -z --format=%B "$previous..HEAD" -- "${library[@]}" | python3 -c '
+import re
+import sys
+from uuid import uuid4
+
+delimiter = uuid4().hex
+print("subjects<<" + delimiter)
+for message in sys.stdin.read().split("\0"):
+    lines = message.splitlines()
+    if not lines:
+        continue
+    if any(re.match("^BREAKING[ -]CHANGE: ", line) for line in lines[1:]):
+        print("feat!: breaking library change")
+    else:
+        print(lines[0])
+print(delimiter)'
 fi

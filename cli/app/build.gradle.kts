@@ -7,6 +7,7 @@ require(http == null || http in listOf("public", "fixture"))
 val staged = providers.gradleProperty("skrapeitVersion")
 val localVersion = providers.gradleProperty("cliRelease").orNull
 if (localVersion != null) {
+    require(localVersion.length <= 64)
     require(http == null && dom == null && !staged.isPresent) { "A local preview must be built offline from source." }
     require(Regex("""(?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*)""").matches(localVersion))
 }

@@ -70,11 +70,15 @@ def payload(target, version, commit):
     return contents
 
 
+def mode(name):
+    return 0o755 if name == "skrape" else 0o644
+
+
 def pack(archive, files):
     with tarfile.open(archive, "x:gz") as output:
         for name, data in sorted(files.items()):
             entry = tarfile.TarInfo(name)
-            entry.mode = 0o755 if name == "skrape" else 0o644
+            entry.mode = mode(name)
             entry.size = len(data)
             output.addfile(entry, BytesIO(data))
 
@@ -87,7 +91,7 @@ def verify(archive, files, destination):
         for entry in stream:
             name = entry.name
             if (not entry.isfile() or name not in pending or entry.size != len(files[name])
-                    or entry.mode != (0o755 if name == "skrape" else 0o644)):
+                    or entry.mode != mode(name)):
                 raise ValueError("unexpected archive member")
             pending.remove(name)
             verified[name] = stream.extractfile(entry).read()
@@ -99,7 +103,7 @@ def verify(archive, files, destination):
         path = destination / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-        path.chmod(0o755 if name == "skrape" else 0o644)
+        path.chmod(mode(name))
 
 
 def main():
@@ -111,7 +115,7 @@ def main():
     parser.add_argument("--verify", type=Path, help="verify then unpack to a new directory")
     args = parser.parse_args()
     if (not re.fullmatch(r"cli-v(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", args.tag)
-            or not re.fullmatch("[0-9a-f]{40}", args.commit)):
+            or len(args.tag) > 69 or not re.fullmatch("[0-9a-f]{40}", args.commit)):
         parser.error("expected cli-vX.Y.Z and full source commit")
     version = args.tag.removeprefix("cli-v")
     platform, minimum = HOSTS[args.target]

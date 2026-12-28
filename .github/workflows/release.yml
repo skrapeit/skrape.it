@@ -44,7 +44,7 @@ jobs:
 
       - name: Find the previous library release on master
         id: previous_tag
-        run: bash .github/scripts/library-base.sh >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/library-base.sh --subjects >> "$GITHUB_OUTPUT"
 
       - name: Get next version from conventional commits
         if: steps.previous_tag.outputs.changed == 'true' && inputs.release_type == 'automatic'
@@ -52,8 +52,10 @@ jobs:
         uses: ietf-tools/semver-action@v1.12.0
         with:
           token: ${{ github.token }}
-          branch: ${{ github.sha }}
+          # The action compares tag to itself, then processes the path-filtered subjects.
+          branch: ${{ steps.previous_tag.outputs.tag }}
           fromTag: ${{ steps.previous_tag.outputs.tag }}
+          additionalCommits: ${{ steps.previous_tag.outputs.subjects }}
           noNewCommitBehavior: warn
           noVersionBumpBehavior: warn
           skipInvalidTags: true
