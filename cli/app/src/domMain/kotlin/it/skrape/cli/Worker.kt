@@ -5,7 +5,6 @@ package it.skrape.cli
 import it.skrape.browser.BrowserActions
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserTimeout
-import it.skrape.browser.Key
 import it.skrape.browser.dom.RenderedDocument
 import kotlinx.serialization.json.*
 import it.skrape.browser.dom.DomPageSession
@@ -99,7 +98,8 @@ internal suspend fun perform(
                     when (step.operation) {
                         Operation.CLICK -> click(step.selector)
                         Operation.FILL -> fill(step.selector, checkNotNull(plan).values.getValue(checkNotNull(step.parameter)))
-                        Operation.ENTER -> press(Key.Enter)
+                        // The fixed worker command also rejects a new document after navigation.
+                        Operation.ENTER -> javascript("pressEnter.afterFill()")
                         Operation.WAIT -> waitFor(step.selector)
                         Operation.ASSERT -> error("Assertions are read-only")
                     }
