@@ -43,14 +43,14 @@ Doing that would silently remove rows from the original extraction.
 | --- | --- | --- |
 | Rows | One lower-case article, div, section, li or tr tag followed by one to ten distinct lower-case data attribute presence guards. Selector length up to 150 ASCII characters. Use `expectRows: "many"`. | A first or last filter, a fixed row count or a different selector can change which rows pass. |
 | Fields | One to ten unique ASCII names starting with a letter, at most 41 letters, digits, hyphens or underscores. Empty field CSS selects the row itself exactly once. | A first descendant can hide duplicate matches. Optional or list cardinality changes the output shape. |
-| Values | Read an explicitly guarded data attribute as a string. Preserve empty strings. | Missing fields can become empty in Studio. The CLI can instead report missing attributes. Text and whitespace processing, numeric conversions, href, src, relative link bases and URL recovery are outside this subset. |
-| Input | Supply identical, well-formed static UTF-8 HTML to both engines. Use public HTTPS sources without credentials, queries or fragments. | The URL is descriptive. Acquisition, scripts, rendering, preprocessing of script, style, noscript or template content and repair of malformed HTML can change the document. |
+| Values | Read an explicitly guarded data attribute with a name of at most 128 characters as a string. Preserve empty strings. | Missing fields can become empty in Studio. The CLI can instead report missing attributes. Text and numeric conversions are excluded. Studio resolves href and src automatically and can fall back to the raw attribute. CLI URL conversion is explicit and can fail. |
+| Input | Supply identical, well-formed static UTF-8 HTML to both engines. Use public HTTPS sources without credentials, queries or fragments. | The URL is descriptive. Studio can remove script, style, noscript and template elements before selection. Acquisition, rendering and repair of malformed HTML can change the document. |
 | Limits | Both outputs must be complete, in the same order, with at most 100 rows and 1,500 UTF-16 units per cell. The example also caps ASCII-escaped compact row JSON at 150,000 characters. | Reject truncated responses, partial CLI coverage, differing rows or failed fields. The CLI also enforces its [own limits](../../README.md) including 65,536 bytes of input. |
 
 Conversion preserves the mapping under these preconditions. Always check
 the two complete results for each approved snapshot. The example function
 `verify(binding, local, studio)` takes one CLI source record and a Studio
-response. It compares all rows and returns a count. It cannot prove that
+response. It validates the v1 source record and Studio envelope, compares all rows and returns a count. The example uses a synthetic elapsed time. It cannot prove that
 two independently fetched pages are the same or recover missing evidence.
 Keep the CLI archive to retain evidence. The packaged-command test compares
 against the pinned response without credentials or network access.

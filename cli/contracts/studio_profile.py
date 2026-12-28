@@ -4,7 +4,7 @@ import json
 import re
 import sys
 
-from test_contracts import decode
+from test_contracts import SCHEMA, decode
 
 PROFILE = "studio-data-v1"
 DATA = r"data-[a-z][a-z0-9-]*"
@@ -58,6 +58,7 @@ def mapping(rule, local):
         require(key not in seen, path + "/key", "duplicate field")
         seen.add(key)
         require(field["css"] == "", path + "/css", "a first match cannot preserve cardinality")
+        require(type(field["attr"]) is str and len(field["attr"]) <= 128, path + "/attr", "attribute length")
         require(field["attr"] in guards, path + "/attr", "expected an attribute guaranteed by the row selector")
         mapped = {"key": key, "css": "", "attr": field["attr"]}
         if local:
@@ -84,9 +85,12 @@ def to_studio(binding):
 def verify(binding, local, studio):
     """Compare two complete results for the same approved capture. No evidence is synthesized."""
     fields = to_studio(binding)["fields"]
-    require(type(local) is dict and local.get("status") == "ok" and local.get("coverage") == "complete"
+    require(SCHEMA["result"].is_valid(local), "", "invalid v1 source record")
+    require(local.get("status") == "ok" and local.get("coverage") == "complete"
             and local.get("diagnostics") == [], "", "incomplete CLI extraction")
-    require(type(studio) is dict and studio.get("truncated", False) is False, "/truncated", "truncated Studio result")
+    require(type(studio) is dict and studio.keys() <= {"rows", "elapsed", "truncated"}, "", "Studio result")
+    require(type(studio.get("elapsed")) is int and studio["elapsed"] >= 0, "/elapsed", "elapsed milliseconds")
+    require(studio.get("truncated", False) is False, "/truncated", "truncated Studio result")
     rows = studio.get("rows")
     require(type(rows) is list and len(rows) <= 100, "/rows", "row limit")
     keys = [field["key"] for field in fields]

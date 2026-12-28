@@ -110,6 +110,17 @@ class Contracts(unittest.TestCase):
                 to_local(altered)
             index = 1 if change == "price" else 0
             self.assertEqual(f"/fields/{index}/{field}", failure.exception.pointer)
+        valid = "data-" + "x" * 123
+        maximum = request | {"selector": f"article[{valid}]", "fields": [{"key": "x", "css": "", "attr": valid}]}
+        local = to_local(maximum)
+        SCHEMA["recipe"].validate(local["recipe"])
+        self.assertEqual(maximum, to_studio(local))
+        for rule, convert, data in [(maximum, to_local, maximum), (local["recipe"], to_studio, local)]:
+            rule["selector"] = f"article[{valid}x]"
+            rule["fields"][0]["attr"] = valid + "x"
+            with self.assertRaises(Unsupported) as failure:
+                convert(data)
+            self.assertEqual("/fields/0/attr", failure.exception.pointer)
         for key, value in [("type", "uint"), ("expect", "many"), ("expect", "optional")]:
             edited = to_local(request)
             edited["recipe"]["fields"][0][key] = value
@@ -130,9 +141,17 @@ class Contracts(unittest.TestCase):
 
         binding = to_local(read(V1.parent / "studio" / "request.json"))
         valid = read(V1.parent / "studio" / "result.json")
-        local = {"rows": valid["rows"], "status": "ok", "coverage": "complete", "diagnostics": []}
+        local = {"resultVersion": 1, "kind": "source", "run": "run", "source": "input",
+                 "rows": valid["rows"], "status": "ok", "coverage": "complete", "diagnostics": [],
+                 "evidence": [], "evidenceTruncated": False}
         self.assertEqual(3, verify(binding, local, valid)["verifiedRows"])
-        for bad in [{"truncated": True}, {"rows": list(reversed(valid["rows"]))}, {"rows": []}]:
+        self.assertEqual(3, verify(binding, local, valid | {"elapsed": 0})["verifiedRows"])
+        for bad in [{"kind": "summary"}, {"extra": True}, {"resultVersion": 2}]:
+            with self.assertRaises(Unsupported):
+                verify(binding, local | bad, valid)
+        with self.assertRaises(Unsupported):
+            verify(binding, local, {"rows": valid["rows"]})
+        for bad in [{"elapsed": -1}, {"elapsed": False}, {"truncated": True}, {"rows": list(reversed(valid["rows"]))}, {"rows": []}]:
             with self.assertRaises(Unsupported):
                 verify(binding, local, valid | bad)
         with self.assertRaises(Unsupported):
@@ -140,7 +159,7 @@ class Contracts(unittest.TestCase):
         for rows in [[{"sku": "a", "price": "1"}] * 101, [{"sku": "🐈" * 751, "price": "1"}],
                      [{"sku": "a", "price": "1" * 1500}] * 100, [{"sku": None, "price": "1"}]]:
             with self.assertRaises(Unsupported):
-                verify(binding, local | {"rows": rows}, {"rows": rows})
+                verify(binding, local | {"rows": rows}, valid | {"rows": rows})
 
     def test_public_capture_has_redacted_urls_and_a_bounded_identity(self):
         capture = {
