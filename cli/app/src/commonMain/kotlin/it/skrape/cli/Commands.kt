@@ -20,7 +20,7 @@ internal fun execute(args: Array<String>): Int {
     // Clikt may report trailing arguments before reporting a missing subcommand.
     if (args.firstOrNull() in reservedCommands) return preflight("CAPABILITY_UNAVAILABLE")
     val root = Skrape()
-    val command = root.versionOption(CLI_VERSION).subcommands(Extract(root), Run(root), Capabilities())
+    val command = root.versionOption(CLI_VERSION).subcommands(Extract(root), Run(root), Replay(root), Explain(), Capabilities())
     return try {
         command.parse(if (args.isEmpty()) arrayOf("--help") else args)
         root.exit
@@ -33,6 +33,8 @@ internal fun execute(args: Array<String>): Int {
             error.unavailableCapability() -> preflight("CAPABILITY_UNAVAILABLE")
             else -> preflight("INVALID_INPUT")
         }
+    } catch (error: ReplayFailure) {
+        preflight(error.code, error.pointer, error.source)
     } catch (error: DefinitionException) {
         preflight(error.code.name, error.pointer)
     } catch (error: InputFailure) {
@@ -40,7 +42,7 @@ internal fun execute(args: Array<String>): Int {
     }
 }
 
-private val reservedCommands = setOf("replay", "session", "fetch", "inspect", "compare", "validate", "explain")
+private val reservedCommands = setOf("session", "fetch", "inspect", "compare", "validate")
 private val unavailable = setOf("--engine", "--url", "--allow-origin", "--allow-network", "--plan", "--session")
 
 private fun CliktError.unavailableCapability(): Boolean = when (this) {
@@ -49,7 +51,7 @@ private fun CliktError.unavailableCapability(): Boolean = when (this) {
     else -> false
 }
 
-private class Skrape : CoreNoOpCliktCommand("skrape") {
+internal class Skrape : CoreNoOpCliktCommand("skrape") {
     var exit = 0
 
     override fun help(context: Context): String = if (networkEnabled) {
@@ -65,13 +67,15 @@ private class Skrape : CoreNoOpCliktCommand("skrape") {
     """.trimIndent()
 }
 
-private fun CoreCliktCommand.value(vararg names: String, help: String) =
+internal fun CoreCliktCommand.value(vararg names: String, help: String) =
     option(*names, help = help).transformAll { values ->
         if (values.size > 1) throw UsageError("Specify each option once")
         values.singleOrNull()
     }
 
 private abstract class LocalCommand(name: String, private val root: Skrape) : CoreCliktCommand(name) {
+    private val save by value("--save", help = "Save results and rules in a new private directory")
+    private val snapshots by option("--save-inputs", help = "Also retain complete input snapshots").flag()
     private val format by value("--format", help = "json (default), jsonl or table")
     private val json by option("--json", help = "Print a JSON response").flag()
     private val jsonl by option("--jsonl", help = "Print JSON Lines").flag()
@@ -89,7 +93,12 @@ private abstract class LocalCommand(name: String, private val root: Skrape) : Co
             selected == null -> preflight("INVALID_INPUT")
             url != null && url.length > MAX_BASE_UNITS -> preflight("INVALID_LIMIT")
             url != null && !url.isHttpUrl() -> preflight("INVALID_INPUT")
-            else -> process(Report(selected), url)
+            snapshots && save == null -> preflight("INVALID_INPUT")
+            save != null && url != null && !url.safeBase() -> preflight("DENIED")
+            else -> {
+                val archive = save?.let { Archive(it, snapshots) }
+                process(Report(selected, archive), url)
+            }
         }
     }
 
@@ -127,8 +136,8 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
             if (!network) return preflight("DENIED")
             val capture = acquire(target) ?: return preflight("DENIED")
             when (capture) {
-                is Capture.Page -> report.evaluated(id, rule.evaluate(capture.html, capture.base), capture.metadata)
-                is Capture.Failure -> report.failure(id, capture.code, capture.metadata)
+                is Capture.Page -> report.evaluate(Document(id, rule, capture.html, capture.base, capture.metadata))
+                is Capture.Failure -> report.failure(id, rule, capture.code, capture.metadata)
             }
             return report.finish()
         }
@@ -165,6 +174,7 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
 
     override fun process(report: Report, baseUrl: String?): Int = withJobFiles(file) { manifest, read ->
         val job = Job.parse(manifest)
+        report.archive?.job = manifest
         val recipes = mutableMapOf<String, Recipe>()
         // Compile all rules before acquiring the first document.
         for (source in job.sources) {
@@ -186,9 +196,11 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
 }
 
 private fun Report.local(id: String, rule: Recipe, baseUrl: String?, read: () -> String) {
-    try {
-        evaluated(id, rule.evaluate(read(), baseUrl))
+    val content = try {
+        read()
     } catch (error: InputFailure) {
-        failure(id, if (error.reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED")
+        failure(id, rule, if (error.reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED")
+        return
     }
+    evaluate(Document(id, rule, content, baseUrl))
 }

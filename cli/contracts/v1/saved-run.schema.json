@@ -53,15 +53,19 @@
           "recipeSha256": {"$ref": "#/$defs/digest"},
           "planVersion": {"const": 1},
           "planSha256": {"$ref": "#/$defs/digest"},
-          "inputSha256": {"$ref": "#/$defs/digest"},
+          "inputSha256": {"oneOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]},
+          "capture": {"$ref": "result.schema.json#/properties/capture"},
           "baseUrl": {"$ref": "#/$defs/url"},
-          "retention": {"enum": ["reference", "snapshot", "redacted"]},
+          "retention": {"enum": ["reference", "snapshot", "redacted", "missing"]},
           "requestedUrl": {"$ref": "#/$defs/url"},
           "finalUrl": {"$ref": "#/$defs/url"},
           "capturedAt": {"type": ["string", "null"], "format": "date-time"},
           "rendererVersion": {"type": ["string", "null"], "maxLength": 64},
           "region": {"type": ["string", "null"], "maxLength": 64}
         },
+        "if": {"properties": {"retention": {"const": "missing"}}},
+        "then": {"properties": {"inputSha256": {"type": "null"}}},
+        "else": {"properties": {"inputSha256": {"type": "string"}}},
         "dependentRequired": {"planVersion": ["planSha256"], "planSha256": ["planVersion"]}
       }
     }

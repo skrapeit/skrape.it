@@ -12,4 +12,5 @@
   (literal "/private/etc/localtime") (literal "/dev/null") (literal "/dev/random")
   (literal "/dev/urandom") (literal "/dev/zero"))
 (allow file-write* (literal "/dev/null"))
+(allow file-read* file-write* (subpath (param "RUNS")))
 (deny network*)

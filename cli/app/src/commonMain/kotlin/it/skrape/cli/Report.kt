@@ -23,21 +23,30 @@ internal fun preflight(code: String, pointer: String = "", source: String? = nul
 }
 
 // Stream one bounded source at a time, keeping only the counters for the final summary.
-internal class Report(private val format: Format) {
-    private val run = "r${Uuid.random()}"
+internal class Report(
+    private val format: Format?,
+    val archive: Archive? = null,
+    private val run: String = "r${Uuid.random()}",
+    private val verify: ((String) -> Unit)? = null,
+) {
+    private val pending = mutableListOf<() -> Unit>()
     private var total = 0
     private var unresolved = 0
     private var failed = 0
     private var partial = false
 
-    fun evaluated(source: String, evaluation: Evaluation, capture: JsonObject? = null) {
+    fun evaluate(document: Document) {
+        archive?.add(document)
+        val evaluation = document.evaluation
+        val source = document.id
         val diagnostics = evaluation.diagnostics.map { issue ->
             diagnostic(source, issue.code.name, issue)
         }
-        record(source, evaluation.rows, diagnostics, evaluation.complete, capture)
+        record(source, evaluation.rows, diagnostics, evaluation.complete, document.capture, evaluation.evidence)
     }
 
-    fun failure(source: String, code: String, capture: JsonObject? = null) {
+    fun failure(source: String, rule: Recipe, code: String, capture: JsonObject? = null) {
+        archive?.add(Document(source, rule, null, null, capture))
         record(source, emptyList(), listOf(diagnostic(source, code)), complete = false, capture = capture)
     }
 
@@ -47,6 +56,7 @@ internal class Report(private val format: Format) {
         diagnostics: List<JsonObject>,
         complete: Boolean,
         capture: JsonObject?,
+        matches: List<MatchGroup> = emptyList(),
     ) {
         val status = when {
             !complete && rows.isEmpty() -> {
@@ -60,7 +70,6 @@ internal class Report(private val format: Format) {
             else -> "ok"
         }
         if (!complete) partial = true
-        for (issue in diagnostics) writeText("$issue\n", error = true)
         val result = buildJsonObject {
             put("resultVersion", 1)
             put("kind", "source")
@@ -70,18 +79,31 @@ internal class Report(private val format: Format) {
             put("coverage", if (complete) "complete" else "partial")
             put("rows", JsonArray(rows))
             put("diagnostics", JsonArray(diagnostics))
-            put("evidence", JsonArray(emptyList()))
-            put("evidenceTruncated", false)
+            putEvidence(source, matches, run)
             capture?.let { put("capture", it) }
         }
+        archive?.append(result)
+        verify?.invoke("$result\n")
+        val first = total++ == 0
+        if (format == null) return
+        fun emit() {
+            for (issue in diagnostics) writeText("$issue\n", error = true)
+            render(first, source, status, rows, result)
+        }
+        // A failed save must not leave a partial response or run diagnostics on either stream.
+        if (archive == null) emit() else pending += ::emit
+    }
+
+    private fun render(first: Boolean, source: String, status: String, rows: List<JsonObject>, result: JsonObject) {
         when (format) {
+            null -> Unit
             Format.JSON -> {
-                writeText(if (total == 0) """{"results":[""" else ",")
+                writeText(if (first) """{"results":[""" else ",")
                 writeText(result.toString())
             }
             Format.JSONL -> writeText("$result\n")
             Format.TABLE -> {
-                if (total == 0) writeText("Source\tStatus\tRow\tField\tValue\n")
+                if (first) writeText("Source\tStatus\tRow\tField\tValue\n")
                 if (rows.isEmpty()) writeText("$source\t$status\t-\t-\t-\n")
                 for ((index, row) in rows.withIndex()) {
                     if (row.isEmpty()) writeText("$source\t$status\t${index + 1}\t-\t-\n")
@@ -91,7 +113,6 @@ internal class Report(private val format: Format) {
                 }
             }
         }
-        total++
     }
 
     fun finish(): Int {
@@ -111,7 +132,11 @@ internal class Report(private val format: Format) {
             put("coverage", coverage)
             put("exit", exit)
         }
+        archive?.finish(run, summary)
+        pending.forEach { it() }
+        verify?.invoke("$summary\n")
         when (format) {
+            null -> Unit
             Format.JSON -> writeText("],\"summary\":$summary}\n")
             Format.JSONL -> writeText("$summary\n")
             Format.TABLE -> writeText("Total $total\tUnresolved $unresolved\tFailed $failed\tCoverage $coverage\tExit $exit\n")
@@ -120,7 +145,7 @@ internal class Report(private val format: Format) {
     }
 }
 
-private fun diagnostic(source: String, code: String, issue: Diagnostic? = null): JsonObject = buildJsonObject {
+internal fun diagnostic(source: String, code: String, issue: Diagnostic? = null): JsonObject = buildJsonObject {
     put("diagnosticVersion", 1)
     put("phase", "run")
     put("code", code)

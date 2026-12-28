@@ -180,7 +180,10 @@ a plan digest and version if used. Record capture time, region, requested
 and final URLs and renderer version when safely known. Use null for unknowns.
 Do not store secrets in URLs. A manifest retains no HTML by itself. Use
 `reference` for caller-approved originals and `snapshot` only with explicit
-permission to retain bytes.
+permission to retain bytes. The local preview also records failed acquisitions
+as `missing` with a null input digest. HTTP sources can include the same
+bounded `capture` object as the result record. Strict readers must support
+these additions before handling failed and HTTP acquisitions.
 
 Replay only the final captured documents offline. Never repeat navigation,
 plans or external actions. Reject missing, changed, redacted or incompatible

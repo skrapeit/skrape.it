@@ -2,6 +2,15 @@ package = it.skrape.cli.files
 compilerOpts.linux = -D_GNU_SOURCE
 ---
 #include <fcntl.h>
+#include <sys/stat.h>
+
+static inline int newFolder(const char *path) {
+    return mkdir(path, 0700);
+}
+
+static inline int newFile(int root, const char *name) {
+    return openat(root, name, O_WRONLY | O_NOFOLLOW | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+}
 
 // Kotlin/Native's POSIX bindings omit the variadic openat function.
 static inline int openLocal(int root, const char *name, int flags) {

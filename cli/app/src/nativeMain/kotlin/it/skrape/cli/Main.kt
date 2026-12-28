@@ -2,7 +2,7 @@
 
 package it.skrape.cli
 
-import it.skrape.cli.files.openLocal
+import it.skrape.cli.files.*
 import kotlinx.cinterop.*
 import platform.posix.*
 import kotlin.system.exitProcess
@@ -91,6 +91,10 @@ private fun readUtf8(fd: Int, limit: Int): String {
 
 internal actual fun writeText(text: String, error: Boolean) {
     val fd = if (error) STDERR_FILENO else STDOUT_FILENO
+    sendBytes(fd, text)
+}
+
+private fun sendBytes(fd: Int, text: String) {
     val bytes = text.encodeToByteArray()
     bytes.usePinned { buffer ->
         var length = 0
@@ -101,5 +105,33 @@ internal actual fun writeText(text: String, error: Boolean) {
                 count == 0L || errno != EINTR -> throw OutputFailure()
             }
         }
+    }
+}
+
+internal actual fun <T> directory(path: String, create: Boolean, block: (RunFiles) -> T): T {
+    if (path.isBlank() || "://" in path) throw InputFailure(InputError.INVALID_INPUT)
+    if (create && newFolder(path) != 0) failOpen()
+    val fd = open(path, fileFlags or O_DIRECTORY)
+    if (fd < 0) failOpen()
+    try {
+        return block(object : RunFiles {
+            override fun read(name: String, limit: Int): String {
+                if (!Job.validId(name)) throw InputFailure(InputError.DENIED)
+                return readRegular(openLocal(fd, name, fileFlags), limit)
+            }
+
+            override fun write(name: String, value: String) {
+                check(create && Job.validId(name))
+                val output = newFile(fd, name)
+                if (output < 0) failOpen()
+                try {
+                    sendBytes(output, value)
+                } finally {
+                    if (close(output) != 0) throw OutputFailure()
+                }
+            }
+        })
+    } finally {
+        close(fd)
     }
 }

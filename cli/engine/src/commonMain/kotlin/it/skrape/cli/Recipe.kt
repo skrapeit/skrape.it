@@ -11,6 +11,7 @@ public typealias RecipeException = DefinitionException
 
 /** A validated, reusable v1 definition. Each evaluation creates its own document and budgets. */
 public class Recipe internal constructor(
+    public val definition: String,
     internal val selector: String,
     internal val expectRows: Long?,
     internal val fields: List<Field>,
@@ -68,7 +69,7 @@ private fun readRecipe(json: String): Recipe {
         field
     }
     validateSelectors(selector, fields)
-    return Recipe(selector, expected, fields)
+    return Recipe(json, selector, expected, fields)
 }
 
 private fun readField(value: JsonObject, path: String): Field {

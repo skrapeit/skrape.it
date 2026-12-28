@@ -43,6 +43,7 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":engine"))
             implementation(libs.clikt.core)
+            implementation(libs.okio)
         }
         nativeMain {
             if (http == null) {
@@ -55,7 +56,6 @@ kotlin {
                     implementation("io.ktor:ktor-client-curl:${libs.versions.ktor.get()}")
                     implementation("io.ktor:ktor-network:${libs.versions.ktor.get()}")
                     implementation(libs.kotlinx.coroutines.core)
-                    implementation(libs.okio)
                 }
             }
         }
