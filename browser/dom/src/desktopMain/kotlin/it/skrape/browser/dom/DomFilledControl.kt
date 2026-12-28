@@ -7,9 +7,13 @@ import kotlin.uuid.Uuid
 public class DomFilledControl internal constructor(internal val ticket: String)
 
 /**
- * Fill the text control with this unique ASCII [id] in one worker action.
+ * Fill the text control with this unique bare [id] in one worker action. Start with an ASCII letter
+ * followed by up to 63 ASCII letters, digits, underscores or hyphens. A missing or ambiguous target
+ * fails the exchange.
  * The returned reference can be used after the snapshot succeeds, including in a later exchange.
  * The matching worker must support guarded input. The [value] is encoded as literal text.
+ *
+ * @throws IllegalArgumentException if [id] is outside this syntax.
  */
 public fun BrowserActions.fillForEnter(id: String, value: String): DomFilledControl {
     require(Regex("[A-Za-z][A-Za-z0-9_-]{0,63}").matches(id)) { "Expected a simple element ID" }

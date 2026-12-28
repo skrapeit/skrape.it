@@ -9,6 +9,7 @@ import it.skrape.browser.dom.DomWorker
 import it.skrape.browser.dom.DomFilledControl
 import it.skrape.browser.dom.fillForEnter
 import it.skrape.browser.dom.pressEnter
+import it.skrape.core.htmlDocument
 import kotlinx.coroutines.*
 import okio.FileSystem
 import okio.Path.Companion.toPath
@@ -35,7 +36,7 @@ fun main(args: Array<String>) = runBlocking {
         lateinit var region: DomFilledControl
         page.snapshot { region = fillForEnter(id = "region", value = "No ' extra script") }
         val updated = page.snapshot { pressEnter(region) }
-        check("No ' extra script" in updated.html)
+        check(htmlDocument(updated.html).findFirst("#quote").text == "No ' extra script")
         expectFailure<BrowserFailure> { page.snapshot { pressEnter(region) } }
     }
     noChildren()
