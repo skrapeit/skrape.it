@@ -11,7 +11,8 @@ import java.util.concurrent.TimeUnit
 
 private const val PORT = 18765
 private const val SLOW_SECONDS = 3L
-private const val PAGE = """<title>Published library</title><a href="article">Article</a>"""
+private const val PAGE = """<title>Published library</title><link rel="canonical" href="article">
+<a href="article">Article</a>"""
 private const val PROXY_PROFILE = "residential-de"
 private val credentials = "Basic " + Base64.getEncoder().encodeToString("user:pass:@%".toByteArray())
 

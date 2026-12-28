@@ -2,6 +2,7 @@ package it.skrape.consumer
 
 import it.skrape.core.extract
 import it.skrape.core.htmlDocument
+import it.skrape.core.pageMetadata
 import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.Fetcher
 import it.skrape.fetcher.Request
@@ -127,8 +128,12 @@ class PublishedLibraryTest {
 
         assertEquals(200, result.status.code)
         assertEquals("http://127.0.0.1:18765/redirected/page", result.baseUri)
-        assertEquals("http://127.0.0.1:18765/redirected/article", result.htmlDocument {
-            "a" { findFirst { absoluteUrl("href") } }
-        })
+        result.htmlDocument {
+            val metadata = pageMetadata()
+            val article = "http://127.0.0.1:18765/redirected/article"
+            assertEquals("Published library", metadata.title)
+            assertEquals(article, metadata.canonicalUrl)
+            assertEquals(article, "a" { findFirst { absoluteUrl("href") } })
+        }
     }
 }

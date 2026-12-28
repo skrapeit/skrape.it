@@ -3,6 +3,30 @@ public final class it/skrape/core/ExtractorKt {
 	public static final fun extractor (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
 }
 
+public final class it/skrape/core/MetadataEntry {
+	public final fun getHeadIndex ()I
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getKeyAttribute ()Ljava/lang/String;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/String;
+}
+
+public final class it/skrape/core/PageMetadata {
+	public final fun get (Ljava/lang/String;)Ljava/util/List;
+	public final fun getAlternateLanguages ()Ljava/util/List;
+	public final fun getAuthor ()Ljava/lang/String;
+	public final fun getCanonicalUrl ()Ljava/lang/String;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEntries ()Ljava/util/List;
+	public final fun getIcons ()Ljava/util/List;
+	public final fun getTitle ()Ljava/lang/String;
+}
+
+public final class it/skrape/core/PageMetadataKt {
+	public static final fun getPageMetadata ()Lkotlin/jvm/functions/Function1;
+}
+
 public final class it/skrape/core/ParserKt {
 	public static final fun htmlDocument (Ljava/lang/String;Ljava/lang/String;)Lit/skrape/selects/Doc;
 	public static final fun htmlDocument (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
