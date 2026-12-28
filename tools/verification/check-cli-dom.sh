@@ -24,7 +24,7 @@ for grant in public fixture; do
         mkdir -p "$dir"
         cp "cli/app/build/bin/$target/debugExecutable/skrape-embedded-$grant.kexe" "$dir/skrape-$grant"
         cp cli/dom/{online.py,jobs.py,live.py,shop-b.html,shop-b.json,shop-b-recipe.json} "$dir/"
-        cp -R cli/examples/four-shops/fixtures "$dir/"
+        cp -R cli/examples/four-shops/fixtures cli/examples/four-shops/policy.py "$dir/"
     done
 done
 cd build/tests/macosArm64/dom-online

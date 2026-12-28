@@ -23,7 +23,7 @@ internal class Mcp(private val root: Skrape) : CoreCliktCommand("mcp") {
         approvedJob?.let { file ->
             if (bindings.isNotEmpty()) throw InputFailure(InputError.INVALID_INPUT)
             root.exit = withPreparedJob(file) { job ->
-                serve(OfflineTools(emptyMap(), Refresh(job, grants, network)))
+                serve(McpTools(emptyMap(), Refresh(job, grants, network)))
                 0
             }
             return
@@ -39,10 +39,10 @@ internal class Mcp(private val root: Skrape) : CoreCliktCommand("mcp") {
             }
             paths[handle] = path
         }
-        serve(OfflineTools(paths.mapValues { readFile(it.value, DOCUMENT_BYTES) }))
+        serve(McpTools(paths.mapValues { readFile(it.value, DOCUMENT_BYTES) }))
     }
 
-    private fun serve(tools: OfflineTools) {
+    private fun serve(tools: McpTools) {
         val server = Connection()
         readFrames { line ->
             server.receive(line, tools::list) { _, name, args -> tools.call(name, args) }?.let { writeText("$it\n") }

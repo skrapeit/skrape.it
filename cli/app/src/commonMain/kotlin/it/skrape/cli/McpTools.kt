@@ -21,7 +21,7 @@ private fun JsonObject.budget(name: String, allowed: IntRange, default: Int): In
     return number?.takeIf { it in allowed } ?: throw ToolFailure("INVALID_LIMIT")
 }
 
-internal class OfflineTools(
+internal class McpTools(
     private val documents: Map<String, String>,
     private val job: Refresh? = null,
 ) {
@@ -102,6 +102,9 @@ internal class OfflineTools(
         val source = if (job == null) null else args.text("source") ?: invalid()
         val requested = args.text("run") ?: invalid()
         val verified = latest?.takeIf { it.run == requested } ?: denied()
+        if (source != null && "continuation" !in args) {
+            job?.explainFailure(requested, source)?.let { return result("explanation", it) }
+        }
         val page = verified.pages.singleOrNull { source == null || it.id == source } ?: denied()
         return result("explanation", page.explanation(verified.run, args.optional("continuation")))
     }

@@ -34,7 +34,7 @@ unresolved shop could undercut it.
 | C | C256 required, C128 found | 399.00 + 0.00 | Excluded. It has 128 GB. |
 | D | D-42 | 469.00 or 519.00 + 4.90 | Unresolved. No basis to choose a price. |
 
-The mapping in [compare.py](compare.py) is an explicit assumption about
+The mapping in [policy.py](policy.py) is an explicit assumption about
 these shops. Every confirmed row must also match region, currency, quantity,
 unit, condition, availability and public full-payment terms. Membership
 and installment offers cannot win. Only unsigned decimal euros with up to

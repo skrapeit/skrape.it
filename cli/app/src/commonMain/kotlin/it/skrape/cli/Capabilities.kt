@@ -30,9 +30,9 @@ private fun capabilities(): JsonObject = buildJsonObject {
         put("protocolVersion", MCP_VERSION)
         put("network", networkEnabled)
         if (networkEnabled) {
-            put("grantVersion", 1)
-            put("maxCalls", 8)
-            put("maxAgeSeconds", 300)
+            put("grantVersion", GRANT_VERSION)
+            put("maxCalls", MAX_GRANT_CALLS)
+            put("maxAgeSeconds", MAX_AGE_SECONDS)
         }
         put("documents", MCP_DOCUMENTS)
         put("jobSources", MAX_REFRESH_SOURCES)

@@ -173,6 +173,19 @@ the age budget has already expired. Only the host can extend a grant by
 launching a new process. A refresh with stale, missing or conflicting
 evidence cannot establish an overall winner.
 
+The [shared example policy](../examples/four-shops/policy.py) checks delivered
+prices, exact variants and complete evidence from the reviewed refresh.
+The [online example](../dom/jobs.py) refuses an overall result for conflicting
+prices at D and for expired rows, then confirms D only on a complete,
+fresh run after correction. Online responses carry up to 16 evidence
+references per source, subject to the same record budget.
+
+If an action fails, inspect `actionFailure` and the bounded `reason`.
+`explain_result` can read that diagnostic without fetching a new page.
+The failed source cannot be executed again in this process, even as part
+of a complete refresh. A person should check the outcome before granting
+another run. `ACTION_UNCERTAIN` means the input may already have taken effect.
+
 For the controlled four-shop case the first and unchanged requests each
 take one 175-byte JSON-RPC call and nine HTTP requests including four
 robots checks and B's quote. Retrying D alone takes one 238-byte call
