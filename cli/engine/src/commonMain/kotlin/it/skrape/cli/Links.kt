@@ -19,8 +19,8 @@ internal class Links(private val base: String, private val pageHasBase: Boolean)
     }
 }
 
-// Validation only. Resolution, including query and fragment handling, belongs to the parser.
-internal fun String.isHttpUrl(): Boolean {
+/** Check HTTP(S) syntax without following any URL or resolving a name. */
+public fun String.isHttpUrl(): Boolean {
     if (!startsWith("https://", true) && !startsWith("http://", true)) return false
     for ((index, char) in withIndex()) {
         if (char.isWhitespace() || char.isISOControl() || char in "\\<>\"{}|^") return false

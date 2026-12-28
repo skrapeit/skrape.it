@@ -1,0 +1,11 @@
+The native skrape command includes the following libraries under the Apache
+License, Version 2.0. The license text is in kotlin-native-licenses/LICENSE.txt.
+
+Clikt Core by AJ Alt
+https://github.com/ajalt/clikt
+
+kotlinx.serialization by JetBrains
+https://github.com/Kotlin/kotlinx.serialization
+
+See THIRD-PARTY-NOTICES.txt for the standalone HTML parser and
+kotlin-native-licenses/ for the Kotlin runtime.

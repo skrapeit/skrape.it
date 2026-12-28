@@ -1,0 +1,166 @@
+"""Run the packaged native command in a fresh directory, without a usable PATH."""
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+
+from test_contracts import EXAMPLES, SCHEMA, check_stream, decode, read
+
+
+class Command(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory(prefix="skrape cases ")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.command = self.root / "skrape"
+        shutil.copyfile(os.environ["SKRAPE"], self.command)
+        self.command.chmod(0o555)
+        self.files = self.root / "saved pages"
+        shutil.copytree(EXAMPLES, self.files)
+
+    def invoke(self, *args, data=b"", status=0):
+        result = subprocess.run(
+            [self.command, *args], input=data, capture_output=True, timeout=15,
+            cwd=self.root, env={"PATH": "/nonexistent", "HOME": str(self.root)},
+        )
+        self.assertEqual(status, result.returncode, result.stderr[:512])
+        if not status:
+            self.assertEqual(b"", result.stderr)
+        return result
+
+    def reject(self, code, *args):
+        process = self.invoke(*args, status=2)
+        self.assertEqual(b"", process.stdout)
+        error = decode(process.stderr)
+        SCHEMA["diagnostic"].validate(error)
+        self.assertEqual("preflight", error["phase"])
+        self.assertEqual(code, error["code"])
+        self.assertNotIn(b"secret", process.stderr)
+        return error
+
+    def response(self, process, ids=("input",)):
+        result = decode(process.stdout)
+        SCHEMA["response"].validate(result)
+        check_stream([*result["results"], result["summary"]], list(ids))
+        self.assertEqual(result["summary"]["exit"], process.returncode)
+        errors = [d for item in result["results"] for d in item["diagnostics"]]
+        self.assertEqual(errors, [decode(line) for line in process.stderr.splitlines()])
+        return result["results"]
+
+    def test_help_version_and_capabilities(self):
+        help_text = self.invoke("--help").stdout
+        self.assertEqual(help_text, self.invoke().stdout)
+        self.assertIn(b"skrape extract - --css h1 --one", help_text)
+        self.assertIn(b"--recipe", self.invoke("extract", "--help").stdout)
+        self.assertIn(b"JOB", self.invoke("run", "--help").stdout)
+        capabilities = decode(self.invoke("capabilities", "--json").stdout)
+        self.assertIn(capabilities["cliVersion"].encode(), self.invoke("--version").stdout)
+        self.assertEqual(1, capabilities["recipeVersion"])
+        self.assertIn("stdin", capabilities["inputs"])
+        self.assertFalse(capabilities["network"])
+        self.assertEqual(65536, capabilities["limits"]["documentBytes"])
+        self.assertEqual(64, capabilities["limits"]["sources"])
+
+    def test_pipes_paths_and_shortcut_equivalence(self):
+        content = "<h1>Grüße 東京 🐈</h1>".encode()
+        page = self.files / "📄 title.html"
+        page.write_bytes(content)
+        for args in (["-", "--css", "h1", "--one"], ["--css", "h1"], ["--selector", "h1", page]):
+            result = self.response(self.invoke("extract", *args, data=content))
+            self.assertEqual([{"value": "Grüße 東京 🐈"}], result[0]["rows"])
+        recipe = self.files / "custom.json"
+        recipe.write_text(json.dumps({
+            "recipeVersion": 1, "selector": "h1", "expectRows": 1,
+            "fields": [{"key": "value", "css": "", "expect": "one"}],
+        }))
+        by_recipe = self.response(self.invoke("extract", page, "--recipe", recipe))
+        self.assertEqual(result[0]["rows"], by_recipe[0]["rows"])
+
+    def test_base_url_and_attributes(self):
+        process = self.invoke(
+            "extract", "--css", "a", "--attr", "href", "--key", "link", "--type", "url",
+            "--base-url", "https://shop.example/path/", "--source", "A",
+            data=b'<base href="https://other.example/"><a href="../page">x</a>',
+        )
+        result = self.response(process, ["A"])
+        self.assertEqual([{"link": "https://shop.example/page"}], result[0]["rows"])
+
+    def test_job_order_and_ambiguity_in_all_formats(self):
+        job = self.files / "job.json"
+        expected = [decode(s) for s in (EXAMPLES / "results.jsonl").read_bytes().splitlines()]
+        ids = ["A", "D", "M"]
+        response = self.response(self.invoke("run", job, "--json", status=3), ids)
+        lines = self.invoke("run", job, "--format", "jsonl", status=3)
+        self.assertTrue(lines.stdout.endswith(b"\n"))
+        records = [decode(s) for s in lines.stdout.splitlines()]
+        check_stream(records, ids)
+        for key in ("source", "status", "coverage", "rows", "diagnostics"):
+            values = [entry[key] for entry in expected[:-1]]
+            self.assertEqual(values, [entry[key] for entry in response])
+            self.assertEqual(values, [entry[key] for entry in records[:-1]])
+        table = self.invoke("run", job, "--table", status=3)
+        self.assertIn(b"A\tok\t1\tprice\t49900", table.stdout)
+        self.assertIn(b"D\tneeds_review\t1\tvariant", table.stdout)
+        self.assertIn(b"FIELD_COUNT", table.stderr)
+        self.assertNotIn(b"FIELD_COUNT", table.stdout)
+
+    def test_failed_inputs_and_exact_byte_limit(self):
+        for data, code in ((b"\xff", "ACQUISITION_FAILED"), (b"x" * 65537, "LIMIT_REACHED")):
+            result = self.response(self.invoke("extract", "--css", "h1", data=data, status=4))
+            self.assertEqual("failed", result[0]["status"])
+            self.assertEqual(code, result[0]["diagnostics"][0]["code"])
+        self.invoke("extract", "--css", "h1", data=b"<h1>ok</h1>".ljust(65536))
+        page = self.files / "oversize.html"
+        page.write_bytes(b"x" * 65537)
+        self.response(self.invoke("extract", page, "--css", "h1", status=4))
+        page.write_bytes(b"x" * 131073)
+        self.reject("INVALID_LIMIT", "extract", "--recipe", page)
+
+    def test_multiple_rules_and_mixed_acquisition(self):
+        path = self.files / "job.json"
+        job = read(path)
+        job["sources"][1]["file"] = "absent.html"
+        job["sources"][2]["recipe"] = "other.json"
+        recipe = read(self.files / "offer.json")
+        recipe["fields"] = recipe["fields"][:1]
+        (self.files / "other.json").write_text(json.dumps(recipe))
+        path.write_text(json.dumps(job))
+        results = self.response(self.invoke("run", path, status=3), ["A", "D", "M"])
+        self.assertEqual(["ok", "failed", "ok"], [item["status"] for item in results])
+        self.assertEqual([{"variant": "NX1-256-BK"}], results[2]["rows"])
+
+    def test_preflight_all_rules_and_reject_unavailable_operations(self):
+        path = self.files / "job.json"
+        job = read(path)
+        job["sources"][2]["recipe"] = "secret.json"
+        path.write_text(json.dumps(job))
+        self.assertEqual("M", self.reject("INPUT_MISSING", "run", path)["source"])
+        self.reject("INVALID_INPUT", "extract", "--css", "h1", "--recipe", "secret.json")
+        self.reject("INVALID_INPUT", "extract", "--css", "h1", "--css", "h2")
+        self.reject("INVALID_INPUT", "extract", "--css", "h1", "--base-url", "https://secret@shop.example")
+        self.reject("INVALID_CSS", "extract", "--css", "secret[")
+        self.reject("CAPABILITY_UNAVAILABLE", "extract", "--url", "https://secret.example", "--css", "h1")
+        self.reject("CAPABILITY_UNAVAILABLE", "extract", "--engine", "dom", "--css", "h1")
+        self.reject("CAPABILITY_UNAVAILABLE", "run", path, "--plan", "secret.json")
+
+    def test_job_cannot_escape_directory_or_block_on_fifo(self):
+        for name in ("a.html", "d.html"):
+            (self.files / name).unlink()
+        (self.files / "a.html").symlink_to(self.root / "secret.html")
+        (self.root / "secret.html").write_bytes((self.files / "missing.html").read_bytes())
+        os.mkfifo(self.files / "d.html")
+        path = self.files / "job.json"
+        results = self.response(self.invoke("run", path, status=3), ["A", "D", "M"])
+        self.assertEqual(["failed", "failed", "needs_review"], [item["status"] for item in results])
+        job = read(path)
+        job["sources"][0]["file"] = "../secret.html"
+        path.write_text(json.dumps(job))
+        self.reject("INVALID_INPUT", "run", path)
+
+
+if __name__ == "__main__":
+    unittest.main()

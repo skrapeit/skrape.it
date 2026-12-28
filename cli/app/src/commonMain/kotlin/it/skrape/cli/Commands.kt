@@ -1,0 +1,174 @@
+package it.skrape.cli
+
+import com.github.ajalt.clikt.core.*
+import com.github.ajalt.clikt.parameters.arguments.argument
+import com.github.ajalt.clikt.parameters.arguments.optional
+import com.github.ajalt.clikt.parameters.options.*
+import kotlinx.serialization.json.*
+
+internal const val CLI_VERSION = "0.1.0-dev"
+internal const val DOCUMENT_BYTES = 64 * 1024
+internal const val DEFINITION_BYTES = 128 * 1024
+
+internal enum class InputError { INVALID_INPUT, INVALID_LIMIT, INPUT_MISSING, DENIED }
+internal class InputFailure(val reason: InputError) : Exception()
+internal expect fun readFile(path: String, limit: Int): String
+internal expect fun readStdin(): String
+internal expect fun withJobFiles(path: String, run: (String, (String, Int) -> String) -> Int): Int
+
+internal fun execute(args: Array<String>): Int {
+    val root = Skrape()
+    val command = root.versionOption(CLI_VERSION).subcommands(Extract(root), Run(root), Capabilities())
+    return try {
+        command.parse(if (args.isEmpty()) arrayOf("--help") else args)
+        root.exit
+    } catch (error: CliktError) {
+        when {
+            error.statusCode == 0 -> {
+                writeText(command.getFormattedHelp(error).orEmpty() + "\n")
+                0
+            }
+            error.unavailableCapability() -> preflight("CAPABILITY_UNAVAILABLE")
+            else -> preflight("INVALID_INPUT")
+        }
+    } catch (error: DefinitionException) {
+        preflight(error.code.name, error.pointer)
+    } catch (error: InputFailure) {
+        preflight(error.reason.name)
+    }
+}
+
+private val unavailable = setOf("--engine", "--url", "--allow-origin", "--allow-network", "--plan", "--session")
+
+private fun CliktError.unavailableCapability(): Boolean = when (this) {
+    is NoSuchSubcommand -> true
+    is NoSuchOption -> paramName in unavailable
+    is MultiUsageError -> errors.any { it.unavailableCapability() }
+    else -> false
+}
+
+private class Skrape : CoreNoOpCliktCommand("skrape") {
+    var exit = 0
+
+    override fun help(context: Context): String = "Read saved UTF-8 HTML without a network connection or browser."
+    override fun helpEpilog(context: Context): String = """
+        printf '<h1>Offer</h1>' | skrape extract - --css h1 --one
+        skrape extract --recipe offer.json a.html
+        skrape run job.json --jsonl
+        Use skrape capabilities for machine-readable limits.
+    """.trimIndent()
+}
+
+private fun CoreCliktCommand.value(vararg names: String, help: String) =
+    option(*names, help = help).transformAll { values ->
+        if (values.size > 1) throw UsageError("Specify each option once")
+        values.singleOrNull()
+    }
+
+private abstract class LocalCommand(name: String, private val root: Skrape) : CoreCliktCommand(name) {
+    private val format by value("--format", help = "json (default), jsonl or table")
+    private val json by option("--json", help = "Print a JSON response").flag()
+    private val jsonl by option("--jsonl", help = "Print JSON Lines").flag()
+    private val table by option("--table", help = "Print a table").flag()
+    private val base by value("--base-url", help = "Resolve relative links against this HTTP(S) URL")
+
+    final override fun run() {
+        val formats = listOfNotNull(format, "json".takeIf { json }, "jsonl".takeIf { jsonl }, "table".takeIf { table })
+        val selected = when {
+            formats.isEmpty() -> Format.JSON
+            else -> Format.entries.firstOrNull { it.name.lowercase() == formats.singleOrNull() }
+        }
+        val url = base
+        root.exit = when {
+            selected == null -> preflight("INVALID_INPUT")
+            url != null && url.length > MAX_BASE_UNITS -> preflight("INVALID_LIMIT")
+            url != null && !url.isHttpUrl() -> preflight("INVALID_INPUT")
+            else -> process(Report(selected), url)
+        }
+    }
+
+    abstract fun process(report: Report, baseUrl: String?): Int
+}
+
+private class Extract(root: Skrape) : LocalCommand("extract", root) {
+    private val file by argument("FILE", help = "Read stdin when omitted or -").optional()
+    private val source by value("--source", help = "Source ID (default input)")
+    private val recipe by value("--recipe", help = "Path to a v1 recipe instead of shortcut flags")
+    private val css by value("--css", "--selector", help = "Choose exactly one matching element")
+    private val one by option("--one", help = "Require one element (the default)").flag()
+    private val attr by value("--attr", help = "Read an attribute instead of text")
+    private val type by value("--type", help = "string (default), uint or url")
+    private val key by value("--key", help = "Name of the field (default value)")
+
+    override fun help(context: Context): String = "Extract one field with --css or apply a complete --recipe."
+
+    override fun process(report: Report, baseUrl: String?): Int {
+        val id = source ?: "input"
+        if (!Job.validId(id) || file == "") return preflight("INVALID_INPUT")
+        val path = recipe
+        val rule = when {
+            path == null -> shortcut(css ?: return preflight("MISSING_PARAMETER"))
+            one || listOfNotNull(css, attr, type, key).isNotEmpty() -> return preflight("INVALID_INPUT")
+            else -> Recipe.parse(readFile(path, DEFINITION_BYTES))
+        }
+        val input = file
+        if (input?.contains("://") == true) return preflight("CAPABILITY_UNAVAILABLE")
+        report.local(id, rule, baseUrl) {
+            if (input == null || input == "-") readStdin() else readFile(input, DOCUMENT_BYTES)
+        }
+        return report.finish()
+    }
+
+    private fun shortcut(selector: String): Recipe {
+        val definition = buildJsonObject {
+            put("recipeVersion", 1)
+            put("selector", selector)
+            put("expectRows", 1)
+            putJsonArray("fields") {
+                addJsonObject {
+                    put("key", key ?: "value")
+                    put("css", "")
+                    attr?.let { put("attr", it) }
+                    type?.let { put("type", it) }
+                    put("expect", "one")
+                }
+            }
+        }
+        return Recipe.parse(definition.toString())
+    }
+}
+
+private class Run(root: Skrape) : LocalCommand("run", root) {
+    private val file by argument("JOB", help = "Path to a v1 job with local file sources")
+
+    override fun help(context: Context): String = "Run a job in source order. Resolve files beside JOB."
+
+    override fun process(report: Report, baseUrl: String?): Int = withJobFiles(file) { manifest, read ->
+        val job = Job.parse(manifest)
+        val recipes = mutableMapOf<String, Recipe>()
+        // Compile all rules before acquiring the first document.
+        for (source in job.sources) {
+            try {
+                if (source.recipe !in recipes) {
+                    recipes[source.recipe] = Recipe.parse(read(source.recipe, DEFINITION_BYTES))
+                }
+            } catch (error: DefinitionException) {
+                return@withJobFiles preflight(error.code.name, error.pointer, source.id)
+            } catch (error: InputFailure) {
+                return@withJobFiles preflight(error.reason.name, source = source.id)
+            }
+        }
+        for (source in job.sources) {
+            report.local(source.id, recipes.getValue(source.recipe), baseUrl) { read(source.file, DOCUMENT_BYTES) }
+        }
+        report.finish()
+    }
+}
+
+private fun Report.local(id: String, rule: Recipe, baseUrl: String?, read: () -> String) {
+    try {
+        evaluated(id, rule.evaluate(read(), baseUrl))
+    } catch (error: InputFailure) {
+        failure(id, if (error.reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED")
+    }
+}

@@ -14,7 +14,7 @@ static double now_ms(void) {
 }
 
 int main(void) {
-    char *args[] = {"./skrape", NULL};
+    char *args[] = {"./probe", NULL};
     pid_t child;
     int status;
     struct rusage usage;

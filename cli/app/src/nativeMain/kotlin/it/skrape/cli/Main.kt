@@ -1,39 +1,105 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package it.skrape.cli
 
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.usePinned
-import platform.posix.EINTR
-import platform.posix.STDIN_FILENO
-import platform.posix.errno
-import platform.posix.read
+import it.skrape.cli.files.openLocal
+import kotlinx.cinterop.*
+import platform.posix.*
 import kotlin.system.exitProcess
 
-private const val MAX_BYTES = 64 * 1024
-
-@OptIn(ExperimentalForeignApi::class)
-private fun readFixture(): String? {
-    val bytes = ByteArray(MAX_BYTES + 1)
-    var length = 0
-    bytes.usePinned { buffer ->
-        while (length < bytes.size) {
-            val count = read(STDIN_FILENO, buffer.addressOf(length), (bytes.size - length).toULong())
-            when {
-                count > 0 -> length += count.toInt()
-                count == 0L -> break
-                errno != EINTR -> return null
-            }
-        }
+fun main(args: Array<String>) {
+    // Surface write failures even if the caller closes its pipe during the summary.
+    signal(SIGPIPE, SIG_IGN)
+    val status = try {
+        execute(args)
+    } catch (_: OutputFailure) {
+        4
     }
-    if (length > MAX_BYTES) return null
-    return try {
-        bytes.decodeToString(endIndex = length, throwOnInvalidSequence = true)
-    } catch (_: CharacterCodingException) {
-        null
+    exitProcess(status)
+}
+
+// Keep the fixed #410 experiment separate from the CLI contract.
+fun probe() {
+    val html = try {
+        readStdin()
+    } catch (_: InputFailure) {
+        exitProcess(1)
+    }
+    println(offerPrice(html) ?: exitProcess(1))
+}
+
+internal actual fun readStdin(): String = readUtf8(STDIN_FILENO, DOCUMENT_BYTES)
+
+internal actual fun readFile(path: String, limit: Int): String =
+    readRegular(open(path, fileFlags), limit)
+
+private val fileFlags = O_RDONLY or O_NOFOLLOW or O_NONBLOCK or O_CLOEXEC
+
+internal actual fun withJobFiles(path: String, run: (String, (String, Int) -> String) -> Int): Int {
+    val directory = path.substringBeforeLast('/', ".").ifEmpty { "/" }
+    val name = path.substringAfterLast('/')
+    val root = open(directory, O_RDONLY or O_DIRECTORY or O_CLOEXEC)
+    if (root < 0) failOpen()
+    try {
+        // Pin the caller's directory. Job references are validated single names.
+        fun read(name: String, limit: Int) = readRegular(openLocal(root, name, fileFlags), limit)
+        return run(read(name, DEFINITION_BYTES), ::read)
+    } finally {
+        close(root)
     }
 }
 
-fun main() {
-    val html = readFixture() ?: exitProcess(1)
-    println(offerPrice(html) ?: exitProcess(1))
+private fun failOpen(): Nothing = throw InputFailure(
+    if (errno == ENOENT) InputError.INPUT_MISSING else InputError.DENIED,
+)
+
+private fun readRegular(fd: Int, limit: Int): String {
+    if (fd < 0) failOpen()
+    try {
+        memScoped {
+            val info = alloc<stat>()
+            if (fstat(fd, info.ptr) != 0 || info.st_mode.toInt() and S_IFMT != S_IFREG) {
+                throw InputFailure(InputError.DENIED)
+            }
+        }
+        return readUtf8(fd, limit)
+    } finally {
+        close(fd)
+    }
+}
+
+private fun readUtf8(fd: Int, limit: Int): String {
+    val bytes = ByteArray(limit + 1)
+    var length = 0
+    bytes.usePinned { buffer ->
+        while (length < bytes.size) {
+            val count = read(fd, buffer.addressOf(length), (bytes.size - length).toULong())
+            when {
+                count > 0 -> length += count.toInt()
+                count == 0L -> break
+                errno != EINTR -> throw InputFailure(InputError.DENIED)
+            }
+        }
+    }
+    if (length > limit) throw InputFailure(InputError.INVALID_LIMIT)
+    return try {
+        bytes.decodeToString(endIndex = length, throwOnInvalidSequence = true)
+    } catch (_: CharacterCodingException) {
+        throw InputFailure(InputError.INVALID_INPUT)
+    }
+}
+
+internal actual fun writeText(text: String, error: Boolean) {
+    val fd = if (error) STDERR_FILENO else STDOUT_FILENO
+    val bytes = text.encodeToByteArray()
+    bytes.usePinned { buffer ->
+        var length = 0
+        while (length < bytes.size) {
+            val count = write(fd, buffer.addressOf(length), (bytes.size - length).toULong())
+            when {
+                count > 0 -> length += count.toInt()
+                count == 0L || errno != EINTR -> throw OutputFailure()
+            }
+        }
+    }
 }
