@@ -164,6 +164,9 @@ component fails replay before any comparison is returned.
   bytes and the original rule on the new bytes separately before attributing
   a change. Ignore timestamps and run IDs. Only explicit new saves create baselines.
 
+For clients with a local process transport, see the
+[offline MCP tools](mcp/README.md) for scoped captures and field evidence.
+
 ## Inspect a page before writing a rule
 
 ```sh

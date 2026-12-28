@@ -23,7 +23,15 @@ private fun capabilities(): JsonObject = buildJsonObject {
     put("recipeVersion", 1)
     put("resultVersion", 1)
     put("diagnosticVersion", 1)
-    put("commands", strings("extract", "run", "capabilities", "replay", "explain", "validate", "test", "diff", "inspect"))
+    put("commands", strings("extract", "run", "capabilities", "replay", "explain", "validate", "test", "diff", "inspect", "mcp"))
+    putJsonObject("mcp") {
+        put("transport", "stdio")
+        put("protocolVersion", MCP_VERSION)
+        put("network", false)
+        put("documents", MCP_DOCUMENTS)
+        put("requestBytes", DEFINITION_BYTES)
+        put("resultBytes", MCP_RESULT_BYTES)
+    }
     put("inputs", if (networkEnabled) strings("stdin", "file", "job", "url") else strings("stdin", "file", "job"))
     putJsonArray("formats") { Format.entries.forEach { add(it.name.lowercase()) } }
     put("operations", strings("css", "text", "attr"))
