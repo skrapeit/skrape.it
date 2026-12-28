@@ -119,6 +119,7 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
     private val engine by value("--engine", help = "Use html (default) or an explicitly packaged dom worker")
     private val url by value("--url", help = "Fetch one public HTTP(S) URL with the HTTP build")
     private val network by option("--allow-network", help = "Permit GET requests to the URL's origin").flag()
+    private val handoff by value("--handoff", help = "Verify metadata supplied with a captured HTML file or stdin")
     private val file by argument("FILE", help = "Read stdin when omitted or -").optional()
     private val source by value("--source", help = "Source ID (default input)")
     private val recipe by value("--recipe", help = "Path to a v1 recipe instead of shortcut flags")
@@ -140,6 +141,19 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
             path == null -> shortcut(css ?: return preflight("MISSING_PARAMETER"))
             one || listOfNotNull(css, attr, type, key).isNotEmpty() -> return preflight("INVALID_INPUT")
             else -> Recipe.parse(readFile(path, DEFINITION_BYTES))
+        }
+        handoff?.let { metadata ->
+            if (engine != null || network || url != null || baseUrl != null || file?.contains("://") == true) {
+                return preflight("DENIED")
+            }
+            val supplied = readDefinition(readFile(metadata, DEFINITION_BYTES))
+            val resolved = supplied.validateHandoff()
+            val html = localInput(file)
+            if (supplied["sha256"] != JsonPrimitive(html.digest())) throw ReplayFailure("INPUT_CHANGED", "/sha256")
+            return output.process { report ->
+                report.evaluate(Document(id, rule, html, resolved, supplied))
+                report.finish()
+            }
         }
         val input = file
         val target = url

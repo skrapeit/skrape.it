@@ -159,6 +159,65 @@ class Command(unittest.TestCase):
         self.reject("INVALID_INPUT", "extrct")
         self.reject("INVALID_INPUT", "extrct", "secret.html")
 
+    def test_verify_supplied_capture_before_extraction(self):
+        body = b'<a href="part">Part</a>'
+        path = self.files / "capture.json"
+        capture = {
+            "kind": "supplied", "handoffVersion": 1, "renderer": "moli", "rendererVersion": "1.1.34",
+            "finalUrl": "https://shop.example/selected/", "status": 200, "capturedAt": "2026-01-02T10:00:00Z",
+            "upstreamExit": 0, "complete": True, "sha256": hashlib.sha256(body).hexdigest(),
+        }
+        path.write_text(json.dumps(capture))
+        page = self.files / "page.html"
+        page.write_bytes(body)
+        args = ["extract", "--handoff", path, "--css", "a"]
+        saved = self.root / "supplied"
+        result = self.invoke(*args, page, "--attr", "href", "--type", "url", "--save", saved, "--save-inputs")
+        observed = self.response(result)[0]
+        self.assertEqual([{"value": "https://shop.example/selected/part"}], observed["rows"])
+        self.assertEqual(capture, observed["capture"])
+        manifest = read(saved / "manifest.json")
+        SCHEMA["saved-run"].validate(manifest)
+        self.assertEqual(capture, manifest["sources"][0]["capture"])
+        self.assertEqual(result.stdout, self.invoke("replay", saved, "--offline").stdout)
+        self.reject("DENIED", *args, "--allow-network")
+        self.reject("DENIED", *args, "--base-url", "https://elsewhere.example/")
+        self.reject("DENIED", *args, "--engine", "dom")
+        self.reject("INPUT_CHANGED", *args)
+        for flag, value in [("--plan", "secret.json"), ("--step", "click:#absent"), ("--param", "region=DE")]:
+            self.reject("CAPABILITY_UNAVAILABLE", *args, page, flag, value)
+        exact = json.dumps(capture | {"handoffVersion": 1.0, "status": 200.0}).replace('"upstreamExit": 0,', '"upstreamExit": 0e0,')
+        path.write_text(exact)
+        self.assertEqual(capture, self.response(self.invoke(*args, page))[0]["capture"])
+        for key in capture:
+            path.write_text(json.dumps({k: v for k, v in capture.items() if k != key}))
+            self.assertEqual("/" + key, self.reject("INVALID_INPUT", *args, "missing.html")["pointer"])
+        for key, value, code in [
+            ("handoffVersion", "1", "INVALID_INPUT"), ("handoffVersion", 2, "UNSUPPORTED_VERSION"),
+            ("sha256", "bad", "INVALID_INPUT"), ("complete", False, "INVALID_INPUT"),
+            ("status", 200.1, "INVALID_INPUT"), ("upstreamExit", 1, "INVALID_INPUT"),
+        ]:
+            path.write_text(json.dumps(capture | {key: value}))
+            self.assertEqual("/" + key, self.reject(code, *args, "missing.html")["pointer"])
+        for edit in [{"cookies": "secret"}, {"upstreamExit": 1}, {"status": 206}, {"status": 404},
+                     {"complete": False}, {"capturedAt": "not a time"}, {"renderer": None}]:
+            path.write_text(json.dumps(capture | edit))
+            self.reject("INVALID_INPUT", *args, page)
+        for private in ["https://secret@shop.example/", "https://shop.example/?secret", "file:///secret"]:
+            path.write_text(json.dumps(capture | {"finalUrl": private}))
+            self.reject("DENIED", *args, page)
+        unknown = capture | dict.fromkeys(["renderer", "rendererVersion", "finalUrl", "status", "capturedAt"])
+        path.write_text(json.dumps(unknown))
+        self.assertEqual(unknown, self.response(self.invoke(*args, data=body))[0]["capture"])
+        for key, value, code in [
+            ("status", 404, "INCOMPATIBLE_REPLAY"), ("status", "200", "INCOMPATIBLE_REPLAY"),
+            ("handoffVersion", 2, "INCOMPATIBLE_REPLAY"), ("sha256", "0" * 64, "INPUT_CHANGED"),
+        ]:
+            manifest["sources"][0]["capture"] = capture | {key: value}
+            (saved / "manifest.json").write_text(json.dumps(manifest))
+            error = self.reject(code, "replay", saved)
+            self.assertEqual("/sources/0/capture/" + key, error["pointer"])
+
     def test_snapshot_replay_and_new_rule(self):
         saved = self.root / "private run"
         ids = ["A", "D", "M"]

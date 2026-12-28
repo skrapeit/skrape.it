@@ -51,6 +51,7 @@ private fun capabilities(): JsonObject = buildJsonObject {
     put("evidence", true)
     put("replay", true)
     put("savedRunVersion", 1)
+    put("handoffVersion", 1)
     putJsonObject("limits") {
         put("documentBytes", DOCUMENT_BYTES)
         put("definitionBytes", DEFINITION_BYTES)

@@ -148,6 +148,18 @@ private fun loadPage(
 }
 
 private fun JsonObject.checkCapture(base: String?, digest: JsonElement?) {
+    if (this["kind"] == JsonPrimitive("supplied")) {
+        val suppliedBase = try {
+            validateHandoff()
+        } catch (failure: DefinitionException) {
+            incompatible("/capture" + failure.pointer)
+        } catch (failure: ReplayFailure) {
+            incompatible("/capture" + failure.pointer)
+        }
+        if (suppliedBase != base) incompatible("/capture/finalUrl")
+        if (this["sha256"] != digest) changed("/capture/sha256")
+        return
+    }
     if (keys != setOf("requestedUrl", "finalUrl", "capturedAt", "status", "requests", "sha256", "encoding") ||
         !string("requestedUrl").safeBase() || string("finalUrl") != base ||
         Instant.parseOrNull(string("capturedAt")) == null || this["status"] != JsonPrimitive(200) ||

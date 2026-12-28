@@ -118,7 +118,10 @@ A [source record](v1/result.schema.json) carries a run ID, source ID, ordered
 rows, structured run diagnostics and [evidence](v1/evidence.schema.json).
 The [HTTP preview](../http/README.md) also supplies the optional `capture`
 object. Its SHA-256 covers the UTF-8 bytes of the decoded document. A failed
-acquisition has a reason and a null digest. Local records omit `capture`.
+acquisition has a reason and a null digest. Ordinary local records omit
+`capture`. A [host-supplied snapshot](../handoff/README.md) instead uses
+`capture.kind = "supplied"` with explicit nulls for unavailable metadata.
+These claims come from the host, independently of HTTP acquisition.
 The original preview schema rejects the new property. Update strict validators
 before enabling URL acquisition. A capture description alone cannot replay a page.
 
