@@ -45,6 +45,15 @@ This also applies to namespace prefixes and `:nth-of-type` counting. In XML,
 `images` collects `img[src]` elements. Use `findAll("IMG[src]")` for uppercase
 tags. HTML tag lookups remain case-insensitive.
 
+### Table extraction after rc.3 (unreleased)
+
+Existing row and cell selectors keep their behavior. If you manually track
+merged cells, import `it.skrape.core.tableGrid` and call
+`val grid = page.findSingle("table").tableGrid()` to expand spans once.
+The parser already excludes recognized header rows from `grid.rows`.
+Use column indices for repeated headings. See the
+[timetable and CSV example](extractors.md#map-a-timetable-with-merged-cells).
+
 ## Kotlin 2.5 and changes in the 2.0 release candidate
 
 These changes require no new compiler flags or opt-ins in consumer projects. Kotlin 2.5's default

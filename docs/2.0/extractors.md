@@ -246,6 +246,77 @@ Import `kotlinx.serialization.Serializable` and `kotlinx.serialization.json.Json
 ]
 ```
 
+## Map a timetable with merged cells
+
+**Unreleased.** Use the standalone parser from a build after `2.0.0-rc.3`.
+In this timetable the second data row has only one `td`. Expanding the first cell's
+`rowspan` keeps both venues in the same column.
+
+```kotlin
+import it.skrape.core.htmlDocument
+import it.skrape.core.tableGrid
+
+data class Stop(val day: String, val venue: String)
+
+val timetable = """
+    <table>
+      <thead><tr><th>Day</th><th>Venue</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="2">Friday</td><td>Hall A</td></tr>
+        <tr><td>Hall "B", East<br>Level 2</td></tr>
+      </tbody>
+    </table>
+""".trimIndent()
+val grid = htmlDocument(timetable).findSingle("table")
+    .tableGrid(maxRows = 3, maxColumns = 2, maxCells = 6)
+val stops = grid.rows.map { Stop(it["Day"], it["Venue"]) }
+```
+
+The second stop is `Stop("Friday", "Hall \"B\", East\nLevel 2")`. Each data cell
+uses `wholeText.trim()`, including text from nested tables. Nested rows stay
+inside their cell. Footer rows count as data.
+
+- `grid.headers` uses normalized `text` from the last expanded row of `thead`.
+  Without `thead`, a first row made entirely of `th` supplies the headers.
+  Otherwise each column gets an empty label and the first row stays in the data.
+- `row["Day"]` requires one exact, case-sensitive match. Blank, missing or duplicate
+  labels raise `IllegalArgumentException`. Use `row[0]` for the first column or
+  `row.values` for the entire row. An invalid index raises `IndexOutOfBoundsException`.
+- Spans repeat the value. `rowspan="0"` reaches the end of the row group and
+  positive row spans stop at that boundary. Missing or malformed spans and
+  `colspan="0"` use one slot. Empty positions contain `""`.
+- The default limits are also the maxima. They allow 10,000 rows including headers,
+  256 columns and 100,000 slots including padding. Lower them for smaller inputs.
+  The parser rejects overlaps and oversized grids before allocating the cells.
+
+### Optional CSV export
+
+The [portable consumer test](../../examples/published-kmp/parser/src/commonTest/kotlin/it/skrape/consumer/TableGridTest.kt)
+keeps CSV in application code. It quotes every field, doubles embedded quotes
+and separates records with CRLF. A comma or line break inside a venue stays
+in that field.
+
+```kotlin
+private fun csvField(value: String): String {
+    val first = value.firstOrNull {
+        !it.isWhitespace() && !it.isISOControl() && it.category != CharCategory.FORMAT
+    }
+    require(first == null || first !in "=+-@＝＋－＠") { "Possible spreadsheet formula" }
+    return "\"${value.replace("\"", "\"\"")}\""
+}
+
+val records = listOf(grid.headers) + grid.rows.map { it.values }
+val csv = records.joinToString("\r\n", postfix = "\r\n") { fields ->
+    fields.joinToString(",", transform = ::csvField)
+}
+```
+
+For spreadsheet import this example rejects the entire export if a header
+or value starts with `=`, `+`, `-`, `@` or their fullwidth forms, even after
+leading whitespace, controls or formatting characters. This deliberately
+rejects negative numbers too. Choose a policy for your importer before
+sharing untrusted data.
+
 ## Adapt HTML characters for XML
 
 Use `xmlDocument(xml)` for XML input and preserve case, for example

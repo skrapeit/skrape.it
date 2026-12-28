@@ -16,6 +16,22 @@ public final class it/skrape/core/ParserKt {
 	public static synthetic fun xmlDocument$default (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
+public final class it/skrape/core/TableGrid {
+	public final fun getHeaders ()Ljava/util/List;
+	public final fun getRows ()Ljava/util/List;
+}
+
+public final class it/skrape/core/TableGridKt {
+	public static final fun tableGrid (Lit/skrape/selects/DocElement;III)Lit/skrape/core/TableGrid;
+	public static synthetic fun tableGrid$default (Lit/skrape/selects/DocElement;IIIILjava/lang/Object;)Lit/skrape/core/TableGrid;
+}
+
+public final class it/skrape/core/TableRow {
+	public final fun get (I)Ljava/lang/String;
+	public final fun get (Ljava/lang/String;)Ljava/lang/String;
+	public final fun getValues ()Ljava/util/List;
+}
+
 public abstract class it/skrape/selects/CssSelectable {
 	public final fun findAll ()Ljava/util/List;
 	public final fun findAll (Ljava/lang/String;)Ljava/util/List;
