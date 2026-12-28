@@ -15,6 +15,7 @@ import platform.posix.WUNTRACED
 import platform.posix.errno
 import platform.posix.waitpid
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 // This standalone program has no worker role. Its host supplies a trusted digest and matching executable.
 fun main(args: Array<String>) = runBlocking {
@@ -23,6 +24,19 @@ fun main(args: Array<String>) = runBlocking {
     val worker = DomWorker(image = bytes, sha256 = digest)
     bytes[0] = bytes[0].inc()
     expectFailure<BrowserFailure> { DomWorker(bytes, digest) }
+
+    DomPageSession(worker, quoteHtml).use { page ->
+        page.snapshot { fill("#sku", "sample") }
+        val count = 20
+        val elapsed = measureTime {
+            repeat(count) {
+                val result = page.snapshot { click("#quote") }
+                check(result.scriptErrors.isEmpty() && result.navigation == null)
+            }
+        }
+        println("Mean click plus snapshot over $count actions = ${elapsed / count}")
+    }
+    noChildren()
 
     repeat(4) {
         DomPageSession(worker, quoteHtml).use { page ->

@@ -12,6 +12,8 @@ fun main(args: Array<String>) {
     signal(SIGPIPE, SIG_IGN)
     val status = try {
         execute(args)
+    } catch (interrupted: Interrupted) {
+        128 + interrupted.signal
     } catch (_: OutputFailure) {
         4
     }
@@ -131,10 +133,8 @@ internal actual fun <T> directory(path: String, create: Boolean, block: (RunFile
                 }
             }
         })
-    } catch (failure: InputFailure) {
-        if (create) cancelFolder(fd, path)
-        throw failure
     } finally {
+        if (create) cancelFolder(fd, path)
         close(fd)
     }
 }

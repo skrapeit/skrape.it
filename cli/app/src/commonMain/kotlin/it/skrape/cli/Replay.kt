@@ -30,7 +30,7 @@ internal class Replay(private val root: Skrape) : CoreCliktCommand("replay") {
         val format = if (lines) Format.JSONL else Format.JSON
         val report = if (replacement == null) Report(format, run = verified.run, retained = true) else Report(format)
         for (page in verified.pages) {
-            report.evaluate(if (replacement == null) page else Document(page.id, replacement, page.html, page.base, page.capture))
+            report.evaluate(if (replacement == null) page else Document(page.id, replacement, page.html, page.base, page.capture, page.renderer))
         }
         root.exit = report.finish()
     }
@@ -134,7 +134,9 @@ private fun loadPage(
     }
     val metadata = entry["capture"]?.let { it as? JsonObject ?: incompatible("/capture") }
     if (metadata != null) metadata.checkCapture(base, digest)
-    val page = Document(source.id, rule, html, base, metadata)
+    val renderer = if (entry["rendererVersion"] == JsonNull) null else entry.string("rendererVersion")
+    if (renderer != null && !Regex("[0-9a-f]{64}").matches(renderer)) incompatible("/rendererVersion")
+    val page = Document(source.id, rule, html, base, metadata, renderer)
     if (page.metadata(retention) != entry) incompatible()
     return page
 }

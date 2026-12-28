@@ -37,6 +37,10 @@ internal class Report(
     private var partial = false
 
     fun evaluate(document: Document) {
+        if (archive != null && document.base != null && !document.base.safeBase()) {
+            failure(document.id, document.rule, "ACQUISITION_FAILED")
+            return
+        }
         archive?.add(document)
         val evaluation = document.evaluation
         val source = document.id

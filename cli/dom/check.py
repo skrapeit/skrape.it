@@ -1,0 +1,181 @@
+"""Verify the exact test archives before unpacking. The ephemeral key is only a CI control."""
+import hashlib
+import json
+import resource
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+PAGE = b"""<main><span id="quote">stale</span></main>
+<script>document.getElementById("quote").textContent = '19.95'</script>"""
+ARGS = ["extract", "--css", "#quote"]
+DOM = [*ARGS, "--engine", "dom"]
+ENV = {"LANG": "C", "PATH": "/no-programs"}
+
+
+def invoke(host, *args, data=b"", status=0, prefix=()):
+    result = subprocess.run([*prefix, host, *args], input=data, capture_output=True, timeout=15, env=ENV)
+    assert result.returncode == status, (args, result.returncode, result.stderr[:300])
+    assert b"private-marker" not in result.stderr
+    if status == 2:
+        assert not result.stdout
+        return json.loads(result.stderr)["code"]
+    if status == 0:
+        assert not result.stderr, result.stderr[:300]
+    return json.loads(result.stdout)
+
+
+def verify(archive, directory):
+    digest = archive.with_suffix("").with_suffix(".sha256").read_text().split()[0]
+    assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest
+    verify = ["openssl", "dgst", "-sha256", "-verify", "rehearsal.pub", "-signature", str(archive) + ".sig"]
+    subprocess.run([*verify, archive], check=True)
+    assert subprocess.run(verify, input=b"modified", capture_output=True).returncode != 0
+    subprocess.run(["tar", "-xzf", archive.resolve(), "-C", directory], check=True)
+    assert (directory / "notices" / "QUICKJS-LICENSE").is_file()
+    assert (directory / "kotlin-native-licenses" / "LICENSE.txt").is_file()
+    assert (directory / "THIRD-PARTY-NOTICES.txt").is_file()
+    notices = (directory / "CLI-NOTICES.txt").read_text().splitlines()
+    assert "kotlinx.coroutines by JetBrains" in notices and "Ktor HTTP by JetBrains" in notices
+    assert (directory / "native.sb").is_file() and (directory / "lockdown.c").is_file()
+
+
+def no_worker(host, reason):
+    info = invoke(host, "capabilities")
+    assert not info["browser"] and info["dom"]["reason"] == reason, info["dom"]
+    assert invoke(host, *DOM, data=PAGE, status=2) == "CAPABILITY_UNAVAILABLE"
+    assert invoke(host, *ARGS, data=PAGE)["results"][0]["rows"] == [{"value": "stale"}]
+
+
+def isolation_required(host):
+    if sys.platform == "darwin":
+        profile = '(version 1)(allow default)(deny process-exec (literal "/usr/bin/sandbox-exec"))'
+        prefix = ("/usr/bin/sandbox-exec", "-p", profile)
+    else:
+        prefix = ("/bin/sh", "-ec", 'ulimit -t 4; exec "$@"', "limit")
+    info = invoke(host, "capabilities", prefix=prefix)
+    assert not info["browser"] and info["dom"]["reason"] == "ISOLATION_UNAVAILABLE", info
+    assert invoke(host, *DOM, status=2, data=PAGE, prefix=prefix) == "CAPABILITY_UNAVAILABLE"
+    assert invoke(host, *ARGS, data=PAGE, prefix=prefix)["results"][0]["rows"] == [{"value": "stale"}]
+
+
+def clean_linux(directory):
+    command = ["docker", "run", "--rm", "-i", "--network=none", "--read-only", "--cap-drop=ALL",
+               "--security-opt=no-new-privileges", "--user=65534:65534",
+               "--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=32m", "-v", f"{directory}:/app:ro",
+               "ubuntu:24.04", "env", "-i", "PATH=/none", "/app/renamed host", *DOM]
+    directory.chmod(0o755)
+    result = subprocess.run(command, input=PAGE, capture_output=True, timeout=90, check=True)
+    assert json.loads(result.stdout)["results"][0]["rows"] == [{"value": "19.95"}]
+
+
+def cancelled(host):
+    data = b"<script>while(true){}</script>"
+    saved = host.parent / "cancelled"
+    with subprocess.Popen([host, *DOM, "--save", saved], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, env=ENV) as process:
+        process.stdin.write(data)
+        process.stdin.close()
+        # The CLI reserves this path only after the probe has been closed and reaped.
+        until = time.monotonic() + 8
+        while time.monotonic() < until:
+            if saved.is_dir():
+                child = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True)
+                if child.stdout:
+                    pid = int(child.stdout.splitlines()[0])
+                    break
+            time.sleep(0.005)
+        else:
+            raise AssertionError("no render worker")
+        process.send_signal(signal.SIGINT)
+        assert process.wait(timeout=4) == 130
+        assert not process.stdout.read()
+        assert subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode != 0
+    assert not saved.exists()
+    invoke(host, *ARGS, "--save", saved, data=PAGE)
+
+
+def measure(host):
+    # This subprocess starts just the CLI. Keep tar, openssl and previous samples out of its RSS.
+    start = time.monotonic()
+    report = invoke(host, *DOM, data=PAGE)
+    elapsed = time.monotonic() - start
+    assert report["results"][0]["rows"] == [{"value": "19.95"}]
+    unit = 1024 if sys.platform == "darwin" else 1
+    print(json.dumps([elapsed, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // unit]))
+
+
+def check(directory, layout):
+    binary = directory / "renamed host"
+    (directory / "skrape").rename(binary)
+    link = directory / "shortcut"
+    link.symlink_to(binary)
+    worker = directory / "skrape-worker"
+    assert worker.exists() == (layout == "companion")
+    metrics = subprocess.check_output([sys.executable, __file__, "--measure", link], timeout=20)
+    elapsed, rss = json.loads(metrics)
+    print(layout, "peak RSS KiB", rss)
+    info = invoke(link, "capabilities")
+    assert info["browser"] and not info["network"] and info["dom"]["layout"] == layout
+    assert info["dom"]["reason"] == "READY"
+    assert invoke(link, *ARGS, data=PAGE)["results"][0]["rows"] == [{"value": "stale"}]
+    assert invoke(link, "--session", status=2) in ("INVALID_INPUT", "CAPABILITY_UNAVAILABLE")
+    assert invoke(link, *DOM, "--allow-network", status=2) == "DENIED"
+    assert invoke(link, *DOM, data=b"<script>throw Error('private-marker')</script>", status=4)["summary"]["failed"] == 1
+    assert invoke(link, *DOM, data=b"<script>location.href='/away'</script>", status=4)["summary"]["failed"] == 1
+    assert invoke(link, *DOM, data=b"<script>while(true){}</script>", status=4)["summary"]["failed"] == 1
+    saved = directory / "saved"
+    original = invoke(link, *DOM, "--save", saved, "--save-inputs", data=PAGE)
+    metadata = json.loads((saved / "manifest.json").read_bytes())["sources"][0]
+    assert metadata["rendererVersion"] == info["dom"]["workerSha256"]
+    assert metadata["inputSha256"] == hashlib.sha256((saved / "page-0.html").read_bytes()).hexdigest()
+    isolation_required(link)
+    history = b"""<a href="offer">Link</a><script>history.replaceState({}, "", "/updated/")</script>"""
+    folder = directory / "history"
+    changed = invoke(link, "extract", "--engine", "dom", "--base-url", "https://shop.example/old/",
+                     "--css", "a", "--attr", "href", "--type", "url", "--save", folder, "--save-inputs", data=history)
+    assert changed["results"][0]["rows"] == [{"value": "https://shop.example/updated/offer"}]
+    assert json.loads((folder / "manifest.json").read_bytes())["sources"][0]["baseUrl"] == "https://shop.example/updated/"
+    assert invoke(link, "replay", folder) == changed
+    query = history.replace(b"/updated/", b"/updated/?private-marker#detail")
+    args = ["extract", "--engine", "dom", "--base-url", "https://shop.example/old/",
+            "--css", "a", "--attr", "href", "--type", "url"]
+    resolved = invoke(link, *args, data=query)
+    assert resolved["results"][0]["rows"] == [{"value": "https://shop.example/updated/offer"}]
+    protected = directory / "protected"
+    invoke(link, *args, "--save", protected, data=query, status=4)
+    assert all(b"private-marker" not in p.read_bytes() for p in protected.iterdir())
+    cancelled(link)
+    if sys.platform == "linux":
+        clean_linux(directory)
+    if worker.exists():
+        original_bytes = worker.read_bytes()
+        worker.unlink()
+        no_worker(link, "WORKER_MISSING")
+        worker.symlink_to(binary)
+        no_worker(link, "WORKER_MISSING")
+        worker.unlink()
+        worker.write_bytes(original_bytes[:-1] + bytes([original_bytes[-1] ^ 1]))
+        no_worker(link, "WORKER_MISMATCH")
+    assert invoke(link, "replay", saved) == original
+    return elapsed, info["dom"]["workerSha256"]
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--measure":
+        measure(sys.argv[2])
+        sys.exit(0)
+    identities = set()
+    for kind in ("companion", "embedded"):
+        archive = Path(f"skrape-{kind}-{sys.argv[1]}.tar.gz")
+        with tempfile.TemporaryDirectory(prefix="skrape cli ") as temp:
+            path = Path(temp).resolve()
+            verify(archive, path)
+            elapsed, identity = check(path, kind)
+            identities.add(identity)
+            print(kind, "archive bytes", archive.stat().st_size, "first extraction ms", round(elapsed * 1000))
+    assert len(identities) == 1
+    print("Both DOM layouts, cancellation, integrity, cleanup and replay passed")
