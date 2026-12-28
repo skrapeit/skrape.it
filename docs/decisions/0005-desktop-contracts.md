@@ -10,8 +10,8 @@ Keep the Kotlin 2.0.0 publications, imports and ABI baselines unchanged.
 Use a local rehearsal version, `0.0.0-native-contracts`, to qualify the
 existing public contracts on macOS ARM64 and glibc Linux x64. Linux ARM64
 has its own execution job. Enabling these targets in a published library
-requires a separate release decision after the
-[consumer checks](https://github.com/skrapeit/skrape.it/issues/440).
+requires a separately selected candidate. See the
+[combined consumer checks and release decision](0008-native-online.md).
 
 The following are direct dependencies on desktop Native, in addition to
 the Kotlin standard library. Coordinates use the group `it.skrape` unless
@@ -69,12 +69,10 @@ and fetcher async for an independent reference run. Install Python 3 and
 OpenSSL 3 for the local test fixture.
 
 The script enables `-PnativeContracts=true` only with the rehearsal version
-and Maven Central publishing disabled. It compares all KLIB declarations
-with the regular ABI, runs macOS tests and stages six root publications,
-eighteen desktop variants and three JVM variants under `build/native-contracts`. The repository
-is intentionally partial. Its metadata retains redirects for existing
-targets whose artifacts are checked in the regular CI staging job.
-Do not distribute it.
+and Maven Central publishing disabled. It compares KLIB declarations with
+the regular ABI and reviewed desktop additions, runs macOS tests and stages
+the complete 109-publication rehearsal under `build/native-contracts`.
+Do not distribute this local repository.
 
 The independent Gradle consumer resolves `it.skrape` exclusively from that
 directory. The [workflow](../../.github/workflows/native-contracts.yml)

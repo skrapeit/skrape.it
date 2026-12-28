@@ -381,6 +381,8 @@ Use `page.links.associate { it.text to it.url }` only when the last URL for each
 
 Existing JVM sessions need no source changes. The [desktop Native preview](../decisions/0007-native-dom-worker.md)
 adds an explicit worker argument on its own targets and keeps the release artifacts unchanged.
+Pass `HttpFetcher::fetch` and a destination predicate to the
+[online Native factory](../decisions/0008-native-online.md).
 
 For script-driven extraction on Apple Silicon and Linux JVMs, the optional
 [DOM backend](../../browser/dom/README.md) bundles its own JavaScript engine.

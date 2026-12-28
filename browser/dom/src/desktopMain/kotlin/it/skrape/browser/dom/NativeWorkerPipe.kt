@@ -8,6 +8,7 @@ import it.skrape.browser.dom.launcher.*
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.ensureActive
+import okio.ByteString.Companion.toByteString
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration.Companion.seconds
@@ -16,11 +17,24 @@ import kotlin.time.TimeSource
 private const val END_OF_STREAM = -2
 internal val exchangeTimeout = 5.seconds
 
+private val nativeChecks = WorkerChecks { algorithm, bytes ->
+    when (algorithm) {
+        "sha256" -> bytes.toByteString().sha256().toByteArray()
+        "sha512" -> bytes.toByteString().sha512().toByteArray()
+        // Okio on Native has no SHA-384. Reject that requirement even if a weaker digest matches.
+        else -> null
+    }
+}
+
 /** One owner at a time, including teardown. Poll in short slices without altering the host's SIGPIPE handler. */
-internal class NativeWorkerPipe(image: ByteArray, private val closed: () -> Boolean) : WorkerPipe, AutoCloseable {
+internal class NativeWorkerPipe(
+    image: ByteArray,
+    private val closed: () -> Boolean = { false },
+    private val session: Boolean = true,
+) : WorkerPipe, AutoCloseable {
     private val child = image.usePinned { dom_start(it.addressOf(0), image.size) }
         ?: throw BrowserFailure("Could not start isolated DOM worker")
-    private val protocol = WorkerProtocol(this, session = true)
+    private val protocol = WorkerProtocol(this, session = session, checks = nativeChecks)
     private var ready = false
     private var context: CoroutineContext = EmptyCoroutineContext
     private var deadline = TimeSource.Monotonic.markNow()
@@ -46,7 +60,8 @@ internal class NativeWorkerPipe(image: ByteArray, private val closed: () -> Bool
     private fun checkActive() {
         context.ensureActive()
         check(!closed()) { "Page session is closed" }
-        if (deadline.hasPassedNow()) throw BrowserTimeout("Page exchange timed out")
+        // Online renders use the DomBackend shared deadline, including every HTTP request.
+        if (session && deadline.hasPassedNow()) throw BrowserTimeout("Page exchange timed out")
     }
 
     private fun transfer(bytes: ByteArray, sending: Boolean): Boolean = bytes.usePinned { buffer ->

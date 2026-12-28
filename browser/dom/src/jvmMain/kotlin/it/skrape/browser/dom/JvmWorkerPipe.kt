@@ -4,13 +4,14 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
 
 internal fun jvmProtocol(
     input: InputStream,
     output: OutputStream,
     session: Boolean = false,
     animationRead: String? = null,
-): WorkerProtocol = WorkerProtocol(JvmWorkerPipe(input, output), session, animationRead, JvmChecks)
+): WorkerProtocol = WorkerProtocol(JvmWorkerPipe(input, output), session, animationRead, jvmChecks)
 
 private class JvmWorkerPipe(input: InputStream, output: OutputStream) : WorkerPipe {
     private val source = DataInputStream(input.buffered())
@@ -24,9 +25,6 @@ private class JvmWorkerPipe(input: InputStream, output: OutputStream) : WorkerPi
     override fun flush() = sink.flush()
 }
 
-private object JvmChecks : WorkerChecks {
-    override fun allowsInline(policy: ContentPolicy, operation: String, payload: String): Boolean =
-        policy.allowsInlineSource(operation, payload)
-
-    override fun intact(resource: DocumentResponse, integrity: String): Boolean = resource.intact(integrity)
+private val jvmChecks = WorkerChecks { algorithm, bytes ->
+    MessageDigest.getInstance("SHA-" + algorithm.drop(3)).digest(bytes)
 }

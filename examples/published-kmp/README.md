@@ -67,3 +67,10 @@ In another terminal, run the consumer tasks from the repository root.
 ```
 
 Set `ANDROID_HOME`, `DEVELOPER_DIR` or `CHROME_BIN` if those tools are in non-default locations. Use `-PskrapeitRepository=/path/to/repository` and `-PskrapeitVersion=your-version` to test a different build with extractors. The Android emulator runs the [Android example](../android) against the same staged artifacts in CI.
+
+## Native HTTP and online domBrowser
+
+Use the [separate release rehearsal](../../docs/decisions/0008-native-online.md)
+to run the [standalone consumer](online) outside the checkout with an explicit
+staged version. Its JVM and Native programs share the same source, fixture and
+CLI recipe comparison. The normal consumer keeps the 2.0 target matrix.

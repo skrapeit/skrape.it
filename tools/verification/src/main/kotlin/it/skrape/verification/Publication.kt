@@ -34,26 +34,19 @@ internal fun main(args: Array<String>) {
 
 internal fun verifyPublications(path: String, version: String, nativeContracts: Boolean) {
     val repository = Repository(File(path, "it/skrape"), version)
-    val modules = if (nativeContracts) setOf(DSL, PARSER, BASE, ASYNC, BROWSER, "$BROWSER-dom") else multiplatform
-    for (module in modules) {
+    val expanded = setOf(BASE, ASYNC, BROWSER, "$BROWSER-dom")
+    for (module in multiplatform) {
         val targets = when {
             module == PARSER || module == DSL -> standalone
-            nativeContracts -> standard + desktop
+            nativeContracts && module in expanded -> standard + desktop
             else -> standard
         }
         repository.verify(module, targets = targets)
-        val staged = when {
-            !nativeContracts -> targets
-            module in setOf(DSL, BASE, ASYNC) -> desktop + "jvm"
-            else -> desktop
-        }
-        staged.forEach { repository.verify(module, it) }
-        println("Verified $GROUP:$module:$version and ${staged.size} target publications")
+        targets.forEach { repository.verify(module, it) }
+        println("Verified $GROUP:$module:$version and ${targets.size} target publications")
     }
-    if (!nativeContracts) {
-        jvmOnly.forEach { repository.verify(it) }
-        println("Verified ${jvmOnly.size} JVM backends and extensions")
-    }
+    jvmOnly.forEach { repository.verify(it) }
+    println("Verified ${jvmOnly.size} JVM backends and extensions")
     repository.reportSize()
 }
 
@@ -87,6 +80,7 @@ private class Repository(private val group: File, private val version: String) {
         val component = metadata.getValue("component").jsonObject
         check(component.coordinates() == Coordinates(GROUP, module, version)) { "Wrong component for $artifact" }
         val variants = metadata.getValue("variants").jsonArray.map { it.jsonObject }
+        verifyVariantFiles(directory, variants)
         val redirects = variants.mapNotNull { it["available-at"]?.jsonObject?.coordinates() }
         val expected = targets.map { Coordinates(GROUP, "$module-$it", version) }
         check(redirects.toSet() == expected.toSet()) { "Unexpected redirects for $artifact: $redirects" }
@@ -95,6 +89,19 @@ private class Repository(private val group: File, private val version: String) {
         if (module == PARSER) verifyNotices(directory)
         if (module == "$BROWSER-dom" && target == "jvm") verifyRenderers(binary)
         publications += directory
+    }
+
+    // Include secondary files, in particular the launcher interop KLIB in each desktop DOM variant.
+    private fun verifyVariantFiles(directory: File, variants: List<JsonObject>) {
+        val files = variants.flatMap { it["files"]?.jsonArray.orEmpty() }
+        for (entry in files.distinct()) {
+            val file = entry.jsonObject
+            val name = file.string("url")
+            check(File(name).name == name) { "Invalid artifact name in $directory: $name" }
+            val artifact = directory.resolve(name)
+            val digest = MessageDigest.getInstance("SHA-256").digest(artifact.readBytes()).toHexString()
+            check(digest == file.string("sha256")) { "Incorrect SHA-256 for $artifact" }
+        }
     }
 
     private fun verifyDocumentation(artifact: File, module: String, target: String) {

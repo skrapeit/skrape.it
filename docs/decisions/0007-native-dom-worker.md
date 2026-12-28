@@ -41,8 +41,8 @@ form state, timers and JavaScript realm. Each snapshot applies only its new
 actions. Cookies and resource loads are disabled. History changes must keep
 the original origin. A full navigation returns `navigation.destination` and
 `completedSteps` and closes the session without loading the destination.
-The online transport and release qualification are tracked in
-[#440](https://github.com/skrapeit/skrape.it/issues/440).
+For automatic navigation with HTTP, use the
+[online factory](0008-native-online.md).
 
 ## Packaging and isolation
 
@@ -89,7 +89,7 @@ bash tools/verification/check-native-contracts.sh
 bash tools/verification/check-native-dom.sh
 ```
 
-The first command checks the release ABI plus the [two preview declarations](../../tools/verification/dom-desktop.klib.api)
+The first command checks the release ABI plus the [preview declarations](../../tools/verification/dom-desktop.klib.api)
 and stages the libraries. The second runs the standalone application against a
 real worker, then against test executables compiled with the host C compiler.
 The [workflow](../../.github/workflows/native-contracts.yml) runs the matching
