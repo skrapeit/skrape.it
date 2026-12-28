@@ -27,7 +27,7 @@ REQUESTS = []
 BLOCKED = Event()
 DONE = Event()
 DEADLINE = Event()
-STALE = ("/focus-change", "/remove", "/fill-move", "/page-fill")
+STALE = ("/focus-change", "/remove", "/fill-move", "/page-fill", "/timed")
 
 
 def stale_requests(path):
@@ -89,8 +89,16 @@ class Shop(BaseHTTPRequestHandler):
                 "/remove": "field.remove()",
                 "/page-fill": "Promise.resolve().then(() => fillControl(other, 'changed'))",
                 "/other-form": None,
+                "/timed": None,
             }[self.path]
             script = "fillControl(other, 'changed')" if handler is None else f"field.addEventListener('change', () => {{ {handler} }})"
+            if self.path == "/timed":
+                script = """other.addEventListener('input', () => fetch('/wrong-control'));
+                            setTimeout(() => {
+                              field.remove();
+                              other.setAttribute('id', 'region');
+                              other.focus();
+                            }, 350)"""
             body += f"<script>{script}</script>"
         elif self.path == "/shop":
             body = OFFER

@@ -12,7 +12,9 @@ import it.skrape.browser.dom.DomWorker
 import it.skrape.cli.image.*
 import kotlinx.cinterop.*
 import kotlinx.coroutines.*
-import kotlin.uuid.Uuid
+import it.skrape.browser.dom.DomFilledControl
+import it.skrape.browser.dom.fillForEnter
+import it.skrape.browser.dom.pressEnter
 
 
 internal actual val domPackaged = true
@@ -66,22 +68,8 @@ internal fun <T> supervised(block: suspend () -> T): T = runBlocking {
     }
 }
 
-// Only host-generated tickets and validated ASCII IDs enter these fixed worker commands.
-// Form values always travel through the typed fill operation.
 internal class EnterGuard {
-    private var ticket: Uuid? = null
-
-    fun arm(selector: String): String {
-        check(validTarget(selector, mutation = true))
-        ticket = Uuid.random()
-        return "armControl('$ticket','${selector.drop(1)}')"
-    }
-
-    fun consume(): String {
-        val token = checkNotNull(ticket)
-        ticket = null
-        return "enterControl('$token')"
-    }
+    var control: DomFilledControl? = null
 }
 
 internal suspend fun perform(
@@ -118,10 +106,13 @@ internal suspend fun perform(
                     when (step.operation) {
                         Operation.CLICK -> click(step.selector)
                         Operation.FILL -> {
-                            javascript(guard.arm(step.selector))
-                            fill(step.selector, checkNotNull(plan).values.getValue(checkNotNull(step.parameter)))
+                            val value = checkNotNull(plan).values.getValue(checkNotNull(step.parameter))
+                            guard.control = fillForEnter(step.selector.drop(1), value)
                         }
-                        Operation.ENTER -> javascript(guard.consume())
+                        Operation.ENTER -> {
+                            pressEnter(checkNotNull(guard.control))
+                            guard.control = null
+                        }
                         Operation.WAIT -> waitFor(step.selector)
                         Operation.ASSERT -> error("Assertions are read-only")
                     }

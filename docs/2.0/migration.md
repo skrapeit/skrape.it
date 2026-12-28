@@ -386,6 +386,11 @@ Pass `HttpFetcher::fetch` and a destination predicate to the
 desktop rehearsal also offers `DomOnlineSession` for incremental snapshots.
 Its constructor requires a worker, URL, transport and destination predicate.
 Existing `DomPageSession` calls stay offline and need no changes.
+The staged desktop extensions `fillForEnter(id, value)` and
+`pressEnter(control)` in `it.skrape.browser.dom` pair input and a later
+keypress on the same live control. Pass the bare ID. A changed target
+fails the exchange. Use a matching staged worker. Existing `press(Key.Enter)`
+still addresses whichever control has focus.
 
 For script-driven extraction on Apple Silicon and Linux JVMs, the optional
 [DOM backend](../../browser/dom/README.md) bundles its own JavaScript engine.
