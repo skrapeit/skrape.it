@@ -8,8 +8,10 @@ import it.skrape.browser.dom.ResourcePolicy
 import it.skrape.browser.dom.domBrowser
 import it.skrape.browser.extract
 import it.skrape.browser.htmlunit.HtmlUnitBackend
+import it.skrape.browser.skrape
 import it.skrape.browser.skrapeBlocking
 import it.skrape.core.htmlDocument
+import it.skrape.core.pageMetadata
 import it.skrape.fetcher.ProxyConfig
 import it.skrape.fetcher.proxyConfig
 import it.skrape.fetcher.response
@@ -51,6 +53,27 @@ class PublishedBrowserTest {
         for (backend in listOf(domBrowser(), domBrowser(profile = DomResourceProfile.EXTENDED))) {
             expectThat(renderTitle(page, backend = backend)).isEqualTo("Published library rendered")
         }
+    }
+
+    @Test
+    suspend fun readsMetadataChangedByPageScriptsAfterRedirects() {
+        val host = "http://127.0.0.1:18765"
+        val preview = skrape(domBrowser()) {
+            request {
+                url = "$host/redirect"
+                actions {
+                    javascript(
+                        """
+                        document.title = 'Revised'
+                        document.querySelector('link[rel=canonical]').setAttribute('href', 'revised')
+                        """.trimIndent(),
+                    )
+                }
+            }
+            extract(pageMetadata)
+        }
+        expectThat(preview.title).isEqualTo("Revised")
+        expectThat(preview.canonicalUrl).isEqualTo("$host/redirected/revised")
     }
 
     @Test

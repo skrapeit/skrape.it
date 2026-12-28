@@ -61,6 +61,40 @@ abstract class it.skrape.selects/DomTreeElement : it.skrape.selects/CssSelectabl
     open fun toString(): kotlin/String // it.skrape.selects/DomTreeElement.toString|toString(){}[0]
 }
 
+final class it.skrape.core/MetadataEntry { // it.skrape.core/MetadataEntry|null[0]
+    final val headIndex // it.skrape.core/MetadataEntry.headIndex|{}headIndex[0]
+        final fun <get-headIndex>(): kotlin/Int // it.skrape.core/MetadataEntry.headIndex.<get-headIndex>|<get-headIndex>(){}[0]
+    final val key // it.skrape.core/MetadataEntry.key|{}key[0]
+        final fun <get-key>(): kotlin/String // it.skrape.core/MetadataEntry.key.<get-key>|<get-key>(){}[0]
+    final val keyAttribute // it.skrape.core/MetadataEntry.keyAttribute|{}keyAttribute[0]
+        final fun <get-keyAttribute>(): kotlin/String? // it.skrape.core/MetadataEntry.keyAttribute.<get-keyAttribute>|<get-keyAttribute>(){}[0]
+    final val language // it.skrape.core/MetadataEntry.language|{}language[0]
+        final fun <get-language>(): kotlin/String? // it.skrape.core/MetadataEntry.language.<get-language>|<get-language>(){}[0]
+    final val url // it.skrape.core/MetadataEntry.url|{}url[0]
+        final fun <get-url>(): kotlin/String? // it.skrape.core/MetadataEntry.url.<get-url>|<get-url>(){}[0]
+    final val value // it.skrape.core/MetadataEntry.value|{}value[0]
+        final fun <get-value>(): kotlin/String // it.skrape.core/MetadataEntry.value.<get-value>|<get-value>(){}[0]
+}
+
+final class it.skrape.core/PageMetadata { // it.skrape.core/PageMetadata|null[0]
+    final val alternateLanguages // it.skrape.core/PageMetadata.alternateLanguages|{}alternateLanguages[0]
+        final fun <get-alternateLanguages>(): kotlin.collections/List<it.skrape.core/MetadataEntry> // it.skrape.core/PageMetadata.alternateLanguages.<get-alternateLanguages>|<get-alternateLanguages>(){}[0]
+    final val author // it.skrape.core/PageMetadata.author|{}author[0]
+        final fun <get-author>(): kotlin/String? // it.skrape.core/PageMetadata.author.<get-author>|<get-author>(){}[0]
+    final val canonicalUrl // it.skrape.core/PageMetadata.canonicalUrl|{}canonicalUrl[0]
+        final fun <get-canonicalUrl>(): kotlin/String? // it.skrape.core/PageMetadata.canonicalUrl.<get-canonicalUrl>|<get-canonicalUrl>(){}[0]
+    final val description // it.skrape.core/PageMetadata.description|{}description[0]
+        final fun <get-description>(): kotlin/String? // it.skrape.core/PageMetadata.description.<get-description>|<get-description>(){}[0]
+    final val entries // it.skrape.core/PageMetadata.entries|{}entries[0]
+        final fun <get-entries>(): kotlin.collections/List<it.skrape.core/MetadataEntry> // it.skrape.core/PageMetadata.entries.<get-entries>|<get-entries>(){}[0]
+    final val icons // it.skrape.core/PageMetadata.icons|{}icons[0]
+        final fun <get-icons>(): kotlin.collections/List<it.skrape.core/MetadataEntry> // it.skrape.core/PageMetadata.icons.<get-icons>|<get-icons>(){}[0]
+    final val title // it.skrape.core/PageMetadata.title|{}title[0]
+        final fun <get-title>(): kotlin/String? // it.skrape.core/PageMetadata.title.<get-title>|<get-title>(){}[0]
+
+    final fun get(kotlin/String): kotlin.collections/List<it.skrape.core/MetadataEntry> // it.skrape.core/PageMetadata.get|get(kotlin.String){}[0]
+}
+
 final class it.skrape.selects/CssSelector : it.skrape.selects/CssSelectable { // it.skrape.selects/CssSelector|null[0]
     final val eachText // it.skrape.selects/CssSelector.eachText|{}eachText[0]
         final fun <get-eachText>(): kotlin.collections/List<kotlin/String> // it.skrape.selects/CssSelector.eachText.<get-eachText>|<get-eachText>(){}[0]
@@ -194,6 +228,8 @@ open class it.skrape.selects/ElementNotFoundException : it.skrape/SkrapeExceptio
     constructor <init>(kotlin/String, kotlin/String = ...) // it.skrape.selects/ElementNotFoundException.<init>|<init>(kotlin.String;kotlin.String){}[0]
 }
 
+final val it.skrape.core/pageMetadata // it.skrape.core/pageMetadata|{}pageMetadata[0]
+    final fun <get-pageMetadata>(): kotlin/Function1<it.skrape.selects/DomTreeElement, it.skrape.core/PageMetadata> // it.skrape.core/pageMetadata.<get-pageMetadata>|<get-pageMetadata>(){}[0]
 final val it.skrape.selects/eachAttribute // it.skrape.selects/eachAttribute|@kotlin.collections.List<it.skrape.selects.DocElement>{}eachAttribute[0]
     final fun (kotlin.collections/List<it.skrape.selects/DocElement>).<get-eachAttribute>(): kotlin.collections/List<kotlin.collections/Map<kotlin/String, kotlin/String>> // it.skrape.selects/eachAttribute.<get-eachAttribute>|<get-eachAttribute>@kotlin.collections.List<it.skrape.selects.DocElement>(){}[0]
 final val it.skrape.selects/eachClassName // it.skrape.selects/eachClassName|@kotlin.collections.List<it.skrape.selects.DocElement>{}eachClassName[0]

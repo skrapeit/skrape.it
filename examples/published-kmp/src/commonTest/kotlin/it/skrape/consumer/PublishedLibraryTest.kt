@@ -2,6 +2,7 @@ package it.skrape.consumer
 
 import it.skrape.core.extract
 import it.skrape.core.htmlDocument
+import it.skrape.core.pageMetadata
 import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.Fetcher
 import it.skrape.fetcher.Request
@@ -125,6 +126,9 @@ class PublishedLibraryTest {
     fun usesTheFinalUrlForRelativeLinksAfterRedirects() = runTest {
         val result = HttpFetcher.fetch(Request(url = "http://127.0.0.1:18765/redirect"))
 
+        val metadata = result.htmlDocument(pageMetadata)
+        assertEquals("Published library", metadata.title)
+        assertEquals("http://127.0.0.1:18765/redirected/article", metadata.canonicalUrl)
         assertEquals(200, result.status.code)
         assertEquals("http://127.0.0.1:18765/redirected/page", result.baseUri)
         assertEquals("http://127.0.0.1:18765/redirected/article", result.htmlDocument {
