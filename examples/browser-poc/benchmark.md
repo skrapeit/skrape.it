@@ -53,7 +53,9 @@ java -cp "$bundle" "$runner" measure build/browser-measured.json "$archive" 6
 ```
 
 The final argument sets the number of measured rounds (1–100). A multiple of the engine count
-balances first position. Each round includes the smoke set and all 13 TodoMVC apps. At creation,
+balances first position. Each round includes the smoke set and all 13 TodoMVC apps. In jQuery,
+the input exists before the application registers its Enter handler. Every engine waits for the
+fixture's `#appIsReady` marker before typing. This wait counts toward the deadline. At creation,
 completion and reopening, each app must show exactly one named task with the right checkbox state
 and remaining count. The check polls the live document and reachable open shadow roots. Each
 successful transition leaves its own marker for final snapshot verification. A stale counter,

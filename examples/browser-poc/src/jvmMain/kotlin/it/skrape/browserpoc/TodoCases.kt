@@ -13,6 +13,8 @@ private const val TASK = "Read skrape{it} docs"
 internal fun todoCases(baseUrl: String): List<ComparisonCase> = TodoMvc.apps.map { (app, path) ->
     val request = BrowserRequest(baseUrl + path).apply {
         actions {
+            // jQuery ships a static input and binds its Enter handler in a later ready callback.
+            if (app == "jquery") waitFor("#appIsReady")
             fill(INPUT, TASK)
             press(Key.Enter)
             awaitTodo("created", completed = false)

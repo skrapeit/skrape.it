@@ -3,6 +3,7 @@ package it.skrape.browserpoc
 import it.skrape.browser.BrowserBackend
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserSnapshot
+import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserTimeout
 import it.skrape.fixtures.TodoMvc
 import it.skrape.selects.ElementNotFoundException
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.*
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.api.expectThrows
+import strikt.assertions.isA
 import strikt.assertions.isEqualTo
 
 class BenchmarkTest {
@@ -25,6 +27,14 @@ class BenchmarkTest {
         expectThat((smoke + todos).map { it.name }.toSet().size).isEqualTo(20)
         expectThat((0..2).map { rotated(engines, it).first() }).isEqualTo(engines)
         expectThat(rotated(engines, 3)).isEqualTo(engines)
+    }
+
+    @Test
+    fun `jquery waits for its handlers before typing and submits only once`() {
+        val steps = todos.single { it.name == "todo-jquery" }.request.steps
+        expectThat(steps.first()).isEqualTo(BrowserStep.WaitFor("#appIsReady"))
+        expectThat(steps[1]).isA<BrowserStep.Fill>()
+        expectThat(steps.count { it is BrowserStep.Press }).isEqualTo(1)
     }
 
     @Test
