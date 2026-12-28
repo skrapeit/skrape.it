@@ -26,7 +26,10 @@ private class Observation(
     val readAt: String,
     val started: TimeMark,
     val requests: Int,
-)
+    val reason: String?,
+) {
+    val action = record.getValue("diagnostics").jsonArray.firstOrNull()?.jsonObject?.takeIf { "step" in it }
+}
 
 internal class RefreshResult(val json: JsonObject, val verified: VerifiedRun) {
     fun emit(format: Format): Int {
@@ -63,6 +66,9 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
             throw InputFailure(InputError.DENIED)
         }
         if (required != null) validate(required)
+        if (latest.any { (id, observation) ->
+                (retry == null || retry == id) && observation.action != null
+            }) throw InputFailure(InputError.DENIED)
         grant?.reserve()
         val run = "r${Uuid.random()}"
         val next = job.sources.associate { source ->
@@ -73,7 +79,10 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
             next.filterValues { it.started.elapsedNow() >= permission.maxAge }.keys
         }.orEmpty()
         val results = next.map { (id, value) ->
-            value.compact(id, required?.takeIf { it.source == id }, retry != null && retry != id, id in expired, online)
+            value.compact(
+                id, required?.takeIf { it.source == id },
+                reused = retry != null && retry != id, expired = id in expired, online = online,
+            )
         }
         val failed = results.count { it.text("status") == "failed" }
         val incomplete = results.any { it.text("status") != "ok" }
@@ -111,6 +120,19 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
         return RefreshResult(response, VerifiedRun(run, next.values.mapNotNull { it.document }))
     }
 
+    fun explainFailure(run: String, source: String): JsonObject? {
+        if (run != lastRun) return null
+        val observation = latest[source] ?: return null
+        if (observation.document != null || !online) return null
+        return buildJsonObject {
+            put("run", run)
+            put("source", source)
+            put("evidence", JsonArray(emptyList()))
+            put("diagnostics", observation.record.getValue("diagnostics"))
+            observation.reason?.let { put("reason", it) }
+        }
+    }
+
     private fun validate(required: Requirement) {
         val source = job.sources.singleOrNull { it.id == required.source } ?: throw InputFailure(InputError.DENIED)
         if (!job.recipe(source).requiresString(required.field) ||
@@ -135,7 +157,8 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
         else report.evaluate(document)
         report.finish()
         val count = page.capture?.get("requests")?.jsonPrimitive?.int ?: 0
-        return Observation(records.first(), document, page.html?.encodeToByteArray()?.size ?: 0, observed, started, count)
+        val reason = page.capture?.text("reason") ?: "DENIED".takeIf { online && page.capture == null }
+        return Observation(records.first(), document, page.html?.encodeToByteArray()?.size ?: 0, observed, started, count, reason)
     }
 }
 
@@ -150,6 +173,7 @@ private fun Observation.compact(source: String, required: Requirement?, reused: 
     }
     val refs = record.getValue("evidence").jsonArray
     val diagnostics = record.getValue("diagnostics").jsonArray
+    val referenceLimit = if (online) PAGE_SIZE else DISPLAY_REFS
     fun render(includeRefs: Boolean) = buildJsonObject {
         put("source", source)
         put("status", status)
@@ -158,7 +182,10 @@ private fun Observation.compact(source: String, required: Requirement?, reused: 
         put("rows", if (fits) rows else JsonArray(emptyList()))
         put("rowsOmitted", !fits)
         put("coverage", record.getValue("coverage"))
+        action?.let { put("actionFailure", it) }
+        reason?.let { put("reason", it) }
         put("recovery", when {
+            action != null || reason in setOf("ROBOTS", "REDIRECT", "DENIED", "CONTENT_TYPE", "LIMIT_REACHED") -> "CHECK_SOURCE"
             expired || (online && status == "failed") -> "REFRESH_SOURCE"
             status == "failed" -> "REPLACE_INPUT"
             !fits -> "NARROW_PROJECTION"
@@ -173,9 +200,9 @@ private fun Observation.compact(source: String, required: Requirement?, reused: 
         }
         put("issuesTruncated", diagnostics.size > DISPLAY_REFS)
         putJsonArray("evidence") {
-            if (includeRefs) refs.take(DISPLAY_REFS).forEach { add(it.jsonObject.getValue("id")) }
+            if (includeRefs) refs.take(referenceLimit).forEach { add(it.jsonObject.getValue("id")) }
         }
-        put("evidenceTruncated", (!includeRefs && refs.isNotEmpty()) || refs.size > DISPLAY_REFS ||
+        put("evidenceTruncated", (!includeRefs && refs.isNotEmpty()) || refs.size > referenceLimit ||
             record.getValue("evidenceTruncated").jsonPrimitive.boolean)
     }
     val recordWithRefs = render(true)

@@ -6,7 +6,11 @@ import kotlin.time.Duration.Companion.seconds
 
 internal expect fun jobTarget(raw: String): String?
 
-private fun invalidGrant(): Nothing = throw InputFailure(InputError.INVALID_INPUT)
+internal const val GRANT_VERSION = 1
+internal const val MAX_GRANT_CALLS = 8
+internal const val MAX_AGE_SECONDS = 300
+
+private fun invalidGrant(pointer: String = ""): Nothing = throw ReplayFailure("INVALID_INPUT", pointer)
 
 private class ApprovedPage(val url: String, val actions: ActionPlan?)
 
@@ -40,13 +44,19 @@ internal class RefreshGrant private constructor(
             if (!network || !networkEnabled || file == null) throw InputFailure(InputError.DENIED)
             val root = readEnvelope(readFile(file, DEFINITION_BYTES))
             if (root.keys != setOf("grantVersion", "job", "maxCalls", "maxAgeSeconds", "sources")) invalidGrant()
-            if (root["grantVersion"].countAt("/grantVersion") != 1L) throw ReplayFailure("UNSUPPORTED_VERSION")
-            if (root.text("job") != job.id) throw InputFailure(InputError.DENIED)
-            val calls = root.limit("maxCalls", 8)
-            val seconds = root.limit("maxAgeSeconds", 300)
-            val sources = root["sources"] as? JsonObject ?: invalidGrant()
-            if (sources.keys != job.sources.map { it.id }.toSet()) invalidGrant()
-            val pages = sources.mapValues { (_, spec) -> approve(spec as? JsonObject ?: invalidGrant()) }
+            if (root["grantVersion"].countAt("/grantVersion") != GRANT_VERSION.toLong()) throw ReplayFailure("UNSUPPORTED_VERSION", "/grantVersion")
+            if (root.text("job") != job.id) throw ReplayFailure("DENIED", "/job")
+            val calls = root.limit("maxCalls", MAX_GRANT_CALLS)
+            val seconds = root.limit("maxAgeSeconds", MAX_AGE_SECONDS)
+            val sources = root["sources"] as? JsonObject ?: invalidGrant("/sources")
+            if (sources.keys != job.sources.map { it.id }.toSet()) invalidGrant("/sources")
+            val pages = sources.mapValues { (id, spec) ->
+                try {
+                    approve(spec as? JsonObject ?: invalidGrant())
+                } catch (error: ReplayFailure) {
+                    throw ReplayFailure(error.code, "/sources/$id${error.pointer}", id)
+                }
+            }
             if (pages.values.map { it.url }.toSet().size != pages.size) throw ReplayFailure("DUPLICATE_ID", "/sources")
             val provider = if (pages.values.any { it.actions != null }) {
                 browser().takeIf { it.visit != null } ?: throw ReplayFailure("CAPABILITY_UNAVAILABLE")
@@ -56,17 +66,23 @@ internal class RefreshGrant private constructor(
 
         private fun JsonObject.limit(name: String, maximum: Int): Int =
             get(name).countAt("/$name").takeIf { it in 1L..maximum.toLong() }?.toInt()
-                ?: throw InputFailure(InputError.INVALID_LIMIT)
+                ?: throw ReplayFailure("INVALID_LIMIT", "/$name")
 
         private fun approve(spec: JsonObject): ApprovedPage {
-            val url = jobTarget(spec.text("url") ?: invalidGrant()) ?: throw InputFailure(InputError.DENIED)
+            val url = jobTarget(spec.text("url") ?: invalidGrant("/url")) ?: throw ReplayFailure("DENIED", "/url")
             if (spec.keys == setOf("url")) return ApprovedPage(url, null)
             if (spec.keys != setOf("url", "plan", "parameters")) invalidGrant()
-            val steps = parseSteps(spec["plan"] as? JsonObject ?: invalidGrant())
-            val bindings = spec["parameters"] as? JsonObject ?: invalidGrant()
-            if (bindings.keys != steps.mapNotNull { it.parameter }.toSet()) invalidGrant()
+            val steps = try {
+                parseSteps(spec["plan"] as? JsonObject ?: invalidGrant())
+            } catch (error: DefinitionException) {
+                throw ReplayFailure(error.code.name, "/plan${error.pointer}")
+            } catch (error: ReplayFailure) {
+                throw ReplayFailure(error.code, "/plan${error.pointer}")
+            }
+            val bindings = spec["parameters"] as? JsonObject ?: invalidGrant("/parameters")
+            if (bindings.keys != steps.mapNotNull { it.parameter }.toSet()) invalidGrant("/parameters")
             val values = bindings.keys.associateWith { key ->
-                bindings.text(key)?.takeIf { it.length <= 256 } ?: invalidGrant()
+                bindings.text(key)?.takeIf { it.length <= 256 } ?: invalidGrant("/parameters/$key")
             }
             return ApprovedPage(url, ActionPlan(steps, values))
         }

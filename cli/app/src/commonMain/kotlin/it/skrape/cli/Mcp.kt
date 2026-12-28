@@ -23,7 +23,7 @@ internal class Mcp(private val root: Skrape) : CoreCliktCommand("mcp") {
         approvedJob?.let { file ->
             if (bindings.isNotEmpty()) throw InputFailure(InputError.INVALID_INPUT)
             root.exit = withPreparedJob(file) { job ->
-                serve(OfflineTools(emptyMap(), Refresh(job, grants, network)))
+                serve(McpTools(emptyMap(), Refresh(job, grants, network)))
                 0
             }
             return
@@ -39,10 +39,10 @@ internal class Mcp(private val root: Skrape) : CoreCliktCommand("mcp") {
             }
             paths[handle] = path
         }
-        serve(OfflineTools(paths.mapValues { readFile(it.value, DOCUMENT_BYTES) }))
+        serve(McpTools(paths.mapValues { readFile(it.value, DOCUMENT_BYTES) }))
     }
 
-    private fun serve(tools: OfflineTools) {
+    private fun serve(tools: McpTools) {
         val server = Connection(tools)
         readFrames { line ->
             server.receive(line)?.let { writeText("$it\n") }
@@ -54,7 +54,7 @@ internal fun JsonObject.text(name: String): String? = (get(name) as? JsonPrimiti
 
 private enum class Phase { NEW, INITIALIZING, READY }
 
-private class Connection(private val tools: OfflineTools) {
+private class Connection(private val tools: McpTools) {
     private var phase = Phase.NEW
 
     fun receive(line: String?): JsonObject? {

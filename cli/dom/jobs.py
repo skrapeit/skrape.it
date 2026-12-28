@@ -2,12 +2,13 @@
 
 from http.server import ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Event, Thread
 from time import sleep
 
 from online import FIXTURES, REQUESTS, RULES, Shop
@@ -16,6 +17,11 @@ DATA = FIXTURES / "fixtures"
 if not DATA.exists():
     DATA = FIXTURES.parent / "examples/four-shops/fixtures"
 
+sys.path.insert(0, str(DATA.parent))
+from policy import overall
+
+STARTED = Event()
+RESUME = Event()
 FORM = """<input id="region"><button id="choose">256 GB</button>
 <script>
 document.getElementById('choose').onclick = () => {
@@ -37,15 +43,20 @@ EXPECTED = [RULES, "/A", RULES, "/B", "/quote", RULES, "/C", RULES, "/D"]
 
 class Sellers(Shop):
     d = "d.html"
+    b = INITIAL
 
     def do_GET(self):
         if self.path == RULES:
             return super().do_GET()
         REQUESTS.append((self.path, self.headers.get("Cookie")))
         if self.path == "/quote":
+            if self.b == "blocked":
+                STARTED.set()
+                RESUME.wait(10)
+                return
             data = b"489.00"
         elif self.path == "/B":
-            data = INITIAL.encode()
+            data = (INITIAL if self.b == "blocked" else self.b).encode()
         elif self.path == "/D" and not self.d:
             return self.send_error(503)
         else:
@@ -72,7 +83,7 @@ def check(result):
     assert result["summary"]["freshness"] == "within_window"
     variant = rows[1]["rows"][0]
     assert variant["prices"] == ["489.00"] and variant["region"] == "DE" and variant["variant"] == "BLACK-256-X1"
-    assert len(rows[3]["rows"][0]["prices"]) == 2
+    assert len(rows[3]["rows"][0]["prices"]) == 2 and overall(result) is None
     requests(EXPECTED)
     return [record["rows"] for record in rows]
 
@@ -104,6 +115,14 @@ def exercise(host, path, origin):
     path.write_text(json.dumps(grant))
     invoke(*approved[:-1], code=2)
     invoke("--allow-network", code=2)
+    requests([])
+    step = grant["sources"]["B"]["plan"]["steps"][1]
+    step["selector"] = "button"
+    path.write_text(json.dumps(grant))
+    issue = json.loads(invoke(*approved, code=2).stderr)
+    assert issue["source"] == "B" and issue["pointer"] == "/sources/B/plan/steps/1/selector"
+    step["selector"] = "#choose"
+    path.write_text(json.dumps(grant))
     requests([])
     expected = check(json.loads(invoke(*approved).stdout))
     lines = [json.loads(line) for line in invoke(*approved, "--jsonl").stdout.splitlines()]
@@ -154,12 +173,58 @@ def exercise(host, path, origin):
         for previous, retained in zip(failed["results"][:3], retry["results"][:3]):
             assert retained["readAt"] == previous["readAt"] and retained["reused"]
             assert "STALE_INPUT" in retained["issues"] and retained["status"] == "needs_review"
-        assert retry["results"][3]["status"] == "ok"
+        assert retry["results"][3]["status"] == "ok" and overall(retry) is None
         requests([RULES, "/D"])
         assert run()["error"]["code"] == "LIMIT_REACHED"
         requests([])
         assert server.communicate(timeout=6) == (b"", b"")
         assert server.returncode == 0
+
+    grant["maxAgeSeconds"] = 60
+    path.write_text(json.dumps(grant))
+    fresh = json.loads(invoke(*approved).stdout)
+    assert overall(fresh) == ["D"]
+    fresh["results"][0]["evidenceTruncated"] = True
+    assert overall(fresh) is None
+    requests(EXPECTED)
+
+    # A hostile page tries to navigate outside the grant when the selected option is clicked.
+    Sellers.b = INITIAL.replace("fetch('/quote')", "location.href='http://elsewhere.invalid/private-marker'; return; fetch('/quote')")
+    with subprocess.Popen([host, "mcp", "--job", job, *approved], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE) as server:
+        rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+        rpc("notifications/initialized", {}, notify=True)
+        failed = run()["refresh"]
+        b = failed["results"][1]
+        # The library rejects the cross-origin destination before the transport sees a URL.
+        assert b["reason"] == "DOM" and b["recovery"] == "CHECK_SOURCE" and overall(failed) is None, b
+        action = b["actionFailure"]
+        assert action["step"] == 2 and action["code"] == "ACTION_UNCERTAIN" and action["lastObservation"]["step"] == 1
+        requests([name for name in EXPECTED if name != "/quote"])
+        current = failed["summary"]["run"]
+        proof = rpc("tools/call", {"name": "explain_result", "arguments": {"run": current, "source": "B"}})
+        assert proof["structuredContent"]["explanation"]["diagnostics"] == [action]
+        assert run(retry="B", previous=current)["error"]["code"] == "DENIED"
+        assert run()["error"]["code"] == "DENIED"
+        requests([])
+        assert server.communicate(timeout=6) == (b"", b"")
+
+    Sellers.b = "blocked"
+    with subprocess.Popen([*compact, *approved], stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        try:
+            assert STARTED.wait(8)
+            children = subprocess.check_output(["pgrep", "-P", str(process.pid)]).splitlines()
+            process.send_signal(signal.SIGINT)
+            assert process.communicate(timeout=6) == (b"", b"") and process.returncode == 130
+            for pid in children:
+                try:
+                    os.kill(int(pid), 0)
+                except ProcessLookupError:
+                    continue
+                raise AssertionError("orphaned worker")
+        finally:
+            RESUME.set()
+    requests(EXPECTED[:5])
 
 
 if __name__ == "__main__":

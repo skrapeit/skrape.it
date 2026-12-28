@@ -4,66 +4,19 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import stat
 import subprocess
 import sys
 
 
 from jsonschema import ValidationError
+from policy import REQUIRED, TARGETS, cents, decide
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "contracts"))
 from skrape_wire import check_response, decode
 
 
 FIXTURES = Path(__file__).with_name("fixtures")
-# Independently reviewed shop identifiers for the black 256 GB Nova X1.
-TARGETS = {"A": "NX1-256-BK", "B": "BLACK-256-X1", "C": "C256", "D": "D-42"}
-REQUIRED = {
-    "region": "DE", "currency": "EUR", "quantity": "1", "unit": "device",
-    "condition": "new", "stock": "available", "terms": "public-full",
-}
-
-
-def cents(value):
-    """Parse bounded, unsigned EUR amounts with no rounding or float conversion."""
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", value):
-        return None
-    euros, _, fraction = value.partition(".")
-    return int(euros) * 100 + int(fraction.ljust(2, "0"))
-
-
-def money(amount):
-    return f"{amount // 100}.{amount % 100:02d}"
-
-
-def decide(record):
-    source = record["source"]
-    result = {
-        "source": source, "decision": "unresolved", "rows": record["rows"],
-        "evidence": [item["id"] for item in record["evidence"]],
-        "diagnostics": record["diagnostics"],
-    }
-    if (record["status"] != "ok" or record["coverage"] != "complete"
-            or record["diagnostics"] or len(record["rows"]) != 1):
-        return dict(result, reason="extraction")
-    row = record["rows"][0]
-    expected = {"variant": TARGETS[source], **REQUIRED}
-    prices = row.get("prices")
-    if not isinstance(prices, list) or len(prices) != 1:
-        return dict(result, reason="price-count")
-    references = {f"{source}/1/{key}/1" for key in [*expected, "prices", "delivery"]}
-    if record["evidenceTruncated"] or not references.issubset(result["evidence"]):
-        return dict(result, reason="evidence")
-    for field, required in expected.items():
-        if not row.get(field):
-            return dict(result, reason=field)
-        if row[field] != required:
-            return dict(result, decision="excluded", reason=field)
-    price, delivery = cents(prices[0]), cents(row.get("delivery"))
-    if price is None or delivery is None:
-        return dict(result, reason="price" if price is None else "delivery")
-    return dict(result, decision="confirmed", reason="matched", deliveredEUR=money(price + delivery), deliveredCents=price + delivery)
 
 
 def validate(data, exit_code):

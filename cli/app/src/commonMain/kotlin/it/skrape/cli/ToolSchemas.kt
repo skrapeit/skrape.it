@@ -123,6 +123,10 @@ private fun refreshSchema(id: String, source: JsonObject, online: Boolean): Json
         put("source", source)
         put("status", strings("ok", "needs_review", "failed"))
         put("readAt", schema("string"))
+        if (online) {
+            put("actionFailure", contract("diagnostic"))
+            put("reason", schema("string"))
+        }
         put("reused", schema("boolean"))
         put("rows", objects(schema("object")))
         put("rowsOmitted", schema("boolean"))
