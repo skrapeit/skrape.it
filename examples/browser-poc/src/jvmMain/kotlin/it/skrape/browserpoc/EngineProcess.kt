@@ -13,7 +13,20 @@ import kotlinx.serialization.json.put
 
 internal const val SAMPLE_MS = 10L
 
-internal class EngineProcess(val name: String, origin: String) : AutoCloseable {
+internal fun startWorker(name: String, origin: String): Result<EngineProcess> = try {
+    Result.success(EngineProcess(name, origin))
+} catch (e: InterruptedException) {
+    throw e
+} catch (e: Exception) {
+    Result.failure(e)
+}
+
+internal fun failure(reason: String, status: String = "failure") = buildJsonObject {
+    put("status", status)
+    put("reason", reason)
+}
+
+internal class EngineProcess(name: String, origin: String) : AutoCloseable {
     private val start = TimeSource.Monotonic.markNow()
     private val process = ProcessBuilder(
         File(System.getProperty("java.home"), "bin/java").path,
@@ -36,7 +49,7 @@ internal class EngineProcess(val name: String, origin: String) : AutoCloseable {
     }
 
     fun run(case: ComparisonCase): JsonObject {
-        if (!process.isAlive) return failure("Worker unavailable after earlier failure")
+        if (!process.isAlive) return failure("Worker unavailable after earlier failure", "unavailable")
         val metrics = ProcessTreeSample(process.toHandle())
         metrics.sample()
         val limit = case.request.timeout.inWholeMilliseconds + 5_000
@@ -67,11 +80,6 @@ internal class EngineProcess(val name: String, origin: String) : AutoCloseable {
         }
         if (process.isAlive) metrics.sample()
         return JsonObject(result + metrics.metrics())
-    }
-
-    private fun failure(reason: String, status: String = "failure") = buildJsonObject {
-        put("status", status)
-        put("reason", reason)
     }
 
     private fun stop() {

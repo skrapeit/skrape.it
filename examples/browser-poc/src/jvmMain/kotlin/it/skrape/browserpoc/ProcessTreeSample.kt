@@ -10,22 +10,37 @@ import java.io.IOException
 // Processes that start and exit between observations can escape sampling entirely.
 internal class ProcessTreeSample(private val root: ProcessHandle) {
     private val linux = System.getProperty("os.name") == "Linux"
-    private val previousCpu = mutableMapOf<ProcessHandle, Long?>()
+    private val totals = ProcessTreeTotals<ProcessHandle>(linux)
+
+    fun sample() {
+        val processes = root.descendants().use { listOf(root) + it.toList() }
+        totals.record(processes.map { process ->
+            val cpu = process.info().totalCpuDuration().orElse(null)?.toNanos()
+            ProcessReading(process, cpu, if (linux) process.linuxStatus() else null)
+        })
+    }
+
+    fun metrics(): JsonObject = totals.metrics()
+}
+
+internal class ProcessReading<P>(val process: P, val cpuNanos: Long?, val status: LinuxStatus?)
+
+internal class ProcessTreeTotals<P>(private val linux: Boolean) {
+    private val previousCpu = mutableMapOf<P, Long?>()
     private var cpuNanos: Long? = null
     private var peakRssKiB: Long? = null
     private var peakThreads: Long? = null
     private var samples = 0
     private var incompleteSamples = 0
 
-    fun sample() {
-        val processes = root.descendants().use { listOf(root) + it.toList() }
+    fun record(readings: List<ProcessReading<P>>) {
         var rss = 0L
         var threads = 0L
         var incomplete = false
-        for (process in processes) {
-            if (!sampleCpu(process)) incomplete = true
+        for (reading in readings) {
+            if (!sampleCpu(reading.process, reading.cpuNanos)) incomplete = true
             if (!linux) continue
-            val status = process.linuxStatus()
+            val status = reading.status
             if (status == null) {
                 incomplete = true
             } else {
@@ -41,10 +56,9 @@ internal class ProcessTreeSample(private val root: ProcessHandle) {
         samples++
     }
 
-    private fun sampleCpu(process: ProcessHandle): Boolean {
+    private fun sampleCpu(process: P, now: Long?): Boolean {
         // The worker and pre-existing children need a baseline. New children count from launch.
         val previous = previousCpu.getOrDefault(process, if (samples == 0) null else 0L)
-        val now = process.info().totalCpuDuration().orElse(null)?.toNanos()
         previousCpu[process] = now ?: previous
         if (now == null) return false
         if (previous != null) cpuNanos = (cpuNanos ?: 0L) + (now - previous).coerceAtLeast(0L)
@@ -60,7 +74,7 @@ internal class ProcessTreeSample(private val root: ProcessHandle) {
     }
 }
 
-private data class LinuxStatus(val rssKiB: Long, val threads: Long)
+internal data class LinuxStatus(val rssKiB: Long, val threads: Long)
 
 private fun ProcessHandle.linuxStatus(): LinuxStatus? = try {
     File("/proc/${pid()}/status").useLines { lines ->

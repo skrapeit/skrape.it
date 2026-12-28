@@ -25,23 +25,25 @@ fun main(args: Array<String>) {
     archive.use {
         (if (archive == null) Fixtures() else Fixtures(archive)).use { site ->
             val cases = smokeCases(site.baseUrl) + if (full) todoCases(site.baseUrl) else emptyList()
-            val workers = mutableListOf<EngineProcess>()
+            val workers = mutableMapOf<String, Result<EngineProcess>>()
             try {
-                for (name in names) workers += EngineProcess(name, site.baseUrl)
+                for (name in names) workers[name] = startWorker(name, site.baseUrl)
                 val rows = mutableListOf<JsonObject>()
                 fun run(phase: String, round: Int, scenarios: List<ComparisonCase>) {
                     for ((index, case) in scenarios.withIndex()) {
-                        for (engine in rotated(workers, round + index)) {
-                            val result = engine.run(case)
+                        for (name in rotated(names, round + index)) {
+                            val result = workers.getValue(name).fold({ it.run(case) }, { error ->
+                                failure("Worker startup failed: ${error.javaClass.simpleName}", "unavailable")
+                            })
                             rows += buildJsonObject {
                                 put("phase", phase)
                                 put("round", round)
-                                put("engine", engine.name)
+                                put("engine", name)
                                 put("case", case.name)
                                 put("deadlineMs", case.request.timeout.inWholeMilliseconds)
                                 for ((key, value) in result) put(key, value)
                             }
-                            println("$phase $round ${engine.name} ${case.name} $result")
+                            println("$phase $round $name ${case.name} $result")
                         }
                     }
                 }
@@ -54,7 +56,7 @@ fun main(args: Array<String>) {
                     put("schema", 1)
                     put("host", host)
                     putJsonObject("workerStartupMs") {
-                        for (worker in workers) put(worker.name, worker.startupMs)
+                        for ((name, worker) in workers) put(name, worker.getOrNull()?.startupMs)
                     }
                     put("rounds", rounds)
                     put("summary", summarize(rows))
@@ -65,7 +67,7 @@ fun main(args: Array<String>) {
                 val failures = rows.count { !it.passed() }
                 check(failures == 0) { "$failures of ${rows.size} attempts failed. See $output" }
             } finally {
-                workers.forEach { it.close() }
+                workers.values.forEach { it.getOrNull()?.close() }
             }
         }
     }

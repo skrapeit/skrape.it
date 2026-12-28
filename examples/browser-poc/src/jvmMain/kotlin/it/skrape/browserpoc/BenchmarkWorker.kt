@@ -5,7 +5,7 @@ import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.cdp.CdpBackend
 import it.skrape.browser.dom.ResourcePolicy
 import it.skrape.browser.dom.domBrowser
-import java.nio.file.Path
+import java.io.File
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.buildJsonObject
@@ -18,8 +18,12 @@ suspend fun main(args: Array<String>): Unit = MissingPage().use { missing ->
         "dom" -> domBrowser(ResourcePolicy.BROWSER, allowUrl = {
             it.startsWith("$origin/") || it.startsWith("${missing.origin}/")
         })
-        "chromium" -> CdpBackend(Path.of(System.getenv("SKRAPE_CHROMIUM")))
-        "blood" -> CdpBackend(Path.of(System.getenv("SKRAPE_BLOOD")))
+        "chromium", "blood" -> {
+            val variable = "SKRAPE_${engine.uppercase()}"
+            val file = File(System.getenv(variable))
+            require(file.isFile && file.canExecute()) { "Invalid $variable" }
+            CdpBackend(file.toPath())
+        }
         else -> error("Unknown engine $engine")
     }
     val cases = (smokeCases(origin, missing) + todoCases(origin)).associateBy { it.name }

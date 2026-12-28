@@ -32,6 +32,7 @@ internal fun summarize(rows: List<JsonObject>): JsonArray = buildJsonArray {
             put("attempts", group.size)
             put("successes", times.size)
             put("failures", group.size - times.size)
+            put("unavailable", group.count { it["status"] == JsonPrimitive("unavailable") })
             put("timeouts", group.count { it["status"] == JsonPrimitive("timeout") })
             put("expectedTimeouts", group.count { it["status"] == JsonPrimitive("expected-timeout") })
             put("expectedMisses", group.count { it["status"] == JsonPrimitive("expected-missing") })
@@ -62,8 +63,8 @@ internal fun environment(engines: List<String>, full: Boolean) = buildJsonObject
     put("revision", label("SKRAPE_REVISION"))
     put("os", "${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}")
     put("jvm", "${System.getProperty("java.vendor")} ${System.getProperty("java.runtime.version")}")
-    put("processors", runtime.availableProcessors())
-    put("maxHeapBytes", runtime.maxMemory())
+    put("coordinatorProcessors", runtime.availableProcessors())
+    put("coordinatorMaxHeapBytes", runtime.maxMemory())
     putJsonObject("cgroupV2") {
         for (limit in listOf("cpu.max", "memory.max", "pids.max")) {
             put(limit, runCatching { File("/sys/fs/cgroup/$limit").readText().trim() }.getOrNull())
@@ -85,11 +86,11 @@ internal fun environment(engines: List<String>, full: Boolean) = buildJsonObject
             val file = if (engine == "dom") {
                 DomBackend::class.java.artifact()
             } else {
-                File(System.getenv(prefix)).also { require(it.isFile && it.canExecute()) { "Invalid $prefix" } }
+                File(System.getenv(prefix))
             }
             putJsonObject(engine) {
                 put("version", if (engine == "dom") file.name else label("${prefix}_VERSION"))
-                put("sha256", if (file.isFile) file.sha256() else null)
+                put("sha256", if (file.isFile && file.canRead()) file.sha256() else null)
             }
         }
     }

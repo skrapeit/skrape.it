@@ -5,6 +5,7 @@ import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserTimeout
 import it.skrape.fixtures.TodoMvc
+import it.skrape.selects.ElementNotFoundException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.*
 import org.junit.jupiter.api.Test
@@ -31,7 +32,8 @@ class BenchmarkTest {
         val incomplete = BrowserSnapshot(
             "<html data-todo-created='1' data-todo-reopened='1'><title>Reopened</title></html>", "http://127.0.0.1",
         )
-        expectThrows<Exception> { todos.first().verify(incomplete) }
+        expectThrows<ElementNotFoundException> { todos.first().verify(incomplete) }
+        todos.first().verify(incomplete.copy(html = incomplete.html.replace("<html ", "<html data-todo-completed='0' ")))
     }
 
     @Test
@@ -44,7 +46,10 @@ class BenchmarkTest {
         expectThat(runCase(late, negative)["status"]).isEqualTo(JsonPrimitive("timeout"))
         MissingPage().use { page ->
             val armed = smokeCases("http://127.0.0.1", page).last()
-            val reached = BrowserBackend { page.hits.incrementAndGet(); throw BrowserTimeout("waiting") }
+            val reached = BrowserBackend {
+                page.hits.incrementAndGet()
+                throw BrowserTimeout("waiting")
+            }
             expectThat(runCase(reached, armed)["status"]).isEqualTo(JsonPrimitive("expected-timeout"))
             expectThat(runCase(late, armed)["status"]).isEqualTo(JsonPrimitive("timeout"))
         }

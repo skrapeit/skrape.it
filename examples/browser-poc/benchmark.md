@@ -68,6 +68,8 @@ transport and final parsing. It cannot isolate JavaScript execution speed.
 ## Read the JSON
 
 - `host` records versions, artifact hashes, time, OS, limits, fixture revision and omissions.
+  The reported JVM heap limit and processor count belong to the coordinator. Set common JVM
+  options through `JAVA_TOOL_OPTIONS` when you need the same settings for each fork.
   A launcher script's hash identifies the launcher. Record the actual binary version separately.
 - `workerStartupMs` measures each dedicated JVM up to its ready signal. `first-render` measures
   its first static page. `warmup` visits every case once. `measured` reuses each adapter JVM
@@ -76,7 +78,8 @@ transport and final parsing. It cannot isolate JavaScript execution speed.
   engine and case. Latency p50 and p95 use nearest rank over passing samples. A group with zero
   successes has null percentiles. Failures include unexpected timeouts. Expected negative outcomes
   have separate counts. Any failed attempt, including warm-up, causes a nonzero exit after writing
-  the report. An unavailable worker is recorded for subsequent attempts without retries.
+  the report. A worker that cannot start has a null startup time and `unavailable` rows.
+  Other engines continue. No action is retried.
 - Resource summaries include all attempts with readings, even failed attempts. The coordinator
   samples the adapter JVM and its descendants before and after each request and approximately
   every 10 ms while waiting. CPU is accumulated observed process time. Peak RSS in KiB and
