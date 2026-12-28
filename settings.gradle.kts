@@ -17,6 +17,12 @@ rootProject.name = "skrapeit"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 dependencyResolutionManagement {
+    // Curl 3.6.3 fixes stale cancellations across reused transfers on Linux.
+    if (providers.gradleProperty("nativeContracts").orNull == "true") {
+        versionCatalogs.create("libs") {
+            version("ktor", file("gradle/native-ktor.version").readText().trim())
+        }
+    }
     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
     repositories {
         mavenCentral()

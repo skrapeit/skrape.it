@@ -6,7 +6,10 @@ import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.request
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.utils.io.readBuffer
 import it.skrape.SkrapeException
 import it.skrape.SkrapeTimeoutException
 import kotlinx.coroutines.currentCoroutineContext
@@ -22,7 +25,8 @@ public class FetchException(message: String, cause: Throwable) : SkrapeException
  * [SkrapeResponse.binaryBody]. Other responses use the declared text encoding as before.
  * A missing, blank or unparsable Content-Type yields a null [SkrapeResponse.contentType]
  * and UTF-8 text. [SkrapeResponse.header] still exposes the received header.
- * JVM and Android route [Request.proxyConfig] through OkHttp. JS and iOS reject request proxies.
+ * JVM and Android route [Request.proxyConfig] through OkHttp. Other targets reject request proxies.
+ * The desktop Native preview limits each response to 4 MiB before decoding text.
  */
 public object HttpFetcher : Fetcher<Request> {
     private val redirectingFetch by lazy { defaultFetch(followsRedirects = true) }
@@ -38,6 +42,7 @@ public object HttpFetcher : Fetcher<Request> {
     /**
      * Use a caller-owned client. Configure redirects, timeout support, proxies and TLS on that client.
      * The fetcher rejects request-level proxy overrides and leaves the client open.
+     * The same body limit and transport error handling apply as for default clients.
      */
     public fun withClient(client: HttpClient): Fetcher<Request> =
         object : Fetcher<Request> {
@@ -49,6 +54,8 @@ public object HttpFetcher : Fetcher<Request> {
         }
 }
 
+internal expect suspend fun HttpClient.fetch(request: Request): SkrapeResponse
+
 internal expect fun defaultFetch(followsRedirects: Boolean): suspend (Request) -> SkrapeResponse
 
 internal expect suspend fun fetchViaProxy(request: Request, proxy: ProxyConfig): SkrapeResponse
@@ -59,8 +66,18 @@ internal fun HttpClientConfig<*>.configureDefaultClient(followsRedirects: Boolea
     install(HttpTimeout)
 }
 
-internal suspend fun HttpClient.fetch(request: Request): SkrapeResponse =
-    request(request.toHttpRequest()).toSkrapeResponse()
+internal suspend fun HttpClient.readResponse(request: Request, limit: Long? = null): SkrapeResponse {
+    val builder = request.toHttpRequest()
+    if (limit == null) return request(builder).toSkrapeResponse()
+    return prepareRequest(builder).execute { response ->
+        // Never trust Content-Length. Bound decoded bytes even for compressed or chunked responses.
+        val channel = response.bodyAsChannel()
+        val buffer = channel.readBuffer(limit + 1)
+        channel.closedCause?.let { throw it }
+        if (buffer.size > limit) throw IOException("Response exceeded $limit bytes")
+        response.toSkrapeResponse(buffer = buffer)
+    }
+}
 
 private suspend inline fun transport(block: () -> SkrapeResponse): SkrapeResponse = try {
     block()

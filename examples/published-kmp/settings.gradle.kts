@@ -36,10 +36,15 @@ dependencyResolutionManagement {
         }
     }
     versionCatalogs {
-        create("libs") { from(files("../../gradle/libs.versions.toml")) }
+        create("libs") {
+            from(files("../../gradle/libs.versions.toml"))
+            if (providers.gradleProperty("nativeContracts").orNull == "true") {
+                version("ktor", file("../../gradle/native-ktor.version").readText().trim())
+            }
+        }
     }
 }
 
 rootProject.name = "skrapeit-published-consumer"
 include(":parser")
-if (providers.gradleProperty("nativeContracts").orNull == "true") include(":contracts")
+if (providers.gradleProperty("nativeContracts").orNull == "true") include(":contracts", ":http")

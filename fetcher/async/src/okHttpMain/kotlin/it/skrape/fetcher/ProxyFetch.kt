@@ -63,6 +63,7 @@ internal class ProxyClients(
         engine {
             preconfigured = OkHttpClient.Builder()
                 .dispatcher(daemonDispatcher())
+                .addInterceptor(sendMutationsOnce)
                 .apply(configure)
                 .apply { routeVia(gateway) }
                 .build()

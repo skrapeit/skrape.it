@@ -237,6 +237,9 @@ to use before calling the filter. Pass one class per argument. See [dynamic filt
   share one render per `skrape(backend)`, including a failed or cancelled attempt. To reload
   deliberately, call `render()`. This repeats all actions, including clicks. For a different
   request, start a new block. HTTP keeps `scrape()` for explicit retries.
+- On JVM and Android the default HTTP client no longer replays a mutation after
+  a disconnect or a 503 with an immediate retry hint. Check the server-side
+  outcome before calling `scrape()` again. Injected clients own their retry policy.
 - Import `it.skrape.browser.extract` to read rendered HTML with `extract(readArticle)`.
   [The browser walkthrough](extractors.md#render-a-page) shows how to share an extractor across sources.
 

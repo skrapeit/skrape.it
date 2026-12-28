@@ -8,6 +8,7 @@ private const val KOTLINX = "org.jetbrains.kotlinx"
 private val shared = setOf(KTOR to "ktor-http", KOTLINX to "kotlinx-coroutines-core")
 private val contracts = mapOf(
     BASE to shared + setOf(GROUP to DSL, KOTLINX to "kotlinx-serialization-json"),
+    ASYNC to setOf(GROUP to BASE, KTOR to "ktor-client-core", KTOR to "ktor-client-engine-defaults"),
     BROWSER to shared + setOf(GROUP to BASE, GROUP to PARSER, GROUP to DSL),
     "$BROWSER-dom" to shared + (GROUP to BROWSER),
 )
@@ -18,11 +19,11 @@ internal class Dependencies(private val module: String, private val target: Stri
     private val artifact = module + suffix
     private val native = target == "iosarm64" || target == "iossimulatorarm64" || target in desktop
     private val clients = when (module) {
-        "skrapeit-fetcher-async", "skrapeit-extension-ktor" -> setOf("ktor-client-core")
+        ASYNC, "skrapeit-extension-ktor" -> setOf("ktor-client-core")
         else -> emptySet()
     }
     private val implementation = when (module) {
-        "skrapeit-fetcher-async" -> setOf("ktor-client-engine-defaults")
+        ASYNC -> setOf("ktor-client-engine-defaults")
         in contracts -> setOf("ktor-http")
         else -> emptySet()
     }

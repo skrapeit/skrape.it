@@ -40,8 +40,8 @@ The [desktop DOM host](0007-native-dom-worker.md) owns
 isolation, process lifetime and worker selection. A library caller can
 supply a compatible worker. A CLI controlling its own entry point can
 launch a private worker role from the same file. Keep the renderer in a
-separate process in either layout. This rehearsal bundles neither an HTTP
-engine nor QuickJS. The JVM DOM publication still requires its worker.
+separate process in either layout. The shared browser contracts remain independent of the HTTP engine
+and QuickJS. The JVM DOM publication still requires its worker.
 The aggregate, Android, parser and CLI builds retain their existing graphs.
 
 ## Reproduce the check
@@ -62,10 +62,16 @@ These lower bounds come from the pinned Kotlin/Native toolchain. A final
 application can impose higher requirements. CI tests the hosts shown
 above and makes no oldest-distribution or musl compatibility claim.
 
+The [desktop HTTP extension](0006-desktop-http.md) also stages
+`skrapeit-fetcher-async` with `skrapeit-fetcher-base`, Ktor client core and
+Ktor client engine defaults. It adds the JVM variants of DSL, fetcher base
+and fetcher async for an independent reference run. Install Python 3 and
+OpenSSL 3 for the local test fixture.
+
 The script enables `-PnativeContracts=true` only with the rehearsal version
 and Maven Central publishing disabled. It compares all KLIB declarations
-with the regular ABI, runs macOS tests and stages five root publications
-and fifteen desktop variants under `build/native-contracts`. The repository
+with the regular ABI, runs macOS tests and stages six root publications,
+eighteen desktop variants and three JVM variants under `build/native-contracts`. The repository
 is intentionally partial. Its metadata retains redirects for existing
 targets whose artifacts are checked in the regular CI staging job.
 Do not distribute it.

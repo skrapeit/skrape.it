@@ -13,6 +13,7 @@ on:
       - "dsl/**"
       - "html-parser/**"
       - "fetcher/base/**"
+      - "fetcher/async/**"
       - "browser/build.gradle.kts"
       - "browser/src/**"
       - "browser/dom/build.gradle.kts"
@@ -49,7 +50,9 @@ jobs:
         run: |
           for target in linuxX64 linuxArm64; do
             mkdir -p "build/tests/$target"
-            for project in fetcher/base browser browser/dom examples/published-kmp/contracts; do
+            cp "examples/published-kmp/http/build/bin/$target/debugExecutable/http.kexe" "build/tests/$target/http"
+            cp tools/verification/http-fixture.py "build/tests/$target/"
+            for project in fetcher/base browser browser/dom examples/published-kmp/{parser,contracts}; do
               cp "$project/build/bin/$target/debugTest/test.kexe" "build/tests/$target/${project##*/}"
             done
           done
@@ -78,6 +81,21 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: desktop-contract-tests
+      - name: Verify native HTTP and the standalone parser on Linux
+        working-directory: ${{ matrix.target }}
+        shell: bash
+        run: |
+          chmod +x http parser
+          python3 http-fixture.py ./http
+          docker run --rm --network=none --user=65534:65534 --read-only --cap-drop=ALL \
+            --security-opt=no-new-privileges -v "$PWD:/tests:ro" ubuntu:24.04 sh -ec '
+              ldd /tests/http
+              ldd /tests/parser
+              ! ldd /tests/http | grep -Eq "not found|libcurl|libssl|libcrypto" || exit 1
+              ! ldd /tests/parser | grep -Eq "not found|libcurl|libssl|libcrypto|libz\." || exit 1
+              /tests/parser
+            ' | tee minimal.log
+          grep -F 'ParserTest.parsesWithoutTheHttpOrBrowserModules' minimal.log
       - name: Run library and consumer tests on the target architecture
         working-directory: ${{ matrix.target }}
         shell: bash
