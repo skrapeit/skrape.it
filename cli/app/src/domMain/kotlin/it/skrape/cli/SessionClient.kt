@@ -71,6 +71,7 @@ internal class SessionClient(private val options: SessionOptions) {
     }
 
     suspend fun serve(base: String?, snapshot: suspend (BrowserActions.() -> Unit) -> RenderedDocument) {
+        val guard = EnterGuard()
         var document = snapshot {}
         val initial = perform(base, null, snapshot, document)
         if (initial.html == null) throw SessionEnd(initial.error)
@@ -83,7 +84,7 @@ internal class SessionClient(private val options: SessionOptions) {
             val response = page.request(args) { action ->
                 mutating = action.operation in setOf(Operation.CLICK, Operation.ENTER, Operation.FILL)
                 val step = ActionPlan(listOf(action), options.plan.values)
-                perform(base, step, { commands -> snapshot(commands).also { document = it } }, document)
+                perform(base, step, { commands -> snapshot(commands).also { document = it } }, document, guard)
             }
             if (page.closed && "code" in response) failed = true
             reply(response)

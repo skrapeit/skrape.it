@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from http.server import ThreadingHTTPServer
 
-from online import BLOCKED, DONE, FIXTURES, PLAN, REQUESTS, RULES, Shop, invoke
+from online import BLOCKED, DONE, FIXTURES, PLAN, REQUESTS, RULES, STALE, Shop, invoke, stale_requests
 
 RECIPE = ["--recipe", FIXTURES / "shop-b-recipe.json"]
 PAGE = FIXTURES / "shop-b.html"
@@ -139,7 +139,7 @@ def others(host, root, origin):
     assert REQUESTS == [(RULES, None)]
     REQUESTS.clear()
 
-    for path in ("/focus-change", "/remove", "/fill-move"):
+    for path in STALE:
         stale = Client(host, "--url", origin + path, "--allow-network")
         stale.call("open")
         assert stale.call("act", step=1)["revision"] == 1
@@ -147,10 +147,7 @@ def others(host, root, origin):
         assert failure["code"] == "ACTION_UNCERTAIN" and failure["step"] == 2 and failure["revision"] == 1
         assert failure["lastObservation"]["step"] == 1 and len(failure["lastObservation"]["htmlSha256"]) == 64
         stale.finish(4)
-        expected = [(RULES, None), (path, None)]
-        if path == "/fill-move":
-            expected.append(("/other-form", None))
-        assert REQUESTS == expected, REQUESTS
+        assert REQUESTS == stale_requests(path), REQUESTS
         REQUESTS.clear()
 
     # Start-up, discovery and a disconnect may not acquire the approved page.
