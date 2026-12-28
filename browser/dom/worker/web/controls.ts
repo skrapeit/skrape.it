@@ -88,7 +88,8 @@ function addOption(this: Element, option: Element, before?: number | Element | n
 }
 
 // The CLI can opt in to an Enter bound to the exact control filled in this document.
-let filled: { element: Element, form: Element | null, id: string | null } | undefined
+let armed: { ticket: string, element: Element, form: Element | null, id: string } | undefined
+let filled: typeof armed
 
 // A user edit updates the native control before listeners run, bypassing page-defined setters.
 Object.assign(window, {
@@ -96,12 +97,13 @@ Object.assign(window, {
   fillControl(el: Element, value: string) {
     if (!el.matches('input,textarea') || el.disabled || el.hasAttribute('readonly') ||
         /^(checkbox|radio|hidden|file|button|submit)$/i.test(el.type)) throw Error('non-text target')
-    const target = { element: el, form: el.form, id: el.getAttribute('id') }
+    const target = armed
+    armed = undefined
     el.focus()
     fields.set(el, value)
     el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     el.dispatchEvent(new Event('change', { bubbles: true }))
-    filled = target
+    if (target?.element === el) filled = target
   },
 })
 Object.defineProperties(Element.prototype, {
@@ -333,15 +335,28 @@ function dispatchEnter(checkTarget?: () => void) {
   key('keyup')
 }
 
-Object.assign(pressEnter, {
-  afterFill() {
-    const target = filled
-    filled = undefined
-    dispatchEnter(() => {
-      const el = document.activeElement
-      if (!target || !el || target.element !== el || !el.isConnected || el.disabled ||
-          target.form !== el.form || target.id !== el.getAttribute('id')) throw Error('stale fill target')
-    })
+// Each host fill gets a fresh ticket. Page calls to fillControl cannot grant Enter on another node.
+Object.defineProperties(window, {
+  armControl: {
+    value(ticket: string, id: string) {
+      const element = document.getElementById(id)
+      if (!element) throw Error('missing target')
+      armed = { ticket, element, form: element.form, id }
+      filled = undefined
+    },
+  },
+  enterControl: {
+    value(ticket: string) {
+      const target = filled
+      filled = undefined
+      dispatchEnter(() => {
+        const el = document.activeElement
+        if (!target || ticket !== target.ticket || !el || target.element !== el || !el.isConnected ||
+            el.disabled || target.form !== el.form || target.id !== el.getAttribute('id')) {
+          throw Error('stale fill target')
+        }
+      })
+    },
   },
 })
 
