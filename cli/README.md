@@ -3,6 +3,10 @@
 The default build works offline. For an explicitly granted URL input, see the
 [HTTP preview](http/README.md) and its destination and response limits.
 
+For a bounded local multi-source refresh, use
+[`run --compact` or MCP `run_job`](mcp/README.md#refresh-a-reviewed-local-job).
+The host can replace a failed capture and request only that source again.
+
 ## Run the local CLI
 
 The [#412](https://github.com/skrapeit/skrape.it/issues/412) development

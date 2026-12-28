@@ -21,24 +21,53 @@ private fun JsonObject.budget(name: String, allowed: IntRange, default: Int): In
     return number?.takeIf { it in allowed } ?: throw ToolFailure("INVALID_LIMIT")
 }
 
-internal class OfflineTools(private val documents: Map<String, String>) {
+internal class OfflineTools(
+    private val documents: Map<String, String>,
+    private val job: Refresh? = null,
+) {
     private var latest: VerifiedRun? = null
 
-    fun list(): JsonObject = toolSchemas(documents.keys)
+    fun list(): JsonObject = job?.let { jobSchemas(it.id, it.sources) } ?: toolSchemas(documents.keys)
 
     fun call(name: String, arguments: JsonObject): JsonObject? = try {
-        when (name) {
+        if (job != null) jobCall(job, name, arguments) else when (name) {
             INSPECT_PAGE -> inspect(arguments)
             EXTRACT_ROWS -> extract(arguments)
             EXPLAIN_RESULT -> explain(arguments)
             else -> null
         }
+    } catch (failure: ReplayFailure) {
+        failure(failure.code, failure.pointer)
     } catch (failure: DefinitionException) {
         failure(failure.code.name, failure.pointer)
     } catch (failure: InputFailure) {
         failure(failure.reason.name)
     } catch (failure: ToolFailure) {
         failure(failure.code)
+    }
+
+    private fun jobCall(job: Refresh, name: String, args: JsonObject): JsonObject? = when (name) {
+        RUN_JOB -> {
+            args.only("job", "jobVersion", "require", "retry", "previous")
+            if (args.text("job") != job.id) denied()
+            if (args["jobVersion"].countAt("/jobVersion") != 1L) throw ToolFailure("UNSUPPORTED_VERSION")
+            val required = args["require"]?.let { value ->
+                val field = value as? JsonObject ?: invalid()
+                field.only("source", "field", "value")
+                Requirement(field.text("source") ?: invalid(), field.text("field") ?: invalid(), field.text("value") ?: invalid())
+            }
+            val batch = job.execute(required, args.optional("retry"), args.optional("previous"))
+            val answer = result("refresh", batch.json)
+            latest = batch.verified
+            answer
+        }
+        EXPLAIN_RESULT -> {
+            args.only("run", "source", "continuation")
+            val run = latest?.takeIf { it.run == args.text("run") } ?: denied()
+            val page = run.pages.singleOrNull { it.id == args.text("source") } ?: denied()
+            result("explanation", page.explanation(run.run, args.optional("continuation")))
+        }
+        else -> null
     }
 
     private fun document(handle: String): String = documents[handle] ?: denied()

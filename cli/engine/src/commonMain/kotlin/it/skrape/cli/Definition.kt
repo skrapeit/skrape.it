@@ -69,7 +69,8 @@ internal fun JsonElement?.textAt(pointer: String): String =
 // JSON Schema integers include 1.0 and 1e0. Keep the decimal digits exact across targets.
 private val jsonNumber = Regex("""(-?)(0|[1-9][0-9]*)(?:[.]([0-9]+))?(?:[eE]([+-]?[0-9]+))?""")
 
-internal fun JsonElement?.countAt(pointer: String): Long {
+/** Read an exact non-negative JSON integer or fail preflight at [pointer]. */
+public fun JsonElement?.countAt(pointer: String): Long {
     val raw = (this as? JsonPrimitive)?.takeUnless { it.isString }?.content ?: reject(pointer)
     val match = jsonNumber.matchEntire(raw) ?: reject(pointer)
     val (sign, whole, fraction, power) = match.destructured

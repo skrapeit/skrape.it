@@ -22,7 +22,7 @@ internal fun execute(args: Array<String>): Int {
     val root = Skrape()
     val command = root.versionOption(CLI_VERSION).subcommands(
         Extract(root), Run(root), Replay(root), Explain(), Capabilities(),
-        Validate(root), TestJob(root), Diff(root), Inspect(root), Mcp(),
+        Validate(root), TestJob(root), Diff(root), Inspect(root), Mcp(root),
     )
     return try {
         command.parse(if (args.isEmpty()) arrayOf("--help") else args)
@@ -182,10 +182,20 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
 
 private class Run(root: Skrape) : LocalCommand("run", root) {
     private val file by argument("JOB", help = "Path to a v1 job with local file sources")
+    private val compact by option("--compact", help = "Read a bounded job and emit a compact refresh").flag()
+    private val expected by value("--require-field", help = "Require one string value in compact mode (source/field=value)")
 
     override fun help(context: Context): String = "Run a job in source order. Resolve files beside JOB."
 
     override fun process(output: DestinationFiles, baseUrl: String?): Int = withPreparedJob(file) { job ->
+        if (compact) {
+            if (baseUrl != null || output.path != null || output.format == Format.TABLE) {
+                return@withPreparedJob preflight("INVALID_INPUT")
+            }
+            val refresh = Refresh(job).execute(expected?.let(::parseRequirement))
+            return@withPreparedJob refresh.emit(output.format)
+        }
+        if (expected != null) return@withPreparedJob preflight("INVALID_INPUT")
         output.process(job.manifest) { report ->
             for (source in job.sources) {
                 report.local(source.id, job.recipe(source), baseUrl) { job.read(source) }
