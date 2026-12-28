@@ -12,9 +12,11 @@ import kotlin.native.Platform
 internal fun caBundle(): String =
     if (Platform.osFamily == OsFamily.MACOSX) "/etc/ssl/cert.pem" else "/etc/ssl/certs/ca-certificates.crt"
 
+internal fun permittedStart(url: Url) = url.port == url.protocol.defaultPort && publicName(url.host)
+
 /** Only ordinary DNS names with public unicast A records. Never retry a rejected answer. */
 internal fun resolveGrantedHost(url: Url): String? {
-    if (url.port != url.protocol.defaultPort || !publicName(url.host)) return null
+    if (!permittedStart(url)) return null
     return memScoped {
         val hints = cValue<addrinfo> {
             ai_family = AF_INET
