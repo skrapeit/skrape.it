@@ -147,6 +147,14 @@ class Command(unittest.TestCase):
         self.reject("CAPABILITY_UNAVAILABLE", "extract", "--engine", "dom", "--css", "h1")
         self.reject("CAPABILITY_UNAVAILABLE", "run", path, "--plan", "secret.json")
 
+    def test_reserved_commands_are_unavailable_even_with_arguments(self):
+        self.reject("CAPABILITY_UNAVAILABLE", "replay")
+        self.reject("CAPABILITY_UNAVAILABLE", "replay", "secret.json")
+        self.reject("CAPABILITY_UNAVAILABLE", "session", "open")
+        self.reject("CAPABILITY_UNAVAILABLE", "fetch", "https://secret.example")
+        self.reject("INVALID_INPUT", "extrct")
+        self.reject("INVALID_INPUT", "extrct", "secret.html")
+
     def test_job_cannot_escape_directory_or_block_on_fifo(self):
         for name in ("a.html", "d.html"):
             (self.files / name).unlink()
