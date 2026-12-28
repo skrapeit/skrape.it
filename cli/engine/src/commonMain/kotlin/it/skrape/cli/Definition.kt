@@ -35,11 +35,17 @@ public fun readDefinition(json: String): JsonObject = parseObject(json, MAX_DEFI
 /** Parse one result line, allowing space for expanded rows and diagnostic objects. */
 public fun readRecord(json: String): JsonObject = parseObject(json, 2 * 1024 * 1024)
 
-private fun parseObject(json: String, units: Int): JsonObject {
+@OptIn(ExperimentalSerializationApi::class)
+private val envelope = Json(parser) { maxNestingDepth = 16 }
+
+/** Read a bounded protocol envelope. Throws [DefinitionException] for invalid JSON or duplicate keys. */
+public fun readEnvelope(json: String): JsonObject = parseObject(json, MAX_DEFINITION_UNITS, envelope)
+
+private fun parseObject(json: String, units: Int, decoder: Json = parser): JsonObject {
     if (json.length > units) reject("", PreflightCode.INVALID_LIMIT)
     val members = json.memberCount()
     val root = try {
-        parser.parseToJsonElement(json) as? JsonObject ?: reject("")
+        decoder.parseToJsonElement(json) as? JsonObject ?: reject("")
     } catch (_: SerializationException) {
         reject("")
     }
@@ -81,7 +87,8 @@ public fun JsonElement?.countAt(pointer: String): Long {
 internal fun String.unsignedValue(): Long? =
     takeIf { all { it in '0'..'9' } }?.toLongOrNull()?.takeIf { it <= MAX_INTEGER }
 
-internal fun String.codePointCount(): Int =
+/** Count Unicode code points for JSON Schema length limits. */
+public fun String.codePointCount(): Int =
     length - indices.count { index -> this[index].isHighSurrogate() && getOrNull(index + 1)?.isLowSurrogate() == true }
 
 private fun String.memberCount(): Int {

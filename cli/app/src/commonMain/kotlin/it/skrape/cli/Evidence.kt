@@ -6,6 +6,8 @@ import kotlinx.serialization.json.*
 
 internal const val PAGE_SIZE = 16
 
+internal fun MatchGroup.reference(source: String, candidate: Int) = "$source/$row/$field/$candidate"
+
 internal fun JsonObjectBuilder.putEvidence(source: String, groups: List<MatchGroup>, run: String?, offset: Int = 0) {
     var skip = offset
     var emitted = 0
@@ -19,7 +21,7 @@ internal fun JsonObjectBuilder.putEvidence(source: String, groups: List<MatchGro
                 if (emitted == PAGE_SIZE) break
                 addJsonObject {
                     put("evidenceVersion", 1)
-                    put("id", "$source/${group.row}/${group.field}/$candidate")
+                    put("id", group.reference(source, candidate))
                     put("rule", group.rule)
                     put("locator", "row[${group.row}]/${group.field}[$candidate]")
                     put("matched", group.count)
@@ -54,25 +56,28 @@ internal class Explain : CoreCliktCommand("explain") {
         val replay = restore(saved, inputs)
         val page = replay.pages.singleOrNull { source == null || it.id == source }
             ?: throw InputFailure(InputError.INVALID_INPUT)
-        val offset = continuation?.let { token ->
-            val index = token.substringAfterLast('.').toIntOrNull()
-            if (index == null || index <= 0 || index % PAGE_SIZE != 0 ||
-                index >= page.evaluation.evidence.sumOf { it.count } ||
-                token != cursor(replay.run, page.id, index)) throw InputFailure(InputError.INVALID_INPUT)
-            index
-        } ?: 0
-        val explanation = buildJsonObject {
-            put("run", replay.run)
-            put("source", page.id)
-            put("inputSha256", page.html?.digest())
-            put("recipeSha256", page.rule.definition.digest())
-            putEvidence(page.id, page.evaluation.evidence, replay.run, offset)
-            putJsonArray("diagnostics") {
-                page.evaluation.diagnostics.forEach { issue ->
-                    add(diagnostic(page.id, issue.code.name, issue))
-                }
+        writeText("${page.explanation(replay.run, continuation)}\n")
+    }
+}
+
+internal fun Document.explanation(run: String, continuation: String?): JsonObject {
+    val offset = continuation?.let { token ->
+        val index = token.substringAfterLast('.').toIntOrNull()
+        if (index == null || index <= 0 || index % PAGE_SIZE != 0 ||
+            index >= evaluation.evidence.sumOf { it.count } ||
+            token != cursor(run, id, index)) throw InputFailure(InputError.INVALID_INPUT)
+        index
+    } ?: 0
+    return buildJsonObject {
+        put("run", run)
+        put("source", id)
+        put("inputSha256", html?.digest())
+        put("recipeSha256", rule.definition.digest())
+        putEvidence(id, evaluation.evidence, run, offset)
+        putJsonArray("diagnostics") {
+            evaluation.diagnostics.forEach { issue ->
+                add(diagnostic(id, issue.code.name, issue))
             }
         }
-        writeText("$explanation\n")
     }
 }

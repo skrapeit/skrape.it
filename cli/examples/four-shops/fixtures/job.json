@@ -1,0 +1,26 @@
+{
+  "jobVersion": 1,
+  "id": "nova-x1",
+  "sources": [
+    {
+      "id": "A",
+      "file": "a.html",
+      "recipe": "a.json"
+    },
+    {
+      "id": "B",
+      "file": "b-rendered.html",
+      "recipe": "b.json"
+    },
+    {
+      "id": "C",
+      "file": "c.html",
+      "recipe": "c.json"
+    },
+    {
+      "id": "D",
+      "file": "d.html",
+      "recipe": "d.json"
+    }
+  ]
+}

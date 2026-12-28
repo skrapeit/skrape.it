@@ -5,6 +5,10 @@ The default build works offline. For an explicitly granted URL input, see the
 To render scripted local HTML with the optional isolated worker, see the
 [DOM package rehearsal](dom/README.md).
 
+For a bounded local multi-source refresh, use
+[`run --compact` or MCP `run_job`](mcp/README.md#refresh-a-reviewed-local-job).
+The host can replace a failed capture and request only that source again.
+
 ## Run the local CLI
 
 The [#412](https://github.com/skrapeit/skrape.it/issues/412) development
@@ -66,6 +70,9 @@ broken output pipe gives exit 4. Always check the summary and process exit.
 This local build reports `CAPABILITY_UNAVAILABLE` for bound inputs, URL
 acquisition and browser actions. Select only the fields you need.
 
+The [four-shop example](examples/four-shops/README.md) shows how a host can
+compare delivered prices, handle ambiguous offers and replay a decision.
+
 ## Save and verify a run
 
 ```sh
@@ -120,6 +127,78 @@ This control selects the first price on D and produces 46900. The saved
 baseline still reports both candidates. That difference comes from the
 selector and gives no evidence that the actual price changed. The new
 evaluation gets a fresh ID. No command rewrites the baseline.
+
+## Validate and regression-test local fixtures
+
+From the repository root, exercise a shop and event listing with the
+[fixture job](contracts/regression/job.json). Work in a fresh directory
+for the two baselines.
+
+```sh
+fixtures=$(mktemp -d)
+cp cli/contracts/regression/* "$fixtures/"
+"$binary" validate "$fixtures/job.json"
+"$binary" run "$fixtures/job.json" --save "$fixtures/old" --save-inputs
+"$binary" test "$fixtures/job.json" --against "$fixtures/old" --key id
+cp "$fixtures/amount.html" "$fixtures/offer.html"
+"$binary" run "$fixtures/job.json" --save "$fixtures/new" --save-inputs
+"$binary" diff "$fixtures/old" "$fixtures/new" --key id
+"$binary" test "$fixtures/job.json" --against "$fixtures/old" --key id
+```
+
+The last test exits 3 because the same SKU changed from 49900 to 50190.
+`diff` returns the old and new typed row, evidence IDs and a control of
+`input`. It exits 0 on confirmed changes and 3 for unresolved sources.
+`test` also exits 3 on any confirmed change. The `comparisonVersion: 1`
+response is JSON. Both commands are read-only. For reference-only archives
+approve original input directories with `--inputs` on test or
+`--old-inputs` and `--new-inputs` on diff. A missing or corrupt saved
+component fails replay before any comparison is returned.
+
+- `validate` checks the same ordered job and all rules as run. It examines
+  path metadata, refuses aliased names, hard links and special files and allows missing page
+  files. It never reads page contents. `test` uses each baseline base URL
+  when evaluating a current fixture. Both accept only local job inputs.
+- Use a nonblank scalar that is unique per source. Reordering rows alone
+  has no effect. `added`, `removed` and `changed` require complete,
+  inputs and valid keys on both sides. A missing source, truncated capture,
+  missing key or duplicate key prevents all removals for that source.
+  Ambiguous non-key fields appear in `unresolvedRows` by identity. Other
+  confirmed changes remain visible. At most 16 evidence references per
+  side of a row are included. Check the truncation flags before expanding.
+- Use `variant.html`, `missing.html` and `ambiguous.html` in place of
+  `offer.html`, or substitute `events.html` for `listing.html`.
+  On a fixed input a recipe edit is recorded as `rule`. If both input and
+  rule change, `mixed` is inconclusive. Run the new rule on the original
+  bytes and the original rule on the new bytes separately before attributing
+  a change. Ignore timestamps and run IDs. Only explicit new saves create baselines.
+
+For clients with a local process transport, see the
+[offline MCP tools](mcp/README.md) for scoped captures and field evidence.
+
+## Inspect a page before writing a rule
+
+```sh
+"$binary" inspect cli/contracts/v1/examples/a.html --sku NX1-256-BK
+"$binary" inspect - --limit 6 --max-bytes 2048 < cli/smoke/offer.html
+```
+
+`inspect` reads a local file or stdin as inert HTML. It returns untrusted
+suggestions in stable order with selector counts and optional numeric or date
+excerpts. Choose and test the rule yourself. A fixed selector list covers
+repeated rows, headings, links, dates and common price markers. Selectors
+touching hidden or form inputs are suppressed. Scripts never run. Up to eight
+JSON-LD blocks are inspected for simple Product objects with a single offer.
+With an explicit SKU, EUR metadata can conflict with non-struck
+`data-eur-cents` amounts whose enclosing `data-sku` or `data-offer` identifiers
+all agree. A missing conflict flag is no guarantee of a correct price.
+
+The default is 12 suggestions and 4,096 UTF-8 bytes including the newline.
+The ranges are 1–24 and 256–16,384. Check `inputBytes` against the output
+size. Exit 3 and `incomplete: true` indicate a truncated scan, an unreadable
+metadata block, unsupported product structures or an exhausted scan or output
+budget. There are no automatic follow-up requests. Files and stdin over
+65,536 bytes fail preflight with exit 2 and `INVALID_LIMIT`.
 
 ## Evaluate a saved page
 

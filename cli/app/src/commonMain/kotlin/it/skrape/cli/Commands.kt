@@ -14,13 +14,16 @@ internal enum class InputError { INVALID_INPUT, INVALID_LIMIT, INPUT_MISSING, DE
 internal class InputFailure(val reason: InputError) : Exception()
 internal expect fun readFile(path: String, limit: Int): String
 internal expect fun readStdin(): String
-internal expect fun withJobFiles(path: String, run: (String, (String, Int) -> String) -> Int): Int
+internal expect fun withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> Int): Int
 
 internal fun execute(args: Array<String>): Int {
     // Clikt may report trailing arguments before reporting a missing subcommand.
     if (args.firstOrNull() in reservedCommands) return preflight("CAPABILITY_UNAVAILABLE")
     val root = Skrape()
-    val command = root.versionOption(CLI_VERSION).subcommands(Extract(root), Run(root), Replay(root), Explain(), Capabilities())
+    val command = root.versionOption(CLI_VERSION).subcommands(
+        Extract(root), Run(root), Replay(root), Explain(), Capabilities(),
+        Validate(root), TestJob(root), Diff(root), Inspect(root), Mcp(root),
+    )
     return try {
         command.parse(if (args.isEmpty()) arrayOf("--help") else args)
         root.exit
@@ -42,7 +45,7 @@ internal fun execute(args: Array<String>): Int {
     }
 }
 
-private val reservedCommands = setOf("session", "fetch", "inspect", "compare", "validate")
+private val reservedCommands = setOf("session", "fetch", "compare")
 private val unavailable = setOf("--engine", "--url", "--allow-origin", "--allow-network", "--plan", "--session")
 
 private fun CliktError.unavailableCapability(): Boolean = when (this) {
@@ -226,27 +229,23 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
 
 private class Run(root: Skrape) : LocalCommand("run", root) {
     private val file by argument("JOB", help = "Path to a v1 job with local file sources")
+    private val compact by option("--compact", help = "Read a bounded job and emit a compact refresh").flag()
+    private val expected by value("--require-field", help = "Require one string value in compact mode (source/field=value)")
 
     override fun help(context: Context): String = "Run a job in source order. Resolve files beside JOB."
 
-    override fun process(output: DestinationFiles, baseUrl: String?): Int = withJobFiles(file) { manifest, read ->
-        val job = Job.parse(manifest)
-        val recipes = mutableMapOf<String, Recipe>()
-        // Compile all rules before acquiring the first document.
-        for (source in job.sources) {
-            try {
-                if (source.recipe !in recipes) {
-                    recipes[source.recipe] = Recipe.parse(read(source.recipe, DEFINITION_BYTES))
-                }
-            } catch (error: DefinitionException) {
-                return@withJobFiles preflight(error.code.name, error.pointer, source.id)
-            } catch (error: InputFailure) {
-                return@withJobFiles preflight(error.reason.name, source = source.id)
+    override fun process(output: DestinationFiles, baseUrl: String?): Int = withPreparedJob(file) { job ->
+        if (compact) {
+            if (baseUrl != null || output.path != null || output.format == Format.TABLE) {
+                return@withPreparedJob preflight("INVALID_INPUT")
             }
+            val refresh = Refresh(job).execute(expected?.let(::parseRequirement))
+            return@withPreparedJob refresh.emit(output.format)
         }
-        output.process(manifest) { report ->
+        if (expected != null) return@withPreparedJob preflight("INVALID_INPUT")
+        output.process(job.manifest) { report ->
             for (source in job.sources) {
-                report.local(source.id, recipes.getValue(source.recipe), baseUrl) { read(source.file, DOCUMENT_BYTES) }
+                report.local(source.id, job.recipe(source), baseUrl) { job.read(source) }
             }
             report.finish()
         }

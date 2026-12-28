@@ -37,15 +37,17 @@ internal actual fun readFile(path: String, limit: Int): String =
 
 private val fileFlags = O_RDONLY or O_NOFOLLOW or O_NONBLOCK or O_CLOEXEC
 
-internal actual fun withJobFiles(path: String, run: (String, (String, Int) -> String) -> Int): Int {
+internal actual fun withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> Int): Int {
     val directory = path.substringBeforeLast('/', ".").ifEmpty { "/" }
     val name = path.substringAfterLast('/')
     val root = open(directory, O_RDONLY or O_DIRECTORY or O_CLOEXEC)
     if (root < 0) failOpen()
     try {
         // Pin the caller's directory. Job references are validated single names.
-        fun read(name: String, limit: Int) = readRegular(openLocal(root, name, fileFlags), limit)
-        return run(read(name, DEFINITION_BYTES), ::read)
+        fun read(name: String, limit: Int) = readRegular(openLocal(root, name, fileFlags), limit, singleLink = true)
+        return run(read(name, DEFINITION_BYTES), ::read) { reference ->
+            if (safeReference(root, reference) == 0) throw InputFailure(InputError.DENIED)
+        }
     } finally {
         close(root)
     }
@@ -55,12 +57,13 @@ private fun failOpen(): Nothing = throw InputFailure(
     if (errno == ENOENT) InputError.INPUT_MISSING else InputError.DENIED,
 )
 
-private fun readRegular(fd: Int, limit: Int): String {
+private fun readRegular(fd: Int, limit: Int, singleLink: Boolean = false): String {
     if (fd < 0) failOpen()
     try {
         memScoped {
             val info = alloc<stat>()
-            if (fstat(fd, info.ptr) != 0 || info.st_mode.toInt() and S_IFMT != S_IFREG) {
+            if (fstat(fd, info.ptr) != 0 || info.st_mode.toInt() and S_IFMT != S_IFREG ||
+                (singleLink && info.st_nlink.toLong() != 1L)) {
                 throw InputFailure(InputError.DENIED)
             }
         }
