@@ -61,7 +61,7 @@ private suspend fun checkRedirects(origin: String) {
     if (desktopNative) {
         val credentialed = Request(
             url = "$origin/private",
-            headers = mapOf("Authorization" to "Bearer fixture"),
+            headers = mapOf("Authorization" to "Bearer fixture", "Proxy-Authorization" to "Basic dGVzdDp0ZXN0"),
             cookies = mapOf("cart" to "42"),
         )
         check(HttpFetcher.fetch(credentialed).body == "guest")

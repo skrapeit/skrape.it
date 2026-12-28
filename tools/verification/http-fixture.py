@@ -12,6 +12,11 @@ from threading import Event, Thread
 from time import sleep
 
 LIMIT = 4 * 1024 * 1024
+CREDENTIALS = {
+    "Authorization": "Bearer fixture",
+    "Proxy-Authorization": "Basic dGVzdDp0ZXN0",
+    "Cookie": "cart=42",
+}
 requests = Counter()
 started = Event()
 disconnected = {path: Event() for path in ("/cancel", "/slow")}
@@ -65,12 +70,12 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send(b"next", codes[index], Location=str(index + 1))
         elif self.path == "/private":
-            if self.headers.get("Authorization") != "Bearer fixture" or self.headers.get("Cookie") != "cart=42":
+            if any(self.headers.get(name) != value for name, value in CREDENTIALS.items()):
                 self.send(status=400)
             else:
                 self.send(status=302, Location=self.server.other)
         elif self.path == "/guest":
-            leaked = "Cookie" in self.headers or "Authorization" in self.headers
+            leaked = any(name in self.headers for name in CREDENTIALS)
             self.send(b"leaked" if leaked else b"guest")
         elif self.path == "/deadline":
             sleep(0.35)
