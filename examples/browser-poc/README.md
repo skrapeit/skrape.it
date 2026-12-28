@@ -88,6 +88,12 @@ To run CDP with no Playwright driver files on the JVM classpath, use the smaller
     ./gradlew -PbrowserPoc=true :examples:browser-poc:bundleCdp
     java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.MainKt compare cdp
 
+## Measure local browser workflows
+
+Use the [offline comparison](benchmark.md) for a correctness run or a repeatable comparison of
+domBrowser, Chromium and an optional supplied Blood executable. It checks the result of every
+action sequence, exercises the 13 pinned TodoMVC apps and writes the observations and failures to JSON.
+
 ## Compare Moli through CDP and fetch
 
 Build the CDP bundle and supply the [Moli v1.1.31 binary](https://github.com/lexmount/moli/releases/tag/v1.1.31).
@@ -207,10 +213,10 @@ Lightpanda 1.0.7 and Playwright Java 1.65.2. Playwright and direct CDP used the 
 | [OpenFreeMap](https://openfreemap.org/) `openfreemap-style`. Initialize the MapLibre canvas and switch to the Bright style. | No WebGL2 context | Pass | No WebGL2 context with the default launch profile. Pass with the Metal launch profile. |
 
 - The Wikipedia form reached the same programming-language article under two URL paths. The assertion checks the destination host, the heading and article content.
-- On MDN, Lightpanda exposed the open shadow root. A supplemental call to its page evaluator resolved the button through `shadowRoot` and opened the menu. The shared CSS selector path timed out. Playwright handled that path directly. Direct CDP currently starts selector lookup at `document.querySelector`.
+- On MDN, Lightpanda exposed the open shadow root. A supplemental call to its page evaluator resolved the button through `shadowRoot` and opened the menu. The shared CSS selector path timed out. Playwright handled that path directly. The direct CDP version in this run used `document.querySelector`.
 - OpenFreeMap initialized and changed style under Playwright's default launch profile. A control run filtering just the default SwiftShader fallback flag lost WebGL2 and the map canvas. Direct CDP passed the same case when launched on this Mac with `--enable-gpu --use-angle=metal --window-size=1280,720` through a Chromium wrapper configured with `SKRAPE_CHROMIUM`. Lightpanda returned no WebGL2 context. The 1.0.7 release describes its experimental WebGL option as a context that draws nothing. [MapLibre rendering](https://maplibre.org/maplibre-gl-js/docs/) · [Chromium SwiftShader policy](https://chromium.googlesource.com/chromium/src/+/main/components/policy/resources/templates/policy_definitions/Miscellaneous/EnableUnsafeSwiftShader.yaml) · [Lightpanda 1.0.7](https://github.com/lightpanda-io/browser/releases/tag/1.0.7)
 
-Lightpanda covered the three ordinary DOM workflows in the shared run, including dynamic search and a cross-origin portal form navigation. Start there for similar pages. Use Playwright when open shadow roots need to work through the existing selector API, or use Chromium with a working GPU configuration when the page requires WebGL. These observations apply to the chosen public pages and launch profiles.
+Lightpanda covered the three ordinary DOM workflows in the shared run, including dynamic search and a cross-origin portal form navigation. Playwright handled the open shadow root. WebGL requires a working GPU configuration. These observations apply to the chosen public pages and launch profiles. See the [CDP guide](../../browser/cdp/README.md) for current selector behavior.
 
 ### HtmlUnit Wikipedia follow-up on macOS ARM64
 
