@@ -15,8 +15,9 @@ private const val MAX_CELLS = 100_000
  * rowspans are also clipped. Missing or malformed spans and zero colspan count as one.
  * Nested tables contribute text within a cell, never extra rows or columns.
  *
- * The positive limits may only lower the defaults. [maxCells] counts the entire rectangle,
- * including headings and padding. Limits apply to expansion after parsing the document.
+ * The default maxima are 10,000 rows, 256 columns and 100,000 cells. Pass smaller positive
+ * limits to reduce them. [maxCells] counts the entire rectangle, including headings and
+ * padding. Limits apply to expansion after parsing the document.
  *
  * @throws IllegalArgumentException for a non-table, an invalid or exceeded limit or overlapping cells.
  */
@@ -30,20 +31,26 @@ public fun DocElement.tableGrid(
     require(maxColumns in 1..MAX_COLUMNS) { "maxColumns must be in 1..$MAX_COLUMNS" }
     require(maxCells in 1..MAX_CELLS) { "maxCells must be in 1..$MAX_CELLS" }
 
-    val source = element.tableRows(maxRows)
+    val sections = element.children
+    val source = sections.tableRows(maxRows)
     if (source.isEmpty()) return TableGrid(emptyList(), emptyList())
 
     // Charge even short rows for the final width. Check every span before allocating the rectangle.
     val widthLimit = minOf(maxColumns, maxCells / source.size)
     val cells = layout(source, widthLimit)
-    val width = cells.maxOfOrNull { it.columns.last + 1 } ?: 0
-    return snapshot(source, cells, width)
+    val headerIndex = when {
+        sections.any { it.tagName == "thead" } -> source.indexOfLast { it.group?.tagName == "thead" }
+        source.first().group?.tagName == "tfoot" -> -1
+        cells.firstRowIsHeader() -> 0
+        else -> -1
+    }
+    return snapshot(source, cells, headerIndex)
 }
 
 /**
  * [headers] contains the normalized labels in the last expanded thead row, or the first row
- * if it consists entirely of th cells and there is no thead. Unlabelled columns have empty names.
- * [rows] excludes the header rows.
+ * if it consists entirely of th cells outside tfoot and there is no thead. An empty thead
+ * disables inference. Unlabelled columns have empty names. [rows] excludes the header rows.
  */
 public class TableGrid internal constructor(
     public val headers: List<String>,
@@ -66,17 +73,17 @@ public class TableRow internal constructor(
     }
 }
 
-private class SourceRow(val row: DomElement, val group: DomElement)
+private class SourceRow(val row: DomElement, val group: DomElement?)
 private class Cell(val element: DomElement, val rows: IntRange, val columns: IntRange)
 
-private fun DomElement.tableRows(limit: Int): List<SourceRow> = buildList {
-    fun addRow(row: DomElement, group: DomElement) {
+private fun List<DomElement>.tableRows(limit: Int): List<SourceRow> = buildList {
+    fun addRow(row: DomElement, group: DomElement?) {
         require(size < limit) { "Table exceeds $limit rows" }
         add(SourceRow(row, group))
     }
-    for (child in children) {
+    for (child in this@tableRows) {
         when (child.tagName) {
-            "tr" -> addRow(child, this@tableRows)
+            "tr" -> addRow(child, null)
             "thead", "tbody", "tfoot" -> for (row in child.children) {
                 if (row.tagName == "tr") addRow(row, child)
             }
@@ -115,11 +122,13 @@ private fun DomElement.span(name: String): Int {
     return raw.toIntOrNull() ?: Int.MAX_VALUE
 }
 
-private fun snapshot(source: List<SourceRow>, cells: List<Cell>, width: Int): TableGrid {
-    val lastHeader = source.indexOfLast { it.group.tagName == "thead" }
-    val first = cells.takeWhile { it.rows.first == 0 }
-    val inferHeader = lastHeader < 0 && first.isNotEmpty() && first.all { it.element.tagName == "th" }
-    val headerIndex = if (inferHeader) 0 else lastHeader
+private fun List<Cell>.firstRowIsHeader(): Boolean {
+    val first = takeWhile { it.rows.first == 0 }
+    return first.isNotEmpty() && first.all { it.element.tagName == "th" }
+}
+
+private fun snapshot(source: List<SourceRow>, cells: List<Cell>, headerIndex: Int): TableGrid {
+    val width = cells.maxOfOrNull { it.columns.last + 1 } ?: 0
     val grid = Array(source.size) { Array(width) { "" } }
     for (cell in cells) {
         val text = cell.element.wholeText.trim()
@@ -136,7 +145,7 @@ private fun snapshot(source: List<SourceRow>, cells: List<Cell>, width: Int): Ta
     }
     val rows = buildList {
         source.forEachIndexed { index, row ->
-            if (row.group.tagName != "thead" && index != headerIndex) {
+            if (row.group?.tagName != "thead" && index != headerIndex) {
                 add(TableRow(buildList { addAll(grid[index]) }, columns))
             }
         }

@@ -118,20 +118,35 @@ class TableGridTest {
     }
 
     @Test
+    fun keepsDataAfterAnExplicitEmptyHead() {
+        val grid = table("<thead></thead><tbody><tr><th>Hall A</th></tr></tbody>").tableGrid()
+        assertEquals(listOf(""), grid.headers)
+        assertEquals("Hall A", grid.rows.single()[0])
+    }
+
+    @Test
+    fun keepsAnAllHeadingFooterAsData() {
+        val grid = table("<tfoot><tr><th>Total</th></tr></tfoot>").tableGrid()
+        assertEquals(listOf(""), grid.headers)
+        assertEquals("Total", grid.rows.single()[0])
+    }
+
+    @Test
     fun handlesHeaderOnlyAndEmptyRowsWithoutInventingAColumn() {
         val header = table("<thead><tr><td>First<td>Last</thead>").tableGrid()
         assertEquals(listOf("First", "Last"), header.headers)
         assertEquals(emptyList(), header.rows)
         val empty = table("<tr><tr>").tableGrid(maxCells = 1)
         assertEquals(emptyList(), empty.headers)
-        assertEquals(listOf(emptyList(), emptyList<String>()), empty.rows.map { it.values })
+        assertEquals(listOf(emptyList<String>(), emptyList()), empty.rows.map { it.values })
     }
 
     @Test
     fun checksSelectionAndBoundsEvenForAnEmptyTable() {
         val empty = table("")
-        assertEquals(emptyList(), empty.tableGrid().headers)
-        assertEquals(emptyList(), empty.tableGrid().rows)
+        val grid = empty.tableGrid()
+        assertEquals(emptyList(), grid.headers)
+        assertEquals(emptyList(), grid.rows)
         assertFailsWith<IllegalArgumentException> { empty.tableGrid(maxRows = 0) }
         assertFailsWith<IllegalArgumentException> { empty.tableGrid(maxColumns = -1) }
         assertFailsWith<IllegalArgumentException> { empty.tableGrid(maxCells = 100_001) }

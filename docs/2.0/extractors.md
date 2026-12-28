@@ -277,8 +277,9 @@ uses `wholeText.trim()`, including text from nested tables. Nested rows stay
 inside their cell. Footer rows count as data.
 
 - `grid.headers` uses normalized `text` from the last expanded row of `thead`.
-  Without `thead`, a first row made entirely of `th` supplies the headers.
-  Otherwise each column gets an empty label and the first row stays in the data.
+  Without `thead`, the first row supplies the headers if it consists entirely of
+  `th` cells and is outside `tfoot`. An empty `thead` disables this inference.
+  Columns with no heading get an empty label.
 - `row["Day"]` requires one exact, case-sensitive match. Blank, missing or duplicate
   labels raise `IllegalArgumentException`. Use `row[0]` for the first column or
   `row.values` for the entire row. An invalid index raises `IndexOutOfBoundsException`.
