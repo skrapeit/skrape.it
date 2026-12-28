@@ -147,6 +147,9 @@ class Command(unittest.TestCase):
         self.reject("CAPABILITY_UNAVAILABLE", "extract", "--url", "https://secret.example", "--css", "h1")
         self.reject("CAPABILITY_UNAVAILABLE", "extract", "--engine", "dom", "--css", "h1")
         self.reject("CAPABILITY_UNAVAILABLE", "run", path, "--plan", "secret.json")
+        for flag, value in [("--step", "click:#black"), ("--plan", "secret.json"), ("--param", "region=DE")]:
+            self.reject("CAPABILITY_UNAVAILABLE", "extract", "--css", "h1", flag, value)
+            self.reject("CAPABILITY_UNAVAILABLE", "extract", "--recipe", "secret.json", flag, value)
 
     def test_reserved_commands_are_unavailable_even_with_arguments(self):
         self.reject("INVALID_INPUT", "replay")

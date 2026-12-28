@@ -133,6 +133,8 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
     override fun process(output: DestinationFiles, baseUrl: String?): Int {
         val id = source ?: "input"
         if (!Job.validId(id) || file == "") return preflight("INVALID_INPUT")
+        val wantsActions = steps.isNotEmpty() || savedPlan != null || parameters.isNotEmpty()
+        if (wantsActions && (engine != "dom" || !domPackaged)) return preflight("CAPABILITY_UNAVAILABLE")
         val path = recipe
         val rule = when {
             path == null -> shortcut(css ?: return preflight("MISSING_PARAMETER"))
@@ -141,8 +143,6 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
         }
         val input = file
         val target = url
-        val wantsActions = steps.isNotEmpty() || savedPlan != null || parameters.isNotEmpty()
-        if (wantsActions && (engine != "dom" || !domPackaged)) return preflight("CAPABILITY_UNAVAILABLE")
         if (engine == "dom") {
             if (target != null || network || input?.contains("://") == true) return preflight("DENIED")
             val actions = plan(savedPlan, steps, parameters)
