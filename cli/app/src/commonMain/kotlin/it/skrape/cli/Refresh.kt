@@ -98,10 +98,8 @@ internal class Refresh(private val job: PreparedJob) {
 
     private fun validate(required: Requirement) {
         val source = job.sources.singleOrNull { it.id == required.source } ?: throw InputFailure(InputError.DENIED)
-        val fields = readDefinition(job.recipe(source).definition).getValue("fields").jsonArray
-        val field = fields.singleOrNull { it.jsonObject.text("key") == required.field }?.jsonObject
-        if (field == null || field.text("expect") != "one" || (field.text("type") ?: "string") != "string" ||
-            required.value.isEmpty() || required.value.length > 128) {
+        if (!job.recipe(source).requiresString(required.field) ||
+            required.value.isEmpty() || required.value.codePointCount() > 128) {
             throw InputFailure(InputError.INVALID_INPUT)
         }
     }

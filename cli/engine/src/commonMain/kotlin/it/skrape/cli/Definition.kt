@@ -87,7 +87,8 @@ public fun JsonElement?.countAt(pointer: String): Long {
 internal fun String.unsignedValue(): Long? =
     takeIf { all { it in '0'..'9' } }?.toLongOrNull()?.takeIf { it <= MAX_INTEGER }
 
-internal fun String.codePointCount(): Int =
+/** Count Unicode code points for JSON Schema length limits. */
+public fun String.codePointCount(): Int =
     length - indices.count { index -> this[index].isHighSurrogate() && getOrNull(index + 1)?.isLowSurrogate() == true }
 
 private fun String.memberCount(): Int {

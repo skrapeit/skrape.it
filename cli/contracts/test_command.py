@@ -441,15 +441,25 @@ class Command(unittest.TestCase):
         self.assertTrue(any(x.get("selected") for x in decode(
             self.invoke("inspect", page, "--sku", "NX1-256-BK").stdout)["candidates"]))
 
-    def start_mcp(self, *args):
+    def start_mcp(self, *args, small_buffer=False):
         import select
+        import socket
         from jsonschema import Draft202012Validator
 
+        output = subprocess.PIPE
+        if small_buffer:
+            client, output = socket.socketpair()
+            self.addCleanup(client.close)
+            self.addCleanup(output.close)
+            output.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 2048)
         process = subprocess.Popen(
             [self.command, "mcp", *args],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            stdin=subprocess.PIPE, stdout=output, stderr=subprocess.PIPE,
             cwd=self.root, env={"PATH": "/nonexistent", "HOME": str(self.root)}, bufsize=0,
         )
+        if small_buffer:
+            output.close()
+            process.stdout = client.makefile("rb", buffering=0)
         self.addCleanup(process.wait)
         self.addCleanup(process.kill)
         for stream in (process.stdin, process.stdout, process.stderr):
@@ -542,6 +552,10 @@ class Command(unittest.TestCase):
         call("run_job", "UNSUPPORTED_VERSION", **(args | {"jobVersion": 2}))
         call("run_job", "INVALID_INPUT", **args, path="secret")
         call("run_job", "INVALID_INPUT", **args, retry="D")
+        emoji = args | {"require": args["require"] | {"value": "🐈" * 128}}
+        self.assertTrue(call("run_job", **emoji)["refresh"]["summary"]["incomplete"])
+        emoji["require"]["value"] += "🐈"
+        call("run_job", "INVALID_INPUT", **emoji)
         first = call("run_job", **args)["refresh"]
         self.assertEqual(without_times(batch["results"]), without_times(first["results"]))
         run = first["summary"]["run"]
@@ -572,24 +586,40 @@ class Command(unittest.TestCase):
         self.assertEqual("failed", missing["results"][3]["status"])
         self.assertTrue(missing["summary"]["incomplete"])
         self.assertEqual(1, missing["summary"]["readAttempts"])
+        (shops / "d.html").unlink()
+        os.link(shops / "d-corrected.html", shops / "d.html")
+        linked = call("run_job", **args, previous=missing["summary"]["run"], retry="D")["refresh"]
+        self.assertEqual("failed", linked["results"][3]["status"])
         process.stdin.close()
         self.assertEqual(0, process.wait(timeout=10))
         self.assertEqual(b"", process.stderr.read())
 
     def test_job_tool_connection_cancel_drops_retained_handles(self):
         path = self.files / "job.json"
-        process, _, _, call = self.start_mcp("--job", path)
+        import select
+        job = read(path)
+        job["sources"] = [{"id": f"x{i}", "file": f"x{i}.html", "recipe": "offer.json"} for i in range(8)]
+        path.write_text(json.dumps(job))
+        rule = {"recipeVersion": 1, "selector": "main", "expectRows": 1,
+                "fields": [{"key": "text", "css": "", "expect": "one"}]}
+        (self.files / "offer.json").write_text(json.dumps(rule))
+        for source in job["sources"]:
+            (self.files / source["file"]).write_text("<main>" + "x" * 850 + "</main>")
+        process, _, _, call = self.start_mcp("--job", path, small_buffer=True)
         args = {"job": "saved-offers", "jobVersion": 1}
         run = call("run_job", **args)["refresh"]["summary"]["run"]
         # The host can terminate an in-flight foreground call. A new process has no retained state.
         request = {"jsonrpc": "2.0", "id": 100, "method": "tools/call",
                    "params": {"name": "run_job", "arguments": args}}
         process.stdin.write(json.dumps(request).encode() + b"\n")
+        self.assertTrue(select.select([process.stdout], [], [], 10)[0])
+        self.assertEqual(b"{", process.stdout.read(1))
         process.terminate()
         self.assertNotEqual(0, process.wait(timeout=10))
+        self.assertNotIn(b"\n", process.stdout.read())
         new_process, _, _, other = self.start_mcp("--job", path)
-        other("run_job", "DENIED", **args, retry="D", previous=run)
-        other("explain_result", "DENIED", run=run, source="A")
+        other("run_job", "DENIED", **args, retry="x0", previous=run)
+        other("explain_result", "DENIED", run=run, source="x0")
         new_process.stdin.close()
         self.assertEqual(0, new_process.wait(timeout=10))
 

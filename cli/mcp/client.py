@@ -4,6 +4,8 @@ import asyncio
 import json
 from pathlib import Path
 import sys
+import shutil
+from tempfile import TemporaryDirectory
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -32,7 +34,10 @@ async def main():
             denied = await session.call_tool("inspect_page", {"document": "another"})
             assert denied.isError and denied.structuredContent["error"]["code"] == "DENIED"
             print("Discovery, inspection, extraction, evidence and denial passed")
-    await exercise_job(Path(__file__).resolve().parents[1] / "examples/four-shops/fixtures")
+    with TemporaryDirectory() as directory:
+        fixtures = Path(directory).resolve() / "shop"
+        shutil.copytree(Path(__file__).resolve().parents[1] / "examples/four-shops/fixtures", fixtures)
+        await exercise_job(fixtures)
 
 
 async def exercise_job(fixtures):
@@ -64,6 +69,20 @@ async def exercise_job(fixtures):
                 previous = summary["run"]
             assert summary["freshness"] == "unknown"
             print("Declined overall ranking. Capture freshness unknown and D has two prices.")
+            (fixtures / "d.html").unlink()
+            missing = await session.call_tool("run_job", request)
+            failed = missing.structuredContent["refresh"]
+            assert failed["results"][3]["status"] == "failed"
+            shutil.copyfile(fixtures / "d-corrected.html", fixtures / "d.html")
+            args = request | {"previous": failed["summary"]["run"], "retry": "D"}
+            repaired = (await session.call_tool("run_job", args)).structuredContent["refresh"]
+            assert repaired["summary"]["readAttempts"] == 1
+            assert repaired["results"][3]["rows"][0]["prices"] == ["469.00"]
+            assert [r["readAt"] for r in repaired["results"][:3]] == [r["readAt"] for r in failed["results"][:3]]
+            frame["params"]["arguments"] = args
+            size = len(json.dumps(frame, separators=(",", ":")).encode()) + 1
+            print("failed-source retry 1 tool call,", size, "canonical request bytes,",
+                  repaired["summary"]["decodedBytes"], "input bytes")
 
 
 if __name__ == "__main__":

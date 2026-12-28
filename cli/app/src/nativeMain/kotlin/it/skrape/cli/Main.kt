@@ -42,7 +42,7 @@ internal actual fun withJobFiles(path: String, run: (String, (String, Int) -> St
     if (root < 0) failOpen()
     try {
         // Pin the caller's directory. Job references are validated single names.
-        fun read(name: String, limit: Int) = readRegular(openLocal(root, name, fileFlags), limit)
+        fun read(name: String, limit: Int) = readRegular(openLocal(root, name, fileFlags), limit, singleLink = true)
         return run(read(name, DEFINITION_BYTES), ::read) { reference ->
             if (safeReference(root, reference) == 0) throw InputFailure(InputError.DENIED)
         }
@@ -55,12 +55,13 @@ private fun failOpen(): Nothing = throw InputFailure(
     if (errno == ENOENT) InputError.INPUT_MISSING else InputError.DENIED,
 )
 
-private fun readRegular(fd: Int, limit: Int): String {
+private fun readRegular(fd: Int, limit: Int, singleLink: Boolean = false): String {
     if (fd < 0) failOpen()
     try {
         memScoped {
             val info = alloc<stat>()
-            if (fstat(fd, info.ptr) != 0 || info.st_mode.toInt() and S_IFMT != S_IFREG) {
+            if (fstat(fd, info.ptr) != 0 || info.st_mode.toInt() and S_IFMT != S_IFREG ||
+                (singleLink && info.st_nlink.toLong() != 1L)) {
                 throw InputFailure(InputError.DENIED)
             }
         }

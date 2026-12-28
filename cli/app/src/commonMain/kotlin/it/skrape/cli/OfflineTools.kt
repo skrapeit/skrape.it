@@ -61,12 +61,7 @@ internal class OfflineTools(
             latest = batch.verified
             answer
         }
-        EXPLAIN_RESULT -> {
-            args.only("run", "source", "continuation")
-            val run = latest?.takeIf { it.run == args.text("run") } ?: denied()
-            val page = run.pages.singleOrNull { it.id == args.text("source") } ?: denied()
-            result("explanation", page.explanation(run.run, args.optional("continuation")))
-        }
+        EXPLAIN_RESULT -> explain(args)
         else -> null
     }
 
@@ -103,10 +98,12 @@ internal class OfflineTools(
     }
 
     private fun explain(args: JsonObject): JsonObject {
-        args.only("run", "continuation")
+        if (job == null) args.only("run", "continuation") else args.only("run", "source", "continuation")
+        val source = if (job == null) null else args.text("source") ?: invalid()
         val requested = args.text("run") ?: invalid()
         val verified = latest?.takeIf { it.run == requested } ?: denied()
-        return result("explanation", verified.pages.single().explanation(verified.run, args.optional("continuation")))
+        val page = verified.pages.singleOrNull { source == null || it.id == source } ?: denied()
+        return result("explanation", page.explanation(verified.run, args.optional("continuation")))
     }
 }
 
