@@ -74,6 +74,43 @@ suspend fun price(image: ByteArray, expectedSha256: String): String {
 }
 ```
 
+## Inspect between actions
+
+The desktop preview also supports a [staged consumer](../../examples/published-kmp/contracts/src/nativeMain/kotlin/it/skrape/consumer/Online.kt)
+that reads an offer before deciding whether to click. Supply a verified
+`DomWorker`, a single-hop transport and a grant for this exact origin.
+
+```kotlin
+import it.skrape.browser.dom.DomOnlineSession
+import it.skrape.browser.dom.DomWorker
+import it.skrape.fetcher.HttpFetcher
+
+suspend fun select(worker: DomWorker): String {
+    val origin = "https://shop.example"
+    return DomOnlineSession(worker, "$origin/", HttpFetcher::fetch, { it.startsWith("$origin/") }).use { page ->
+        val before = page.snapshot()
+        check(before.scriptErrors.isEmpty())
+        val after = page.snapshot { click("#select") }
+        check(after.scriptErrors.isEmpty())
+        after.html
+    }
+}
+```
+
+The first snapshot loads the document. Subsequent actions use the retained
+worker until navigation. Only same-origin destinations can be approved.
+The host checks redirects and scopes cookies to this session. A new document
+gets a new worker. Only unconsumed steps continue. The session allows 64
+frames, 64 actions and eight documents with a total deadline of 20 seconds
+by default. Each exchange, including its resource loads, has at most five
+seconds. After an expired deadline the next operation fails and closes the
+session. Always close on idle or cancellation. Cancel the calling coroutine
+to interrupt an in-flight HTTP operation. Never retry a failed click.
+
+This API uses the default same-origin resource policy. Keep it separate
+from browser-policy rendering with CSP or cross-origin permissions. No
+2.0.0 artifact or regular ABI baseline changes.
+
 ## Boundaries and checks
 
 The host performs all I/O. The isolated worker has no network access. The

@@ -2,6 +2,8 @@
 
 The default build works offline. For an explicitly granted URL input, see the
 [HTTP preview](http/README.md) and its destination and response limits.
+To render scripted local HTML with the optional isolated worker, see the
+[DOM package rehearsal](dom/README.md).
 
 For a bounded local multi-source refresh, use
 [`run --compact` or MCP `run_job`](mcp/README.md#refresh-a-reviewed-local-job).
@@ -346,6 +348,12 @@ oldest supported OS. Use the job summaries for measurements on native hardware.
 | --- | --- |
 | macOS ARM64 | Mach-O minimum macOS 12.0. System libraries libSystem, libc++, libobjc, libresolv, Foundation and CoreFoundation. |
 | Linux x64 | ELF loader `/lib64/ld-linux-x86-64.so.2`, glibc symbols through 2.14, libc, libm, libpthread, libdl, libresolv, libutil, librt, libcrypt.so.1 and libgcc_s.so.1. Tested container uses glibc 2.39. |
+
+## Reuse a browser capture
+
+See the [verified snapshot handoff](handoff/README.md) for plain stdin,
+host-supplied metadata and reproducible local examples with Moli,
+Lightpanda and Obscura. All three are optional.
 
 ## Keep the library independent
 

@@ -1,0 +1,67 @@
+package = it.skrape.cli.image
+compilerOpts.linux = -D_GNU_SOURCE
+---
+#include "image.h"
+#include <fcntl.h>
+#include <limits.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
+
+static inline const char *worker_hash(void) { return CLI_DIGEST; }
+static inline int worker_size(void) { return CLI_LENGTH; }
+static inline int worker_embedded(void) { return CLI_EMBEDDED; }
+
+// Resolve the executable rather than argv[0], the working directory or a search path.
+static inline int worker_copy(int8_t *destination) {
+#if CLI_EMBEDDED
+    memcpy(destination, cli_image, CLI_LENGTH);
+    return 0;
+#else
+    char path[PATH_MAX], actual[PATH_MAX];
+#ifdef __APPLE__
+    uint32_t length = sizeof(path);
+    if (_NSGetExecutablePath(path, &length)) return 1;
+#else
+    ssize_t length = readlink("/proc/self/exe", path, sizeof(path));
+    if (length < 0 || (size_t)length == sizeof(path)) return 1;
+    path[length] = 0;
+#endif
+    if (!realpath(path, actual)) return 1;
+    char *end = strrchr(actual, '/');
+    if (!end || (size_t)(end - actual) + sizeof("/skrape-worker") > sizeof(actual)) return 1;
+    strcpy(end, "/skrape-worker");
+    int fd = open(actual, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return 1;
+    struct stat info;
+    size_t read_bytes = 0;
+    if (fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_size == CLI_LENGTH) {
+        while (read_bytes < CLI_LENGTH) {
+            ssize_t n = read(fd, destination + read_bytes, CLI_LENGTH - read_bytes);
+            if (n <= 0) break;
+            read_bytes += n;
+        }
+    }
+    close(fd);
+    return read_bytes == CLI_LENGTH ? 0 : 2;
+#endif
+}
+
+// The Kotlin owner polls this flag and waits for worker cleanup before exiting.
+static volatile sig_atomic_t cli_stopped;
+static void cli_stop(int signum) { if (!cli_stopped) cli_stopped = signum; }
+static inline void watch_stop(void) {
+    signal(SIGINT, cli_stop);
+    signal(SIGTERM, cli_stop);
+}
+static inline void stop_watching(void) {
+    signal(SIGINT, SIG_DFL);
+    signal(SIGTERM, SIG_DFL);
+}
+static inline int stop_signal(void) { return cli_stopped; }

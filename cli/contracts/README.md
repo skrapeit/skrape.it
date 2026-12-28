@@ -29,7 +29,7 @@ evolve independently. A higher CLI version never silently upgrades a saved rule.
 | --- | --- | --- |
 | [Job](v1/job.schema.json) | Ordered source IDs each name a recipe and either a file or a caller-bound input. A bound input can have a plan. | Caller resolves every reference using approved roots or handles. |
 | [Recipe](v1/recipe.schema.json) | Row selector and ordered field rules on one decoded document. | Data only. No transport, commands, scripts, templates or callbacks. |
-| [Action plan](v1/plan.schema.json) | Ordered click, fill and wait steps in one live session. | Caller explicitly grants the browser, destinations and parameters. |
+| [Action plan](v1/plan.schema.json) | Ordered click, fill, Enter, wait and assert steps in one live session. | Caller explicitly grants the browser, destinations and parameters. |
 | [Saved run](v1/saved-run.schema.json) | Manifest binding exact observations, rules, versions and settings. | Caller controls storage, retention, access and deletion. |
 
 Jobs accept 1–64 sources, recipes 1–32 fields and plans 1–32 steps.
@@ -118,7 +118,10 @@ A [source record](v1/result.schema.json) carries a run ID, source ID, ordered
 rows, structured run diagnostics and [evidence](v1/evidence.schema.json).
 The [HTTP preview](../http/README.md) also supplies the optional `capture`
 object. Its SHA-256 covers the UTF-8 bytes of the decoded document. A failed
-acquisition has a reason and a null digest. Local records omit `capture`.
+acquisition has a reason and a null digest. Ordinary local records omit
+`capture`. A [host-supplied snapshot](../handoff/README.md) instead uses
+`capture.kind = "supplied"` with explicit nulls for unavailable metadata.
+These claims come from the host, independently of HTTP acquisition.
 The original preview schema rejects the new property. Update strict validators
 before enabling URL acquisition. A capture description alone cannot replay a page.
 

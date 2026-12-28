@@ -30,7 +30,7 @@ internal class Replay(private val root: Skrape) : CoreCliktCommand("replay") {
         val format = if (lines) Format.JSONL else Format.JSON
         val report = if (replacement == null) Report(format, run = verified.run, retained = true) else Report(format)
         for (page in verified.pages) {
-            report.evaluate(if (replacement == null) page else Document(page.id, replacement, page.html, page.base, page.capture))
+            report.evaluate(if (replacement == null) page else Document(page.id, replacement, page.html, page.base, page.capture, page.renderer))
         }
         root.exit = report.finish()
     }
@@ -134,12 +134,32 @@ private fun loadPage(
     }
     val metadata = entry["capture"]?.let { it as? JsonObject ?: incompatible("/capture") }
     if (metadata != null) metadata.checkCapture(base, digest)
-    val page = Document(source.id, rule, html, base, metadata)
+    val renderer = if (entry["rendererVersion"] == JsonNull) null else entry.string("rendererVersion")
+    if (renderer != null && !Regex("[0-9a-f]{64}").matches(renderer)) incompatible("/rendererVersion")
+    val proof = if ("planVersion" in entry) {
+        if (renderer == null || metadata?.containsKey("kind") == true) incompatible("/planVersion")
+        val plan = files.checked("plan-$index.json", DEFINITION_BYTES, entry["planSha256"])
+        val checkpoints = files.checked("checkpoints-$index.json", DEFINITION_BYTES, entry["checkpointsSha256"])
+        ActionProof(plan, checkpoints).also { it.verify(html.digest()) }
+    } else null
+    val page = Document(source.id, rule, html, base, metadata, renderer, proof)
     if (page.metadata(retention) != entry) incompatible()
     return page
 }
 
 private fun JsonObject.checkCapture(base: String?, digest: JsonElement?) {
+    if (this["kind"] == JsonPrimitive("supplied")) {
+        val suppliedBase = try {
+            validateHandoff()
+        } catch (failure: DefinitionException) {
+            incompatible("/capture" + failure.pointer)
+        } catch (failure: ReplayFailure) {
+            incompatible("/capture" + failure.pointer)
+        }
+        if (suppliedBase != base) incompatible("/capture/finalUrl")
+        if (this["sha256"] != digest) changed("/capture/sha256")
+        return
+    }
     if (keys != setOf("requestedUrl", "finalUrl", "capturedAt", "status", "requests", "sha256", "encoding") ||
         !string("requestedUrl").safeBase() || string("finalUrl") != base ||
         Instant.parseOrNull(string("capturedAt")) == null || this["status"] != JsonPrimitive(200) ||

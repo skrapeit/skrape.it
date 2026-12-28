@@ -3,6 +3,7 @@
 package it.skrape.browser.dom
 
 import it.skrape.browser.BrowserActions
+import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserTimeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -46,10 +47,16 @@ public class DomPageSession(
     private val idle = AtomicReference<NativeWorkerPipe?>(null)
 
     /** Run only the supplied actions against the live document. A full navigation returns its destination. */
+    public suspend fun snapshot(actions: BrowserActions.() -> Unit = {}): RenderedDocument =
+        snapshot(Offline) { page.steps(actions) }
+
     @Suppress("InjectDispatcher")
-    public suspend fun snapshot(actions: BrowserActions.() -> Unit = {}): RenderedDocument = exchanges.withLock {
+    internal suspend fun snapshot(
+        services: DocumentServices,
+        buildSteps: () -> List<BrowserStep>,
+    ): RenderedDocument = exchanges.withLock {
         check(!closed.load()) { "Page session is closed" }
-        val steps = page.steps(actions)
+        val steps = buildSteps()
         var completed = false
         try {
             val result = withTimeoutOrNull(exchangeTimeout) {
@@ -57,7 +64,7 @@ public class DomPageSession(
                     check(!closed.load()) { "Page session is closed" }
                     val pipe = idle.exchange(null) ?: NativeWorkerPipe(worker.bytes, closed::load)
                     try {
-                        pipe.exchange(coroutineContext) { page.snapshot(it, html, steps) }
+                        pipe.exchange(coroutineContext) { page.snapshot(it, html, steps, services = services) }
                     } finally {
                         // Only the exchange owner may free the native handle while polling.
                         idle.store(pipe)

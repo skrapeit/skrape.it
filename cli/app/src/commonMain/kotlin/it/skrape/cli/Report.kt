@@ -37,6 +37,10 @@ internal class Report(
     private var partial = false
 
     fun evaluate(document: Document) {
+        if (archive != null && document.base != null && !document.base.safeBase()) {
+            failure(document.id, document.rule, "ACQUISITION_FAILED", renderer = document.renderer, proof = document.proof)
+            return
+        }
         archive?.add(document)
         val evaluation = document.evaluation
         val source = document.id
@@ -46,9 +50,23 @@ internal class Report(
         record(source, evaluation.rows, diagnostics, evaluation.complete, document.capture, evaluation.evidence)
     }
 
-    fun failure(source: String, rule: Recipe, code: String, capture: JsonObject? = null) {
-        archive?.add(Document(source, rule, null, null, capture))
-        record(source, emptyList(), listOf(diagnostic(source, code)), complete = false, capture = capture)
+    fun failure(
+        source: String,
+        rule: Recipe,
+        code: String,
+        capture: JsonObject? = null,
+        snapshot: Snapshot? = null,
+        renderer: String? = null,
+        proof: ActionProof? = snapshot?.proof,
+    ) {
+        archive?.add(Document(source, rule, null, null, capture, renderer, proof))
+        val issue = buildJsonObject {
+            diagnostic(source, code).forEach { (key, value) -> put(key, value) }
+            snapshot?.step?.let { put("step", it) }
+            snapshot?.matched?.let { put("matched", it) }
+            if (snapshot?.step != null) proof?.last?.let { put("lastObservation", it) }
+        }
+        record(source, emptyList(), listOf(issue), complete = false, capture = capture)
     }
 
     private fun record(
