@@ -121,7 +121,8 @@ separately. Headers and cookies reflect what the engine exposes and can be empty
 cookie storage can contain additional values. The DSL checks the entire sequence before
 rendering. An `UnsupportedBrowserAction` names the backend, action and step. It is separate
 from a runtime failure or timeout. A remote client learns about unsupported steps from the
-[server](../../browser/remote/README.md).
+[server](../../browser/remote/README.md). The [plan compatibility decision](../decisions/0009-browser-plans.md)
+explains how future operations can coexist with these five actions.
 
 Use `val page = backend.render(request)` to read `page.html`, `page.url` and
 `page.navigation?.status`. A history change can leave the final URL without a matching

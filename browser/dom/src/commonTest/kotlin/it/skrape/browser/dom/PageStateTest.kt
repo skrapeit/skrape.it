@@ -10,9 +10,11 @@ class PageStateTest {
 
     @Test
     fun rejectsAnUnknownWorkerWithoutWritingDocumentBytes() {
-        val pipe = Replies("skrape-dom/0")
-        assertFailsWith<BrowserFailure> { pipe.awaitReady() }
-        assertEquals(0, pipe.sent)
+        for (handshake in listOf("skrape-dom/0", "skrape-dom/2")) {
+            val pipe = Replies(handshake)
+            assertFailsWith<BrowserFailure> { pipe.awaitReady() }
+            assertEquals(0, pipe.sent)
+        }
     }
 
     @Test
