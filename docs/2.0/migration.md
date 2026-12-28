@@ -93,6 +93,14 @@ For Java callers, replace `ParserKt.htmlDocument(html, StandardCharsets.UTF_8, f
 with [`ParserKt.htmlDocument(html, baseUri)`](../../examples/published-kmp/maven/ParseTitle.java).
 The input is already a decoded string. For JavaScript, choose a [browser backend](#browser-rendering).
 
+### Optional Markdown conversion after rc.3 (unreleased)
+
+For [Markdown output](markdown.md), add `it.skrape:skrapeit-markdown` and import
+`it.skrape.markdown.toMarkdown`. Existing parser and HTTP projects gain no mandatory
+dependencies. The parser also adds `it.skrape.selects.forEachChildNode` for custom
+traversal. `forEachChildNode(onText, onElement)` visits direct children in order,
+skipping comments and raw script and style data.
+
 ### Read a file or stream on the JVM
 
 Replace `htmlDocument(file, …)` and `htmlDocument(bytes, …)` with a call that

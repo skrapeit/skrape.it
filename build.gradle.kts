@@ -36,6 +36,7 @@ dependencies {
     dokka(projects.browser.remote)
     dokka(projects.browser.webview)
     dokka(projects.htmlParser)
+    if (findProject(":markdown") != null) dokka(project(":markdown"))
     dokka(projects.extension.ktor)
     dokka(projects.extension.mockMvc)
 }

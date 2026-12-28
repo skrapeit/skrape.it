@@ -173,6 +173,10 @@ public abstract class it/skrape/selects/DomTreeElement : it/skrape/selects/CssSe
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class it/skrape/selects/DomTreeElementKt {
+	public static final fun forEachChildNode (Lit/skrape/selects/DomTreeElement;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+}
+
 public class it/skrape/selects/ElementNotFoundException : it/skrape/SkrapeException {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

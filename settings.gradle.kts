@@ -109,6 +109,10 @@ include(":browser:moli")
 include(":browser:remote")
 include(":browser:webview")
 include(":html-parser")
+// Keep the 2.0.0 release and desktop rehearsal publication sets unchanged (ADR 0008).
+if (providers.gradleProperty("VERSION_NAME").get().endsWith("-SNAPSHOT")) {
+    include(":markdown")
+}
 include(":integrationtests")
 include(":extension:ktor")
 include(":extension:mock-mvc")

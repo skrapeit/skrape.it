@@ -48,14 +48,14 @@ internal class Dependencies(private val module: String, private val target: Stri
         if (module in contracts && (target.isEmpty() || target in desktop)) {
             verifyContracts(label, deps, isPom, sources)
         }
+        if (module in standaloneApi) verifyStandalone(label, deps, isPom, sources)
         if (module !in core) return
         for ((coordinates) in deps) {
             val (group, name) = coordinates
-            val matcher = group == GROUP && name.startsWith(MATCHERS)
+            val optional = group == GROUP && (name.startsWith(MATCHERS) || name.startsWith(MARKDOWN))
             val html = group == "org.jetbrains.kotlinx" && name.startsWith("kotlinx-html")
-            check(!matcher && !html) { "$artifact $label pulls in $coordinates" }
+            check(!optional && !html) { "$artifact $label pulls in $coordinates" }
         }
-        if (module == PARSER || module == DSL) verifyStandalone(label, deps, isPom, sources)
     }
 
     private fun verifyContracts(label: String, deps: List<Dependency>, isPom: Boolean, sources: Boolean) {
@@ -84,9 +84,10 @@ internal class Dependencies(private val module: String, private val target: Stri
     }
 
     private fun verifyStandalone(label: String, deps: List<Dependency>, isPom: Boolean, sources: Boolean) {
-        // Gradle selects the platform from the root module. Maven requires the target-specific DSL artifact.
-        val expected = if (module == PARSER && !sources) {
-            val name = if (isPom) DSL + suffix else DSL
+        // Gradle selects the platform from the root module. Maven requires the target-specific artifact.
+        val dependency = standaloneApi.getValue(module)
+        val expected = if (dependency != null && !sources) {
+            val name = if (isPom) dependency + suffix else dependency
             val scope = if (isPom && target.isEmpty()) "runtime" else "compile"
             listOf(Dependency(Coordinates(GROUP, name, version), scope))
         } else {

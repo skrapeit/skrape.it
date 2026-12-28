@@ -124,6 +124,31 @@ internal class DependenciesTest {
     }
 
     @Test
+    fun `Markdown exports just the matching parser platform`() {
+        val markdown = Dependencies(MARKDOWN, "jvm", "1.0")
+        val parser = Dependency(Coordinates(GROUP, "$PARSER-jvm", "1.0"))
+        val parserApi = variant("api", module = PARSER)
+        val metadata = listOf(parserApi, variant("runtime", module = PARSER))
+        expectCatching { markdown.verify(listOf(parser), metadata) }.isSuccess()
+        expectCatching { markdown.verify(listOf(parser, pom), metadata) }.isFailure()
+        val fetcher = variant("runtime", module = BASE)
+        expectCatching { markdown.verify(listOf(parser), listOf(parserApi, fetcher)) }.isFailure()
+    }
+
+    @Test
+    fun `Markdown stays out of the aggregate and its assertions dependency`() {
+        val markdown = Dependency(Coordinates(GROUP, "$MARKDOWN-jvm", "1.0"))
+        val clean = JsonObject(api - "dependencies")
+        for (module in listOf("skrapeit", "skrapeit-assertions")) {
+            val consumer = Dependencies(module, "jvm", "1.0")
+            expectCatching { consumer.verify(emptyList(), listOf(clean)) }.isSuccess()
+            expectCatching { consumer.verify(listOf(markdown), listOf(clean)) }.isFailure()
+            val markdownRuntime = variant("runtime", module = MARKDOWN)
+            expectCatching { consumer.verify(emptyList(), listOf(clean, markdownRuntime)) }.isFailure()
+        }
+    }
+
+    @Test
     fun `the DSL may not depend on the parser`() {
         val dsl = Dependencies(DSL, "jvm", "1.0")
         expectCatching { dsl.verify(emptyList(), listOf(variant("api", module = PARSER))) }.isFailure()

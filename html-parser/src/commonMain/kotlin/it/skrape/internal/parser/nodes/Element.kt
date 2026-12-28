@@ -35,6 +35,15 @@ internal open class Element(
     override val siblings: List<Element> get() = siblingElements()
     override val subtree: Sequence<Element> get() = stream()
 
+    override fun forEachChildNode(onText: (String) -> Unit, onElement: (DomElement) -> Unit) {
+        repeat(childNodeSize()) { index ->
+            when (val child = childNode(index)) {
+                is TextNode -> onText(child.getWholeText())
+                is Element -> onElement(child)
+            }
+        }
+    }
+
     override fun descendants(css: String): Sequence<Element> = selectDescendants(css)
     override fun attribute(key: String): String? = attributeOrNull(key)
     override fun absoluteUrl(key: String): String = absUrl(key)
