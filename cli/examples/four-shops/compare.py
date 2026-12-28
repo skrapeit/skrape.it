@@ -10,7 +10,7 @@ import sys
 
 
 from jsonschema import ValidationError
-from policy import REQUIRED, TARGETS, cents, decide
+from policy import REQUIRED, TARGETS, cents, cheapest, decide
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "contracts"))
 from skrape_wire import check_response, decode
@@ -51,8 +51,7 @@ def compare(binary, job=FIXTURES / "job.json", *, save=None, replay=None):
     summary, records = validate(process.stdout, process.returncode)
     offers = [decide(item) for item in records]
     confirmed = [item for item in offers if item["decision"] == "confirmed"]
-    minimum = min((item["deliveredCents"] for item in confirmed), default=None)
-    winners = [item["source"] for item in confirmed if item["deliveredCents"] == minimum]
+    winners = cheapest(confirmed)
     report = {
         "policyVersion": 1, "run": summary["run"], "extractionExit": summary["exit"],
         "requested": {"model": "Nova X1 black 256 GB", "shopIds": TARGETS, **REQUIRED},

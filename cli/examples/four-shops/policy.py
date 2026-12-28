@@ -69,5 +69,9 @@ def overall(batch):
             return None
         if offer["decision"] == "confirmed":
             eligible.append(offer)
+    return cheapest(eligible)
+
+
+def cheapest(eligible):
     minimum = min((item["deliveredCents"] for item in eligible), default=None)
     return [item["source"] for item in eligible if item["deliveredCents"] == minimum]
