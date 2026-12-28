@@ -9,9 +9,22 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
+from typing import NamedTuple
 
 
-VERSIONS = {"moli": "1.1.34", "lightpanda": "1.0.8", "obscura": "0.3.0"}
+class Browser(NamedTuple):
+    version: str
+    version_flag: str = "--version"
+    wait: str = "--wait-selector"
+    flags: tuple = ()
+    fetch_flags: tuple = ()
+
+
+BROWSERS = {
+    "moli": Browser("1.1.34"),
+    "lightpanda": Browser("1.0.8", "version", fetch_flags=("--ca-cert", "/etc/ssl/cert.pem") if sys.platform == "darwin" else ()),
+    "obscura": Browser("0.3.0", wait="--selector", flags=("--allow-private-network",)),
+}
 SELECTOR = "main .now"
 READY = "#ready"
 
@@ -35,14 +48,11 @@ class Fixture(BaseHTTPRequestHandler):
 def render(name, browser, directory, html):
     env = {"HOME": str(directory), "TMPDIR": str(directory), "PATH": "/nonexistent",
            "LIGHTPANDA_DISABLE_TELEMETRY": "true"}
-    version = "version" if name == "lightpanda" else "--version"
-    check = subprocess.run([browser, version], capture_output=True, timeout=10, env=env, check=True)
-    if VERSIONS[name] not in check.stdout.decode().split():
-        raise ValueError(f"expected {name} {VERSIONS[name]}")
-    wait = "--selector" if name == "obscura" else "--wait-selector"
+    config = BROWSERS[name]
+    check = subprocess.run([browser, config.version_flag], capture_output=True, timeout=10, env=env, check=True)
+    if config.version not in check.stdout.decode().split():
+        raise ValueError(f"expected {name} {config.version}")
     # This fixture always constructs its own loopback URL and never accepts a caller's URL.
-    local = ["--allow-private-network"] if name == "obscura" else []
-    trust = ["--ca-cert", "/etc/ssl/cert.pem"] if name == "lightpanda" and sys.platform == "darwin" else []
     with HTTPServer(("127.0.0.1", 0), Fixture) as server:
         server.navigations = 0
         server.html = html
@@ -51,17 +61,28 @@ def render(name, browser, directory, html):
         thread.start()
         try:
             result = subprocess.run(
-                [browser, *local, "fetch", "--dump", "html", *trust, wait, READY, url],
+                [browser, *config.flags, "fetch", "--dump", "html", *config.fetch_flags, config.wait, READY, url],
                 cwd=directory, env=env, capture_output=True, timeout=20, check=True,
             )
         finally:
             server.shutdown()
             thread.join()
         assert server.navigations == 1
+    return handoff(name, result)
+
+
+def handoff(name, result):
+    result.check_returncode()
+    # These are the exact markers for this fixture and the three qualified versions.
+    page = result.stdout
+    if not 0 < len(page) <= 65536 or not page.rstrip().endswith(b"</body></html>"):
+        raise ValueError("incomplete document")
+    if b'<span id="ready"' not in page.partition(b"</main>")[0]:
+        raise ValueError("missing ready offer")
     # The browser only returned HTML. Never guess the final URL, status or capture time.
     return result.stdout, {
         "handoffVersion": 1, "kind": "supplied", "upstreamExit": result.returncode, "complete": True,
-        "renderer": name, "rendererVersion": VERSIONS[name], "sha256": sha256(result.stdout).hexdigest(),
+        "renderer": name, "rendererVersion": BROWSERS[name].version, "sha256": sha256(result.stdout).hexdigest(),
         "finalUrl": None, "status": None, "capturedAt": None,
     }
 
@@ -80,7 +101,12 @@ def exercise(binary, name, browser, amount):
         raw = run(*command, data=markup, status=3)
         assert not raw["results"][0]["rows"]
         rendered, metadata = render(name, browser, directory, markup)
-        assert 0 < len(rendered) <= 65536
+        for broken in (rendered.partition(b"</main>")[0], rendered.replace(b'id="ready"', b'id="pending"')):
+            try:
+                handoff(name, subprocess.CompletedProcess([], 0, stdout=broken))
+            except ValueError:
+                continue
+            raise AssertionError("accepted an incomplete dump with exit 0")
         # The HTTP service is already gone before extraction or replay.
         expected = [{"value": amount}]
         assert run(*command, data=rendered)["results"][0]["rows"] == expected
@@ -89,13 +115,13 @@ def exercise(binary, name, browser, amount):
         assert report["results"][0]["rows"] == expected
         assert report["results"][0]["capture"] == metadata
         assert report == run("replay", "saved", "--offline")
-        print(name, VERSIONS[name], amount, "one navigation, raw unresolved, capture and replay passed")
+        print(name, BROWSERS[name].version, amount, "one navigation, raw unresolved, capture and replay passed")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
-    parser.add_argument("name", choices=VERSIONS)
+    parser.add_argument("name", choices=BROWSERS)
     parser.add_argument("browser", type=Path)
     args = parser.parse_args()
     for price in (49900, 52900, 47900):

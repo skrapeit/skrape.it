@@ -77,7 +77,10 @@ python3 cli/handoff/check.py "$binary" obscura "$OBSCURA"
 Each row covers 49900, 52900 and 47900 cents in separate runs. Each run
 counts one document navigation. The raw page has only a 999-cent case
 outside the offer. It fails the required field. A timer inserts the phone
-price. The harness stops the server before parsing the captured HTML,
+price. The adapter checks both the inserted marker and the closing document
+tags. It rejects a truncated dump even if it includes the price and the
+browser exited successfully. These checks are specific to this fixture.
+The harness stops the server before parsing the captured HTML,
 then verifies both stdin extraction and saved replay. The test was run
 with browser access restricted to loopback. The harness itself does not
 install OS policies. Lightpanda uses the system PEM file on macOS and

@@ -181,6 +181,20 @@ class Command(unittest.TestCase):
         self.reject("DENIED", *args, "--base-url", "https://elsewhere.example/")
         self.reject("DENIED", *args, "--engine", "dom")
         self.reject("INPUT_CHANGED", *args)
+        self.reject("CAPABILITY_UNAVAILABLE", *args, page, "--plan", "secret.json")
+        exact = json.dumps(capture | {"handoffVersion": 1.0, "status": 200.0}).replace('"upstreamExit": 0,', '"upstreamExit": 0e0,')
+        path.write_text(exact)
+        self.assertEqual(capture, self.response(self.invoke(*args, page))[0]["capture"])
+        for key in capture:
+            path.write_text(json.dumps({k: v for k, v in capture.items() if k != key}))
+            self.assertEqual("/" + key, self.reject("INVALID_INPUT", *args, "missing.html")["pointer"])
+        for key, value, code in [
+            ("handoffVersion", "1", "INVALID_INPUT"), ("handoffVersion", 2, "UNSUPPORTED_VERSION"),
+            ("sha256", "bad", "INVALID_INPUT"), ("complete", False, "INVALID_INPUT"),
+            ("status", 200.1, "INVALID_INPUT"), ("upstreamExit", 1, "INVALID_INPUT"),
+        ]:
+            path.write_text(json.dumps(capture | {key: value}))
+            self.assertEqual("/" + key, self.reject(code, *args, "missing.html")["pointer"])
         for edit in [{"cookies": "secret"}, {"upstreamExit": 1}, {"status": 206}, {"status": 404},
                      {"complete": False}, {"capturedAt": "not a time"}, {"renderer": None}]:
             path.write_text(json.dumps(capture | edit))
@@ -191,9 +205,14 @@ class Command(unittest.TestCase):
         unknown = capture | dict.fromkeys(["renderer", "rendererVersion", "finalUrl", "status", "capturedAt"])
         path.write_text(json.dumps(unknown))
         self.assertEqual(unknown, self.response(self.invoke(*args, data=body))[0]["capture"])
-        manifest["sources"][0]["capture"]["status"] = 404
-        (saved / "manifest.json").write_text(json.dumps(manifest))
-        self.reject("INVALID_INPUT", "replay", saved)
+        for key, value, code in [
+            ("status", 404, "INCOMPATIBLE_REPLAY"), ("status", "200", "INCOMPATIBLE_REPLAY"),
+            ("handoffVersion", 2, "INCOMPATIBLE_REPLAY"), ("sha256", "0" * 64, "INPUT_CHANGED"),
+        ]:
+            manifest["sources"][0]["capture"] = capture | {key: value}
+            (saved / "manifest.json").write_text(json.dumps(manifest))
+            error = self.reject(code, "replay", saved)
+            self.assertEqual("/sources/0/capture/" + key, error["pointer"])
 
     def test_snapshot_replay_and_new_rule(self):
         saved = self.root / "private run"

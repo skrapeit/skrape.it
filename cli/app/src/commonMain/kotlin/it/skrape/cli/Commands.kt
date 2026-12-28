@@ -141,8 +141,9 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
                 return preflight("DENIED")
             }
             val supplied = readDefinition(readFile(metadata, DEFINITION_BYTES))
+            val resolved = supplied.validateHandoff()
             val html = localInput(file)
-            val resolved = supplied.verifyHandoff(JsonPrimitive(html.digest()))
+            if (supplied["sha256"] != JsonPrimitive(html.digest())) throw ReplayFailure("INPUT_CHANGED", "/sha256")
             return output.process { report ->
                 report.evaluate(Document(id, rule, html, resolved, supplied))
                 report.finish()
