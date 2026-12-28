@@ -89,7 +89,8 @@ class Comparison(unittest.TestCase):
             validate(data.replace('"evidenceVersion":', '"extra": true, "evidenceVersion":'), 0)
         path = self.saved / "comparison.json"
         original = json.loads(path.read_text())
-        for key, value in [("policyVersion", 2), ("run", "another"), ("cheapestConfirmed", ["D"])]:
+        for key, value in [("policyVersion", 2), ("policyVersion", True), ("extractionExit", False),
+                           ("run", "another"), ("cheapestConfirmed", ["D"])]:
             path.write_text(json.dumps({**original, key: value}))
             self.invoke("--replay", self.saved, status=2)
 

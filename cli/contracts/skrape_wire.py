@@ -59,7 +59,12 @@ def check_stream(records, sources):
     if not records or records[-1].get("kind") != "summary":
         raise ValueError("incomplete stream")
     *results, summary = records
-    SCHEMA["response"].validate({"results": results, "summary": summary})
+    check_response({"results": results, "summary": summary}, sources)
+
+
+def check_response(response, sources):
+    SCHEMA["response"].validate(response)
+    results, summary = response["results"], response["summary"]
     if unique(results, "source") != sources:
         raise ValueError("source order")
     for result in results:

@@ -13,7 +13,7 @@ import sys
 from jsonschema import ValidationError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "contracts"))
-from skrape_wire import SCHEMA, check_stream, decode
+from skrape_wire import check_response, decode
 
 
 FIXTURES = Path(__file__).with_name("fixtures")
@@ -68,9 +68,8 @@ def decide(record):
 
 def validate(data, exit_code):
     response = decode(data)
-    SCHEMA["response"].validate(response)
+    check_response(response, list(TARGETS))
     summary, records = response["summary"], response["results"]
-    check_stream([*records, summary], list(TARGETS))
     if summary["exit"] != exit_code:
         raise ValueError("exit mismatch")
     return summary, records
@@ -81,7 +80,8 @@ def verify_decision(path, report):
         info = os.fstat(file.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_size > 8 * 1024 * 1024:
             raise ValueError("invalid comparison file")
-        if decode(file.read(8 * 1024 * 1024 + 1)) != report:
+        saved = decode(file.read(8 * 1024 * 1024 + 1))
+        if json.dumps(saved, sort_keys=True) != json.dumps(report, sort_keys=True):
             raise ValueError("policy, run or decision changed")
 
 
