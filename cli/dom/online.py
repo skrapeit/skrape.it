@@ -27,6 +27,11 @@ REQUESTS = []
 BLOCKED = Event()
 DONE = Event()
 DEADLINE = Event()
+STALE = ("/focus-change", "/remove", "/fill-move", "/page-fill")
+
+
+def stale_requests(path):
+    return [(RULES, None), (path, None)] + ([("/other-form", None)] if path == "/fill-move" else [])
 
 
 class Shop(BaseHTTPRequestHandler):
@@ -69,7 +74,7 @@ class Shop(BaseHTTPRequestHandler):
                       </script>"""
         elif self.path == "/navigation-timeout":
             body = '<a id="last" href="/resource-timeout">Next</a>'
-        elif self.path in ("/focus-change", "/fill-move", "/remove", "/other-form"):
+        elif self.path in STALE or self.path == "/other-form":
             body = """<form><input id="region"></form>
                       <form action="/unexpected"><input id="other"></form>
                       <main id="offer" data-eur-cents="39900"></main>
@@ -82,9 +87,10 @@ class Shop(BaseHTTPRequestHandler):
                 "/focus-change": "other.focus()",
                 "/fill-move": "location.href='/other-form'",
                 "/remove": "field.remove()",
+                "/page-fill": "Promise.resolve().then(() => fillControl(other, 'changed'))",
                 "/other-form": None,
             }[self.path]
-            script = "other.focus()" if handler is None else f"field.addEventListener('change', () => {{ {handler} }})"
+            script = "fillControl(other, 'changed')" if handler is None else f"field.addEventListener('change', () => {{ {handler} }})"
             body += f"<script>{script}</script>"
         elif self.path == "/shop":
             body = OFFER
@@ -144,17 +150,14 @@ def exercise(host, root, origin):
     assert invoke(host, *BASE, "--url", origin + "/shop", status=2) == "DENIED"
     assert invoke(host, *url("/shop"), "--step", "click:.many", status=2) == "INVALID_CSS"
     assert not REQUESTS
-    for path in ("/focus-change", "/remove", "/fill-move"):
+    for path in STALE:
         REQUESTS.clear()
         rejected = invoke(host, *url(path), "--step", "fill:#region=region", "--param", "region=DE",
                           "--step", "enter", status=4)["results"][0]
         issue = rejected["diagnostics"][0]
         assert issue["code"] == "ACTION_UNCERTAIN" and issue["step"] == 2, rejected
         assert issue["lastObservation"]["step"] == 1
-        expected = [(RULES, None), (path, None)]
-        if path == "/fill-move":
-            expected.append(("/other-form", None))
-        assert REQUESTS == expected, REQUESTS
+        assert REQUESTS == stale_requests(path), REQUESTS
     REQUESTS.clear()
     saved = root / "saved"
     report = invoke(host, *url("/shop"), *PLAN, "--save", saved, "--save-inputs")
