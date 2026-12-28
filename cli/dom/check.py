@@ -36,6 +36,9 @@ def verify(archive, directory):
     assert subprocess.run(verify, input=b"modified", capture_output=True).returncode != 0
     subprocess.run(["tar", "-xzf", archive.resolve(), "-C", directory], check=True)
     assert (directory / "notices" / "QUICKJS-LICENSE").is_file()
+    assert (directory / "kotlin-native-licenses" / "LICENSE.txt").is_file()
+    assert (directory / "THIRD-PARTY-NOTICES.txt").is_file()
+    assert "kotlinx.coroutines" in (directory / "CLI-NOTICES.txt").read_text()
     assert (directory / "native.sb").is_file() and (directory / "lockdown.c").is_file()
 
 
@@ -70,26 +73,38 @@ def clean_linux(directory):
 
 def cancelled(host):
     data = b"<script>while(true){}</script>"
-    with subprocess.Popen([host, *DOM], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    saved = host.parent / "cancelled"
+    with subprocess.Popen([host, *DOM, "--save", saved], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, env=ENV) as process:
         process.stdin.write(data)
         process.stdin.close()
-        # Wait for the second worker, after the capability probe. Check the actual PID on exit.
+        # The CLI reserves this path only after the probe has been closed and reaped.
         until = time.monotonic() + 8
         while time.monotonic() < until:
-            child = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True)
-            if child.stdout:
-                pid = int(child.stdout.splitlines()[0])
-                time.sleep(0.06)
-                if subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode == 0:
+            if saved.is_dir():
+                child = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True)
+                if child.stdout:
+                    pid = int(child.stdout.splitlines()[0])
                     break
             time.sleep(0.005)
         else:
-            raise AssertionError("no running worker")
+            raise AssertionError("no render worker")
         process.send_signal(signal.SIGINT)
         assert process.wait(timeout=4) == 130
         assert not process.stdout.read()
         assert subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode != 0
+    assert not saved.exists()
+    invoke(host, *ARGS, "--save", saved, data=PAGE)
+
+
+def measure(host):
+    # This subprocess starts just the CLI. Keep tar, openssl and previous samples out of its RSS.
+    start = time.monotonic()
+    report = invoke(host, *DOM, data=PAGE)
+    elapsed = time.monotonic() - start
+    assert report["results"][0]["rows"] == [{"value": "19.95"}]
+    unit = 1024 if sys.platform == "darwin" else 1
+    print(json.dumps([elapsed, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // unit]))
 
 
 def check(directory, layout):
@@ -99,12 +114,9 @@ def check(directory, layout):
     link.symlink_to(binary)
     worker = directory / "skrape-worker"
     assert worker.exists() == (layout == "companion")
-    start = time.monotonic()
-    report = invoke(link, *DOM, data=PAGE)
-    elapsed = time.monotonic() - start
-    unit = 1024 if sys.platform == "darwin" else 1
-    print("Cumulative child peak RSS KiB incl. verification", resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // unit)
-    assert report["results"][0]["rows"] == [{"value": "19.95"}]
+    metrics = subprocess.check_output([sys.executable, __file__, "--measure", link], timeout=20)
+    elapsed, rss = json.loads(metrics)
+    print(layout, "peak RSS KiB", rss)
     info = invoke(link, "capabilities")
     assert info["browser"] and not info["network"] and info["dom"]["layout"] == layout
     assert info["dom"]["reason"] == "READY"
@@ -120,6 +132,13 @@ def check(directory, layout):
     assert metadata["rendererVersion"] == info["dom"]["workerSha256"]
     assert metadata["inputSha256"] == hashlib.sha256((saved / "page-0.html").read_bytes()).hexdigest()
     isolation_required(link)
+    history = b"""<a href="offer">Link</a><script>history.replaceState({}, "", "/updated/")</script>"""
+    folder = directory / "history"
+    changed = invoke(link, "extract", "--engine", "dom", "--base-url", "https://shop.example/old/",
+                     "--css", "a", "--attr", "href", "--type", "url", "--save", folder, "--save-inputs", data=history)
+    assert changed["results"][0]["rows"] == [{"value": "https://shop.example/updated/offer"}]
+    assert json.loads((folder / "manifest.json").read_bytes())["sources"][0]["baseUrl"] == "https://shop.example/updated/"
+    assert invoke(link, "replay", folder) == changed
     cancelled(link)
     if sys.platform == "linux":
         clean_linux(directory)
@@ -137,6 +156,9 @@ def check(directory, layout):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--measure":
+        measure(sys.argv[2])
+        sys.exit(0)
     identities = set()
     for kind in ("companion", "embedded"):
         archive = Path(f"skrape-{kind}-{sys.argv[1]}.tar.gz")

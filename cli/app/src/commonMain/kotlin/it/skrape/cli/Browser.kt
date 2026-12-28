@@ -10,4 +10,6 @@ internal class OfflineBrowser(
     val render: ((String, String?) -> Snapshot)? = null,
 )
 
-internal class Snapshot(val html: String? = null, val error: String = "ACQUISITION_FAILED")
+internal class Snapshot(val html: String? = null, val base: String? = null, val error: String = "ACQUISITION_FAILED")
+
+internal class Interrupted(val signal: Int) : Exception()

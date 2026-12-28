@@ -9,7 +9,7 @@ import it.skrape.browser.dom.DomWorker
 import it.skrape.cli.image.*
 import kotlinx.cinterop.*
 import kotlinx.coroutines.*
-import kotlin.system.exitProcess
+
 
 internal actual val domPackaged = true
 
@@ -42,7 +42,9 @@ private fun DomWorker.render(html: String, base: String?): Snapshot = runBlockin
                 when {
                     result.navigation != null || result.scriptErrors.isNotEmpty() -> Snapshot()
                     result.html.encodeToByteArray().size > DOCUMENT_BYTES -> Snapshot(error = "LIMIT_REACHED")
-                    else -> Snapshot(result.html)
+                    base == null && result.url.startsWith("https://inline.invalid/") -> Snapshot(result.html)
+                    !result.url.safeBase() -> Snapshot()
+                    else -> Snapshot(result.html, result.url)
                 }
             }
         } catch (_: BrowserTimeout) {
@@ -53,11 +55,14 @@ private fun DomWorker.render(html: String, base: String?): Snapshot = runBlockin
             Snapshot()
         }
     }
-    while (!pending.isCompleted && stop_signal() == 0) delay(5)
-    stop_watching()
-    if (stop_signal() != 0) {
-        pending.cancelAndJoin()
-        exitProcess(128 + stop_signal())
+    try {
+        while (!pending.isCompleted && stop_signal() == 0) delay(5)
+        if (stop_signal() != 0) {
+            pending.cancelAndJoin()
+            throw Interrupted(stop_signal())
+        }
+        pending.await()
+    } finally {
+        stop_watching()
     }
-    pending.await()
 }

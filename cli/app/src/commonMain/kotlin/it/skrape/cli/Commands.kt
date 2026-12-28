@@ -141,16 +141,8 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
             if (target != null || network || input?.contains("://") == true) return preflight("DENIED")
             val provider = browser()
             if (provider.render == null) return preflight("CAPABILITY_UNAVAILABLE")
-            return output.process render@{ report ->
-                val html = try {
-                    localInput(input)
-                } catch (error: InputFailure) {
-                    report.failure(id, rule, error.acquisitionCode())
-                    return@render report.finish()
-                }
-                val result = provider.render.invoke(html, baseUrl)
-                if (result.html == null) report.failure(id, rule, result.error)
-                else report.evaluate(Document(id, rule, result.html, baseUrl, renderer = provider.identity))
+            return output.process { report ->
+                report.local(id, rule, baseUrl, provider) { localInput(input) }
                 report.finish()
             }
         }
@@ -228,12 +220,20 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
 
 private fun InputFailure.acquisitionCode() = if (reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED"
 
-private fun Report.local(id: String, rule: Recipe, baseUrl: String?, read: () -> String) {
+private fun Report.local(
+    id: String,
+    rule: Recipe,
+    baseUrl: String?,
+    provider: OfflineBrowser? = null,
+    read: () -> String,
+) {
     val content = try {
         read()
     } catch (error: InputFailure) {
         failure(id, rule, error.acquisitionCode())
         return
     }
-    evaluate(Document(id, rule, content, baseUrl))
+    val snapshot = provider?.render?.invoke(content, baseUrl) ?: Snapshot(content, baseUrl)
+    if (snapshot.html == null) failure(id, rule, snapshot.error)
+    else evaluate(Document(id, rule, snapshot.html, snapshot.base, renderer = provider?.identity))
 }

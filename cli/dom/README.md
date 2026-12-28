@@ -27,7 +27,8 @@ sample/skrape replay run --offline
 Local extraction is inert unless you pass `--engine dom` on `extract`.
 The offline engine accepts files and stdin, loads no external resources,
 does not follow a navigation and has no access to the HTTP provider.
-The base URL is supplied to the session. A script error, quota failure,
+The base URL is supplied to the session. Same-origin history changes update
+the extraction and replay base. Synthetic inline origins stay private. A script error, quota failure,
 navigation or oversized output fails the source. Never fall back to stale
 HTML. Both input and snapshot have a 64 KiB budget. Evidence and optional
 snapshot storage describe the **final rendered HTML**. The manifest records
@@ -71,8 +72,8 @@ The CLI probes both layouts with a stale price, script limits, navigation,
 cancellation, denied isolation, renamed paths and offline replay. The
 library tests cover the same protocol and typed actions on JVM and Native,
 including malformed frames and cancellation. The harness logs compressed
-bytes, first extraction time including a probe, and cumulative child peak
-RSS including archive verification. The published Native fixture reports
+bytes, first extraction time including a probe, and peak RSS of the first extraction
+measured separately for each layout. The published Native fixture reports
 the mean click plus snapshot time in a preloaded page over 20 iterations.
 Compare runs only on the same host and toolchain.
 

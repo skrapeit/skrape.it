@@ -55,7 +55,7 @@ static inline int worker_copy(int8_t *destination) {
 
 // The Kotlin owner polls this flag and waits for worker cleanup before exiting.
 static volatile sig_atomic_t cli_stopped;
-static void cli_stop(int signum) { cli_stopped = signum; }
+static void cli_stop(int signum) { if (!cli_stopped) cli_stopped = signum; }
 static inline void watch_stop(void) {
     signal(SIGINT, cli_stop);
     signal(SIGTERM, cli_stop);
