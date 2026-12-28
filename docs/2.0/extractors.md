@@ -286,6 +286,71 @@ Check the scheme and destination yourself before using an extracted URL.
   `alternateLanguages` keeps alternate links with a nonblank `hreflang` as `language`, including
   `x-default`. Each recognized relation on one link contributes once.
 
+## Inspect JSON-LD offers
+
+A shop can show **499.00 EUR** for the selected SKU while its structured data
+still says **489.00 EUR**. Keep the script and its position so that you can
+explain the discrepancy even if a different block agrees with the page.
+
+The [development build](../releases/snapshot.md) includes `jsonLdBlocks` in
+the standalone parser. Reading the raw blocks requires no JSON library.
+
+```kotlin
+import it.skrape.core.extract
+import it.skrape.core.htmlDocument
+import it.skrape.core.jsonLdBlocks
+
+val page = htmlDocument("""
+    <script>/* application code */</script>
+    <main data-sku="sku"><b data-eur-cents="49900">499</b></main>
+    <script type="application/ld+json">
+      {"@type":"Product","sku":"sku","offers":{"price":"489.00","priceCurrency":"EUR"}}
+    </script>
+    <script type="application/ld+json">{bad</script>
+""".trimIndent())
+val blocks = page.extract(jsonLdBlocks)
+check(blocks.map { it.scriptIndex } == listOf(1, 2))
+check(blocks.last().raw == "{bad")
+```
+
+The extractor visits scripts in parsed order, including those inside templates.
+Selecting a subtree limits the search to that element and its descendants.
+`scriptIndex` starts at zero and counts **all** scripts in that scope. Media
+type matching ignores case, surrounding ASCII whitespace and parameters after
+the semicolon. `raw` keeps the parser's script text, including whitespace,
+duplicates and empty blocks. The extractor runs no code and follows no `src`.
+
+### Decode one block at a time
+
+Supply a strict JSON decoder if you need typed values. For example, add
+`implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")`
+to your application and import `kotlinx.serialization.json.Json`.
+
+```kotlin
+val first = blocks.first().decode(
+    maxLength = 16_384,
+    maxDepth = 16,
+    decoder = Json::parseToJsonElement,
+)
+```
+
+The limits apply before the decoder runs. Each block allows up to 1,000,000
+UTF-16 code units and 64 nested objects or arrays by default. You can lower
+both limits. Limit violations throw `IllegalArgumentException`. The decoder
+validates JSON and its errors propagate to the caller. Handle those failures
+per block to keep other results. Bound the page separately when fetching it.
+
+The [typed product example](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedJsonLdTest.kt)
+reads a root object or array and one level of `@graph` arrays. It keeps
+malformed and oversized blocks for inspection. It maps only `Product` objects
+with the selected SKU, one offer, consistent identifiers and a EUR price
+string with two decimal places. It converts prices to cents and flags each
+disagreement with the selected page price. Unknown entities, other variants
+and incomplete offers cannot override that price.
+
+This example reads JSON fields directly. It does not expand terms, resolve
+references or fetch remote `@context` documents.
+
 ## Turn the result into JSON
 
 With [kotlinx.serialization](https://kotlinlang.org/docs/serialization-get-started.html),

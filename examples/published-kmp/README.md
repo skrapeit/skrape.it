@@ -36,6 +36,11 @@ The [browser example](src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTe
 reuses one render for `response` and `extract`. The same extractor works without HTTP metadata.
 It combines `withClass("page", "title")` and two `withAttribute` filters.
 
+The [JSON-LD example](src/commonTest/kotlin/it/skrape/consumer/PublishedJsonLdTest.kt)
+compares the selected SKU's visible price with structured offers, keeps rejected scripts
+and reports conflicting prices. Only the example adds `kotlinx-serialization-json`.
+The standalone parser test reads the same kind of script without a JSON dependency.
+
 The [parser example](src/commonTest/kotlin/it/skrape/consumer/PublishedLibraryTest.kt) mixes
 required and optional selections, checks for an absent error message and compares all link
 and image occurrences with distinct pairs.
