@@ -43,6 +43,8 @@ private fun capabilities(): JsonObject = buildJsonObject {
     putJsonObject("dom") {
         put("reason", provider.reason)
         put("layout", provider.layout)
+        put("plans", provider.render != null)
+        put("maxSteps", MAX_STEPS)
         put("workerSha256", provider.identity)
         put("network", false)
     }

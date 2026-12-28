@@ -28,6 +28,7 @@ internal class Document(
     val base: String?,
     val capture: JsonObject? = null,
     val renderer: String? = null,
+    val proof: ActionProof? = null,
 ) {
     val evaluation by lazy { rule.evaluate(checkNotNull(html), base) }
 
@@ -39,6 +40,11 @@ internal class Document(
         put("baseUrl", base)
         put("retention", retention.wire)
         put("rendererVersion", renderer)
+        proof?.let {
+            put("planVersion", 1)
+            put("planSha256", it.plan.digest())
+            put("checkpointsSha256", it.checkpoints.digest())
+        }
         for (key in listOf("requestedUrl", "finalUrl", "capturedAt", "region")) {
             put(key, capture?.get(key) ?: JsonNull)
         }
@@ -111,6 +117,10 @@ internal class Archive(
         files.write("results.jsonl", results)
         documents.forEachIndexed { index, page ->
             files.write("recipe-$index.json", page.rule.definition)
+            page.proof?.let {
+                files.write("plan-$index.json", it.plan)
+                files.write("checkpoints-$index.json", it.checkpoints)
+            }
             if (snapshots && page.html != null) files.write("page-$index.html", page.html)
         }
         files.write("manifest.json", manifest)

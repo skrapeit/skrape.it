@@ -11,15 +11,24 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["type", "selector"],
+        "required": ["type"],
         "properties": {
-          "type": {"enum": ["click", "fill", "wait"]},
+          "type": {"enum": ["click", "fill", "enter", "wait", "assert"]},
           "selector": {"$ref": "common.schema.json#/$defs/selector"},
           "parameter": {"$ref": "common.schema.json#/$defs/id"}
         },
-        "if": {"properties": {"type": {"const": "fill"}}},
-        "then": {"required": ["parameter"]},
-        "else": {"not": {"required": ["parameter"]}}
+        "allOf": [
+          {
+            "if": {"properties": {"type": {"const": "fill"}}},
+            "then": {"required": ["parameter"]},
+            "else": {"not": {"required": ["parameter"]}}
+          },
+          {
+            "if": {"properties": {"type": {"const": "enter"}}},
+            "then": {"not": {"required": ["selector"]}},
+            "else": {"required": ["selector"]}
+          }
+        ]
       }
     }
   }

@@ -38,6 +38,49 @@ snapshot storage describe the **final rendered HTML**. The manifest records
 the worker digest as its renderer version. Replay verifies the final bytes
 without probing, starting or repeating a worker.
 
+## Run a plan on one offline document
+
+The [Shop B fixture](shop-b.html) starts with 39900 cents for the wrong
+variant. In one worker, enter the region, confirm with Enter and click the
+black 256 GB variant. The page schedules its update on a timer. Wait for
+the readiness marker and check both the SKU and the delivery region before
+projecting the final price. From the repository root, set `binary` to a
+packaged DOM executable and try either form.
+
+```sh
+"$binary" extract cli/dom/shop-b.html --engine dom --css '#offer' --attr data-eur-cents --type uint \
+  --step 'fill:#region=region' --param region=DE --step enter --step 'click:#black' \
+  --step 'wait:#offer[data-ready=yes]' --step 'assert:#offer[data-sku=BLACK-256-X1][data-region=DE]'
+"$binary" extract cli/dom/shop-b.html --engine dom --css '#offer' --attr data-eur-cents --type uint \
+  --plan cli/dom/shop-b.json --param region=DE --save shop-b --save-inputs
+"$binary" replay shop-b --offline
+```
+
+Both plans yield 48900. The fixture models the phone price in the
+four-shop example. Delivery cost and comparison remain host decisions.
+The [v1 plan](shop-b.json) and repeated flags share one compiler. A final
+extraction is implicit. Use only public parameter values. They are visible
+to the host process and page, and can appear in the rendered snapshot.
+Use `--plan` or `--step` exclusively. Supply each named parameter once.
+
+Up to 32 ordered steps run on one document. Click and fill accept simple
+ASCII ID selectors, checked for exactly one match in the serialized light
+DOM. Enter immediately follows fill. Wait and assert accept an ID or
+lowercase tag with up to four exact unquoted data-attribute conditions.
+Use explicit markers for the postcondition. Wait uses the worker's bounded
+timer queue. Assert makes no changes. Shadow trees and frames are outside
+this preview. No flag accepts JavaScript. Keep untrusted instructions on
+the page separate from your approved actions.
+
+Failures identify the one-based step and reason, with the observed count
+for rejected targets. They return no rows and never retry an uncertain
+click. Navigation is denied. A successful save records the normalized
+plan without parameter bindings and a receipt of ordered step types,
+counts and snapshot digests. Replay checks these files, the plan binding
+and final HTML digest, then evaluates only the final capture. It does
+not reconstruct intermediate HTML. Local digests cannot authenticate a
+wholesale replacement of the archive.
+
 ## Layout and isolation
 
 - The companion binary resolves its own real location through the OS and

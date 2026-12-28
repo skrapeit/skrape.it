@@ -4,6 +4,9 @@ package it.skrape.cli
 
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserTimeout
+import it.skrape.browser.Key
+import it.skrape.browser.dom.RenderedDocument
+import kotlinx.serialization.json.*
 import it.skrape.browser.dom.DomPageSession
 import it.skrape.browser.dom.DomWorker
 import it.skrape.cli.image.*
@@ -28,24 +31,17 @@ internal actual fun browser(): OfflineBrowser {
         return unavailable("WORKER_MISMATCH")
     }
     // Check isolation and the library protocol against inert data before accepting a page.
-    val ready = worker.render("<p id='probe'>ready</p>", null)
+    val ready = worker.render("<p id='probe'>ready</p>", null, null)
     if (ready.html == null) return unavailable("ISOLATION_UNAVAILABLE")
     return OfflineBrowser("READY", layout, digest, worker::render)
 }
 
-private fun DomWorker.render(html: String, base: String?): Snapshot = runBlocking {
+private fun DomWorker.render(html: String, base: String?, plan: ActionPlan?): Snapshot = runBlocking {
     watch_stop()
     val pending = async(Dispatchers.IO) {
         try {
             DomPageSession(this@render, html, base ?: "https://inline.invalid/").use { page ->
-                val result = page.snapshot()
-                when {
-                    result.navigation != null || result.scriptErrors.isNotEmpty() -> Snapshot()
-                    result.html.encodeToByteArray().size > DOCUMENT_BYTES -> Snapshot(error = "LIMIT_REACHED")
-                    base == null && result.url.startsWith("https://inline.invalid/") -> Snapshot(result.html)
-                    !result.url.isHttpUrl() || result.url.length > MAX_BASE_UNITS -> Snapshot()
-                    else -> Snapshot(result.html, result.url)
-                }
+                page.perform(base, plan)
             }
         } catch (_: BrowserTimeout) {
             Snapshot()
@@ -65,4 +61,59 @@ private fun DomWorker.render(html: String, base: String?): Snapshot = runBlockin
     } finally {
         stop_watching()
     }
+}
+
+private suspend fun DomPageSession.perform(base: String?, plan: ActionPlan?): Snapshot {
+    var current = snapshot()
+    current.problem()?.let { return it }
+    val observations = mutableListOf<JsonObject>()
+    for ((index, step) in plan?.steps.orEmpty().withIndex()) {
+        val number = index + 1
+        val wait = step.operation == Operation.WAIT
+        if (!wait && step.operation != Operation.ENTER) {
+            step.rejectTarget(current.html, number)?.let { return it }
+        }
+        if (step.operation != Operation.ASSERT) {
+            current = try {
+                snapshot {
+                    when (step.operation) {
+                        Operation.CLICK -> click(step.selector)
+                        Operation.FILL -> fill(step.selector, checkNotNull(plan).values.getValue(checkNotNull(step.parameter)))
+                        Operation.ENTER -> press(Key.Enter)
+                        Operation.WAIT -> waitFor(step.selector)
+                        Operation.ASSERT -> error("Assertions are read-only")
+                    }
+                }
+            } catch (_: BrowserTimeout) {
+                return Snapshot(error = if (wait) "WAIT_TIMEOUT" else "ACTION_UNCERTAIN", step = number)
+            } catch (failure: BrowserFailure) {
+                val absent = wait && failure.message.orEmpty().contains("missing target")
+                return Snapshot(error = if (absent) "WAIT_TIMEOUT" else "ACTION_UNCERTAIN", step = number)
+            }
+        }
+        current.problem(number)?.let { return it }
+        if (wait) step.rejectTarget(current.html, number)?.let { return it }
+        observations += checkpoint(index, step, current.html.digest())
+    }
+    val proof = plan?.let {
+        val receipt = buildJsonObject {
+            put("planSha256", it.definition.digest())
+            put("observations", JsonArray(observations))
+        }
+        ActionProof(it.definition, receipt.toString())
+    }
+    val finalBase = current.url.takeUnless { base == null && it.startsWith("https://inline.invalid/") }
+    return Snapshot(current.html, finalBase, proof = proof)
+}
+
+private fun RenderedDocument.problem(step: Int? = null): Snapshot? = when {
+    html.encodeToByteArray().size > DOCUMENT_BYTES -> Snapshot(error = "LIMIT_REACHED", step = step)
+    navigation != null || scriptErrors.isNotEmpty() || !url.isHttpUrl() || url.length > MAX_BASE_UNITS ->
+        if (step == null) Snapshot() else Snapshot(error = "ACTION_UNCERTAIN", step = step)
+    else -> null
+}
+
+private fun Action.rejectTarget(html: String, step: Int): Snapshot? {
+    val count = count(html) ?: return Snapshot(error = "LIMIT_REACHED", step = step)
+    return if (count == 1) null else Snapshot(error = "ACTION_TARGET_COUNT", step = step, matched = count)
 }

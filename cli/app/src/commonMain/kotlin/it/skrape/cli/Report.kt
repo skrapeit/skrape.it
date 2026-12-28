@@ -50,9 +50,21 @@ internal class Report(
         record(source, evaluation.rows, diagnostics, evaluation.complete, document.capture, evaluation.evidence)
     }
 
-    fun failure(source: String, rule: Recipe, code: String, capture: JsonObject? = null) {
+    fun failure(
+        source: String,
+        rule: Recipe,
+        code: String,
+        capture: JsonObject? = null,
+        step: Int? = null,
+        matched: Int? = null,
+    ) {
         archive?.add(Document(source, rule, null, null, capture))
-        record(source, emptyList(), listOf(diagnostic(source, code)), complete = false, capture = capture)
+        val issue = buildJsonObject {
+            diagnostic(source, code).forEach { (key, value) -> put(key, value) }
+            step?.let { put("step", it) }
+            matched?.let { put("matched", it) }
+        }
+        record(source, emptyList(), listOf(issue), complete = false, capture = capture)
     }
 
     private fun record(

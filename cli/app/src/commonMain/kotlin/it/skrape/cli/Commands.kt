@@ -112,6 +112,10 @@ private abstract class LocalCommand(name: String, private val root: Skrape) : Co
 }
 
 private class Extract(root: Skrape) : LocalCommand("extract", root) {
+    private val savedPlan by value("--plan", help = "Use a v1 DOM plan instead of --step")
+    private val steps by option("--step", help = "Append fill:#id=key, enter, click:#id, wait:CSS or assert:CSS")
+        .transformAll { it }
+    private val parameters by option("--param", help = "Bind a public fill parameter as key=value").transformAll { it }
     private val engine by value("--engine", help = "Use html (default) or an explicitly packaged offline dom worker")
     private val url by value("--url", help = "Fetch one public HTTP(S) URL with the HTTP build")
     private val network by option("--allow-network", help = "Permit GET requests to the URL's origin").flag()
@@ -137,12 +141,15 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
         }
         val input = file
         val target = url
+        val wantsActions = steps.isNotEmpty() || savedPlan != null || parameters.isNotEmpty()
+        if (wantsActions && (engine != "dom" || !domPackaged)) return preflight("CAPABILITY_UNAVAILABLE")
         if (engine == "dom") {
             if (target != null || network || input?.contains("://") == true) return preflight("DENIED")
+            val actions = plan(savedPlan, steps, parameters)
             val provider = browser()
             if (provider.render == null) return preflight("CAPABILITY_UNAVAILABLE")
             return output.process { report ->
-                report.local(id, rule, baseUrl, provider) { localInput(input) }
+                report.local(id, rule, baseUrl, provider, actions) { localInput(input) }
                 report.finish()
             }
         }
@@ -225,6 +232,7 @@ private fun Report.local(
     rule: Recipe,
     baseUrl: String?,
     provider: OfflineBrowser? = null,
+    actions: ActionPlan? = null,
     read: () -> String,
 ) {
     val content = try {
@@ -233,7 +241,7 @@ private fun Report.local(
         failure(id, rule, error.acquisitionCode())
         return
     }
-    val snapshot = provider?.render?.invoke(content, baseUrl) ?: Snapshot(content, baseUrl)
-    if (snapshot.html == null) failure(id, rule, snapshot.error)
-    else evaluate(Document(id, rule, snapshot.html, snapshot.base, renderer = provider?.identity))
+    val snapshot = provider?.render?.invoke(content, baseUrl, actions) ?: Snapshot(content, baseUrl)
+    if (snapshot.html == null) failure(id, rule, snapshot.error, step = snapshot.step, matched = snapshot.matched)
+    else evaluate(Document(id, rule, snapshot.html, snapshot.base, renderer = provider?.identity, proof = snapshot.proof))
 }
