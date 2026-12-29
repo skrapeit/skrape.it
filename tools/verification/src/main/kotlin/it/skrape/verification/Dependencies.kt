@@ -12,7 +12,7 @@ private val contracts = mapOf(
     BROWSER to shared + setOf(GROUP to BASE, GROUP to PARSER, GROUP to DSL),
     "$BROWSER-dom" to shared + (GROUP to BROWSER),
 )
-private val independent = setOf("$BROWSER-cdp", "$BROWSER-lightpanda", "$BROWSER-moli", "$BROWSER-dom")
+private val independent = setOf("$BROWSER-cdp", "$BROWSER-lightpanda", "$BROWSER-moli", "$BROWSER-dom", BLOOD)
 
 internal class Dependencies(private val module: String, private val target: String, private val version: String) {
     private val suffix = if (target.isEmpty()) "" else "-$target"
@@ -42,6 +42,9 @@ internal class Dependencies(private val module: String, private val target: Stri
     }
 
     private fun verifyDirect(label: String, deps: List<Dependency>, isPom: Boolean, sources: Boolean = false) {
+        check(deps.none { it.coordinates.group == GROUP && it.coordinates.module == BLOOD }) {
+            "$artifact $label pulls in the optional Blood Browser adapter"
+        }
         if (module in independent) {
             check(deps.none { it.coordinates.group == "com.microsoft.playwright" }) { "$artifact requires Playwright" }
         }

@@ -1,0 +1,17 @@
+Blood Browser 0.1.12 for Linux ARM64
+Copyright (c) 2026 Context.dev and Blood Browser contributors
+MIT License
+
+The runtime is downloaded separately on request. The adapter JAR contains no executable.
+Release archive and license information for this pin follow.
+
+https://github.com/context-dot-dev/blood-browser/releases/download/v0.1.12/blood-browser-linux-arm64.gz
+Archive SHA-256 8280d911ca4b123d770bdae730066028b949377da358ce9e8a40d217397af449
+Executable SHA-256 c9cc5b4592619fdae0e86c491b42a54c2c709225437895a748654344f5b60020
+
+License, Unicode data and third-party notices at the v0.1.12 source revision
+https://github.com/context-dot-dev/blood-browser/blob/a14972a33970b607dfe22ae0657918fe6bc9c643/LICENSE
+https://github.com/context-dot-dev/blood-browser/blob/a14972a33970b607dfe22ae0657918fe6bc9c643/UNICODE-LICENSE.txt
+https://github.com/context-dot-dev/blood-browser/blob/a14972a33970b607dfe22ae0657918fe6bc9c643/packaging/blood-notices.md
+https://github.com/context-dot-dev/blood-browser/blob/a14972a33970b607dfe22ae0657918fe6bc9c643/pkg/avif/NOTICE
+https://github.com/context-dot-dev/blood-browser/blob/a14972a33970b607dfe22ae0657918fe6bc9c643/pkg/webcrypto/LICENSE

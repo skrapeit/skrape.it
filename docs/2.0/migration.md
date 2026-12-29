@@ -412,6 +412,11 @@ in the development build after rc.3, pass a verified local executable to
 `CdpBackend.blood(executable)` for that job. Do not rely on SOCKS5 in this mode.
 Return to the existing constructor with your Chromium path to switch back.
 
+To opt into [managed installation on Linux ARM64](../../browser/blood/README.md),
+add `it.skrape:skrapeit-browser-blood` in the matching snapshot and select
+`BloodBrowserBackend()` for that job. The first valid render or `prepare()`
+can download an executable. Existing direct CDP calls keep using your supplied file.
+
 Existing JVM sessions need no source changes. The [desktop Native preview](../decisions/0007-native-dom-worker.md)
 adds an explicit worker argument on its own targets and keeps the release artifacts unchanged.
 Pass `HttpFetcher::fetch` and a destination predicate to the

@@ -91,11 +91,11 @@ projects need the same page. Keep browser actions and assertions with the caller
 
 ### Reviewing public API changes
 
-The 18 release modules and the snapshot-only Markdown module enable
+The 18 release modules and the snapshot-only Markdown and Blood Browser modules enable
 [Kotlin ABI validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
 through the two library conventions. The twelve multiplatform modules in a snapshot build track separate JVM
 and Android signatures plus a KLIB dump covering JS and Native. The parser, DSL and Markdown also include Wasm.
-The seven JVM adapters and integrations each track JVM signatures. The aggregate artifact
+Seven JVM adapters and integrations track JVM signatures in releases, eight in snapshots. The aggregate artifact
 has a baseline of its own. Examples, test utilities and integration test projects have none.
 
 Run `./gradlew checkKotlinAbi` to compare compiled public signatures with the versioned
