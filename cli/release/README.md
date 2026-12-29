@@ -27,7 +27,9 @@ layouts are separate experiments. The local package needs neither of them.
    script selects library releases on the first-parent history. Both
    increments start there. Automatic increments use the subjects of
    non-merge commits affecting library paths, including breaking-change
-   footers. A range containing only CLI changes skips the bump. Run
+   footers. A range containing only CLI changes, including the agent
+   evaluation, skips the bump. Changes confined to the build workflow or its
+   version selector still run CI but skip snapshot publishing. Run
    `bash cli/release/test-history.sh` before considering a CLI tag. It creates
    local test tags only inside a temporary repository.
 2. Each platform links the application at that version from source, records

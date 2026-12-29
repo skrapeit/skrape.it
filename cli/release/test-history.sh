@@ -13,7 +13,17 @@ done
 grep -Fq 'fromTag: ${{ steps.previous_tag.outputs.tag }}' "$release"
 grep -Fq 'branch: ${{ steps.previous_tag.outputs.tag }}' "$release"
 grep -Fq 'additionalCommits: ${{ steps.previous_tag.outputs.subjects }}' "$release"
-[[ $(grep -Fc "if: steps.previous_tag.outputs.changed == 'true'" "$release") == 3 ]]
+test "$(grep -Fc "if: steps.previous_tag.outputs.changed == 'true'" "$release")" = 3
+
+# macOS Bash 3.2 can continue after a bare failed [[ ... ]] under set -e.
+expect_selection() {
+    local actual
+    actual=$(PUSH_BEFORE=${3:-} bash "$selector")
+    if [[ $actual != "tag=$1"$'\n'"changed=$2" ]]; then
+        printf 'Expected tag %s and changed=%s, got %s\n' "$1" "$2" "$actual" >&2
+        exit 1
+    fi
+}
 
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
@@ -34,11 +44,11 @@ echo "extract" > skills/skrape-cli/SKILL.md
 git add cli skills
 git commit -qm 'feat(cli): preview'
 git tag -a cli-v0.1.0 -m 'Local preview'
-[[ $(bash "$selector") == $'tag=2.0.0-rc.2\nchanged=false' ]]
+expect_selection 2.0.0-rc.2 false
 echo "lib-2" > library
 git commit -qam 'fix: library'
 git tag cli-v0.1.1
-[[ $(bash "$selector") == $'tag=2.0.0-rc.2\nchanged=true' ]]
+expect_selection 2.0.0-rc.2 true
 subjects=$(bash "$selector" --subjects)
 grep -Fxq 'fix: library' <<< "$subjects"
 if grep -q 'feat(cli)' <<< "$subjects"; then exit 1; fi
@@ -47,14 +57,35 @@ mkdir -p tools/verification
 echo "cli" > tools/verification/check-cli-dom.sh
 git add tools
 git commit -qm 'feat(cli): verification'
-[[ $(bash "$selector") == $'tag=v2.0.0\nchanged=false' ]]
+expect_selection v2.0.0 false
 echo "lib-3" > library
 git commit -qam 'fix: library' -m 'BREAKING CHANGE: remove an old format'
 git tag cli-v0.2.0
-[[ $(bash "$selector") == $'tag=v2.0.0\nchanged=true' ]]
+expect_selection v2.0.0 true
 grep -Fxq 'feat!: breaking library change' <<< "$(bash "$selector" --subjects)"
 echo "http" > tools/verification/check-cli-http.sh
 git add tools
 git commit -qm 'feat(cli): verification'
-[[ $(PUSH_BEFORE=HEAD^ bash "$selector") == $'tag=v2.0.0\nchanged=false' ]]
+expect_selection v2.0.0 false HEAD^
+git tag v2.0.1
+mkdir -p tools/cli-evaluation
+echo "study" > tools/cli-evaluation/study.py
+git add tools
+git commit -qm 'feat(cli): score the study'
+expect_selection v2.0.1 false
+expect_selection v2.0.1 false HEAD^
+subjects=$(bash "$selector" --subjects)
+if grep -q 'score the study' <<< "$subjects"; then exit 1; fi
+sed -n '/^  push:$/,/^  pull_request:$/p' "$snapshot" | grep -Fx '      - "tools/cli-evaluation/**"' > /dev/null
+mkdir -p .github/scripts .github/workflows
+echo "filters" > .github/workflows/build.yml
+echo "filters" > .github/scripts/library-base.sh
+git add .github
+git commit -qm 'Keep the CLI out of snapshot selection'
+expect_selection v2.0.1 false HEAD^
+echo "lib-4" > library
+echo "new score" > tools/cli-evaluation/study.py
+git commit -qam 'fix: library with CLI changes'
+expect_selection v2.0.1 true HEAD^
+grep -Fxq 'fix: library with CLI changes' <<< "$(bash "$selector" --subjects)"
 echo "Mixed tags and CLI-only ranges passed"

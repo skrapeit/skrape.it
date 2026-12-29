@@ -16,10 +16,15 @@ fi
 previous=$(git describe --tags --first-parent --abbrev=0 "${matches[@]}" HEAD)
 echo "tag=$previous"
 library=(. ':(exclude)cli/**' ':(exclude)skills/skrape-cli/**' ':(exclude)tools/verification/check-cli-*.sh'
-         ':(exclude).github/workflows/cli-*.yml' ':(exclude)docs/cli/**')
+         ':(exclude).github/workflows/cli-*.yml' ':(exclude)docs/cli/**' ':(exclude)tools/cli-evaluation/**')
 # Snapshots care about this push. A release cares about the entire range since the tag.
 base=${PUSH_BEFORE:-$previous}
-if git diff --quiet "$base" HEAD -- "${library[@]}"; then
+paths=("${library[@]}")
+if [[ -n ${PUSH_BEFORE:-} ]]; then
+    # A change to the snapshot filter itself runs CI but needs no new Maven artifacts.
+    paths+=(':(exclude).github/scripts/library-base.sh' ':(exclude).github/workflows/build.yml')
+fi
+if git diff --quiet "$base" HEAD -- "${paths[@]}"; then
     echo "changed=false"
 else
     status=$?
