@@ -6,6 +6,22 @@
 // - Show declarations: true
 
 // Library unique name: <it.skrape:html-parser>
+final enum class it.skrape.core/MainContentReason : kotlin/Enum<it.skrape.core/MainContentReason> { // it.skrape.core/MainContentReason|null[0]
+    enum entry AMBIGUOUS // it.skrape.core/MainContentReason.AMBIGUOUS|null[0]
+    enum entry EXPLICIT_SELECTOR // it.skrape.core/MainContentReason.EXPLICIT_SELECTOR|null[0]
+    enum entry INSUFFICIENT_TEXT // it.skrape.core/MainContentReason.INSUFFICIENT_TEXT|null[0]
+    enum entry MULTIPLE_MATCHES // it.skrape.core/MainContentReason.MULTIPLE_MATCHES|null[0]
+    enum entry SELECTOR_NOT_FOUND // it.skrape.core/MainContentReason.SELECTOR_NOT_FOUND|null[0]
+    enum entry SEMANTIC_LANDMARK // it.skrape.core/MainContentReason.SEMANTIC_LANDMARK|null[0]
+    enum entry TEXT_DENSITY // it.skrape.core/MainContentReason.TEXT_DENSITY|null[0]
+
+    final val entries // it.skrape.core/MainContentReason.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<it.skrape.core/MainContentReason> // it.skrape.core/MainContentReason.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): it.skrape.core/MainContentReason // it.skrape.core/MainContentReason.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<it.skrape.core/MainContentReason> // it.skrape.core/MainContentReason.values|values#static(){}[0]
+}
+
 abstract class it.skrape.selects/CssSelectable { // it.skrape.selects/CssSelectable|null[0]
     abstract val toCssSelector // it.skrape.selects/CssSelectable.toCssSelector|{}toCssSelector[0]
         abstract fun <get-toCssSelector>(): kotlin/String // it.skrape.selects/CssSelectable.toCssSelector.<get-toCssSelector>|<get-toCssSelector>(){}[0]
@@ -59,6 +75,15 @@ abstract class it.skrape.selects/DomTreeElement : it.skrape.selects/CssSelectabl
     final fun <#A1: kotlin/Any?> children(kotlin/Function1<kotlin.collections/List<it.skrape.selects/DocElement>, #A1>): #A1 // it.skrape.selects/DomTreeElement.children|children(kotlin.Function1<kotlin.collections.List<it.skrape.selects.DocElement>,0:0>){0§<kotlin.Any?>}[0]
     final fun eachAttribute(kotlin/String): kotlin.collections/List<kotlin/String> // it.skrape.selects/DomTreeElement.eachAttribute|eachAttribute(kotlin.String){}[0]
     open fun toString(): kotlin/String // it.skrape.selects/DomTreeElement.toString|toString(){}[0]
+}
+
+final class it.skrape.core/MainContentSelection { // it.skrape.core/MainContentSelection|null[0]
+    final val candidates // it.skrape.core/MainContentSelection.candidates|{}candidates[0]
+        final fun <get-candidates>(): kotlin.collections/List<it.skrape.selects/DocElement> // it.skrape.core/MainContentSelection.candidates.<get-candidates>|<get-candidates>(){}[0]
+    final val element // it.skrape.core/MainContentSelection.element|{}element[0]
+        final fun <get-element>(): it.skrape.selects/DocElement? // it.skrape.core/MainContentSelection.element.<get-element>|<get-element>(){}[0]
+    final val reason // it.skrape.core/MainContentSelection.reason|{}reason[0]
+        final fun <get-reason>(): it.skrape.core/MainContentReason // it.skrape.core/MainContentSelection.reason.<get-reason>|<get-reason>(){}[0]
 }
 
 final class it.skrape.core/MetadataEntry { // it.skrape.core/MetadataEntry|null[0]
@@ -271,6 +296,7 @@ final val it.skrape.selects/text // it.skrape.selects/text|@kotlin.collections.L
 final fun (it.skrape.selects/DocElement).it.skrape.core/tableGrid(kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ...): it.skrape.core/TableGrid // it.skrape.core/tableGrid|tableGrid@it.skrape.selects.DocElement(kotlin.Int;kotlin.Int;kotlin.Int){}[0]
 final fun (it.skrape.selects/DocElement).it.skrape.selects/matchesHtml(kotlin/String): kotlin/Boolean // it.skrape.selects/matchesHtml|matchesHtml@it.skrape.selects.DocElement(kotlin.String){}[0]
 final fun (it.skrape.selects/DocElement).it.skrape.selects/matchesInnerHtml(kotlin/String): kotlin/Boolean // it.skrape.selects/matchesInnerHtml|matchesInnerHtml@it.skrape.selects.DocElement(kotlin.String){}[0]
+final fun (it.skrape.selects/DomTreeElement).it.skrape.core/mainContent(kotlin/String? = ...): it.skrape.core/MainContentSelection // it.skrape.core/mainContent|mainContent@it.skrape.selects.DomTreeElement(kotlin.String?){}[0]
 final fun (it.skrape.selects/DomTreeElement).it.skrape.selects/forEachChildNode(kotlin/Function1<kotlin/String, kotlin/Unit>, kotlin/Function1<it.skrape.selects/DocElement, kotlin/Unit>) // it.skrape.selects/forEachChildNode|forEachChildNode@it.skrape.selects.DomTreeElement(kotlin.Function1<kotlin.String,kotlin.Unit>;kotlin.Function1<it.skrape.selects.DocElement,kotlin.Unit>){}[0]
 final fun (kotlin.collections/List<it.skrape.selects/DocElement>).it.skrape.selects/attribute(kotlin/String): kotlin/String // it.skrape.selects/attribute|attribute@kotlin.collections.List<it.skrape.selects.DocElement>(kotlin.String){}[0]
 final fun (kotlin.collections/List<it.skrape.selects/DocElement>).it.skrape.selects/eachAttribute(kotlin/String): kotlin.collections/List<kotlin/String> // it.skrape.selects/eachAttribute|eachAttribute@kotlin.collections.List<it.skrape.selects.DocElement>(kotlin.String){}[0]

@@ -3,6 +3,30 @@ public final class it/skrape/core/ExtractorKt {
 	public static final fun extractor (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
 }
 
+public final class it/skrape/core/MainContentKt {
+	public static final fun mainContent (Lit/skrape/selects/DomTreeElement;Ljava/lang/String;)Lit/skrape/core/MainContentSelection;
+	public static synthetic fun mainContent$default (Lit/skrape/selects/DomTreeElement;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/core/MainContentSelection;
+}
+
+public final class it/skrape/core/MainContentReason : java/lang/Enum {
+	public static final field AMBIGUOUS Lit/skrape/core/MainContentReason;
+	public static final field EXPLICIT_SELECTOR Lit/skrape/core/MainContentReason;
+	public static final field INSUFFICIENT_TEXT Lit/skrape/core/MainContentReason;
+	public static final field MULTIPLE_MATCHES Lit/skrape/core/MainContentReason;
+	public static final field SELECTOR_NOT_FOUND Lit/skrape/core/MainContentReason;
+	public static final field SEMANTIC_LANDMARK Lit/skrape/core/MainContentReason;
+	public static final field TEXT_DENSITY Lit/skrape/core/MainContentReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/core/MainContentReason;
+	public static fun values ()[Lit/skrape/core/MainContentReason;
+}
+
+public final class it/skrape/core/MainContentSelection {
+	public final fun getCandidates ()Ljava/util/List;
+	public final fun getElement ()Lit/skrape/selects/DocElement;
+	public final fun getReason ()Lit/skrape/core/MainContentReason;
+}
+
 public final class it/skrape/core/MetadataEntry {
 	public final fun getHeadIndex ()I
 	public final fun getKey ()Ljava/lang/String;

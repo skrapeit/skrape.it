@@ -78,7 +78,7 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
         return selectChildren(rawCssSelector).firstOrNull()?.let(::DocElement)
     }
 
-    private fun selectChildren(selector: String): Sequence<DomElement> = try {
+    internal fun selectChildren(selector: String): Sequence<DomElement> = try {
         element.descendants(selector)
     } catch (error: SelectorParseException) {
         throw InvalidSelectorException(selector, error)
