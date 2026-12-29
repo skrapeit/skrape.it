@@ -81,6 +81,22 @@ class NativeBrowserFilesTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "new-tab", "base-target", "disabled", "renamed", "replaced", "deferred", "retarget", "submit", "swapped",
+        ],
+    )
+    fun rejectsUnsafeControlsBeforeSubmission(mode: String) {
+        ReceiptShop(mode).use { site ->
+            val file = BrowserFile("one.csv", byteArrayOf(1))
+            val upload = if (mode == "new-tab") null else BrowserUpload("#orders", listOf(file))
+            val click = if (upload == null) "#get" else "#send"
+            expectThrows<BrowserFailure> { browser.download(site.plan(3.seconds), click, site.target(), upload) }
+            expectThat(site.requests.get()).isEqualTo(0)
+        }
+    }
+
     @Test
     fun refusesAnUploadWhenTheFormDoesNotMatchTheTarget() {
         ReceiptShop().use { site ->
@@ -163,15 +179,26 @@ private class ReceiptShop(private val mode: String = "valid") : AutoCloseable {
 
     init {
         server.createContext("/form") { exchange ->
-            val onChange = if (mode == "auto") "this.form.submit()" else {
-                "document.querySelector('output').textContent=this.files.length"
+            val onChange = when (mode) {
+                "auto" -> "this.form.submit()"
+                "disabled" -> "this.disabled = true"
+                "deferred" -> "queueMicrotask(() => this.disabled = true)"
+                "retarget" -> "queueMicrotask(() => this.form.target = '_blank')"
+                "renamed" -> "this.name = 'other'"
+                "replaced" -> "this.replaceWith(this.cloneNode())"
+                "swapped" -> "const d = new DataTransfer(); d.items.add(new File(['x'], 'one.csv')); this.files=d.files"
+                else -> "document.querySelector('output').textContent=this.files.length"
             }
+            val onSubmit = if (mode == "submit") "document.querySelector('#orders').disabled = true" else ""
+            val base = if (mode == "base-target") "<base target='_blank'>" else ""
+            val linkTarget = if (mode == "new-tab") "target='_blank'" else ""
             val page = """
-                <form action="/receipt" method="post" enctype="multipart/form-data">
+                $base
+                <form action="/receipt" method="post" enctype="multipart/form-data" onsubmit="$onSubmit">
                     <input type="file" id="orders" name="orders" multiple onchange="$onChange">
                     <button id="send">Send</button>
                 </form>
-                <a id="get" href="/receipt">Download</a>
+                <a id="get" href="/receipt" $linkTarget>Download</a>
                 <output>0</output>
             """.trimIndent().encodeToByteArray()
             exchange.responseHeaders.add("Content-Type", "text/html")

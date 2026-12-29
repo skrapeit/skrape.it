@@ -202,7 +202,9 @@ suspend fun receipt(browser: CdpBackend, csv: ByteArray): BrowserFile {
 }
 ```
 
-Omit `upload` to click a plain link whose GET response is an attachment.
+Omit `upload` to click a top-level link whose GET response is an attachment.
+Use an ordinary `href` without a `download` attribute. Both links and forms
+must stay in the current tab, including any inherited `<base target>`.
 The result includes the original document's snapshot after the click.
 The adapter gives Chromium an empty 204 response after collecting the body.
 The snapshot does not contain the attachment's HTTP metadata.
@@ -226,7 +228,10 @@ The snapshot does not contain the attachment's HTTP metadata.
   URL as the action. Use the current browsing context and no submitter
   overrides. Upload one to four files totaling at most 4 MiB. The input
   needs `multiple` for several files. The adapter assigns memory-backed
-  files and dispatches input and change events before clicking once.
+  files, dispatches input and change events, then checks the controls and
+  assigned files again before clicking once. A guard in an isolated browser
+  context checks the original controls at click and submission time before
+  releasing the paused request.
 - File names start with an ASCII letter or digit and use at most 96 ASCII
   letters, digits, dots, underscores or hyphens. Paths, trailing dots, device
   names and duplicate upload names ignoring case are invalid.

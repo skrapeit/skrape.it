@@ -15,6 +15,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
+private const val WORLD = "skrape-file-transfer"
+private const val BINDING = "skrapeTransfer"
 private const val NO_CONTENT = 204
 private const val READ_SIZE = 64 * 1024
 
@@ -28,7 +30,8 @@ internal class CdpTransfer(
     private val target: DownloadTarget,
     private val upload: BrowserUpload?,
 ) : CdpExtension {
-    private var armed = false
+    private var worldId: String? = null
+    private var approved = false
     private var networkId: String? = null
     private var paused: JsonObject? = null
     lateinit var file: BrowserFile
@@ -45,12 +48,17 @@ internal class CdpTransfer(
     override fun intercept(event: JsonObject): Boolean {
         val data = event.getValue("params").jsonObject
         when (event.text("method")) {
-            "Network.requestWillBeSent" -> if (armed) {
+            "Runtime.bindingCalled" -> {
+                verify(worldId != null && data.text("executionContextId") == worldId && data.text("name") == BINDING)
+                verify(!approved && data.text("payload") == "approved")
+                approved = true
+            }
+            "Network.requestWillBeSent" -> if (worldId != null) {
                 verify(networkId == null && data.text("hasUserGesture") == "true")
                 networkId = data.text("requestId")
             }
             "Fetch.requestPaused" -> {
-                verify(armed && paused == null)
+                verify(worldId != null && paused == null)
                 paused = data
                 return true
             }
@@ -65,9 +73,11 @@ internal class CdpTransfer(
         page.command("Fetch.enable", buildJsonObject {
             putJsonArray("patterns") { addJsonObject { put("resourceType", "Document") } }
         })
-        if (upload != null) page.assign(upload, frame, click, target.url)
-        armed = true
+        worldId = page.prepareTransfer(frame, click, target.url, upload)
         page.perform(BrowserStep.Click(click))
+        // A paused navigation can block Runtime.evaluate. Wait for the event from the
+        // isolated world before releasing the corresponding request to the network.
+        while (!approved) page.dispatchNextEvent()
         val request = awaitPaused(page, frame)
         verify("responseStatusCode" !in request && "redirectedRequestId" !in request)
         val id = checkNotNull(request.text("requestId"))
@@ -134,45 +144,94 @@ private fun CdpPage.readAttachment(handle: String, size: Int): ByteArray {
     return content
 }
 
-private fun CdpPage.assign(upload: BrowserUpload, frame: String, click: String, url: String) {
-    val world = command("Page.createIsolatedWorld", buildJsonObject { put("frameId", frame) })
+private fun CdpPage.prepareTransfer(frame: String, click: String, url: String, upload: BrowserUpload?): String {
+    val world = command("Page.createIsolatedWorld", buildJsonObject {
+        put("frameId", frame)
+        put("worldName", WORLD)
+    })
+    command("Runtime.addBinding", buildJsonObject {
+        put("name", BINDING)
+        put("executionContextName", WORLD)
+    })
     val files = buildJsonArray {
-        upload.files.forEach { file ->
+        upload?.files?.forEach { file ->
             addJsonObject {
                 put("name", file.name)
                 put("data", Base64.encode(file.bytes))
             }
         }
     }
-    val expression = """
-        (() => {
-            const expected = new URL(${JsonPrimitive(url)});
-            if (location.origin !== expected.origin) return false;
-            const input = document.querySelector(${JsonPrimitive(upload.selector)});
-            const submit = document.querySelector(${JsonPrimitive(click)});
-            const form = input?.form;
-            if (!form || input.type !== 'file' || !input.name || input.matches(':disabled') ||
-                    submit?.form !== form || submit.type !== 'submit' || submit.matches(':disabled') ||
-                    form.action !== expected.href || form.method !== 'post' ||
-                    form.enctype !== 'multipart/form-data' || (form.target && form.target !== '_self') ||
-                    ['formaction', 'formmethod', 'formenctype', 'formtarget'].some(a => submit.hasAttribute(a)))
-                return false;
-            const files = $files;
-            if (files.length > 1 && !input.multiple) return false;
-            const list = new DataTransfer();
-            for (const {name, data} of files) {
-                const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
-                list.items.add(new File([bytes], name, {type: 'application/octet-stream'}));
-            }
-            input.files = list.files;
-            for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, {bubbles: true}));
-            return input.files.length === files.length;
-        })()
-    """.trimIndent()
+    val id = world.getValue("executionContextId")
+    val selector = JsonPrimitive(upload?.selector)
     val result = command("Runtime.evaluate", buildJsonObject {
-        put("contextId", world.getValue("executionContextId"))
-        put("expression", expression)
+        put("contextId", id)
+        put("expression", "($PREPARE_TRANSFER)(${JsonPrimitive(click)}, ${JsonPrimitive(url)}, $selector, $files)")
         put("returnByValue", true)
     })
     verify(result.getValue("result").jsonObject.text("value") == "true")
+    return id.jsonPrimitive.content
 }
+
+// Fetch interception applies to this page only. Reject other browsing contexts before
+// assigning bytes and recheck the original controls after user code runs.
+private const val PREPARE_TRANSFER = """
+    (click, url, selector, files) => {
+        if (location.origin !== new URL(url).origin || typeof $BINDING !== "function") return false;
+        const submit = document.querySelector(click);
+        function staysHere(element) {
+            const target = element.getAttribute('target') ?? document.querySelector('base[target]')?.target;
+            return !target || target.toLowerCase() === '_self';
+        }
+        function currentControl() {
+            return submit?.isConnected && submit === document.querySelector(click);
+        }
+        // Recheck at dispatch time, before the default navigation. The isolated world
+        // does not expose the approval signal to scripts in the main world.
+        function guard(type, valid) {
+            function check(event) {
+                if (event.isTrusted && !event.defaultPrevented && valid(event)) return true;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                $BINDING("rejected");
+                return false;
+            }
+            window.addEventListener(type, check, true);
+            window.addEventListener(type, event => {
+                if (check(event) && (type === 'submit' || !selector)) $BINDING("approved");
+            });
+        }
+        if (!selector) {
+            const validLink = () => currentControl() && submit instanceof HTMLAnchorElement && staysHere(submit) &&
+                !submit.hasAttribute('download') && submit.href === url;
+            guard('click', event => validLink() && submit.contains(event.target));
+            return validLink();
+        }
+
+        const input = document.querySelector(selector);
+        const form = input?.form;
+        const name = input?.name;
+        function validForm() {
+            return form && name && currentControl() && input.isConnected && input.form === form &&
+                document.querySelector(selector) === input && input.name === name && input.type === 'file' &&
+                !input.matches(':disabled') && (files.length === 1 || input.multiple) &&
+                submit.form === form && submit.type === 'submit' && !submit.matches(':disabled') &&
+                form.action === url && form.method === 'post' && form.enctype === 'multipart/form-data' &&
+                staysHere(form) &&
+                !['formaction', 'formmethod', 'formenctype', 'formtarget'].some(a => submit.hasAttribute(a));
+        }
+        if (!validForm()) return false;
+        const list = new DataTransfer();
+        for (const {name, data} of files) {
+            const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+            list.items.add(new File([bytes], name, {type: 'application/octet-stream'}));
+        }
+        input.files = list.files;
+        const assigned = Array.from(input.files);
+        for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, {bubbles: true}));
+        const validUpload = () => validForm() && assigned.length === files.length &&
+            input.files.length === files.length && assigned.every((file, i) => file === input.files[i]);
+        guard('click', event => validUpload() && submit.contains(event.target));
+        guard('submit', event => validUpload() && event.target === form && event.submitter === submit);
+        return validUpload();
+    }
+"""
