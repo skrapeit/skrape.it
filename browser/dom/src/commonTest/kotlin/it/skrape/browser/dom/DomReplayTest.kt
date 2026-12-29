@@ -69,6 +69,26 @@ class DomReplayTest {
     }
 
     @Test
+    fun preservesScriptNavigationWhenAutomaticRedirectsWereDisabled() = runTest {
+        val rendered = mutableListOf<String>()
+        val renderer = ScriptRenderer { url, html, _, _ ->
+            rendered += url
+            val move = if (url == START) ScriptNavigation(PAGE, 0) else null
+            RenderedDocument(html, url, move)
+        }
+        val browser = DomBackend(renderer, { hop ->
+            if (hop.url == START) reply("first", 302, mapOf("Location" to listOf(PAGE))) else reply()
+        }, configureNavigation = { followRedirects = false })
+        val fixture = browser.record(request, "manual") { true }
+        assertTrue(fixture.complete)
+        assertEquals(listOf(START, PAGE), rendered)
+        rendered.clear()
+        assertEquals(PAGE, offline(renderer).replay(request, fixture).url)
+        assertEquals(listOf(START, PAGE), rendered)
+        assertEquals(0, liveRequests)
+    }
+
+    @Test
     fun rejectsMissingExtraReorderedAndWrongKindOfRequestsWithoutDisclosingUrls() = runTest {
         val fixture = capture(DATA, "$DATA/next")
         val secret = "$DATA?token=private"
@@ -220,7 +240,9 @@ class DomReplayTest {
         val replacement = DomRecordedHop(Method.GET, false, 200, null, altered, entries.last().slot)
         altered.bytes[0] = 0
         fun manifest(hops: List<DomRecordedHop>, version: Int = 1) =
-            DomRecording("test", fixture.capturedAt, fixture.policy, hops, false, true, version)
+            DomRecording(
+                "test", fixture.capturedAt, fixture.policy, hops, false, true, fixture.followRedirects, version,
+            )
 
         var scripts = 0
         val browser = offline(ScriptRenderer { url, html, _, _ ->

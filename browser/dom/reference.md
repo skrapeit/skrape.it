@@ -563,9 +563,9 @@ suspend fun checkOffer(recording: DomRecording, origin: String) {
   profile. A missing or incompatible bundled executable fails the render.
 - Both calls need a public start URL without a fragment. CSS waits are optional.
   Headers, proxies, other actions, write-enabled mode and cookie assignments
-  are unsupported. The host ignores the live navigation template and has no
-  live fetcher during replay. URL restrictions still apply at every hop,
-  including external grants and redirects. A custom renderer or URL callback
+  are unsupported. Replay uses the recorded `followRedirects` setting and
+  never calls the live navigation template or fetcher. URL restrictions still
+  apply at every hop, including external grants and redirects. A custom renderer or URL callback
   runs in the caller's process and must enforce its own isolation.
 - The host checks omissions, truncation, bounds, order, body hashes and
   ambiguous Location or Content-Type headers before starting scripts. Only

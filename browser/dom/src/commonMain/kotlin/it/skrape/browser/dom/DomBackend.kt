@@ -87,16 +87,18 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         val recorder = FixtureRecorder(source, maxBytes, approve)
         val input = request.snapshot()
         val passive = input.passive()
-        render(input, recorder)
-        return recorder.finish(policy, passive)
+        val initial = initialRequest(input)
+        render(input, recorder, initial)
+        return recorder.finish(policy, passive, initial.followRedirects)
     }
 
     /**
      * Execute an approved, complete [recording] with this renderer and its URL restrictions.
      * Only trusted fixtures and renderers are suitable. Scripts run again in a fresh session.
-     * The live transport and navigation template are never called. Supply the original URL
-     * and optionally CSS waits. Proxies, headers, other actions and write-enabled policies
-     * are incompatible. The recording can be used again, starting at its first hop.
+     * The recorded redirect setting applies. The live transport and navigation template
+     * are never called. Supply the original URL and optionally CSS waits. Proxies, headers,
+     * other actions and write-enabled policies are incompatible. The recording can be
+     * used again, starting at its first hop.
      *
      * @throws BrowserFailure if the fixture is incompatible or requests differ in kind, order or count.
      * @throws BrowserTimeout if the request deadline expires.
@@ -107,7 +109,7 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         require(input.steps.size <= WorkerWire.ACTIONS) { "Too many browser actions" }
         return withBrowserDeadline(input.timeout) {
             val replay = FixtureReplay.open(recording, policy, input)
-            val initial = Request(url = input.url, timeout = input.timeout)
+            val initial = Request(url = input.url, timeout = input.timeout, followRedirects = recording.followRedirects)
             val session = NavigationSession(initial, null, allowExternalResource, replay, policy, allowUrl)
             val result = session.browse(input.steps)
             replay.finish()
@@ -115,7 +117,7 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         }
     }
 
-    private suspend fun render(input: BrowserRequest, capture: RenderCapture?): BrowserSnapshot {
+    private fun initialRequest(input: BrowserRequest): Request {
         input.validate()
         val mode = capabilities(input.steps)
         mode.validate(input)
@@ -127,14 +129,19 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
             input.headers.forEach { [name, value] -> name to value }
         }
         mode.validate(input.copy(headers = headers))
-        val initial = options.copy(
+        return options.copy(
             url = input.url, timeout = input.timeout, proxyConfig = input.proxyConfig,
             cookies = options.cookies.toMap(), headers = headers,
         )
-        return withBrowserDeadline(input.timeout) {
-            val session = NavigationSession(initial, fetch, allowExternalResource, capture, policy, allowUrl)
-            session.browse(input.steps)
-        }
+    }
+
+    private suspend fun render(
+        input: BrowserRequest,
+        capture: RenderCapture?,
+        initial: Request = initialRequest(input),
+    ): BrowserSnapshot = withBrowserDeadline(input.timeout) {
+        val session = NavigationSession(initial, fetch, allowExternalResource, capture, policy, allowUrl)
+        session.browse(input.steps)
     }
 
     /** Render supplied HTML offline. [timeout] must be a positive whole number of milliseconds. */

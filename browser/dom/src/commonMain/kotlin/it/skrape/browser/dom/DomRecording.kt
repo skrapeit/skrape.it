@@ -26,6 +26,7 @@ public class DomRecording @Suppress("LongParameterList") internal constructor(
     public val entries: List<DomRecordedHop>,
     public val truncated: Boolean,
     internal val passive: Boolean,
+    internal val followRedirects: Boolean,
     /** Schema version for DOM recordings, independent of the CLI saved-run format. */
     public val version: Int = 1,
 ) {
@@ -96,8 +97,8 @@ internal class FixtureRecorder(
         require(maxBytes in 0..MAX_SESSION_BYTES) { "Invalid recording byte budget" }
     }
 
-    fun finish(policy: ResourcePolicy, passive: Boolean): DomRecording =
-        DomRecording(source, started, policy, buildList { addAll(entries) }, truncated, passive)
+    fun finish(policy: ResourcePolicy, passive: Boolean, followRedirects: Boolean): DomRecording =
+        DomRecording(source, started, policy, buildList { addAll(entries) }, truncated, passive, followRedirects)
 
     fun omit(reason: DomOmission, method: Method? = null, status: Int? = null) {
         if (entries.size < MAX_SESSION_REQUESTS) {
