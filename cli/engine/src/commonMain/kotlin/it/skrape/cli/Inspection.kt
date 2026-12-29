@@ -24,7 +24,7 @@ private const val JSON_LD = "script[type='application/ld+json']"
  * Suggest selectors over inert markup. Counts are exact, excerpts are untrusted and may be absent.
  * Only explicit identifiers agreeing with [sku] participate in comparisons.
  * The report is incomplete if parsing, scan limits, unsupported product structures or the output
- * budget prevent a full inspection. Documents over 65,536 UTF-8 bytes yield an incomplete empty report.
+ * budget prevent a full inspection. Documents over [DOCUMENT_BYTES] UTF-8 bytes yield an incomplete empty report.
  *
  * @throws IllegalArgumentException if [limit] is outside 1..24 or [maxBytes] outside 256..16,384.
  */
@@ -32,7 +32,7 @@ public fun inspectDocument(html: String, sku: String?, limit: Int, maxBytes: Int
     require(limit in 1..INSPECT_COUNT && maxBytes in 256..INSPECT_BYTES)
     val inputBytes = html.encodeToByteArray().size
     val inspection = Inspection(inputBytes, limit, maxBytes)
-    if (inputBytes > 65536) return inspection.result(incomplete = true)
+    if (inputBytes > DOCUMENT_BYTES) return inspection.result(incomplete = true)
     val document = parseWithinBudget(html) ?: return inspection.result(incomplete = true)
     return inspection.scan(document, sku)
 }

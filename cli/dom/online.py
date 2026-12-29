@@ -58,7 +58,9 @@ class Shop(BaseHTTPRequestHandler):
             self.end_headers()
             return
         elif self.path == "/large":
-            body = "X" * 65537
+            body = "X" * (1024 * 1024 + 1)
+        elif self.path == "/catalog":
+            body = "<!--" + "x" * 100_000 + "-->" + OFFER
         elif self.path == "/expiry":
             sleep(6)
             body = '<a id="next" href="/pause">Next</a>'
@@ -194,6 +196,7 @@ def exercise(host, root, origin):
     assert check["results"][0]["capture"]["finalUrl"] == origin + "/cart/order"
     assert check["results"][0]["diagnostics"][0]["step"] == 2
 
+    assert invoke(host, *url("/catalog"), *PLAN)["results"][0]["rows"] == result["rows"]
     for path, error in (("/partial", "INCOMPLETE_INPUT"), ("/large", "LIMIT_REACHED")):
         failure = invoke(host, *url(path), status=4)["results"][0]
         assert failure["diagnostics"][0]["code"] == error and failure["capture"]["reason"] == error

@@ -23,7 +23,7 @@ fun main(args: Array<String>) {
 // Keep the fixed #410 experiment separate from the CLI contract.
 fun probe() {
     val html = try {
-        readStdin()
+        readUtf8(STDIN_FILENO, 64 * 1024)
     } catch (_: InputFailure) {
         exitProcess(1)
     }

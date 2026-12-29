@@ -64,7 +64,9 @@ class Shop(BaseHTTPRequestHandler):
         elif path == "/short":
             self.send(QUOTE, extra=5)
         elif path == "/limit":
-            self.send(QUOTE + b" " * 65536)
+            self.send(QUOTE.ljust(1024 * 1024 + 1))
+        elif path == "/exact":
+            self.send(QUOTE.ljust(1024 * 1024))
         elif path == "/large":
             self.send(b"x" * (4 * 1024 * 1024 + 1))
         elif path in ("/cancel", "/timeout"):
@@ -168,6 +170,7 @@ def checks(origin):
     assert fetch("/error", ["/error"], "HTTP_STATUS")["capture"]["status"] == 429
     fetch("/partial", ["/partial"], "INCOMPLETE_INPUT")
     fetch("/short", ["/short"], "TRANSPORT")
+    assert fetch("/exact", ["/exact"])["rows"] == local["rows"]
     fetch("/limit", ["/limit"], "LIMIT_REACHED")
     fetch("/large", ["/large"], "LIMIT_REACHED")
     fetch("/timeout", ["/timeout"], "TIMEOUT")

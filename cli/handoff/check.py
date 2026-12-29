@@ -75,7 +75,7 @@ def handoff(name, result):
     result.check_returncode()
     # These are the exact markers for this fixture and the three qualified versions.
     page = result.stdout
-    if not 0 < len(page) <= 65536 or not page.rstrip().endswith(b"</body></html>"):
+    if not 0 < len(page) <= 1024 * 1024 or not page.rstrip().endswith(b"</body></html>"):
         raise ValueError("incomplete document")
     if b'<span id="ready"' not in page.partition(b"</main>")[0]:
         raise ValueError("missing ready offer")
