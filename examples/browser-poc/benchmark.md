@@ -60,7 +60,8 @@ java -cp "$bundle" "$runner" blood build/blood.json "$archive"
 
 This command runs only Blood, even when `SKRAPE_CHROMIUM` is set. It checks all seven smoke
 cases and 13 TodoMVC workflows once, with phase `qualification`. The report records your
-version label and the executable's SHA-256. A missing path or version stops the command.
+version label and the executable's SHA-256. Supply a readable, executable file.
+A missing path or version stops the command.
 A worker that cannot start produces unavailable rows. Any failed case causes a nonzero exit.
 Use the [direct CDP tests](../../browser/cdp/README.md) for separate checks of process cleanup,
 proxy routing and origin-scoped headers.

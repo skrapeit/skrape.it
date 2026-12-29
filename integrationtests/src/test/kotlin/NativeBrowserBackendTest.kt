@@ -253,11 +253,18 @@ internal class NativeBrowserChecks(private val backend: BrowserBackend) {
     fun checkJavaScriptTimeout(): Unit = NativeBrowserFixture().use { fixture ->
         expectThrows<BrowserTimeout> {
             val request = BrowserRequest(fixture.url + "/form", timeout = 5.seconds)
-            request.actions { javascript("while (true) {}") }
+            request.actions {
+                javascript("""
+                    const started = new XMLHttpRequest();
+                    started.open('GET', '/before-stall', false);
+                    started.send();
+                    while (true) {}
+                """.trimIndent())
+            }
             backend.render(request)
         }
-        expectThat(fixture.opened.isCompleted)
-            .describedAs("The browser reached the fixture before timing out")
+        expectThat(fixture.startedScript.isCompleted)
+            .describedAs("The browser reached the JavaScript action before timing out")
             .isTrue()
     }
 
@@ -325,6 +332,7 @@ internal class NativeBrowserFixture : AutoCloseable {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val url: String get() = "http://127.0.0.1:${server.address.port}"
     val opened = CompletableDeferred<Unit>()
+    val startedScript = CompletableDeferred<Unit>()
 
     init {
         server.createContext("/components") {
@@ -332,6 +340,10 @@ internal class NativeBrowserFixture : AutoCloseable {
             opened.complete(Unit)
         }
         server.createContext("/start") { it.redirect("/form") }
+        server.createContext("/before-stall") {
+            startedScript.complete(Unit)
+            it.reply(200, "ok")
+        }
         server.createContext("/form") {
             opened.complete(Unit)
             it.responseHeaders.add("Set-Cookie", "initial=1; Path=/")

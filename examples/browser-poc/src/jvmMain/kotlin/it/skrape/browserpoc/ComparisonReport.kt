@@ -89,9 +89,13 @@ internal fun environment(engines: List<String>, mode: String) = buildJsonObject 
             } else {
                 File(System.getenv(prefix))
             }
+            val readable = file.isFile && file.canRead()
+            require(mode != "blood" || readable && file.canExecute()) {
+                "SKRAPE_BLOOD must point to a readable executable for qualification"
+            }
             putJsonObject(engine) {
                 put("version", if (engine == "dom") file.name else label("${prefix}_VERSION"))
-                put("sha256", if (file.isFile && file.canRead()) file.sha256() else null)
+                put("sha256", if (readable) file.sha256() else null)
             }
         }
     }
