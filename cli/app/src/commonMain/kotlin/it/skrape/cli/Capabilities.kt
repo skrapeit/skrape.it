@@ -27,8 +27,15 @@ private fun capabilities(): JsonObject = buildJsonObject {
     putJsonObject("mcp") {
         put("transport", "stdio")
         put("protocolVersion", MCP_VERSION)
-        put("network", false)
+        put("network", networkEnabled)
+        if (networkEnabled) {
+            put("grantVersion", GRANT_VERSION)
+            put("maxCalls", MAX_GRANT_CALLS)
+            put("maxAgeSeconds", MAX_AGE_SECONDS)
+        }
         put("documents", MCP_DOCUMENTS)
+        put("jobSources", MAX_REFRESH_SOURCES)
+        put("jobVersion", 1)
         put("requestBytes", DEFINITION_BYTES)
         put("resultBytes", MCP_RESULT_BYTES)
     }

@@ -2,6 +2,7 @@ package it.skrape.cli
 
 internal class PreparedJob(
     val manifest: String,
+    val id: String,
     val sources: List<Job.Source>,
     private val recipes: Map<String, Recipe>,
     private val load: (String, Int) -> String,
@@ -35,5 +36,5 @@ internal fun withPreparedJob(
             return@withJobFiles preflight(error.reason.name, source = source.id)
         }
     }
-    run(PreparedJob(manifest, job.sources, recipes, read))
+    run(PreparedJob(manifest, job.id, job.sources, recipes, read))
 }

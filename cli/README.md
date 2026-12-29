@@ -8,6 +8,12 @@ To render scripted local HTML with the optional isolated worker, see the
 For packaged builds see the [offline quickstart](release/QUICKSTART.md),
 [preview rehearsal](release/README.md) and [agent skill](../skills/skrape-cli/SKILL.md).
 
+For a bounded local multi-source refresh, use
+[`run --compact` or MCP `run_job`](mcp/README.md#refresh-a-reviewed-local-job).
+The host can replace a failed capture and request only that source again.
+For a [controlled online refresh](mcp/README.md#refresh-an-approved-online-job),
+approve the sources and a call budget separately.
+
 ## Run the local CLI
 
 The [#412](https://github.com/skrapeit/skrape.it/issues/412) development

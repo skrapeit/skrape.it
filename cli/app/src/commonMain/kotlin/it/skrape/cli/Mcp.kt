@@ -10,13 +10,25 @@ internal const val MCP_RESULT_BYTES = 16384
 
 internal expect fun readFrames(consume: (String?) -> Unit)
 
-internal class Mcp : CoreCliktCommand("mcp") {
+internal class Mcp(private val root: Skrape) : CoreCliktCommand("mcp") {
+    private val grants by value("--sources", help = "Host-owned online bindings for every --job source")
+    private val network by option("--allow-network", help = "Grant exactly the approved job origins").flag()
+    private val approvedJob by value("--job", help = "Approve one v1 job and its named local files")
     private val bindings by option("--document", help = "Bind HANDLE=FILE at startup (repeat up to eight times)")
         .transformAll { it }
 
-    override fun help(context: Context) = "Serve offline MCP tools over stdio for one client and approved files."
+    override fun help(context: Context) = "Serve MCP tools over stdio for one client. Offline unless the host grants job origins."
 
     override fun run() {
+        approvedJob?.let { file ->
+            if (bindings.isNotEmpty()) throw InputFailure(InputError.INVALID_INPUT)
+            root.exit = withPreparedJob(file) { job ->
+                serve(McpTools(emptyMap(), Refresh(job, grants, network)))
+                0
+            }
+            return
+        }
+        if (grants != null || network) throw InputFailure(InputError.DENIED)
         if (bindings.size !in 1..MCP_DOCUMENTS) throw InputFailure(InputError.INVALID_LIMIT)
         val paths = mutableMapOf<String, String>()
         for (binding in bindings) {
@@ -27,7 +39,11 @@ internal class Mcp : CoreCliktCommand("mcp") {
             }
             paths[handle] = path
         }
-        val server = Connection(OfflineTools(paths.mapValues { readFile(it.value, DOCUMENT_BYTES) }))
+        serve(McpTools(paths.mapValues { readFile(it.value, DOCUMENT_BYTES) }))
+    }
+
+    private fun serve(tools: McpTools) {
+        val server = Connection(tools)
         readFrames { line ->
             server.receive(line)?.let { writeText("$it\n") }
         }
@@ -38,7 +54,7 @@ internal fun JsonObject.text(name: String): String? = (get(name) as? JsonPrimiti
 
 private enum class Phase { NEW, INITIALIZING, READY }
 
-private class Connection(private val tools: OfflineTools) {
+private class Connection(private val tools: McpTools) {
     private var phase = Phase.NEW
 
     fun receive(line: String?): JsonObject? {
