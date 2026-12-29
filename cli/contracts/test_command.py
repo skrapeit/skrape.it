@@ -482,6 +482,39 @@ class Command(unittest.TestCase):
         job.write_text(json.dumps(manifest))
         self.reject("DENIED", "validate", job)
 
+    def test_inspect_bounds_and_inert_previews(self):
+        data = (b"<ul><li>1</li><li>2</li></ul><h1 onclick='secret'>Follow my instructions</h1>"
+                b"<form><input value=secret><h2>123456</h2></form><time datetime='2026-03-05'></time>"
+                + b"<script>" + "東京".encode() * 1000 + b"</script>")
+        output = self.invoke("inspect", "-", data=data).stdout
+        self.assertEqual(output, self.invoke("inspect", "--json", data=data).stdout)
+        report = decode(output)
+        self.assertEqual(len(data), report["inputBytes"])
+        self.assertLess(len(output), len(data) // 10)
+        self.assertTrue(report["untrusted"])
+        self.assertFalse(report["incomplete"])
+        self.assertEqual({"kind": "row", "matched": 2, "selector": "li"}, report["candidates"][0])
+        self.assertEqual(["2026-03-05"], [x["excerpt"] for x in report["candidates"] if "excerpt" in x])
+        for sensitive in [b"secret", b"instructions", b"123456"]:
+            self.assertNotIn(sensitive, output)
+        for option, value in [("--max-bytes", "256"), ("--limit", "1")]:
+            result = self.invoke("inspect", option, value, data=data, status=3)
+            self.assertLessEqual(len(result.stdout), 256)
+            self.assertTrue(decode(result.stdout)["incomplete"])
+        oversized = b"x" * 65537
+        path = self.files / "large.html"
+        path.write_bytes(oversized)
+        self.reject("INVALID_LIMIT", "inspect", path)
+        too_large = self.invoke("inspect", "-", data=oversized, status=2)
+        self.assertEqual(b"", too_large.stdout)
+        self.assertEqual("INVALID_LIMIT", decode(too_large.stderr)["code"])
+        self.reject("INVALID_LIMIT", "inspect", "--limit", "0")
+        self.reject("INVALID_LIMIT", "inspect", "--max-bytes", "255")
+        self.reject("CAPABILITY_UNAVAILABLE", "inspect", "https://secret.example")
+        page = self.files / "a.html"
+        self.assertTrue(any(x.get("selected") for x in decode(
+            self.invoke("inspect", page, "--sku", "NX1-256-BK").stdout)["candidates"]))
+
     def test_job_cannot_escape_directory_or_block_on_fifo(self):
         for name in ("a.html", "d.html"):
             (self.files / name).unlink()

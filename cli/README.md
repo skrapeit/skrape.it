@@ -172,6 +172,30 @@ component fails replay before any comparison is returned.
   bytes and the original rule on the new bytes separately before attributing
   a change. Ignore timestamps and run IDs. Only explicit new saves create baselines.
 
+## Inspect a page before writing a rule
+
+```sh
+"$binary" inspect cli/contracts/v1/examples/a.html --sku NX1-256-BK
+"$binary" inspect - --limit 6 --max-bytes 2048 < cli/smoke/offer.html
+```
+
+`inspect` reads a local file or stdin as inert HTML. It returns untrusted
+suggestions in stable order with selector counts and optional numeric or date
+excerpts. Choose and test the rule yourself. A fixed selector list covers
+repeated rows, headings, links, dates and common price markers. Selectors
+touching hidden or form inputs are suppressed. Scripts never run. Up to eight
+JSON-LD blocks are inspected for simple Product objects with a single offer.
+With an explicit SKU, EUR metadata can conflict with non-struck
+`data-eur-cents` amounts whose enclosing `data-sku` or `data-offer` identifiers
+all agree. A missing conflict flag is no guarantee of a correct price.
+
+The default is 12 suggestions and 4,096 UTF-8 bytes including the newline.
+The ranges are 1–24 and 256–16,384. Check `inputBytes` against the output
+size. Exit 3 and `incomplete: true` indicate a truncated scan, an unreadable
+metadata block, unsupported product structures or an exhausted scan or output
+budget. There are no automatic follow-up requests. Files and stdin over
+65,536 bytes fail preflight with exit 2 and `INVALID_LIMIT`.
+
 ## Evaluate a saved page
 
 The shared [engine](engine/src/commonMain/kotlin/it/skrape/cli) evaluates

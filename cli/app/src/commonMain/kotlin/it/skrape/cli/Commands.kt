@@ -20,7 +20,7 @@ internal fun execute(args: Array<String>): Int {
     // Clikt may report trailing arguments before reporting a missing subcommand.
     if (args.firstOrNull() in reservedCommands) return preflight("CAPABILITY_UNAVAILABLE")
     val root = Skrape()
-    val command = root.versionOption(CLI_VERSION).subcommands(Extract(root), Run(root), Replay(root), Explain(), Capabilities(), Validate(root), TestJob(root), Diff(root))
+    val command = root.versionOption(CLI_VERSION).subcommands(Extract(root), Run(root), Replay(root), Explain(), Capabilities(), Validate(root), TestJob(root), Diff(root), Inspect(root))
     return try {
         command.parse(if (args.isEmpty()) arrayOf("--help") else args)
         root.exit
@@ -42,7 +42,7 @@ internal fun execute(args: Array<String>): Int {
     }
 }
 
-private val reservedCommands = setOf("session", "fetch", "inspect", "compare")
+private val reservedCommands = setOf("session", "fetch", "compare")
 private val unavailable = setOf("--engine", "--url", "--allow-origin", "--allow-network", "--plan", "--session")
 
 private fun CliktError.unavailableCapability(): Boolean = when (this) {
