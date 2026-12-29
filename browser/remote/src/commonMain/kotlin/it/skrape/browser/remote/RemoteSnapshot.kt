@@ -26,10 +26,12 @@ internal fun encodeSnapshot(snapshot: BrowserSnapshot, version: Int = PROTOCOL_V
 }.toString()
 
 internal fun decodeSnapshot(body: String, version: Int = PROTOCOL_VERSION): BrowserSnapshot =
-    Json.parseToJsonElement(body).jsonObject.run {
-        require(required("version").jsonPrimitive.int == version) { "Unsupported browser protocol version" }
-        BrowserSnapshot(string("html"), string("url"), get("navigation")?.jsonObject?.decodeNavigation())
-    }
+    Json.parseToJsonElement(body).jsonObject.decodeSnapshot(version)
+
+internal fun JsonObject.decodeSnapshot(version: Int): BrowserSnapshot {
+    require(required("version").jsonPrimitive.int == version) { "Unsupported browser protocol version" }
+    return BrowserSnapshot(string("html"), string("url"), get("navigation")?.jsonObject?.decodeNavigation())
+}
 
 private fun Navigation.encode(): JsonObject = buildJsonObject {
     put("status", status)

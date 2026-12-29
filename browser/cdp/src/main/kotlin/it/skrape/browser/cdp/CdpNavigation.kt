@@ -35,6 +35,8 @@ internal class CdpNavigation(private val session: String, private val frame: Str
     fun awaiting(loader: String): Boolean =
         readyLoader != loader && (requestedLoader == null || requestedLoader == loader)
 
+    val loading: Boolean get() = requestedLoader != null && readyLoader != requestedLoader
+
     fun snapshot(loader: String?, url: String): Navigation? {
         val event = response?.takeIf { it.text("loaderId") == loader } ?: return null
         val document = event.getValue("response").jsonObject

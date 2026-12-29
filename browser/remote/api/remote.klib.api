@@ -12,3 +12,14 @@ final class it.skrape.browser.remote/RemoteBackend : it.skrape.browser/BrowserBa
     final fun capabilities(kotlin.collections/List<it.skrape.browser/BrowserStep>): it.skrape.browser/BrowserCapabilities // it.skrape.browser.remote/RemoteBackend.capabilities|capabilities(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
     final suspend fun render(it.skrape.browser/BrowserRequest): it.skrape.browser/BrowserSnapshot // it.skrape.browser.remote/RemoteBackend.render|render(it.skrape.browser.BrowserRequest){}[0]
 }
+
+final class it.skrape.browser.remote/RemotePlanBackend : it.skrape.browser/BrowserPlanExecutor { // it.skrape.browser.remote/RemotePlanBackend|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // it.skrape.browser.remote/RemotePlanBackend.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val supportedConditions // it.skrape.browser.remote/RemotePlanBackend.supportedConditions|{}supportedConditions[0]
+        final fun <get-supportedConditions>(): kotlin.collections/Set<kotlin/String> // it.skrape.browser.remote/RemotePlanBackend.supportedConditions.<get-supportedConditions>|<get-supportedConditions>(){}[0]
+
+    final fun capabilities(kotlin.collections/List<it.skrape.browser/BrowserStep>): it.skrape.browser/BrowserCapabilities // it.skrape.browser.remote/RemotePlanBackend.capabilities|capabilities(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
+    final suspend fun execute(it.skrape.browser/BrowserPlan): it.skrape.browser/BrowserSnapshot // it.skrape.browser.remote/RemotePlanBackend.execute|execute(it.skrape.browser.BrowserPlan){}[0]
+    final suspend fun render(it.skrape.browser/BrowserRequest): it.skrape.browser/BrowserSnapshot // it.skrape.browser.remote/RemotePlanBackend.render|render(it.skrape.browser.BrowserRequest){}[0]
+}

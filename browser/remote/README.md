@@ -112,6 +112,74 @@ engine returns HTTP 501 (`UnsupportedBrowserOption`). The client never retries w
 profile. See the [Playwright smoke test](../../examples/playwright-jvm/README.md) for a
 working local setup.
 
+## Wait for a page change over Remote v3
+
+The [development build after rc.3](../../docs/releases/snapshot.md) adds an opt-in
+plan endpoint. Mount `RemotePlanRenderer` on its own route, for example `/plan`.
+Keep `RemoteRenderer` on the existing route for v1 and v2 clients. A JVM server
+can wrap a configured `BrowserPlanExecutor` and restrict which plans it accepts.
+
+```kotlin
+import it.skrape.browser.BrowserCondition
+import it.skrape.browser.BrowserOperation
+import it.skrape.browser.BrowserPlanExecutor
+import it.skrape.browser.BrowserStep
+import it.skrape.browser.remote.RemotePlanRenderer
+
+fun priceHandler(engine: BrowserPlanExecutor, token: String) =
+    RemotePlanRenderer(engine, token, allowPlan = { plan ->
+        plan.request.url == "https://shop.example/item" && plan.operations.all {
+            when (it) {
+                is BrowserOperation.Action -> it.step == BrowserStep.Click("#blue")
+                is BrowserCondition.Text -> it.selector == "#price"
+                else -> false
+            }
+        }
+    })
+```
+
+Both the capability lookup and the submission require the same bearer token.
+Keep the endpoint private and protect the transport. The server policy above
+checks the initial URL and operations. Restrict redirects and subresources at
+the network boundary as for the original renderer.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.plan
+import it.skrape.browser.remote.RemotePlanBackend
+import it.skrape.browser.render
+import kotlin.time.Duration.Companion.seconds
+
+suspend fun bluePricePage(endpoint: String, token: String): String {
+    val plan = BrowserRequest("https://shop.example/item", timeout = 10.seconds).plan {
+        click("#blue")
+        waitForText("#price", "19.95")
+    }
+    return RemotePlanBackend(endpoint, token).render(plan).html
+}
+```
+
+The client sends a GET to the plan endpoint before each render. It checks exact
+operation versions and advertised limits. A missing capability stops the call
+before the POST. The server validates the entire submitted plan again before
+running its first operation. The client never retries or switches endpoints.
+Pointing the client at a v1/v2 renderer fails during lookup.
+
+The v3 subset supports CSS waits, click, fill, Enter and conditions on text,
+attributes, counts and visibility where the engine offers them. It rejects
+scripts, proxies, proxy profiles and page headers. The limit is 64 operations
+and a 64 KiB UTF-8 request. The renderer defaults to a 30-second ceiling and
+two concurrent requests. Lookup, submission and response share the client's
+timeout. The server receives the remaining milliseconds. A timeout or caller
+cancellation cannot undo a submitted click.
+
+HTTP 422 carries a zero-based operation index and a fixed reason. The client
+checks the index and reports the step starting at one. Unsupported operations
+raise `UnsupportedBrowserOperation`. An invalid rejection raises `BrowserFailure`.
+Timeouts raise `BrowserTimeout` without exposing page values or remote error text.
+See the [compatibility decision](../../docs/decisions/0009-browser-plans.md)
+and [local protocol tests](src/jvmTest/kotlin/it/skrape/browser/remote/RemotePlanRendererTest.kt).
+
 ## Local rendering options
 
 - **Browser JavaScript** can inspect the current document or load a same-origin page in an iframe
