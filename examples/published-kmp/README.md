@@ -46,6 +46,11 @@ The [parser example](src/commonTest/kotlin/it/skrape/consumer/PublishedLibraryTe
 required and optional selections, checks for an absent error message and compares all link
 and image occurrences with distinct pairs.
 
+The [JSON-LD example](src/commonTest/kotlin/it/skrape/consumer/PublishedJsonLdTest.kt)
+compares the selected SKU's visible price with structured offers, keeps rejected scripts
+and reports conflicting prices. Only the example adds `kotlinx-serialization-json`.
+The standalone parser test reads the same kind of script without a JSON dependency.
+
 The [import test](src/commonTest/kotlin/it/skrape/consumer/PublishedImportsTest.kt) compiles the
 default and explicit fetcher overloads with both wildcard imports. CI also runs
 [ParseTitle.java](maven/ParseTitle.java) twice on Java 17, once with `skrapeit-jvm` and once with

@@ -17,6 +17,12 @@ The development build adds [`pageMetadata`](extractors.md#read-a-link-preview) t
 parser. Existing `titleText` calls keep their behavior. The new extractor returns a nullable title,
 retains competing declarations and resolves URLs without loading resources.
 
+For JSON-LD, the development build adds
+[`jsonLdBlocks`](extractors.md#inspect-json-ld-offers). Keep using `textContent`
+for an individual script or extract all matching blocks with their positions.
+Pass your JSON decoder to `block.decode` to limit input length and nesting.
+The standalone parser has no new dependency.
+
 `DocElement.textContent` is an optional [DOM-compatible text accessor](extractors.md#choose-the-text-to-extract).
 Existing `text`, `ownText` and `wholeText` calls keep their whitespace and line break behavior.
 

@@ -3,6 +3,17 @@ public final class it/skrape/core/ExtractorKt {
 	public static final fun extractor (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
 }
 
+public final class it/skrape/core/JsonLdBlock {
+	public final fun decode (IILkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public static synthetic fun decode$default (Lit/skrape/core/JsonLdBlock;IILkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun getRaw ()Ljava/lang/String;
+	public final fun getScriptIndex ()I
+}
+
+public final class it/skrape/core/JsonLdKt {
+	public static final fun getJsonLdBlocks ()Lkotlin/jvm/functions/Function1;
+}
+
 public final class it/skrape/core/MetadataEntry {
 	public final fun getHeadIndex ()I
 	public final fun getKey ()Ljava/lang/String;

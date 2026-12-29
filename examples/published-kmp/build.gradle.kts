@@ -80,6 +80,7 @@ kotlin {
             implementation("it.skrape:skrapeit-browser-remote:$version")
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.kotlinx.serialization.json)
         }
     }
 }

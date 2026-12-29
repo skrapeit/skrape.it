@@ -2,12 +2,22 @@ package it.skrape.consumer
 
 import it.skrape.core.extract
 import it.skrape.core.htmlDocument
+import it.skrape.core.jsonLdBlocks
 import it.skrape.core.pageMetadata
 import it.skrape.selects.eachText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ParserTest {
+    @Test
+    fun keepsRawJsonLdWithoutAJsonLibrary() {
+        val raw = """{"name":"Snow & Ice"}"""
+        val html = """<script></script><script type="application/ld+json">$raw</script>"""
+        val block = htmlDocument(html).extract(jsonLdBlocks).single()
+        assertEquals(1, block.scriptIndex)
+        assertEquals(raw, block.raw)
+    }
+
     @Test
     fun readsAnOrderedLinkPreviewWithoutTransportDependencies() {
         val html = """
