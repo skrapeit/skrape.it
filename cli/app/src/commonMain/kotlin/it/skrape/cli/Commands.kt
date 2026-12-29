@@ -20,6 +20,9 @@ internal expect fun readFile(path: String, limit: Int): String
 internal expect fun readStdin(): String
 internal expect fun withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> Int): Int
 
+internal fun localInput(path: String?): String =
+    if (path == null || path == "-") readStdin() else readFile(path, DOCUMENT_BYTES)
+
 internal fun execute(args: Array<String>): Int {
     // Clikt may report trailing arguments before reporting a missing subcommand.
     if (args.firstOrNull() in reservedCommands || (args.firstOrNull() == "session" && !domPackaged)) return preflight("CAPABILITY_UNAVAILABLE")
@@ -208,9 +211,6 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
             report.finish()
         }
     }
-
-    private fun localInput(path: String?) =
-        if (path == null || path == "-") readStdin() else readFile(path, DOCUMENT_BYTES)
 
     private fun shortcut(selector: String): Recipe {
         val definition = buildJsonObject {

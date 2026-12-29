@@ -76,13 +76,7 @@ public fun evaluationLimits(): Map<String, Int> = mapOf(
 internal fun evaluateDocument(recipe: Recipe, html: String, baseUrl: String?): Evaluation {
     if (html.length > MAX_HTML_UNITS || baseUrl.orEmpty().length > MAX_BASE_UNITS) return overBudget()
     val base = baseUrl?.takeIf { it.isHttpUrl() }.orEmpty()
-    val document = try {
-        htmlDocument(html, baseUri = base)
-    } catch (_: IllegalArgumentException) {
-        // The parser enforces copy and formatting work budgets during HTML recovery.
-        return overBudget()
-    }
-    if (!document.withinBudget()) return overBudget()
+    val document = parseWithinBudget(html, base) ?: return overBudget()
     val matches = document.findAll(recipe.selector)
     if (recipe.expectRows != null && matches.size.toLong() != recipe.expectRows) {
         return Evaluation(emptyList(), listOf(Diagnostic(RunCode.ROW_COUNT, "/selector", matches.size)))
@@ -94,8 +88,18 @@ internal fun evaluateDocument(recipe: Recipe, html: String, baseUrl: String?): E
 private fun overBudget(): Evaluation =
     Evaluation(emptyList(), listOf(Diagnostic(RunCode.LIMIT_REACHED, "")))
 
+internal fun parseWithinBudget(html: String, baseUri: String = ""): Doc? {
+    val document = try {
+        htmlDocument(html, baseUri = baseUri)
+    } catch (_: IllegalArgumentException) {
+        // The parser enforces copy and formatting work budgets during HTML recovery.
+        return null
+    }
+    return document.takeIf { it.withinBudget() }
+}
+
 // Nested rows can revisit the same descendants. Bound depth as well as total selector scope.
-internal fun Doc.withinBudget(): Boolean {
+private fun Doc.withinBudget(): Boolean {
     var level = children
     var count = 1
     var depth = 0

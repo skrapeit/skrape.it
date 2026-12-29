@@ -543,6 +543,9 @@ class Command(unittest.TestCase):
                 + b"<script>" + "東京".encode() * 1000 + b"</script>")
         output = self.invoke("inspect", "-", data=data).stdout
         self.assertEqual(output, self.invoke("inspect", "--json", data=data).stdout)
+        capture = self.files / "capture.html"
+        capture.write_bytes(data)
+        self.assertEqual(output, self.invoke("inspect", capture).stdout)
         report = decode(output)
         self.assertEqual(len(data), report["inputBytes"])
         self.assertLess(len(output), len(data) // 10)

@@ -1,6 +1,5 @@
 package it.skrape.cli
 
-import it.skrape.core.htmlDocument
 import it.skrape.selects.Doc
 import it.skrape.selects.DocElement
 import kotlinx.serialization.json.*
@@ -34,12 +33,7 @@ public fun inspectDocument(html: String, sku: String?, limit: Int, maxBytes: Int
     val inputBytes = html.encodeToByteArray().size
     val inspection = Inspection(inputBytes, limit, maxBytes)
     if (inputBytes > 65536) return inspection.result(incomplete = true)
-    val document = try {
-        htmlDocument(html)
-    } catch (_: IllegalArgumentException) {
-        return inspection.result(incomplete = true)
-    }
-    if (!document.withinBudget()) return inspection.result(incomplete = true)
+    val document = parseWithinBudget(html) ?: return inspection.result(incomplete = true)
     return inspection.scan(document, sku)
 }
 
@@ -147,18 +141,20 @@ private fun relation(sku: String?, product: JsonObject, offer: JsonObject): Vari
     return if (productSku.content == sku) Variant.SELECTED else Variant.DIFFERENT
 }
 
-private fun DocElement.privateContext(): Boolean = (listOf(this) + parents).any {
+private fun DocElement.selfAndAncestors() = listOf(this) + parents
+
+private fun DocElement.privateContext(): Boolean = selfAndAncestors().any {
     it.tagName in sensitive || it.hasAttribute("hidden") || it.hasAttribute("contenteditable") ||
         it.attribute("aria-hidden").equals("true", ignoreCase = true) || it.hasAttribute("form")
 }
 
-private fun DocElement.stale(): Boolean = (listOf(this) + parents).any {
+private fun DocElement.stale(): Boolean = selfAndAncestors().any {
     it.tagName == "del" || it.tagName == "s" || it.hasAttribute("data-stale")
 }
 
 private fun DocElement.matchesSku(sku: String?): Boolean {
     if (sku == null) return false
-    val identifiers = (listOf(this) + parents).flatMap {
+    val identifiers = selfAndAncestors().flatMap {
         listOfNotNull(it.attribute("data-sku"), it.attribute("data-offer"))
     }
     return identifiers.isNotEmpty() && identifiers.all { it == sku }
