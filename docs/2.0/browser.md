@@ -135,7 +135,8 @@ Keep using `waitFor(selector)` for the existing CSS presence check.
 
 * On the JVM, `domBrowser().withConditions()` uses the bundled worker. It
   advances virtual timers in 250 ms turns. Extra observations share the virtual
-  wait budget and consume the remaining action slots per document. A navigation
+  wait budget and consume the remaining action slots per document. A generated
+  script over 16 KiB rejects the operation before navigation. A navigation
   resumes the pending wait on the destination. Layout checks are unavailable.
 * `CdpBackend(pathToShell)` observes the live Chromium page in real time.
   The [Blood preview](../../browser/cdp/README.md#try-a-supplied-blood-browser-executable)

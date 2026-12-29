@@ -62,6 +62,18 @@ class BrowserConditionsTest {
     }
 
     @Test
+    fun planExecutorsMustDeclareLegacyActionsExplicitly() = runTest {
+        val backend = TestExecutor(actions = null)
+        val denied = assertFailsWith<UnsupportedBrowserOperation> {
+            backend.render(request.plan { waitForCount("p", 0); click("#submit") })
+        }
+        assertEquals(1, denied.stepIndex)
+        assertEquals(0, backend.executions)
+        backend.render(request.plan { waitForCount("p", 0) })
+        assertEquals(1, backend.executions)
+    }
+
+    @Test
     fun boundsPayloadsAndRejectsVacuousPartialMatches() {
         request.plan { waitForText("p", ""); waitForCount("p", 0) }
         assertFailsWith<IllegalArgumentException> { request.plan { waitForText("#p", "", partial = true) } }
@@ -72,14 +84,16 @@ class BrowserConditionsTest {
         assertFailsWith<IllegalArgumentException> { request.plan { waitForText("p", "x".repeat(4096)) } }
     }
 
-    private class TestExecutor : BrowserPlanExecutor {
+    private class TestExecutor(
+        private val actions: Set<BrowserAction>? = setOf(BrowserAction.CLICK),
+    ) : BrowserPlanExecutor {
         var executions = 0
         override val supportedConditions = setOf(
             "condition.text@1", "condition.count@1", "condition.attribute@1", "condition.visibility@2",
         )
 
         override fun capabilities(steps: List<BrowserStep>) =
-            BrowserCapabilities("Test", setOf(BrowserAction.CLICK), requestHeaders = true)
+            BrowserCapabilities("Test", actions, requestHeaders = true)
 
         override suspend fun render(request: BrowserRequest): BrowserSnapshot = error("Unexpected legacy call")
 

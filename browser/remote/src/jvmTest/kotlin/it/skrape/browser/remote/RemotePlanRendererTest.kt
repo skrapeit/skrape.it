@@ -3,6 +3,8 @@ package it.skrape.browser.remote
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpHandler
 import com.sun.net.httpserver.HttpServer
+import it.skrape.browser.BrowserAction
+import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserCondition
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserOperation
@@ -115,6 +117,26 @@ class RemotePlanRendererTest {
     }
 
     @Test
+    fun neverOffersOrExecutesAnUndeclaredRemoteAction() {
+        val engine = PlanEngine(actions = null)
+        withEndpoint(RemotePlanRenderer(engine, TOKEN, { true })) { endpoint ->
+            val click = """{"type":"action.click@1","selector":"#go"}"""
+            val body = """{"version":3,"url":"$TARGET","timeoutMillis":5000,"operations":[$click]}"""
+            val http = HttpClient.newHttpClient()
+            val request = HttpRequest.newBuilder(URI(endpoint)).header("Authorization", "Bearer $TOKEN")
+            val offer = http.send(request.GET().build(), HttpResponse.BodyHandlers.ofString())
+            expectThat(offer.statusCode()).isEqualTo(200)
+            expectThat(offer.body().contains("action.")).isEqualTo(false)
+            val response = http.send(
+                request.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString(),
+            )
+            expectThat(response.statusCode()).isEqualTo(422)
+            expectThat(response.body()).isEqualTo("""{"version":3,"index":0,"reason":"unsupported"}""")
+        }
+        expectThat(engine.plans.size).isEqualTo(0)
+    }
+
+    @Test
     fun rejectsAnUnknownRevisionBeforeSubmittingAnyAction() {
         val methods = CopyOnWriteArrayList<String>()
         withEndpoint({ exchange ->
@@ -150,6 +172,17 @@ class RemotePlanRendererTest {
             expectThrows<BrowserFailure> { RemotePlanBackend(endpoint, TOKEN).execute(changePrice()) }
                 .message.isEqualTo("Remote renderer returned an invalid v3 response")
         }
+    }
+
+    @Test
+    fun preservesTheOriginalIndexWhenAnEngineRejectsAnOversizedOperation() {
+        val engine = PlanEngine { plan -> throw UnsupportedBrowserOperation(1, plan.operations[1]) }
+        withEndpoint(RemotePlanRenderer(engine, TOKEN, { true })) { endpoint ->
+            val plan = request.plan { click("#go"); fill("input", "a".repeat(16_384)) }
+            expectThrows<UnsupportedBrowserOperation> { RemotePlanBackend(endpoint, TOKEN).render(plan) }
+                .message.isEqualTo("Unsupported browser operation at step 2 (FILL)")
+        }
+        expectThat(engine.plans.size).isEqualTo(1)
     }
 
     @Test
@@ -196,10 +229,12 @@ class RemotePlanRendererTest {
     }
 
     private class PlanEngine(
+        private val actions: Set<BrowserAction>? = planActions.keys,
         private val conditions: () -> Set<String> = { planConditions },
         private val result: suspend (BrowserPlan) -> BrowserSnapshot = { PAGE },
     ) : BrowserPlanExecutor {
         val plans = CopyOnWriteArrayList<BrowserPlan>()
+        override fun capabilities(steps: List<BrowserStep>) = BrowserCapabilities("Test", actions)
         override val supportedConditions get() = conditions()
         override suspend fun render(request: BrowserRequest): BrowserSnapshot = error("Unexpected legacy render")
 

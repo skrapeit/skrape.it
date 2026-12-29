@@ -34,7 +34,7 @@ internal fun BrowserPlanExecutor.advertise(maxTimeout: Duration): String = build
     val mode = capabilities()
     put("capabilities", buildJsonArray {
         planActions.forEach { (action, id) ->
-            if (mode.actions?.contains(action) != false) add(JsonPrimitive(id))
+            if (mode.actions?.contains(action) == true) add(JsonPrimitive(id))
         }
         planConditions.intersect(supportedConditions).forEach { add(JsonPrimitive(it)) }
     })

@@ -84,8 +84,16 @@ internal class DomConditionTest {
         expectThrows<UnsupportedBrowserOperation> {
             backend.render(request.plan { click("button"); waitForVisible("main") })
         }.message.isNotNull().contains("step 2")
+        expectThrows<UnsupportedBrowserOperation> {
+            backend.render(request.plan { click("button"); fill("input", "a".repeat(16_384)) })
+        }.message.isEqualTo("Unsupported browser operation at step 2 (FILL)")
+    }
+
+    @Test
+    fun refusesOtherRenderersBeforeAdvertisingConditions() {
+        val renderer = ScriptRenderer { _, _, _, _ -> error("Unexpected render") }
         expectThrows<IllegalArgumentException> {
-            backend.render(request.plan { fill("input", "a".repeat(16_384)); waitForText("p", "") })
+            DomBackend(renderer, { error("Unexpected navigation") }).withConditions()
         }
     }
 

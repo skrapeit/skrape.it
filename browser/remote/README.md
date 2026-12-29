@@ -159,7 +159,9 @@ suspend fun bluePricePage(endpoint: String, token: String): String {
 }
 ```
 
-The client sends a GET to the plan endpoint before each render. It checks exact
+The client sends a GET to the plan endpoint before each render. An executor must
+declare each supported action explicitly. An unknown action set authorizes no
+actions, even on a direct POST. The client checks exact
 operation versions and advertised limits. A missing capability stops the call
 before the POST. The server validates the entire submitted plan again before
 running its first operation. The client never retries or switches endpoints.

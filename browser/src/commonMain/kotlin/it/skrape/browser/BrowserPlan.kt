@@ -87,8 +87,9 @@ public class BrowserPlan(request: BrowserRequest, operations: List<BrowserOperat
     /** Check options and every operation before running any prefix of this plan. */
     public fun validateFor(backend: BrowserBackend) {
         val actions = actionRequest()
+        val mode = backend.capabilities(actions.steps)
         try {
-            backend.capabilities(actions.steps).validate(actions)
+            mode.validate(actions)
         } catch (failure: UnsupportedBrowserAction) {
             val indexes = operations.indices.filter { operations[it] is BrowserOperation.Action }
             val index = indexes[failure.stepIndex]
@@ -97,7 +98,7 @@ public class BrowserPlan(request: BrowserRequest, operations: List<BrowserOperat
         val supported = (backend as? BrowserPlanExecutor)?.supportedConditions.orEmpty()
         operations.forEachIndexed { index, operation ->
             val allowed = when (operation) {
-                is BrowserOperation.Action -> true
+                is BrowserOperation.Action -> backend !is BrowserPlanExecutor || mode.actions != null
                 is BrowserCondition -> operation.capability in supported
                 else -> false
             }
@@ -106,7 +107,10 @@ public class BrowserPlan(request: BrowserRequest, operations: List<BrowserOperat
     }
 }
 
-/** A backend that opts into specific live-page conditions. */
+/**
+ * A backend that opts into specific live-page conditions. Declare all supported legacy actions
+ * in [capabilities]. An unknown action set cannot authorize actions in an extended plan.
+ */
 public interface BrowserPlanExecutor : BrowserBackend {
     /** Exact, versioned condition identifiers supported by this configuration. */
     public val supportedConditions: Set<String>

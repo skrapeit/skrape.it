@@ -23,6 +23,10 @@ import it.skrape.browser.protocol.WorkerWire
 public fun DomBackend.withConditions(): BrowserPlanExecutor = DomConditions(this)
 
 private class DomConditions(private val backend: DomBackend) : BrowserPlanExecutor {
+    private val renderer = requireNotNull(backend.renderer as? BundledRenderer) {
+        "DOM conditions require the bundled renderer"
+    }
+
     override val supportedConditions: Set<String> get() = setOf(
         "condition.text@1", "condition.count@1", "condition.attribute@1",
     )
@@ -38,14 +42,13 @@ private class DomConditions(private val backend: DomBackend) : BrowserPlanExecut
                 is BrowserCondition -> BrowserStep.JavaScript(PreviewWire.read(operation.probe()))
                 else -> throw UnsupportedBrowserOperation(index)
             }
-            require(step.script(advanceTimers = true).encodeToByteArray().size <= WorkerWire.SCRIPT_BYTES) {
-                "DOM script too large at step ${index + 1}"
+            if (step.script(advanceTimers = true).encodeToByteArray().size > WorkerWire.SCRIPT_BYTES) {
+                throw UnsupportedBrowserOperation(index, operation)
             }
             step
         }
         val run = ConditionRun(plan)
-        val prepared = backend.withRenderer { renderer ->
-            require(renderer is BundledRenderer) { "DOM conditions require the bundled renderer" }
+        val prepared = backend.withRenderer {
             ScriptRenderer { url, html, pending, services ->
                 if (pending.isEmpty()) renderer.render(url, html, pending, services)
                 else renderer.withWorker(session = true) { pipe ->
