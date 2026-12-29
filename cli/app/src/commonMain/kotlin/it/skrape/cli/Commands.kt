@@ -13,7 +13,10 @@ internal const val DEFINITION_BYTES = 128 * 1024
 internal enum class InputError { INVALID_INPUT, INVALID_LIMIT, INPUT_MISSING, DENIED }
 internal class InputFailure(val reason: InputError) : Exception() {
     val acquisitionCode: String
-        get() = if (reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED"
+        get() = when (reason) {
+            InputError.INVALID_LIMIT -> "LIMIT_REACHED"
+            InputError.INVALID_INPUT, InputError.INPUT_MISSING, InputError.DENIED -> "ACQUISITION_FAILED"
+        }
 }
 
 internal expect fun readFile(path: String, limit: Int): String

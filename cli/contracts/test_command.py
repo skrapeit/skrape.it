@@ -12,6 +12,16 @@ import unittest
 from skrape_wire import EXAMPLES, SCHEMA, check_stream, decode, read
 
 
+def failing_pages(page):
+    """Expected acquisition and regression codes for each unreadable input."""
+    page.write_bytes(b"x" * 65537)
+    yield "LIMIT_REACHED", "LIMIT_REACHED"
+    page.write_bytes(b"\xff")
+    yield "ACQUISITION_FAILED", "ACQUISITION_FAILED"
+    page.unlink()
+    yield "ACQUISITION_FAILED", "INPUT_MISSING"
+
+
 class Command(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory(prefix="skrape cases ")
@@ -499,11 +509,7 @@ class Command(unittest.TestCase):
         self.assertEqual("wed", unresolved["identity"])
         self.assertIn("Events/2/event/2", unresolved["newEvidence"])
         self.assertIn("Events/2/event/1", unresolved["oldEvidence"])
-        for data, reason in [(b"x" * 65537, "LIMIT_REACHED"), (b"\xff", "ACQUISITION_FAILED"), (None, "INPUT_MISSING")]:
-            if data is None:
-                page.unlink()
-            else:
-                page.write_bytes(data)
+        for _, reason in failing_pages(page):
             result = decode(self.invoke(*args, status=3).stdout)["sources"][1]
             self.assertEqual(reason, result["reason"])
             self.assertTrue(result["oldEvidence"])
@@ -654,11 +660,7 @@ class Command(unittest.TestCase):
         folder = self.fixtures()
         job = folder / "job.json"
         page = folder / "offer.html"
-        for data, code in [(b"x" * 65537, "LIMIT_REACHED"), (b"\xff", "ACQUISITION_FAILED"), (None, "ACQUISITION_FAILED")]:
-            if data is None:
-                page.unlink()
-            else:
-                page.write_bytes(data)
+        for code, _ in failing_pages(page):
             full = self.response(self.invoke("run", job, status=3), ("Shop", "Events"))
             compact = decode(self.invoke("run", job, "--compact", status=3).stdout)["results"]
             self.assertEqual(code, full[0]["diagnostics"][0]["code"])

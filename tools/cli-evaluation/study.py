@@ -79,6 +79,14 @@ def validate_host(host, seen):
     require({"solvable", "unresolved"} <= labels, "Missing expected outcomes")
 
 
+def trial_identity(host, task, arm, phase):
+    return {"host": host["id"], "promptSha256": task["promptSha256"], "arm": arm, "phase": phase}
+
+
+def trial_key(record):
+    return tuple(record[name] for name in TRIAL_KEYS)
+
+
 def plan(spec):
     fields(spec, ("studyVersion", "seed", "hosts"))
     hosts = spec["hosts"]
@@ -99,7 +107,7 @@ def plan(spec):
             for arm in order.sample(ARMS, len(ARMS)):
                 for phase in PHASES:
                     trials.append({
-                        "host": host["id"], "promptSha256": case["promptSha256"], "arm": arm, "phase": phase,
+                        **trial_identity(host, case, arm, phase),
                         "used": None, "outcome": None, "violations": None, "tokens": dict.fromkeys(TOKENS),
                         **dict.fromkeys(COSTS),
                     })
@@ -153,17 +161,12 @@ def fraction(hits, total):
     return {"hits": hits, "total": total}
 
 
-def trial_key(record):
-    return tuple(record[name] for name in TRIAL_KEYS)
-
-
 def summarize(host, setup, phase, data):
     arm = setup["arm"]
     tasks = host["tasks"]
 
     def trial(task, selected=arm):
-        identity = {"host": host["id"], "promptSha256": task["promptSha256"], "arm": selected, "phase": phase}
-        return data[trial_key(identity)]
+        return data[trial_key(trial_identity(host, task, selected, phase))]
 
     eligible = [t for t in tasks if t["label"] != "control"]
     rows = [trial(t) for t in eligible]
