@@ -45,8 +45,9 @@ cancel a render already accepted by the server. It can still submit a form or ru
 
 The client reports unknown action and navigation support. The authenticated server checks
 the entire sequence against its engine before rendering. If the engine rejects a step, the
-server replies with HTTP 422 and its zero-based index as a JSON integer. The client raises
-`UnsupportedBrowserAction` without echoing the form value or script. An invalid index or
+server replies with HTTP 422 and its zero-based index as a JSON integer. The server
+also reports this index for an unknown action type or key. Older servers may return
+HTTP 400 for these requests. The client raises `UnsupportedBrowserAction` without echoing the form value or script. An invalid index or
 a generic error from an older server remains a `BrowserFailure`. A deadline remains a
 `BrowserTimeout`.
 

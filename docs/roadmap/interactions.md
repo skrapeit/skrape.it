@@ -20,6 +20,8 @@ unsupported combinations before running any action. Older Remote consumers keep 
 
 [#462](https://github.com/skrapeit/skrape.it/issues/462) · P1 · 3–6 days · Can start independently · Unblocks [B12](interactions.md#b12-wait-for-text-counts-attributes-and-visibility-after-a-page-changes), [B13](interactions.md#b13-read-a-bounded-javascript-result-from-the-live-page), [B14](interactions.md#b14-select-options-toggle-controls-scroll-and-hover-with-explicit-semantics), [B15](interactions.md#b15-wait-for-the-intended-navigation-or-response-without-missing-fast-events), [B16](interactions.md#b16-support-controlled-uploads-and-downloads-on-capable-backends), [B21](scale-and-output.md#b21-capture-a-screenshot-or-pdf-alongside-the-selected-html)
 
+[Decision on plan validation and compatibility](../decisions/0009-browser-plans.md)
+
 Existing applications and Remote clients must continue to run their action plans. A new unsupported step
 must be rejected before an earlier click can submit a form.
 

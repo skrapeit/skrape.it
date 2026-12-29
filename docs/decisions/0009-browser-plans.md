@@ -1,0 +1,109 @@
+# Check an entire browser plan before the first action
+
+[Issue #462](https://github.com/skrapeit/skrape.it/issues/462) ·
+[Interaction roadmap](../roadmap/interactions.md) ·
+[Current backend support](../2.0/browser.md)
+
+## Decision
+
+Keep the existing browser API and Remote protocols for ordinary requests.
+Use a separate, opt-in plan and executor for operations that require new
+capabilities. This decision specifies the contract for the first implementing
+adapter. The example capabilities and Remote v3 are **designs only**. The
+2.0 release criteria and published API stay unchanged.
+
+Consider a form submit followed by a wait for a new price and a screenshot.
+If the selected engine cannot capture the screenshot, reject the whole plan
+at step 3. Starting a second browser to take the screenshot could submit
+the form twice.
+
+## Kotlin compatibility
+
+| Existing contract | What stays stable and why |
+| --- | --- |
+| [BrowserStep and BrowserStep.Element](../../browser/src/commonMain/kotlin/it/skrape/browser/BrowserBackend.kt) | Keep both sealed hierarchies closed. Adding a subtype breaks exhaustive Kotlin `when` expressions on recompilation. An already compiled expression can throw when given an unfamiliar subtype. |
+| [BrowserAction and BrowserSupport](../../browser/src/commonMain/kotlin/it/skrape/browser/BrowserCapabilities.kt), `Key` | Keep all enum entries and their order. A new entry has the same exhaustive handling risk. An adapter using `entries.toSet()` could also claim support accidentally. |
+| `BrowserBackend` | Keep the single abstract `render` method and default capability lookup. Existing implementations and lambdas need no new method. A null action set still means unknown. An empty set still means render only. |
+| `BrowserRequest`, `BrowserCapabilities`, `Navigation`, `BrowserSnapshot` and nested capability records | Preserve parameter names for named calls, order for positional calls and destructuring, and existing defaults. Appending a defaulted property can change JVM constructor, `copy` and synthetic default method descriptors used by compiled clients. |
+
+## Opt in per operation
+
+Keep one ordered list. Wrap each existing action unchanged and give each
+new operation a typed payload. A plan result contains the original
+`BrowserSnapshot` plus bounded values and artifacts keyed by the original
+operation index. A backend declares exact versioned identifiers and limits
+for the selected mode. One capability never implies another.
+
+| Example identifier | Requirement |
+| --- | --- |
+| `condition.text@1` | Wait for a text condition on the live page within the request deadline. A CSS wait alone cannot satisfy it. |
+| `result.json@1` | Evaluate a trusted expression once and return a bounded value. Executing a script alone gives no result capability. |
+| `output.png@1` | Return a bounded image alongside the snapshot. Output is optional until requested, then required. PDF needs its own capability. |
+
+1. Freeze the URL, options and ordered operations. Validate the request,
+   payload sizes, policy and shared deadline. Declarative CLI and MCP plans
+   must reject both raw JavaScript and computed JavaScript results. Trust
+   comes from the caller's configuration, never a flag in the submitted plan.
+2. Select one executor for the full plan. Use `BrowserCapabilities.validate`
+   for the existing actions and options. Preserve their original positions
+   when mapping errors back from a filtered action list. Check the full
+   combination, including limits, on that same executor.
+3. Require explicit support for every new operation. Missing declarations,
+   unknown revisions and unavailable options fail before loading a page,
+   sending a worker a document, opening a file or invoking an action.
+   A legacy backend can still handle an ordinary request.
+4. Execute the validated plan once. A runtime timeout or cancellation can
+   follow a successful click. Never retry a prefix, downgrade or silently
+   switch engines.
+
+## Remote compatibility
+
+- Keep v1 for ordinary requests and v2 for named proxy profiles. Preserve
+  integer `timeoutMillis`, action shapes and the matching response version.
+  Some old decoders ignore additional fields on individual steps. Never
+  express a new requirement as an extra field on a v1 or v2 action.
+- A v1 or v2 request with an unknown action or key now returns HTTP 422
+  and the zero-based JSON index, just like an unsupported engine action.
+  Decoding stops at the first error. Other decoding errors, including
+  incompatible envelope versions, still return 400.
+- Reserve a separate authenticated v3 endpoint for extended plans with
+  strict operation and option decoding. An older server must see no
+  executable fallback. Use an authenticated capability lookup without
+  rendering. Ignore unknown advertised identifiers. Reject any requested
+  operation without an exact match. The server repeats all checks on
+  the final plan even after a successful lookup.
+- For v3 operation failures return 422 with a zero-based index and a
+  fixed reason code. Validate the index against the original plan before
+  showing a one-based step number and the locally known operation.
+  Treat an invalid index as a protocol error. Keep URLs, selectors,
+  headers, field values, scripts, unknown identifiers and raw error bodies
+  out of diagnostics.
+
+## DOM worker boundary
+
+[WorkerWire](../../browser/dom/protocol/it/skrape/browser/protocol/WorkerWire.kt)
+reserves counts through 64 for actions and higher tags for controls. The
+current host sends scripts and reads a document reply. Desktop sessions
+check `skrape-dom/1` before sending document bytes. The JVM uses a bundled,
+digest-checked worker. Existing online navigation can precede worker startup.
+
+For an extended operation that needs a new worker message, use a distinct
+worker revision with an explicit readiness check **before navigation**.
+Require a matching verified worker and supported limits. Reject an unknown
+revision without sending document bytes. Keep the existing wire format for
+legacy requests. A digest check alone does not establish feature support.
+
+## Verification
+
+- [Portable contract](../../browser/src/commonTest/kotlin/it/skrape/browser/BrowserPlanContractTest.kt)
+  exercises the proposed gate with a legacy backend, a later unsupported
+  action, an incompatible output revision and the declarative script policy.
+- [Remote HTTP tests](../../browser/remote/src/jvmTest/kotlin/it/skrape/browser/remote/RemoteRendererTest.kt)
+  send an independent v1 payload and count renders after rejection.
+  [Worker tests](../../browser/dom/src/commonTest/kotlin/it/skrape/browser/dom/PageStateTest.kt)
+  count bytes sent on a mismatched handshake.
+- Run [ABI and staged consumer checks](../../CONTRIBUTE.md#reviewing-public-api-changes).
+  The [consumer](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedBrowserContractTest.kt)
+  compiles named calls and exhaustive expressions against staged artifacts.
+  For JVM binary compatibility, compile that consumer against the previous
+  artifacts, then run the same classes against the candidate without recompiling.
