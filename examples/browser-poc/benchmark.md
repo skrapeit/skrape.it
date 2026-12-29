@@ -116,7 +116,9 @@ transport and final parsing. It cannot isolate JavaScript execution speed.
 ## Set a baseline
 
 The [Linux ARM64 comparison](browser-comparison.md) shows how p50 and p95 varied
-by case across three 30-round runs of the same benchmark revision.
+by case across five 30-round runs of the same benchmark revision. The
+[run table](browser-comparison-runs.csv) separates worker startup, first
+render, warmups and measured outcomes for each engine.
 
 Repeat the full command with distinct output files on an idle host. Keep binaries, revision,
 network policy, JVM settings and cgroup limits fixed. Check every failure before comparing
