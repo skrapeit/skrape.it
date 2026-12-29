@@ -43,7 +43,10 @@ the [bounded thread test][#476] on Linux ARM64 with Temurin 21.
 
 ## Choose an engine
 
-Artifact names below follow `it.skrape:skrapeit-browser-`. JVM adapters require
+For browser extraction, one Gradle dependency is enough. Each adapter includes
+the browser API and parser. Append the adapter name to `it.skrape:skrapeit-browser-`,
+for example `it.skrape:skrapeit-browser-dom`. [Maven](install.md#maven)
+adds `-jvm` only to multiplatform artifacts. JVM adapters require
 Java 17 or newer. The five basic actions are CSS wait, fill, click, Enter and
 JavaScript with a discarded result. **Conditional** means a render can return
 HTML without a matching document response. A History API change is one example.
@@ -56,7 +59,7 @@ and can fail after an action has run.
 | [`dom`](../../browser/dom/README.md#supported-hosts) · Supported | Bundled QuickJS-NG 0.18.0 on glibc Linux x64 and ARM64 with seccomp thread synchronization, or macOS 14+ ARM64 with `sandbox-exec` | Five actions, conditional metadata. One isolated worker per document. The host performs network I/O. | Supply a renderer and transport on other KMP targets or choose Remote. For actual layout use Chromium. |
 | [`cdp`](../../browser/cdp/README.md) · Supported | Supplied Chromium Headless Shell 160.0.8195.19 on macOS ARM64, JDK 17 [#477] [#502] | Five actions, conditional metadata. Fresh profile and private pipe per render. Selectors can reach open shadow roots. HTML contains the light DOM. | Provision the native libraries first. For managed Chromium choose Playwright before launch. |
 | [`cdp` with Blood](../../browser/cdp/README.md#try-a-supplied-blood-browser-executable) · Preview [#500] | `CdpBackend.blood(path)`, Blood 0.1.12, glibc Linux ARM64, Temurin 21. Other hosts unverified. | Five actions, conditional metadata. Isolate the executable externally. HTTP proxies with authentication passed. SOCKS5 and custom CONNECT headers are rejected. | Verify your binary and host or choose Chromium. Blood through Playwright 1.65.2 failed proxy authentication with a custom header. |
-| `blood` · Preview [#510] | Managed 0.1.12 on Linux ARM64, Temurin 21, `libatomic.so.1`. Three concurrent preparations fetched one loopback archive. | Ordinary browser requests via CDP. Offline mode governs installation only. A damaged cache fails before launch. | Repair and verify the cache before starting work. Choose supplied Blood for the plan features below. |
+| `blood` (managed) · Preview [#510] | 0.1.12 on Linux ARM64, Temurin 21. Check CPU, glibc and `libatomic.so.1` separately. Allow about 25 MB per render in executable temporary storage. | Ordinary browser requests only. Isolate Blood externally. Offline mode governs installation only. A damaged cache fails before launch. | Repair the cache first. Use `CdpBackend.blood(path)` for text, attribute and count conditions or PNG/PDF. |
 | [`remote`](../../browser/remote/README.md#proxy-profiles) · Supported | JVM, Android, iOS and JS clients, JVM server. [Staged clients][#522] | v1 for ordinary calls, v2 for named proxy profiles. The server engine determines actions, metadata and isolation. | Verify the endpoint contract or choose a local adapter. Never resubmit on a lost response. |
 
 ### Other adapters
@@ -99,12 +102,12 @@ A [deadline][#506] or cancellation cannot reverse a submission. See the
 
 | Required result | Where it was checked | Limits and caller choice |
 | --- | --- | --- |
-| New text, attribute or count [#512] | JVM DOM with `withConditions()`, direct Chromium, supplied Blood and authenticated Remote to DOM. The four Linux ARM64 fixture runs totalled 240 checks. | A CSS match can still show the old price. Check the SKU and amount together in the final snapshot. Visibility needs Chromium and a positive layout box. |
+| New text, attribute or count [#512] | JVM DOM with `withConditions()`, direct Chromium, supplied Blood and authenticated Remote to DOM. Three fixtures × 20 rounds × four configurations passed (240 checks). | A CSS match can still show the old price. Check the SKU and amount together in the final snapshot. Visibility needs Chromium and a positive layout box. |
 | Select, check, uncheck, scroll or hover [#514] | Direct Chromium only | Form changes use DOM behavior. Hover uses pointer input. Disabled, ambiguous or replaced controls can fail. Require the exact control before starting. |
 | Navigation or data response [#517] | Direct Chromium arms the observer before one click. Match a main document, fragment or history change, or a main-frame Fetch/XHR by URL, method and status. | A response match gives no data body or proof of causation. Check the rendered value. Use a value condition alone if the event itself is optional. |
 | Script result [#516] | Direct Chromium evaluates one trusted expression. Remote v3 can expose a server-configured expression on a dedicated route. | JSON up to 64 KiB and 16 containers deep. A predicate can repeat. Keep side effects out of it. Read HTML when the value is already in the document. |
-| Upload or download [#515] | Local direct Chromium on trusted pages. Up to four in-memory files totalling 4 MiB. One exact same-origin receipt up to 4 MiB. | No redirects or partial receipt. Page scripts can modify form data. Reconcile a missing receipt with the server before any new submission. |
-| HTML with PNG or PDF [#513] | Direct Chromium and supplied Blood. One navigation and action sequence, matched by a unique page marker. | One viewport PNG or full A4 print PDF, up to 8 MiB. No partial result. Transient changes remain possible. Keep HTML alone if a visual is optional. The caller owns and deletes retained copies. |
+| Download with optional upload [#515] | Local direct Chromium on trusted pages. One GET or multipart POST must return a same-origin HTTP 200 attachment with known positive length up to 4 MiB. Upload up to four files totalling 4 MiB. | No redirects, proxies, custom headers or partial receipt. Scripts can read the files and modify form data. Reconcile a missing receipt with the server before any new submission. |
+| HTML with PNG or PDF [#513] | Direct Chromium and supplied Blood. The fixture matched a unique page marker across a single navigation and action sequence. The adapter checks the loader, URL and HTML. | One viewport PNG or full A4 print PDF, up to 8 MiB. No partial result. Transient changes remain possible. Keep HTML alone if a visual is optional. The caller owns and deletes retained copies. |
 
 **Remote v3** [#512] uses a separate authenticated endpoint. A GET checks
 capabilities before a single POST. Only declared CSS waits, click, fill,
@@ -120,7 +123,7 @@ jobs. There is no automatic downgrade.
 | [Bundled DOM limits](../../browser/dom/reference.md#execution-profiles) · Supported | Standard allows 500 ms per evaluation and 64 MiB QuickJS heap per document. Extended allows 1 s and 96 MiB. Neither bounds total process memory. | Pick a profile up front. Start with the [same-origin policy](../../browser/dom/reference.md#network-and-isolation) and restrict destinations. |
 | [Record](../../browser/dom/reference.md#record-a-public-fixture) · Preview [#499] | Capture bounded, explicitly approved public responses during a render. Cookies, secrets and omitted content make a recording unsuitable for replay. | Review each response and require completeness. Save inert HTML for extraction-only tests. |
 | Strict replay · Preview [#511] | An isolated Linux ARM64 worker replayed ordered GETs with the server stopped. Passive requests only, including CSS waits. Mismatches fail without live access. | Use trusted fixtures with outbound traffic disabled. Reject an incomplete recording. Never replay a submission. |
-| Profile and skip exact resource URLs · Preview [#519] | Linux ARM64. Skipping two decorative assets saved two requests and 65,619 bytes per load on one fixture. Skipping the required script or stylesheet produced four wrong prices in four trials with no script error. | Check fields with and without the filter. Restore the original backend or use an empty skip set. No general speed or memory claim follows. |
+| `withSkippedResources` on `DomBackend` · Preview [#519] | Profiling with `renderWithProfile` requires the JVM `BundledRenderer`. Measured on Linux ARM64. Skipping two decorative assets saved two requests and 65,619 bytes per load on one fixture. Skipping the required script or stylesheet produced four wrong prices in four trials with no script error. | Check fields with and without the filter. Restore the original backend or use an empty skip set. No general speed or memory claim follows. |
 | Prestarted workers · Deferred [#520] | Linux and macOS ARM64. All 10,800 measured replies were correct. Throughput fell in all 32 comparisons when startup, refills and cleanup were included. | Keep one fresh worker per document on demand. No production pool. |
 
 The [comparison harness][#479] exposed an early jQuery read and a separate
