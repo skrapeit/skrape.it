@@ -252,11 +252,11 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
                 click("button")
                 waitForText("button", "Saved")
             }
-            val result = chromium().render(plan)
-            expectThat(result.url).isEqualTo(site.url + "/form")
-            val active = checkNotNull(result.navigation)
+            (val url, val navigation) = chromium().render(plan)
+            expectThat(url).isEqualTo(site.url + "/form")
+            val active = checkNotNull(navigation)
             expectThat(active.status).isEqualTo(200)
-            expectThat(active.cookiesFor(result.url).map { it.name }.toSet()).isEqualTo(setOf("initial", "visit"))
+            expectThat(active.cookiesFor(url).map { it.name }.toSet()).isEqualTo(setOf("initial", "visit"))
             expectThat(site.noContentRequests.get()).isEqualTo(1)
         }
     }
