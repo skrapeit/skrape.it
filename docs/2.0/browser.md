@@ -265,23 +265,6 @@ before starting a known HTML-only mode. Conditional and unknown modes can execut
 before that exception if the response is absent or belongs to a different URL. After a URL
 change, the adapter requires a matching `responseUrl`. A fragment change alone keeps the same document. Avoid retrying actions automatically.
 
-## Collect an attachment after one click
-
-In the development build after rc.3, the [local Chromium file API](../../browser/cdp/README.md#upload-files-and-collect-one-receipt)
-can supply approved bytes to a trusted multipart form and collect one
-same-origin receipt. For an attachment link, omit the upload. Choose the
-result name and byte limit in the application. Only local direct Chromium
-supports this operation. Existing action plans, hosted services and agent
-interfaces have no access to local files.
-
-## Inspect requests from a DOM render
-
-Use [`renderWithTrace`](../../browser/dom/reference.md#inspect-a-render) for private
-diagnostics with the final snapshot. For a public regression fixture, use
-[`DomBackend.record`](../../browser/dom/reference.md#record-a-public-fixture) and
-approve only known responses. Each call performs a render. Check `complete` and
-the individual omissions before relying on the recorded sequence.
-
 ## Read a JavaScript value with its page
 
 The development build after rc.3 lets a trusted Kotlin application read
@@ -341,6 +324,23 @@ Chromium CDP supports this API. Blood, domBrowser and other backends without
 the required capabilities fail before the first action. [Remote v3](../../browser/remote/README.md#read-a-server-configured-value)
 can expose a server-configured read to an authenticated client. Declarative
 CLI and MCP jobs accept no expressions.
+
+## Collect an attachment after one click
+
+In the development build after rc.3, the [local Chromium file API](../../browser/cdp/README.md#upload-files-and-collect-one-receipt)
+can supply approved bytes to a trusted multipart form and collect one
+same-origin receipt. For an attachment link, omit the upload. Choose the
+result name and byte limit in the application. Only local direct Chromium
+supports this operation. Existing action plans, hosted services and agent
+interfaces have no access to local files.
+
+## Inspect requests from a DOM render
+
+Use [`renderWithTrace`](../../browser/dom/reference.md#inspect-a-render) for private
+diagnostics with the final snapshot. For a public regression fixture, use
+[`DomBackend.record`](../../browser/dom/reference.md#record-a-public-fixture) and
+approve only known responses. Each call performs a render. Check `complete` and
+the individual omissions before relying on the recorded sequence.
 
 ## Extract from a rendered page
 
