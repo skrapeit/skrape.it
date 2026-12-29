@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-/** Executable design for decision 0009. Keep the vocabulary private until an adapter implements it. */
+/** Design examples for decision 0009, including prospective result and output operations. */
 class BrowserPlanContractTest {
     private val submit = Action(BrowserStep.Click("#submit"))
     private val clickOnly = BrowserCapabilities("Fixture", actions = setOf(BrowserAction.CLICK))

@@ -85,6 +85,72 @@ and try `domBrowser(profile = DomResourceProfile.EXTENDED, parallelism = 2)`.
 The [execution profile](../../browser/dom/reference.md#execution-profiles) changes the
 QuickJS time and heap limits. Network permissions and the request timeout stay the same.
 
+### Wait for a new price in an existing element
+
+In the development build after rc.3, use a plan when a CSS match alone would still
+accept the previous price. This request selects the large size once. It waits for the
+new price and SKU before asking for the HTML.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.dom.domBrowser
+import it.skrape.browser.dom.withConditions
+import it.skrape.browser.plan
+import it.skrape.browser.render
+import kotlin.time.Duration.Companion.seconds
+
+suspend fun largeVariant(url: String): String {
+    val plan = BrowserRequest(url, timeout = 10.seconds).plan {
+        click("#large")
+        waitForText("#price", "499.00")
+        waitForAttribute("#price", "data-sku", "large")
+        waitForCount(".pending", 0)
+    }
+    return domBrowser().withConditions().render(plan).html
+}
+```
+
+| Condition | When the wait ends |
+| --- | --- |
+| `waitForText` | The first match has the expected `textContent`, including whitespace and hidden text. |
+| `waitForAttribute` | The first match has that attribute with the expected value. An empty attribute matches `""`. |
+| `waitForCount` | The total number of matches equals the nonnegative count. Zero matches an absent element. |
+| `waitForVisible` | Chromium finds a first match with CSS visibility `visible` and a bounding box of positive width and height. Offscreen and transparent elements can pass. |
+| `waitForHidden` | Chromium finds no match or the first match fails that visibility check. |
+
+Text and attribute comparisons are literal and case-sensitive. Use `partial = true`
+for a nonempty substring. Exact empty text requires an existing empty element.
+Missing elements and missing attributes keep those waits pending. Queries search
+the document first, then open shadow roots in breadth-first order. The returned
+HTML still contains only the light DOM. Each wait observes one instant. Later
+operations or page scripts can change the value again.
+
+A plan can contain 64 operations including the request's original actions.
+Selectors and values are limited to 1,024 UTF-16 code units each, attribute
+names to 128. An unsupported operation rejects the plan before navigation.
+The engine checks CSS syntax when it executes the wait. Invalid selectors
+fail then, so an earlier click may already have run. All steps share the
+request timeout. Cancellation or a timeout cannot undo a submitted action.
+Keep using `waitFor(selector)` for the existing CSS presence check.
+
+* On the JVM, `domBrowser().withConditions()` uses the bundled worker. It
+  advances virtual timers in 250 ms turns. Extra observations share the virtual
+  wait budget and consume the remaining action slots per document. Each probe
+  returns the HTML and a preview. Large pages can exhaust the 7 MiB worker
+  output budget before reaching 64 steps. A generated script over 16 KiB
+  rejects the operation before navigation. A navigation
+  resumes the pending wait on the destination. Layout checks are unavailable.
+* `CdpBackend(pathToShell)` observes the live Chromium page in real time.
+  The [Blood preview](../../browser/cdp/README.md#try-a-supplied-blood-browser-executable)
+  supports text, attribute and count checks. Only Chromium offers visibility.
+* [Remote v3](../../browser/remote/README.md) checks the selected renderer's
+  capabilities before submitting the plan. Use a dedicated authenticated
+  endpoint. Existing Remote endpoints continue to handle ordinary requests.
+
+The [repeatable price and counter examples](../../examples/browser-poc/README.md#repeat-the-live-page-checks)
+include action counts for the [CLI interaction cases](https://github.com/skrapeit/skrape.it/issues/427).
+These calls belong to the Kotlin API.
+
 ## Choose a browser before rendering
 
 Call `capabilities(steps)` with the exact action list. This does not start the browser or

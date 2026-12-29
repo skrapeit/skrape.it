@@ -1,7 +1,11 @@
 package it.skrape.browser.cdp
 
 import it.skrape.browser.BrowserAction
-import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserCondition
+import it.skrape.browser.BrowserOperation
+import it.skrape.browser.BrowserPlan
+import it.skrape.browser.BrowserPlanExecutor
+import it.skrape.browser.UnsupportedBrowserOperation
 import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
@@ -19,6 +23,7 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.io.path.isExecutable
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -28,6 +33,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
@@ -44,7 +50,7 @@ private enum class Engine(val label: String, val proxy: ProxyCapabilities) {
 public class CdpBackend private constructor(
     private val executable: Path,
     private val engine: Engine,
-) : BrowserBackend {
+) : BrowserPlanExecutor {
     /** Use Chromium Headless Shell on Linux or macOS. */
     public constructor(executable: Path) : this(executable, Engine.CHROMIUM)
 
@@ -71,16 +77,32 @@ public class CdpBackend private constructor(
         requestHeaders = true,
     )
 
-    @Suppress("InjectDispatcher")
+    override val supportedConditions: Set<String> get() = buildSet {
+        add("condition.text@1")
+        add("condition.count@1")
+        add("condition.attribute@1")
+        if (engine == Engine.CHROMIUM) add("condition.visibility@1")
+    }
+
+    override suspend fun execute(plan: BrowserPlan): BrowserSnapshot {
+        plan.validateFor(this)
+        return run(plan.actionRequest(), plan.operations)
+    }
+
     override suspend fun render(request: BrowserRequest): BrowserSnapshot {
         val input = request.snapshot()
         input.validate()
         capabilities(input.steps).validate(input)
+        return run(input, input.steps.map { BrowserOperation.Action(it) })
+    }
+
+    @Suppress("InjectDispatcher")
+    private suspend fun run(input: BrowserRequest, operations: List<BrowserOperation>): BrowserSnapshot {
         require(Files.isRegularFile(executable) && executable.isExecutable()) {
             "Expected a runnable ${engine.label} executable at $executable"
         }
         return try {
-            runInterruptible(Dispatchers.IO) { renderInProcess(input) }
+            runInterruptible(Dispatchers.IO) { renderInProcess(input, operations) }
         } catch (error: TimeoutException) {
             currentCoroutineContext().ensureActive()
             throw BrowserTimeout("${engine.label} CDP command timed out", error)
@@ -90,10 +112,12 @@ public class CdpBackend private constructor(
         }
     }
 
-    private fun renderInProcess(request: BrowserRequest): BrowserSnapshot {
+    private fun renderInProcess(request: BrowserRequest, operations: List<BrowserOperation>): BrowserSnapshot {
         val deadline = Deadline(requestTimeoutMillis(request.timeout), engine.label)
         val profile = Files.createTempDirectory("skrape-cdp-")
-        val log = if (request.proxyConfig?.username == null && request.headers.isEmpty()) {
+        val log = if (request.proxyConfig?.username == null && request.headers.isEmpty() &&
+            operations.none { it is BrowserCondition }
+        ) {
             profile.resolve("browser.log")
         } else null
         try {
@@ -121,7 +145,7 @@ public class CdpBackend private constructor(
                         put("targetId", checkNotNull(target.text("targetId")))
                         put("flatten", true)
                     })
-                    CdpPage(connection, checkNotNull(attached.text("sessionId")), deadline).render(request)
+                    CdpPage(connection, checkNotNull(attached.text("sessionId")), deadline).render(request, operations)
                 }
             } finally {
                 stop(browser)
@@ -154,7 +178,7 @@ private class CdpPage(
     private val session: String,
     private val deadline: Deadline,
 ) {
-    fun render(request: BrowserRequest): BrowserSnapshot {
+    fun render(request: BrowserRequest, operations: List<BrowserOperation>): BrowserSnapshot {
         command("Page.enable")
         val navigation = CdpNavigation(session, checkNotNull(mainFrame().text("id")))
         // Use the same URL normalization as the browser for every intercepted hop.
@@ -173,7 +197,13 @@ private class CdpPage(
         started.text("errorText")?.let { throw BrowserFailure("${connection.engineName} navigation failed: $it") }
         awaitDocument(navigation, started.text("loaderId"))
 
-        request.steps.forEach(::perform)
+        operations.forEachIndexed { index, operation ->
+            when (operation) {
+                is BrowserOperation.Action -> perform(operation.step)
+                is BrowserCondition -> awaitCondition(navigation, index, operation)
+                else -> throw UnsupportedBrowserOperation(index)
+            }
+        }
         val loader = mainFrame().text("loaderId")
         awaitDocument(navigation, loader)
         val snapshot = evaluate(SNAPSHOT_SCRIPT).jsonObject
@@ -191,6 +221,33 @@ private class CdpPage(
 
     private fun mainFrame(): JsonObject = command("Page.getFrameTree").getValue("frameTree")
         .jsonObject.getValue("frame").jsonObject
+
+    private fun awaitCondition(navigation: CdpNavigation, index: Int, condition: BrowserCondition) {
+        val expression = condition.expression()
+        val label = "step ${index + 1} (${condition.capability})"
+        try {
+            while (true) {
+                val loader = mainFrame().text("loaderId")
+                if (!navigation.loading && matches(expression, navigation, label)) {
+                    if (loader == mainFrame().text("loaderId") && !navigation.loading) return
+                }
+                Thread.sleep(minOf(SELECTOR_POLL_MILLIS, deadline.remainingMillis()))
+            }
+        } catch (_: BrowserTimeout) {
+            throw BrowserTimeout("CDP timed out at $label")
+        } catch (_: TimeoutException) {
+            throw BrowserTimeout("CDP timed out at $label")
+        }
+    }
+
+    private fun matches(expression: String, navigation: CdpNavigation, label: String): Boolean =
+        try {
+            evaluate(expression).jsonPrimitive.boolean
+        } catch (_: BrowserFailure) {
+            // A navigation can destroy the old execution context between the frame and DOM reads.
+            if (!navigation.loading) throw BrowserFailure("CDP could not evaluate $label")
+            false
+        }
 
     private fun perform(step: BrowserStep) {
         when (step) {
@@ -287,9 +344,11 @@ private class CdpPage(
         connection.command(method, params, session)
 }
 
-internal class Deadline(private val timeoutMillis: Int, private val engineName: String) {
-    private val start = TimeSource.Monotonic.markNow()
-
+internal class Deadline(
+    private val timeoutMillis: Int,
+    private val engineName: String,
+    private val start: TimeMark = TimeSource.Monotonic.markNow(),
+) {
     fun remainingMillis(): Long {
         val remaining = timeoutMillis - start.elapsedNow().inWholeMilliseconds
         if (remaining <= 0) throw BrowserTimeout("$engineName CDP render exceeded $timeoutMillis ms")

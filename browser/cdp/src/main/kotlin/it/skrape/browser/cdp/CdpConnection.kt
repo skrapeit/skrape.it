@@ -1,6 +1,7 @@
 package it.skrape.browser.cdp
 
 import it.skrape.browser.BrowserFailure
+import it.skrape.browser.BrowserTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -12,6 +13,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlin.concurrent.thread
@@ -20,11 +22,11 @@ internal class CdpConnection(
     private val browser: Process,
     private val deadline: Deadline,
     val engineName: String,
+    private val writer: ExecutorService = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "skrape-cdp-writer").apply { isDaemon = true }
+    },
 ) : AutoCloseable {
     private val incoming = ArrayBlockingQueue<JsonObject>(64)
-    private val writer = Executors.newSingleThreadExecutor { task ->
-        Thread(task, "skrape-cdp-writer").apply { isDaemon = true }
-    }
 
     @Volatile
     private var failure: Throwable? = null
@@ -41,14 +43,22 @@ internal class CdpConnection(
             if (params != null) put("params", params)
             if (session != null) put("sessionId", session)
         }
+        deadline.remainingMillis()
         val send = writer.submit {
-            browser.outputStream.write(message.toString().encodeToByteArray())
-            browser.outputStream.write(0)
-            browser.outputStream.flush()
+            val bytes = message.toString().encodeToByteArray()
+            val pipe = browser.outputStream
+            // Scheduling and serialization can consume the rest of the action budget.
+            deadline.remainingMillis()
+            pipe.write(bytes)
+            // Only the NUL terminator makes the command executable by the browser.
+            deadline.remainingMillis()
+            pipe.write(0)
+            pipe.flush()
         }
         try {
             send.get(deadline.remainingMillis(), MILLISECONDS)
         } catch (error: ExecutionException) {
+            if (error.cause is BrowserTimeout) throw BrowserTimeout("$engineName CDP command timed out", error)
             throw BrowserFailure("Could not send $engineName CDP command $method", error)
         }
         return id
@@ -118,7 +128,8 @@ private fun JsonObject.isRelevant(): Boolean {
     val method = text("method")
     return "id" in this || method == "Fetch.requestPaused" || method == "Fetch.authRequired" ||
         method == "Page.lifecycleEvent" || method == "Network.responseReceivedExtraInfo" ||
-        (method == "Network.requestWillBeSent" || method == "Network.responseReceived") &&
+        (method == "Network.requestWillBeSent" || method == "Network.responseReceived" ||
+            method == "Network.loadingFailed") &&
         getValue("params").jsonObject.text("type") == "Document"
 }
 

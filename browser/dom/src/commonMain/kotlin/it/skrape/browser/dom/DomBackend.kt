@@ -25,7 +25,7 @@ import kotlin.time.TimeSource
  */
 public class DomBackend @Suppress("LongParameterList") private constructor(
     private val policy: ResourcePolicy,
-    private val renderer: ScriptRenderer,
+    internal val renderer: ScriptRenderer,
     private val fetch: suspend (Request) -> SkrapeResponse,
     private val allowUrl: (String) -> Boolean,
     private val allowExternalResource: (String) -> Boolean,

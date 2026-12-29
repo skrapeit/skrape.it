@@ -10,6 +10,8 @@ import it.skrape.browser.Key
 import it.skrape.browser.NavigationCapabilities
 import it.skrape.browser.cdp.CdpBackend
 import it.skrape.browser.htmlDocument
+import it.skrape.browser.plan
+import it.skrape.browser.render
 import it.skrape.browser.lightpanda.LightpandaBackend
 import it.skrape.browser.skrape
 import it.skrape.test.BrowserProxyContract
@@ -36,6 +38,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import strikt.api.expectThat
@@ -189,6 +192,93 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
     }
 
     @Test
+    suspend fun chromiumWaitsForLiveShadowConditionsWithoutWritingPageMarkers() {
+        NativeBrowserFixture().use { site ->
+            val plan = BrowserRequest(site.url + "/components", timeout = 8.seconds).plan {
+                waitForCount(".choice", 4)
+                waitForCount("#closed", 0)
+                waitForVisible("#query")
+                waitForHidden("#missing")
+                waitForText("#apply", "ply", partial = true)
+                waitForText("output", "")
+                javascript("document.querySelector('output').style.visibility = 'hidden'")
+                waitForHidden("output")
+                javascript("""
+                    const target = document.querySelector("output");
+                    setTimeout(() => {
+                        target.textContent = " Price 499 ";
+                        target.setAttribute("data-price", "");
+                        target.style.visibility = "visible";
+                    }, 300);
+                """.trimIndent())
+                waitForAttribute("output", "data-price", "")
+                waitForText("output", " Price 499 ")
+                waitForVisible("output")
+            }
+            chromium().render(plan).htmlDocument {
+                expectThat(findSingle("output").text).isEqualTo("Price 499")
+                expectThat(findFirstOrNull("#query") { text }).isNull()
+            }
+        }
+    }
+
+    @Test
+    suspend fun chromiumChecksTheDestinationAfterAFullNavigation() {
+        NativeBrowserFixture().use { site ->
+            val plan = BrowserRequest(site.url + "/form", timeout = 8.seconds).plan {
+                fill("input", "Test")
+                click("button")
+                waitForHidden("input")
+                waitForText("#result", "Kotlin browser")
+                waitForAttribute("iframe", "src", "frame", partial = true)
+            }
+            val result = chromium().render(plan)
+            expectThat(result.url).isEqualTo(site.url + "/result?q=Test")
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [204, 205])
+    suspend fun chromiumKeepsWaitingOnTheCurrentPageAfterANoContentSubmit(status: Int) {
+        NativeBrowserFixture(noContentStatus = status).use { site ->
+            val plan = BrowserRequest(site.url + "/form", timeout = 4.seconds).plan {
+                javascript("""
+                    const form = document.querySelector("form");
+                    form.action = "/no-content";
+                    form.onsubmit = () => setTimeout(() => {
+                        document.querySelector('button').textContent = 'Saved';
+                    }, 200);
+                """.trimIndent())
+                click("button")
+                waitForText("button", "Saved")
+            }
+            (val url, val navigation) = chromium().render(plan)
+            expectThat(url).isEqualTo(site.url + "/form")
+            val active = checkNotNull(navigation)
+            expectThat(active.status).isEqualTo(200)
+            expectThat(active.cookiesFor(url).map { it.name }.toSet()).isEqualTo(setOf("initial", "visit"))
+            expectThat(site.noContentRequests.get()).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun chromiumConditionFailuresNeverIncludeTheSelectorOrExpectedValue() {
+        NativeBrowserFixture().use { site ->
+            val backend = chromium()
+            val request = BrowserRequest(site.url + "/components", timeout = 3.seconds)
+            val invalid = request.plan { waitForText("[!private]", "sensitive") }
+            expectThrows<BrowserFailure> { backend.render(invalid) }
+                .message.isNotNull().isEqualTo("CDP could not evaluate step 1 (condition.text@1)")
+            val missing = request.plan {
+                waitFor("#query")
+                waitForAttribute("#private", "data-private", "sensitive")
+            }
+            expectThrows<BrowserTimeout> { backend.render(missing) }
+                .message.isNotNull().isEqualTo("CDP timed out at step 2 (condition.attribute@1)")
+        }
+    }
+
+    @Test
     fun chromiumReportsAnInvalidSelectorInsteadOfWaiting() {
         expectThrows<BrowserFailure> { components { waitFor("[") } }
             .message.isNotNull().contains("selector")
@@ -237,6 +327,11 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
     @ValueSource(strings = ["cdp", "lightpanda"])
     suspend fun reapsBrowserProcessesOnCancellation(name: String) {
         NativeBrowserChecks(backend(name)).checkCancellation()
+    }
+
+    @Test
+    suspend fun chromiumStopsAPendingConditionWhenCancelled() {
+        NativeBrowserChecks(chromium()).checkCancellation(condition = true)
     }
 
     private fun backend(name: String): BrowserBackend = when (name) {
@@ -305,13 +400,28 @@ internal class NativeBrowserChecks(private val backend: BrowserBackend) {
             .isTrue()
     }
 
-    suspend fun checkCancellation(): Unit = NativeBrowserFixture().use { fixture ->
+    suspend fun checkCancellation(condition: Boolean = false): Unit = NativeBrowserFixture().use { fixture ->
         coroutineScope {
             val initial = childProcesses().map(ProcessHandle::pid).toSet()
             val request = BrowserRequest(fixture.url + "/form", timeout = 20.seconds)
-            request.actions { waitFor("#ready"); waitFor("#never") }
-            val job = launch { backend.render(request) }
-            withTimeout(12.seconds) { fixture.opened.await() }
+            val job = launch {
+                if (condition) {
+                    backend.render(request.plan {
+                        javascript("""
+                            Object.defineProperty(document.querySelector('button'), 'textContent', {
+                                get() { fetch('/before-stall'); return 'old' }
+                            });
+                        """.trimIndent())
+                        waitForText("button", "new")
+                    })
+                } else {
+                    request.actions { waitFor("#ready"); waitFor("#never") }
+                    backend.render(request)
+                }
+            }
+            withTimeout(12.seconds) {
+                if (condition) fixture.startedScript.await() else fixture.opened.await()
+            }
             val started = childProcesses().filter { it.pid() !in initial }
             expectThat(started).describedAs("Expected an active browser process").isNotEmpty()
             withTimeout(5.seconds) {
@@ -365,12 +475,13 @@ internal suspend fun BrowserBackend.checkProxyRouting(io: CoroutineDispatcher = 
     }
 }
 
-internal class NativeBrowserFixture : AutoCloseable {
+internal class NativeBrowserFixture(noContentStatus: Int = 204) : AutoCloseable {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val url: String get() = "http://127.0.0.1:${server.address.port}"
     val motionStarted = CompletableDeferred<Unit>()
     val opened = CompletableDeferred<Unit>()
     val startedScript = CompletableDeferred<Unit>()
+    val noContentRequests = AtomicInteger()
 
     init {
         server.createContext("/motion-started") {
@@ -403,6 +514,11 @@ internal class NativeBrowserFixture : AutoCloseable {
             """.trimIndent())
         }
         server.createContext("/submit") { it.redirect("/result?" + it.requestURI.rawQuery) }
+        server.createContext("/no-content") {
+            noContentRequests.incrementAndGet()
+            it.sendResponseHeaders(noContentStatus, -1)
+            it.close()
+        }
         server.createContext("/result") {
             it.responseHeaders.add("Set-Cookie", "sent=1; Path=/")
             it.responseHeaders.add("Set-Cookie", "accepted=2; Path=/")
