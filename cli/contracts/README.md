@@ -78,6 +78,8 @@ Preflight errors may include a short `hint` with a recovery step. Display
 it as text. Branch on the stable `code` and `pointer`. For example, an
 existing save destination still returns `DENIED` and suggests a fresh
 directory. A hint never grants access or includes a path, URL or page value.
+Update the pre-release v1 schema together with the executable. Older strict
+validators reject the new field.
 
 ## Evaluating one recipe
 

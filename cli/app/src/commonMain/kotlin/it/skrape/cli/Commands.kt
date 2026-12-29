@@ -173,7 +173,7 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
         val input = file
         val target = url
         if (engine == "dom") {
-            if (target != null && !network) return networkGrantRequired()
+            if (target != null && (!network || !networkEnabled)) return networkGrantRequired()
             if (network && !networkEnabled) return preflight("DENIED")
             if (network && (target == null || input != null || baseUrl != null)) return preflight("INVALID_INPUT")
             if (input?.contains("://") == true) return preflight("DENIED")
