@@ -1,5 +1,7 @@
 package it.skrape.internal.parser.nodes
 
+import it.skrape.internal.dom.DomElement
+
 /** Most elements have zero or one child. Allocate a list on the second append or on demand. */
 internal abstract class ContainerNode : Node() {
     private var onlyChild: Node? = null
@@ -14,6 +16,15 @@ internal abstract class ContainerNode : Node() {
     override fun childNode(index: Int): Node {
         if (index == 0) onlyChild?.let { return it }
         return childNodes[index]
+    }
+
+    fun forEachChildNode(onText: (String) -> Unit, onElement: (DomElement) -> Unit) {
+        repeat(childNodeSize()) { index ->
+            when (val child = childNode(index)) {
+                is TextNode -> onText(child.getWholeText())
+                is Element -> onElement(child)
+            }
+        }
     }
 
     fun ensureChildNodes(): ChildList = childList ?: ChildList().also { list ->

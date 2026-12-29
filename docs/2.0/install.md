@@ -1,7 +1,9 @@
 # Installation
 
-Use **2.0.0-rc.3** for every `it.skrape` module. Start with `skrapeit` for HTTP,
-`skrapeit-html-parser` for strings, or a browser adapter for JavaScript.
+Use **2.0.0-rc.3** for the released modules. For development builds, keep all
+`it.skrape` dependencies on the same [snapshot](../releases/snapshot.md).
+Start with `skrapeit` for HTTP, `skrapeit-html-parser` for strings, or a browser
+adapter for JavaScript.
 [Choose a recipe](recipes.md) · [Run the JVM project](README.md) · [Gradle setup](#gradle) · [Maven setup](#maven)
 
 ## Packages and targets
@@ -9,12 +11,14 @@ Use **2.0.0-rc.3** for every `it.skrape` module. Start with `skrapeit` for HTTP,
 The table lists Gradle artifacts. **JVM** requires Java 17+, **Android** API 26+,
 **iOS** covers `iosArm64` and `iosSimulatorArm64`, and **JS** runs on Node and in browsers.
 The [standalone parser and DSL](../../html-parser/README.md#platforms) add 12 more targets.
+The optional [Markdown converter](markdown.md) uses the same targets in development builds.
 
 | Artifact in `it.skrape` | KMP targets | Use it for |
 | --- | --- | --- |
 | [`skrapeit`](fetch.md) | JVM, Android, iOS, JS | Parsing, HTTP, assertions and response extraction in one dependency |
 | [`skrapeit-html-parser`](parse.md) | All 17 | HTML and XML strings, CSS, typed extractors and [link previews in development builds](extractors.md#read-a-link-preview) |
 | `skrapeit-dsl` | All 17 | Shared DSL markers and exception types, pulled in automatically |
+| [`skrapeit-markdown`](markdown.md) | All 17 | Convert a document or selected element to Markdown (unreleased after rc.3) |
 | [`skrapeit-fetcher-base`](custom.md) | JVM, Android, iOS, JS | Requests, responses and your own `Fetcher<T>` |
 | [`skrapeit-fetcher-async`](fetch.md) | JVM, Android, iOS, JS | Suspending HTTP through Ktor |
 | [`skrapeit-assertions`](parse.md) | JVM, Android, iOS, JS | DOM and HTTP matchers |
@@ -34,7 +38,7 @@ The [standalone parser and DSL](../../html-parser/README.md#platforms) add 12 mo
 The 17 targets are `jvm`, `android`, `js`, `iosArm64`, `iosSimulatorArm64`, `iosX64`,
 `macosArm64`, `linuxX64`, `linuxArm64`, `mingwX64`, `tvosArm64`, `tvosSimulatorArm64`,
 `watchosArm64`, `watchosDeviceArm64`, `watchosSimulatorArm64`, `wasmJs` and `wasmWasi`.
-The extra targets apply only to the parser and DSL. [Check the publication matrix](../../tools/verification/src/main/kotlin/it/skrape/verification/Publication.kt).
+[Check the publication matrix](../../tools/verification/src/main/kotlin/it/skrape/verification/Publication.kt).
 
 ## Gradle
 

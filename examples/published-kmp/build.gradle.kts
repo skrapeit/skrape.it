@@ -68,6 +68,12 @@ kotlin {
         jvmTest.dependencies {
             implementation("it.skrape:skrapeit-browser-htmlunit:$version")
         }
+        if (version.endsWith("-SNAPSHOT")) {
+            commonTest {
+                kotlin.srcDir("src/markdownTest/kotlin")
+                dependencies { implementation("it.skrape:skrapeit-markdown:$version") }
+            }
+        }
         commonTest.dependencies {
             implementation("it.skrape:skrapeit-browser-dom:$version")
             implementation("it.skrape:skrapeit-assertions-kotlinx-html:$version")

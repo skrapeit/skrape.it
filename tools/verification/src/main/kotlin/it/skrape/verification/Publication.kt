@@ -8,6 +8,7 @@ import java.util.zip.ZipInputStream
 
 internal const val GROUP = "it.skrape"
 internal const val PARSER = "skrapeit-html-parser"
+internal const val MARKDOWN = "skrapeit-markdown"
 internal const val DSL = "skrapeit-dsl"
 internal const val MATCHERS = "skrapeit-assertions-kotlinx-html"
 internal const val BROWSER = "skrapeit-browser"
@@ -15,14 +16,14 @@ internal const val BASE = "skrapeit-fetcher-base"
 internal const val ASYNC = "skrapeit-fetcher-async"
 internal val desktop = setOf("macosarm64", "linuxx64", "linuxarm64")
 private const val NOTICE = "META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt"
-internal val core = setOf(
-    "skrapeit", "skrapeit-assertions", DSL, BASE, ASYNC, PARSER,
-)
-private val multiplatform = core + setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview", "$BROWSER-dom")
+internal val core = setOf("skrapeit", "skrapeit-assertions", BASE, ASYNC)
+internal val standaloneApi = mapOf(DSL to null, PARSER to DSL, MARKDOWN to PARSER)
+private val multiplatform = core + standaloneApi.keys +
+    setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview", "$BROWSER-dom")
 private val backends = listOf("htmlunit", "playwright", "cdp", "lightpanda", "moli")
 private val jvmOnly = backends.map { "$BROWSER-$it" } + listOf("skrapeit-extension-ktor", "skrapeit-extension-mock-mvc")
 private val standard = setOf("jvm", "android", "iosarm64", "iossimulatorarm64", "js")
-private val standalone = standard + desktop + setOf(
+private val standaloneTargets = standard + desktop + setOf(
     "iosx64", "mingwx64", "watchosarm64", "watchosdevicearm64",
     "watchossimulatorarm64", "tvosarm64", "tvossimulatorarm64", "wasm-js", "wasm-wasi",
 )
@@ -36,8 +37,9 @@ internal fun verifyPublications(path: String, version: String, nativeContracts: 
     val repository = Repository(File(path, "it/skrape"), version)
     val expanded = setOf(BASE, ASYNC, BROWSER, "$BROWSER-dom")
     for (module in multiplatform) {
+        if (module == MARKDOWN && !version.endsWith("-SNAPSHOT")) continue
         val targets = when {
-            module == PARSER || module == DSL -> standalone
+            module in standaloneApi -> standaloneTargets
             nativeContracts && module in expanded -> standard + desktop
             else -> standard
         }

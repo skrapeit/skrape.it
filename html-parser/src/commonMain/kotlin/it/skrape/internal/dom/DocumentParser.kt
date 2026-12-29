@@ -31,6 +31,8 @@ internal interface DomElement {
     val parents: List<DomElement>
     val siblings: List<DomElement>
 
+    fun forEachChildNode(onText: (String) -> Unit, onElement: (DomElement) -> Unit)
+
     /** The receiver followed by its descendants in document order. */
     val subtree: Sequence<DomElement>
 

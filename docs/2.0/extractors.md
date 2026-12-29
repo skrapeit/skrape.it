@@ -40,6 +40,10 @@ check(label.wholeText == "AB\n12")
 check(label.textContent == "AB12")
 ```
 
+To preserve headings, links and lists alongside ordinary fields, use the
+optional [Markdown converter](markdown.md) on the same document or selected
+element in a development build.
+
 ## Develop against saved HTML
 
 Start a fresh file with this simplified sample. It has the same structure as the live page

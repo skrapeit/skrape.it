@@ -17,6 +17,21 @@ import kotlin.test.assertTrue
 
 class DocumentParserTest {
     @Test
+    fun visitsMixedChildrenOnceInParsedOrderWithoutDescending() {
+        val html = "<p> A &amp; <b>bold</b><!-- note --> B<br>end<script>secret</script>"
+        val paragraph = htmlDocument(html).findSingle("p")
+        val events = mutableListOf<String>()
+        paragraph.forEachChildNode(
+            onText = { events += it },
+            onElement = { child ->
+                events += child.tagName
+                if (child.tagName == "script") child.forEachChildNode({ events += it }, { error("unexpected element") })
+            },
+        )
+        assertEquals(listOf(" A & ", "b", " B", "br", "end", "script"), events)
+    }
+
+    @Test
     fun eachEntryPointPassesTheOriginalInputAndModeExactlyOnce() {
         val formats = mutableListOf<DocumentFormat>()
         val parser = DocumentParser { input, baseUri, format ->
@@ -97,6 +112,11 @@ private class Fixture(
     }
 
     override val ownText get() = text
+    override fun forEachChildNode(onText: (String) -> Unit, onElement: (DomElement) -> Unit) {
+        if (text.isNotEmpty()) onText(text)
+        children.forEach(onElement)
+    }
+
     override val wholeText get() = text
     override val textContent get() = text
     override val html get() = text

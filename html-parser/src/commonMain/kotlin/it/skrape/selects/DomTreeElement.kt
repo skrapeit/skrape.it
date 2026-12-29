@@ -103,6 +103,15 @@ public abstract class DomTreeElement internal constructor() : CssSelectable() {
     override fun toString(): String = outerHtml
 }
 
+/**
+ * Visit direct text and element children in source order after parsing. [onText] receives
+ * decoded text with its whitespace intact. [onElement] receives each child once, without
+ * descending into it. Comments, declarations and raw script and style data are skipped.
+ */
+public fun DomTreeElement.forEachChildNode(onText: (String) -> Unit, onElement: (DocElement) -> Unit) {
+    element.forEachChildNode(onText) { onElement(DocElement(it)) }
+}
+
 public class InvalidSelectorException(public val selector: String, cause: Throwable) :
     SkrapeException("Invalid CSS selector \"$selector\"", cause)
 

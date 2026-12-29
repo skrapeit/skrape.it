@@ -36,6 +36,12 @@ The [browser example](src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTe
 reuses one render for `response` and `extract`. The same extractor works without HTTP metadata.
 It combines `withClass("page", "title")` and two `withAttribute` filters.
 
+The [Markdown example](src/markdownTest/kotlin/it/skrape/consumer/PublishedMarkdownTest.kt)
+opts into `it.skrape:skrapeit-markdown` in `commonTest` for snapshots only. It parses saved HTML once,
+selects an article and uses the same element for `extract(readArticle)` and `toMarkdown()`.
+The optional module exposes the parser on all 17 targets. The aggregate and the
+standalone parser consumer remain independent of Markdown.
+
 The [parser example](src/commonTest/kotlin/it/skrape/consumer/PublishedLibraryTest.kt) mixes
 required and optional selections, checks for an absent error message and compares all link
 and image occurrences with distinct pairs.
