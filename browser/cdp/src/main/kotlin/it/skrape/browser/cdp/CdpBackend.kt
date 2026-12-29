@@ -24,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -177,15 +179,10 @@ private class CdpPage(
     }
 
     private fun performElementAction(step: BrowserStep.Element) {
-        val selector = JsonPrimitive(step.selector).toString()
-        val target = "document.querySelector($selector)"
-        while (evaluate("$target ? 'found' : 'missing'").jsonPrimitive.content != "found") {
-            Thread.sleep(minOf(SELECTOR_POLL_MILLIS, deadline.remainingMillis()))
-        }
         when (step) {
-            is BrowserStep.WaitFor -> Unit
+            is BrowserStep.WaitFor -> awaitElement(step.selector, "return true;")
             is BrowserStep.Fill -> {
-                evaluate("(() => { const input = $target; input.focus(); input.select(); return true; })()")
+                awaitElement(step.selector, "element.focus(); element.select(); return true;")
                 if (step.value.isEmpty()) {
                     dispatchKey("Backspace", BACKSPACE_KEY_CODE)
                 } else {
@@ -193,21 +190,7 @@ private class CdpPage(
                 }
             }
             is BrowserStep.Click -> {
-                val point = evaluate(
-                    """
-                    (() => {
-                        const element = $target;
-                        element.scrollIntoView({ block: 'center', inline: 'center' });
-                        const rect = element.getBoundingClientRect();
-                        const x = rect.x + rect.width / 2;
-                        const y = rect.y + rect.height / 2;
-                        if (!element.contains(document.elementFromPoint(x, y))) {
-                            throw new Error('Element center is outside its clickable area');
-                        }
-                        return { x, y };
-                    })()
-                    """.trimIndent(),
-                ).jsonObject
+                val point = awaitElement(step.selector, CLICK_POINT).jsonObject
                 for (type in listOf("mousePressed", "mouseReleased")) {
                     command("Input.dispatchMouseEvent", buildJsonObject {
                         put("type", type)
@@ -218,6 +201,33 @@ private class CdpPage(
                     })
                 }
             }
+        }
+    }
+
+    private fun awaitElement(selector: String, action: String): JsonElement {
+        // Search breadth first. A light DOM match avoids walking the rest of the tree.
+        val expression = """
+            (() => {
+                function firstMatch() {
+                    const roots = [document];
+                    for (const root of roots) {
+                        const match = root.querySelector(${JsonPrimitive(selector)});
+                        if (match) return match;
+                        for (const node of root.querySelectorAll('*')) {
+                            if (node.shadowRoot) roots.push(node.shadowRoot);
+                        }
+                    }
+                    return null;
+                }
+                const element = firstMatch();
+                if (!element) return null;
+                $action
+            })()
+        """.trimIndent()
+        while (true) {
+            val result = evaluate(expression, awaitPromise = true)
+            if (result != JsonNull) return result
+            Thread.sleep(minOf(SELECTOR_POLL_MILLIS, deadline.remainingMillis()))
         }
     }
 
@@ -233,13 +243,15 @@ private class CdpPage(
         }
     }
 
-    private fun evaluate(expression: String): kotlinx.serialization.json.JsonElement {
+    private fun evaluate(expression: String, awaitPromise: Boolean = false): JsonElement {
         val data = command("Runtime.evaluate", buildJsonObject {
             put("expression", expression)
             put("returnByValue", true)
+            if (awaitPromise) put("awaitPromise", true)
         })
-        if ("exceptionDetails" in data) {
+        data["exceptionDetails"]?.jsonObject?.let { details ->
             val reason = data.getValue("result").jsonObject.text("description")
+                ?: details["exception"]?.jsonObject?.text("description")
             throw BrowserFailure(reason ?: "JavaScript failed in Chromium")
         }
         return data.getValue("result").jsonObject.getValue("value")
@@ -258,6 +270,27 @@ internal class Deadline(private val timeoutMillis: Int) {
         return remaining
     }
 }
+
+// Wait for two matching frames before sending a single pair of trusted mouse events.
+private const val CLICK_POINT = """
+    return (async () => {
+        element.scrollIntoView({ block: 'center', inline: 'center' });
+        await new Promise(requestAnimationFrame);
+        const before = element.getBoundingClientRect();
+        await new Promise(requestAnimationFrame);
+        const rect = element.getBoundingClientRect();
+        if (before.x !== rect.x || before.y !== rect.y ||
+                before.width !== rect.width || before.height !== rect.height) return null;
+        if (firstMatch() !== element) return null;
+        const x = rect.x + rect.width / 2;
+        const y = rect.y + rect.height / 2;
+        const root = element.getRootNode();
+        if (!element.contains(root.elementFromPoint(x, y))) {
+            throw new Error('Element center is outside its clickable area');
+        }
+        return { x, y };
+    })();
+"""
 
 private const val SNAPSHOT_SCRIPT = """
     (() => {

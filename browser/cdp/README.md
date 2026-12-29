@@ -75,17 +75,31 @@ that endpoint. Credentials stay out of process arguments. Origin headers apply t
 initial scheme, host and effective port. The adapter checks this scope again on every
 redirect. Authenticated SOCKS5 and custom CONNECT headers are rejected before launch.
 
+## CSS actions and shadow roots
+
+In the development build after 2.0.0-rc.3, `waitFor`, `fill` and `click` first look for a match
+in the top-level document. If there is none, they search open shadow roots one level at a time,
+in host order. Each root evaluates the entire CSS selector independently. For a button inside a
+component, use `click("#apply")`. A descendant selector such as `"shop-filter #apply"` cannot cross
+the shadow boundary. Closed roots and iframe documents stay outside the search.
+
+Fill targets text inputs or textareas. Clicks wait for the element's bounds to match across two
+animation frames, verify it is still the first match and check its center in the element's own
+root. A covered center fails the click.
+Searches and stability checks share the render deadline. The adapter sends one mouse press and
+release and never retries the click. Use `waitFor` to check the resulting state or destination page.
+
+The snapshot still serializes the light DOM. A successful `waitFor("#apply")` inside a component
+does not make the button available to HTML extractors. Extract a result the page exposes in the
+light DOM, such as a filter summary or a new product price.
+
 ## Render lifecycle
 
 - Each call starts Chromium with its own temporary profile. The adapter closes that process
   when the call completes, times out or is cancelled.
-- Selectors are CSS selectors in the top-level document. Clicks use the element's center and
-  fail when that point is covered. Fill targets text inputs or textareas. Use `waitFor` on
-  the destination page after actions that trigger a navigation.
 - The snapshot includes the current document's status and repeated response headers when CDP
   reports a matching navigation. A URL set by the History API can yield a snapshot with absent
   HTTP metadata.
 
-Playwright is the more capable choice for locators across open shadow roots and interaction
-with moving elements. See the [website comparison](../../examples/browser-poc/README.md#live-website-comparison)
-for the observed behavior on real sites.
+See the [website comparison](../../examples/browser-poc/README.md#live-website-comparison)
+for observations from earlier builds.
