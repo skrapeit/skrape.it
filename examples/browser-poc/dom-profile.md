@@ -37,10 +37,14 @@ and 30.124 ms for scripting. On the static page, launch took a median
 independent. They suggest measuring startup separately on small pages
 before deciding whether to keep idle workers.
 
-The Linux sampler reported a worker high water mark for 209 of 220
-measured attempts. It caught the static worker only once in ten attempts.
-48 of 4,894 process samples were incomplete. Memory observations therefore
-cannot establish a memory saving. Neither the task limit nor the cgroup
+The Linux sampler reported a child process high water mark for 209 of
+220 measured attempts. It caught a child on the static page only once
+in ten attempts. Three measured readings exceeded 100 MiB. For example,
+the second `script-form` round reported 145,316 KiB for a child and
+290,632 KiB for the process tree. The child can still share the JVM's
+address space during launch. These readings cannot establish the native
+worker's exclusive memory use or a memory saving. Of 4,894 process
+samples, 48 were incomplete. Neither the task limit nor the cgroup
 memory limit was hit.
 
 ## Run the experiment
@@ -94,7 +98,9 @@ same accuracy checks for every attempt.
   those from failed attempts.
 - On Linux, `peakRssKiB` is the maximum sum of simultaneous RSS readings
   for the adapter JVM and its descendants. `childHwmKiB` is the largest
-  observed `VmHWM` of any one native worker. It excludes the reused JVM.
+  observed `VmHWM` of any one descendant, including the startup interval
+  before the worker executable takes over. The reused JVM's own high
+  water mark is excluded. Shared pages can count more than once in RSS.
   Compare `childrenObserved` with `profile.documents` and inspect
   `incompleteSamples`. Sampling every 10 ms can miss a short-lived worker
   or a peak after the last reading. Missing data stays null.
