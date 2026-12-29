@@ -67,9 +67,11 @@ private fun DomElement.excluded(): Boolean =
 
 private fun DomElement.isLink(): Boolean = normalizedTagName == "a" && attribute("href") != null
 
+private fun DomElement.excludedFromSelection(): Boolean = excluded() || isLink()
+
 // Evaluate children before parents. No recursive calls or repeated scans of a candidate's full text.
 private fun DomElement.rankContent(): MainContentSelection {
-    if (excluded() || isLink()) return Choices().result()
+    if (excludedFromSelection() || parents.any { it.excludedFromSelection() }) return Choices().result()
     val stack = ArrayDeque<Block>()
     stack.addLast(Block(this))
     while (true) {
@@ -100,8 +102,7 @@ private class Block(private val node: DomElement) {
             links += child.prose
         } else {
             prose += child.prose
-            choices.offer(child.choices.first)
-            choices.offer(child.choices.second)
+            choices.include(child.choices)
         }
     }
 
@@ -122,13 +123,18 @@ private class Block(private val node: DomElement) {
 private class Candidate(val node: DomElement, val score: Long, val landmark: Boolean)
 
 private class Choices {
-    var first: Candidate? = null
-        private set
-    var second: Candidate? = null
-        private set
+    private var first: Candidate? = null
+    private var second: Candidate? = null
+    private var hasLandmark = false
+
+    fun include(child: Choices) {
+        hasLandmark = hasLandmark || child.hasLandmark
+        offer(child.first)
+        offer(child.second)
+    }
 
     // Strict comparisons preserve source order for equal scores across separate branches.
-    fun offer(candidate: Candidate?) {
+    private fun offer(candidate: Candidate?) {
         if (candidate == null) return
         if (candidate.score > (first?.score ?: 0L)) {
             second = first
@@ -141,7 +147,8 @@ private class Choices {
     fun considerParent(parent: Candidate, article: Boolean) {
         // A wrapper must not win by adding the text of independent columns together.
         // An article can combine its own unmarked subsections.
-        val combinesSections = article && first?.landmark != true && second?.landmark != true
+        val combinesSections = article && !hasLandmark
+        hasLandmark = hasLandmark || parent.landmark
         if ((second == null || combinesSections) && parent.score > (first?.score ?: 0L)) {
             first = parent
             second = null

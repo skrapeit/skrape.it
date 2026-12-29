@@ -41,6 +41,20 @@ class MainContentTest {
     }
 
     @Test
+    fun scopedAutomaticSelectionRespectsExcludedAncestors() {
+        val page = htmlDocument("""
+            <div hidden><section><article id=hidden>$prose</article></section></div>
+            <a href="/news"><article id=link>$prose</article></a>
+            <nav><article id=menu>$prose</article></nav>
+        """.trimIndent())
+        for (selector in listOf("#hidden", "#link", "#menu")) {
+            val story = page.findSingle(selector)
+            assertEquals(MainContentReason.INSUFFICIENT_TEXT, story.mainContent().reason)
+            assertEquals(MainContentReason.EXPLICIT_SELECTOR, page.mainContent(selector).reason)
+        }
+    }
+
+    @Test
     fun doesNotCountWhitespaceLinksOrExcludedSubtreesAsProse() {
         val page = htmlDocument("""
             <main>
@@ -86,9 +100,20 @@ class MainContentTest {
     }
 
     @Test
+    fun ambiguityIncludesExactlyNinetyPercentOfTheBestScore() {
+        fun compare(length: Int) = htmlDocument(
+            "<article>${"a".repeat(100)}</article><article>${"b".repeat(length)}</article>",
+        ).mainContent().reason
+
+        assertEquals(MainContentReason.AMBIGUOUS, compare(90))
+        assertEquals(MainContentReason.SEMANTIC_LANDMARK, compare(89))
+    }
+
+    @Test
     fun countsVisibleNonWhitespaceCharactersAtTheBoundary() {
         val short = "学".repeat(79)
         assertNull(htmlDocument("<article>$short</article>").mainContent().element)
+        assertNull(htmlDocument("<article>$short&shy;</article>").mainContent().element)
         assertEquals("article", htmlDocument("<article>$short 文</article>").mainContent().element?.tagName)
     }
 
@@ -107,6 +132,19 @@ class MainContentTest {
         assertEquals("article", article.element?.tagName)
         val columns = htmlDocument("<main>$sections</main>").mainContent()
         assertEquals(MainContentReason.AMBIGUOUS, columns.reason)
+    }
+
+    @Test
+    fun anIndependentLandmarkOutsideTheTopTwoStillPreventsCombiningSections() {
+        val text = "a".repeat(200)
+        val result = htmlDocument("""
+            <article><div>
+              <section id=left>$text</section><section id=right>$text</section>
+              <article>${"b".repeat(95)}</article>
+            </div></article>
+        """.trimIndent()).mainContent()
+        assertEquals(MainContentReason.AMBIGUOUS, result.reason)
+        assertEquals(listOf("left", "right"), result.candidates.map { it.attribute("id") })
     }
 
     @Test

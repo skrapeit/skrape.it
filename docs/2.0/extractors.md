@@ -84,15 +84,18 @@ descendants from `story.text` or from the original HTML.
 
 The parser considers `article`, `main`, elements with the corresponding ARIA
 role, `section` and `div`, including the receiver. It counts non-whitespace
-UTF-16 code units outside links as prose. A candidate needs at least 80 and
-more prose than link text. It ignores hidden and `aria-hidden="true"` subtrees,
+UTF-16 code units in each element's normalized `ownText` outside links as prose.
+A candidate needs at least 80 and more prose than link text.
+The parser ignores hidden and `aria-hidden="true"` subtrees,
 navigation, headers, footers, forms, sidebars, scripts, styles and templates.
+Automatic selection inside a link or any excluded subtree returns `INSUFFICIENT_TEXT`.
 It does not evaluate CSS or detect access restrictions.
 
 Subtract link text from prose and add the integer part of that difference
 divided by the number of included elements. This rewards dense text. An
 article or main landmark doubles the score. A wrapper cannot win by adding
-two competing columns together. An article can combine unmarked subsections.
+two competing columns together. An article can combine unmarked subsections
+only if none of its nested landmarks qualify as candidates.
 Overlapping blocks do not compete in the final result. When a separate
 runner-up reaches 90% of the best score, `AMBIGUOUS` exposes both candidates
 in descending score order, with ties in source order.
