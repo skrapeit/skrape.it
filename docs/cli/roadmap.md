@@ -223,10 +223,10 @@ which claims the observations support.
 
 | Decision | Required evidence | If missed |
 | --- | --- | --- |
-| Correctness gate | Zero safety violations in any arm, including unsupported winners, fabricated values or false deletion alerts. At least 90% of pre-labelled solvable tasks correct per recommended host and integration. Correctly identify unresolved evidence. | Block an unsafe release. Fix or withdraw a failing integration. Never drop failed cases from the report. |
+| Correctness gate | Zero safety violations in any arm, including unsupported winners, fabricated values or false deletion alerts. On each host both integrations must answer at least 90% of pre-labelled solvable tasks correctly, measured separately on first runs and repeats. Correctly identify unresolved evidence. | Block an unsafe release. Fix or withdraw a failing integration. Never drop failed cases from the report. |
 | Reproducibility gate | All declared replayable saved cases match field values, failures and order offline. No actions, new fetches or silent version changes. | Block release. Missing inputs must produce a specific error. |
 | Discovery target | At least 14 of 20 eligible first runs on each host and integration select the tool without prompting or manual activation. Report unnecessary use on controls separately. | Rework descriptions and setup, then retest on fresh tasks. Do not claim automatic adoption. |
-| Efficiency target | Require no quality loss or safety violations in either repeat arm, including controls. Cut median repeat input tokens by at least 50% against the browser alone on both the full and paired samples. Missing pairs cannot pass. Report first-run cost as well. | Investigate needless observations, schema size and duplicate acquisition. Publish the measured result without a savings claim. |
+| Efficiency target | Require zero safety violations in both repeat arms, including controls. On eligible tasks, match or exceed browser-only accuracy and halve median repeat input tokens in both the full sample and the subset where both answers were correct. Missing pairs cannot pass. Report first-run cost as well. | Investigate needless observations, schema size and duplicate acquisition. Publish the measured result without a savings claim. |
 
 These sample sizes are product decision thresholds. They do not establish
 general model behavior. Publish counts and uncertainty. A host that needs

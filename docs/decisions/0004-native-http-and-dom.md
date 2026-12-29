@@ -28,7 +28,7 @@ working HTTP, process isolation or a supported distribution.
 | --- | --- |
 | `:fetcher:base` and `:browser` | Portable requests, responses, typed steps, cookies and navigation contracts. Verify Native dependency variants first. |
 | `:fetcher:async` | Native HTTP engine, TLS, response buffering limits, cancellation and ownership of clients. Expose a single-hop path so browser policies govern each redirect and resource. |
-| `:browser:dom` | Share navigation, policy, protocol framing, quotas and lifecycle semantics. Platform adapters own executable discovery, isolation, private pipes, deadlines and reaping. Keep the wire private. |
+| `:browser:dom` | Share navigation, policy, protocol framing, quotas and lifecycle semantics. Platform adapters own executable discovery, isolation, private communication, deadlines and reaping. The Native host uses a socket pair. Keep the wire private. |
 | DOM worker | Run the existing QuickJS renderer in a separate process. Keep network access with the host. A new document replaces the worker. |
 | CLI | Select the provider and declare user grants and budgets. Supply the executable layout, arguments, formats and diagnostics. Reuse library behavior across shell and MCP. |
 
