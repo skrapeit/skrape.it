@@ -1,3 +1,15 @@
+public final class it/skrape/browser/cdp/BrowserCapture {
+	public final fun getBytes ()[B
+	public final fun getFormat ()Lit/skrape/browser/cdp/CaptureFormat;
+	public final fun getSnapshot ()Lit/skrape/browser/BrowserSnapshot;
+}
+
+public final class it/skrape/browser/cdp/BrowserCaptureKt {
+	public static final fun capture (Lit/skrape/browser/BrowserBackend;Lit/skrape/browser/BrowserPlan;Lit/skrape/browser/cdp/CaptureFormat;IIILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun capture$default (Lit/skrape/browser/BrowserBackend;Lit/skrape/browser/BrowserPlan;Lit/skrape/browser/cdp/CaptureFormat;IIILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun getSupportedCaptureFormats (Lit/skrape/browser/BrowserBackend;)Ljava/util/Set;
+}
+
 public final class it/skrape/browser/cdp/BrowserFile {
 	public fun <init> (Ljava/lang/String;[B)V
 	public final fun getBytes ()[B
@@ -21,12 +33,22 @@ public final class it/skrape/browser/cdp/BrowserUpload {
 	public final fun getSelector ()Ljava/lang/String;
 }
 
-public final class it/skrape/browser/cdp/CdpBackend : it/skrape/browser/BrowserPlanExecutor {
+public final class it/skrape/browser/cdp/CaptureFormat : java/lang/Enum {
+	public static final field PDF Lit/skrape/browser/cdp/CaptureFormat;
+	public static final field PNG Lit/skrape/browser/cdp/CaptureFormat;
+	public final fun getCapability ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/browser/cdp/CaptureFormat;
+	public static fun values ()[Lit/skrape/browser/cdp/CaptureFormat;
+}
+
+public final class it/skrape/browser/cdp/CdpBackend : it/skrape/browser/BrowserControlExecutor {
 	public static final field Companion Lit/skrape/browser/cdp/CdpBackend$Companion;
 	public fun <init> (Ljava/nio/file/Path;)V
 	public fun capabilities (Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
 	public fun execute (Lit/skrape/browser/BrowserPlan;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getSupportedConditions ()Ljava/util/Set;
+	public fun getSupportedControls ()Ljava/util/Set;
 	public fun render (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

@@ -11,7 +11,11 @@ Use a separate, opt-in plan and executor for operations that require new
 capabilities. [Live conditions](../2.0/browser.md#wait-for-a-new-price-in-an-existing-element)
 implement the first subset in the development build after rc.3. The separate
 [Remote v3 endpoint](../../browser/remote/README.md) accepts that subset.
-Computed results and artifacts remain proposals. The 2.0 release criteria stay unchanged.
+[Typed controls](../2.0/browser.md#select-a-size-and-open-a-delivery-menu)
+are a separate opt-in for direct Chromium CDP. A `BrowserControlExecutor`
+declares `supportedControls` independently of actions and conditions.
+The JVM CDP adapter offers [one terminal PNG or PDF](../../browser/cdp/README.md#capture-an-invoice-after-one-purchase).
+The 2.0 release criteria stay unchanged.
 
 Consider a form submit followed by a wait for a new price and a screenshot.
 If the selected engine cannot capture the screenshot, reject the whole plan
@@ -32,8 +36,9 @@ the form twice.
 Keep one ordered list. Wrap each existing action unchanged and give each
 new operation a typed payload. [BrowserPlan](../../browser/src/commonMain/kotlin/it/skrape/browser/BrowserPlan.kt)
 preserves the original operation indexes. Conditions return the existing
-`BrowserSnapshot`. A future result executor can pair the snapshot with bounded
-values and artifacts keyed by operation index. A backend declares exact versioned identifiers and limits
+`BrowserSnapshot`. CDP capture pairs it with one bounded file requested
+immediately after the last operation. An unsupported output reports that
+position before executing any action. A backend declares exact versioned identifiers and limits
 for the selected mode. One capability never implies another.
 
 | Example identifier | Requirement |
@@ -42,8 +47,13 @@ for the selected mode. One capability never implies another.
 | `condition.attribute@1` | Compare a present attribute on the first match. |
 | `condition.count@1` | Compare the total match count, including zero. |
 | `condition.visibility@1` | Check CSS visibility and a positive layout box, or wait for the element to disappear or fail that check. |
+| `control.select@1` | Select a unique enabled option by value. |
+| `control.check@1`, `control.uncheck@1` | Check or uncheck an enabled checkbox. Each direction requires its own declaration. |
+| `control.scrollTo@1` | Scroll an element into view. |
+| `control.hover@1` | Move the browser pointer over an element without clicking. |
 | `result.json@1` | Evaluate a trusted expression once and return a bounded value. Executing a script alone gives no result capability. |
-| `output.png@1` | Return a bounded image alongside the snapshot. Output is optional until requested, then required. PDF needs its own capability. |
+| `output.png@1` | Return a bounded viewport PNG alongside the snapshot. |
+| `output.pdf@1` | Return a bounded document PDF alongside the snapshot. |
 
 1. Freeze the URL, options and ordered operations. Validate the request,
    payload sizes, policy and shared deadline. Declarative CLI and MCP plans

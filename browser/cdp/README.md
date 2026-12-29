@@ -110,6 +110,104 @@ use a disposable environment without secrets or shared user data, deny outbound
 network access and limit CPU, memory and process counts. Keep automation endpoints
 private. This preview does not qualify a shared browser service.
 
+## Capture an invoice after one purchase
+
+The development build after rc.3 adds `capture` to the JVM CDP adapter. Ask
+for one file on the same render that selects the HTML. Choose the output
+before submitting the form. Calling `render` and then `capture` would run the
+purchase twice.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.cdp.BrowserCapture
+import it.skrape.browser.cdp.CaptureFormat
+import it.skrape.browser.cdp.CdpBackend
+import it.skrape.browser.cdp.capture
+import it.skrape.browser.cdp.supportedCaptureFormats
+import it.skrape.browser.htmlDocument
+import it.skrape.browser.plan
+import java.nio.file.Path
+import kotlin.time.Duration.Companion.seconds
+
+suspend fun invoice(browserPath: Path, url: String): BrowserCapture {
+    val browser = CdpBackend(browserPath)
+    check(CaptureFormat.PDF in browser.supportedCaptureFormats)
+    val purchase = BrowserRequest(url, timeout = 15.seconds).plan {
+        click("#purchase")
+        waitForAttribute("#invoice", "data-state", "paid")
+    }
+    val receipt = browser.capture(
+        plan = purchase,
+        format = CaptureFormat.PDF,
+        viewportWidth = 1280,
+        viewportHeight = 720,
+        maxBytes = 2 * 1024 * 1024,
+    )
+    receipt.snapshot.htmlDocument { check(findSingle("#invoice").text.isNotBlank()) }
+    return receipt
+}
+```
+
+### Choose the scope
+
+| Output | What the browser captures |
+| --- | --- |
+| `CaptureFormat.PNG` | Visible viewport at the current scroll position, one device pixel per CSS pixel. No stitching, full-page mode or element crop. |
+| `CaptureFormat.PDF` | Entire document using print styles, A4 paper, background graphics, browser margins and no added header or footer. Print layout may differ from the screen. |
+
+Both use a desktop viewport set before navigation. The default is 1280 × 720.
+Each side can be 1 through 4096 CSS pixels with at most 4,194,304 pixels in total.
+Before printing, the adapter rejects a screen layout wider than 16,384 or taller
+than 65,536 CSS pixels. Print styles can change pagination.
+
+The default and maximum file limit is 8 MiB. Lower `maxBytes` to any positive
+byte count. PDF reads use chunks of at most 64 KiB. PNG arrives as one base64
+reply constrained by the viewport. The limit covers the returned file. Allow
+additional memory for rendering, the CDP messages and the HTML. Restrict
+browser resources separately when running untrusted pages.
+
+### Timing and failure
+
+The adapter checks support and options before opening a page. An unsupported
+backend raises `UnsupportedBrowserOption`. Capture follows the last operation
+under the plan's deadline. Wait explicitly for the data, fonts or images you
+need. The adapter checks the main document loader, URL and serialized HTML
+across capture. A pending navigation, detected change, invalid file or exceeded
+output limit fails the call with `BrowserFailure`. A deadline raises
+`BrowserTimeout`. Cancellation stops the dedicated process. There is no
+partial result or automatic retry. An earlier purchase may have succeeded.
+
+HTML and pixels are observed consecutively. A canvas, animation, frame,
+input value or transient DOM change can look different without changing
+the final HTML. Choose a stable state before capturing.
+
+### Ownership and verification
+
+The caller owns `receipt.bytes`. The library returns them in memory. It does
+not save an artifact, upload it or add bytes to ordinary HTML snapshots.
+The browser can use its temporary profile and scratch storage while rendering.
+Treat the snapshot, links, metadata and visible form fields as sensitive.
+Keep them out of logs. Choose access controls and retention for any saved
+or transmitted copies. Delete those copies when no longer needed. Calling
+`receipt.bytes.fill(0)` clears that array only. It cannot erase other copies
+or immutable strings.
+
+The [local invoice tests](../../integrationtests/src/test/kotlin/NativeBrowserCaptureTest.kt)
+check one page visit and one purchase. They compare the HTML marker with a PNG
+pixel and with a link beyond the first printed page. The shared cases cover
+both byte limits, oversized documents, cancellation and error redaction.
+Chromium Headless Shell 160.0.8195.19 on macOS ARM64 also passed cancellation
+during printing and detection of a persistent change made by `beforeprint`.
+Blood Browser 0.1.12 passed the shared cases separately on Linux ARM64 with
+Temurin 21 and loopback-only networking. Recheck other binaries and platforms.
+
+```sh
+SKRAPE_CHROMIUM=/path/to/chrome-headless-shell ./gradlew --offline :integrationtests:test \
+  -PnativeBrowserTests=true --tests NativeBrowserCaptureTest
+SKRAPE_BLOOD=/path/to/blood-browser ./gradlew --offline :integrationtests:test \
+  -PbloodBrowserTests=true --tests BloodBrowserCaptureTest
+```
+
 ## Proxy and request headers
 
 ```kotlin
@@ -159,6 +257,13 @@ release and never retries the click. Use `waitFor` to check the resulting state 
 The snapshot still serializes the light DOM. A successful `waitFor("#apply")` inside a component
 does not make the button available to HTML extractors. Extract a result the page exposes in the
 light DOM, such as a filter summary or a new product price.
+
+After rc.3, [Chromium plans](../../docs/2.0/browser.md#select-a-size-and-open-a-delivery-menu)
+also support `select`, `check`, `uncheck`, `scrollTo` and `hover`. Form controls
+use simulated DOM actions. Hover uses CDP pointer input at the same stable
+center as click. The supplied Blood engine rejects plans with these controls.
+See the [local runtime tests](../../integrationtests/src/test/kotlin/NativeBrowserControlsTest.kt)
+for event order, disabled controls and a menu that requires a trusted pointer.
 
 ## Render lifecycle
 
@@ -247,8 +352,10 @@ The snapshot does not contain the attachment's HTTP metadata.
 
 Use a trusted executable and trusted pages with restricted network access.
 Every script on the page can read the selected bytes and send its own
-requests. The destination check controls which response the adapter collects.
-It cannot constrain arbitrary script behavior.
+requests. The limits apply to the assigned files. For example, a page can
+change the outgoing form data in a `formdata` handler after the submit event.
+The destination check controls which response the adapter collects. Verify
+the upload on the receiving service if its exact contents matter.
 
 The adapter opens no input or output paths and never uses a server-supplied
 filename. Chromium's normal downloads and file picker are disabled for this

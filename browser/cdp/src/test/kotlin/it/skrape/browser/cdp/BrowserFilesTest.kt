@@ -43,6 +43,11 @@ class BrowserFilesTest {
         expectThrows<UnsupportedBrowserOperation> {
             browser.download(invalid, "#send", DownloadTarget(receipt, "ok.bin"))
         }.get { stepIndex }.isEqualTo(1)
+        val control = BrowserRequest("https://shop.test/form").plan { waitFor("#ready"); check("#terms") }
+        control.validateFor(browser)
+        expectThrows<UnsupportedBrowserOperation> {
+            browser.download(control, "#send", DownloadTarget(receipt, "ok.bin"))
+        }.get { stepIndex }.isEqualTo(1)
         val headers = BrowserRequest("https://shop.test/", headers = mapOf("X-User" to "abc")).plan {}
         expectThrows<IllegalArgumentException> { browser.download(headers, "#pay", DownloadTarget(receipt, "ok.bin")) }
             .message.isNotNull().contains("headers")
