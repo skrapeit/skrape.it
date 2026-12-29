@@ -1,5 +1,6 @@
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.KotlinMultiplatform
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 plugins {
     id("com.vanniktech.maven.publish")
@@ -19,6 +20,18 @@ mavenPublishing {
 // Dokka already includes every platform in the module's documentation.
 plugins.withId("org.jetbrains.kotlin.multiplatform") {
     mavenPublishing.configure(KotlinMultiplatform(javadocJar = JavadocJar.None()))
+    // The aggregate already publishes the same tooling JSON for the five standard targets.
+    // Keep individual metadata for standalone libraries and any other target set.
+    val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
+    gradle.projectsEvaluated {
+        val standard = setOf("metadata", "jvm", "android", "iosArm64", "iosSimulatorArm64", "js")
+        if (project != rootProject && kotlin.targets.names == standard) {
+            publishing.publications.named<MavenPublication>("kotlinMultiplatform") {
+                artifacts.removeIf { it.classifier == "kotlin-tooling-metadata" && it.extension == "json" }
+            }
+        }
+    }
+
     val templates = rootProject.layout.projectDirectory.dir("gradle/target-docs")
     val versionName = providers.gradleProperty("VERSION_NAME").get()
     val documentation = if (versionName.endsWith("-SNAPSHOT")) {
