@@ -1,5 +1,6 @@
 # skrape{it} CLI development
 
+The [single executable](dom/README.md) combines public HTTP, domBrowser, sessions and MCP.
 The default build works offline. For an explicitly granted URL input, see the
 [HTTP preview](http/README.md) and its destination and response limits.
 To render scripted local HTML with the optional isolated worker, see the

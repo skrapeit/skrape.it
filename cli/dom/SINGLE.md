@@ -1,0 +1,46 @@
+# skrape · HTTP and DOM preview
+
+Use this development build after verifying its origin. Run the commands
+from the unpacked folder. Only `skrape` is needed at runtime. Keep the
+license notices if you redistribute the package.
+
+```sh
+./skrape capabilities --json
+./skrape extract shop-b.html --css '#offer' --attr data-eur-cents
+./skrape extract shop-b.html --engine dom --recipe shop-b-recipe.json \
+  --plan shop-b.json --param region=DE
+```
+
+The static price is 39900 cents for the wrong variant. The plan enters
+a region, submits it, selects the black phone, waits for the quote and
+checks the variant and region. Expect `BLACK-256-X1`, `DE` and 48900 cents.
+
+## Keep the same page open
+
+```sh
+printf '%s\n' 'act 1' 'act 2' 'act 3' 'act 4' 'act 5' extract close |
+  ./skrape session shop-b.html --recipe shop-b-recipe.json --plan shop-b.json --param region=DE
+```
+
+Omit the pipe for the interactive prompt. Use `inspect` to see the available
+steps. Use `--jsonl` or `--mcp` for an agent. The session ends on close,
+EOF or timeout (20 seconds). The worker runs in an isolated child process.
+It needs private, executable temporary space and the OS sandbox. If
+`dom.reason` differs from `READY`, use a saved capture for static extraction.
+
+## Read a public URL
+
+Only grant a public origin you are authorized to read. Set `page` to that URL.
+
+```sh
+./skrape extract --url "$page" --allow-network --css h1
+```
+
+HTTP is opt-in. The host checks robots rules and limits destinations and
+requests. With `--engine dom`, page scripts can initiate same-origin GETs.
+Use a plan and recipe reviewed for that page. Avoid secrets and actions
+with side effects. Keep the executable and saved runs together for replay.
+
+[HTTP limits](https://github.com/skrapeit/skrape.it/blob/master/cli/http/README.md) ·
+[Session protocol](https://github.com/skrapeit/skrape.it/blob/master/cli/dom/session.md) ·
+[MCP](https://github.com/skrapeit/skrape.it/blob/master/cli/mcp/README.md)

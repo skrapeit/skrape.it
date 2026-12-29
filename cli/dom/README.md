@@ -1,4 +1,4 @@
-# Offline DOM package rehearsal
+# DOM packages and the single executable
 
 This is a development build for [#426](https://github.com/skrapeit/skrape.it/issues/426).
 There is no approved public download. On Apple Silicon with the project's
@@ -10,8 +10,11 @@ bash tools/verification/check-native-dom.sh
 bash tools/verification/check-cli-dom.sh 0.0.0-native-contracts
 ```
 
-The last step builds a companion and an embedded candidate for each of
-macOS ARM64 and glibc Linux x64. Inspect `build/tests/TARGET/dom-cli`.
+The last step builds two offline layouts and a [single executable](SINGLE.md)
+with public HTTP, embedded domBrowser, sessions and MCP. The combined
+archive is `build/tests/TARGET/dom-cli/skrape-single-TARGET.tar.gz`
+for `macosArm64` and `linuxX64` (glibc). Extract it into a fresh directory.
+Only `skrape` is required at runtime. The example recipes are optional.
 The native contracts workflow runs the archives on the matching hosts.
 For a trusted local build, from that directory on macOS, try
 
@@ -91,14 +94,14 @@ wholesale replacement of the archive.
 
 ## Try an explicitly granted online plan
 
-The local rehearsal also builds separate `dom-online` test executables.
-Use only the public variant for an approved shop. It combines the embedded
-worker with the [Native HTTP destination grant](../http/README.md).
-The fixture variant maps a reserved name to loopback for tests only.
-Neither is a release download.
+The single executable uses the [Native HTTP destination grant](../http/README.md).
+Only the separate test binary maps a reserved name to loopback. The archive
+excludes that resolver. From the repository root on Apple Silicon try
 
 ```sh
-binary=build/tests/macosArm64/dom-online/skrape-public
+mkdir -p single
+tar -xzf build/tests/macosArm64/dom-cli/skrape-single-macosArm64.tar.gz -C single
+binary=single/skrape
 "$binary" capabilities
 "$binary" extract --engine dom --url "$approved_offer" --allow-network \
   --plan cli/dom/shop-b.json --param region=DE \

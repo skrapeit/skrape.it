@@ -8,7 +8,7 @@ command requires an opt-in DOM build. The local preview omits the worker.
 
 ## Try Shop B
 
-From the repository root, set `binary` to an embedded or companion DOM build.
+From the repository root, set `binary` to the [single executable](SINGLE.md) or an offline DOM build.
 
 ```sh
 "$binary" session cli/dom/shop-b.html --recipe cli/dom/shop-b-recipe.json \
