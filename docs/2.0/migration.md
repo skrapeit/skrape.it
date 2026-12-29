@@ -431,6 +431,11 @@ keypress on the same live control. Pass the bare ID. A changed target
 fails the exchange. Use a matching staged worker. Existing `press(Key.Enter)`
 still addresses whichever control has focus.
 
+To [collect an attachment](browser.md#collect-an-attachment-after-one-click)
+with the development build, import `it.skrape.browser.cdp.download` and
+specify a `DownloadTarget`. This is a separate, local Chromium call.
+Existing `render` calls and Remote protocol versions are unchanged.
+
 For script-driven extraction on Apple Silicon and Linux JVMs, the optional
 [DOM backend](../../browser/dom/README.md) bundles its own JavaScript engine.
 Add `it.skrape:skrapeit-browser-dom`, import `it.skrape.browser.dom.domBrowser`
