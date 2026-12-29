@@ -60,6 +60,7 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(libs.junit.jupiter)
+            implementation(libs.strikt.core)
             runtimeOnly(libs.junit.platform.launcher)
         }
         named("androidDeviceTest") {
@@ -80,6 +81,7 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.browser.fixtures)
             implementation(projects.browser.cdp)
+            implementation(projects.browser.dom)
             implementation(projects.browser.htmlunit)
             implementation(projects.browser.lightpanda)
             implementation(projects.browser.moli)

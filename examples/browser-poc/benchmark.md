@@ -1,0 +1,107 @@
+# Offline browser comparison
+
+Use `smoke` to check a change before timing it. Use `measure` to collect repeated observations on
+a controlled host. Both modes use the same local inputs, action plans and checks for all engines.
+Blood Browser is an optional CDP experiment. Supply your own trusted executable.
+
+## Prepare once
+
+Build the [bundled workers](../../CONTRIBUTE.md#install-project-into-local-maven-repository) on
+Apple Silicon using JDK 25, Xcode, Node and npm. The Gradle tasks resolve the dependencies and
+verify the TodoMVC archive. They are the online preparation step.
+
+```sh
+./gradlew -p browser/dom/worker bundleWorkers
+./gradlew -PbrowserPoc=true :browser:dom:prepareTodoMvc \
+  :examples:browser-poc:jvmTest :examples:browser-poc:bundleCdp
+export SKRAPE_REVISION="$(git rev-parse HEAD)"
+bundle='examples/browser-poc/build/bundle-cdp/*'
+archive=browser/dom/build/todomvc/ff43b02e59dfa604386bb382034b2cd07c2bcd8a.zip
+runner=it.skrape.browserpoc.BenchmarkKt
+```
+
+Copy the bundle and ZIP to a supported host with Java 17 or newer. Preserve the revision label
+and paths or adjust the variables. Use a fresh machine or container with loopback available,
+outbound networking disabled and fixed CPU, memory and task limits. Linux with readable procfs
+and cgroup v2 gives the most complete measurements. The harness launches only the configured
+binaries. It does not configure a firewall or provision a browser.
+
+For Docker, use [`docker run --init`](https://docs.docker.com/engine/containers/multi-service_container/)
+so the container reaps orphaned browser processes. Without an init process, repeated Chromium
+launches can exhaust the task limit. If failures cluster late in a run, check `pids.events` in
+the container's cgroup and keep the affected observations separate from a fresh run.
+
+## Check correctness
+
+```sh
+java -cp "$bundle" "$runner" smoke build/dom-smoke.json
+export SKRAPE_CHROMIUM=/absolute/path/to/chrome-headless-shell
+export SKRAPE_CHROMIUM_VERSION="$("$SKRAPE_CHROMIUM" --version)"
+java -cp "$bundle" "$runner" smoke build/browser-smoke.json
+```
+
+The seven cases check a static heading, final URL and HTTP 418 with two distinct cookie headers,
+a script-edited form navigation, a delayed module and fetch, submission by click, submission by
+Enter and a missing selector. The last case must reach a loopback checkpoint from page script
+before the selector miss counts. domBrowser drains virtual timers and reports a missing target.
+CDP waits for the deadline. The report distinguishes these outcomes from startup and navigation
+timeouts. Pull requests run these cases with domBrowser and Chromium on the macOS staging runner.
+
+## Measure whole workflows
+
+For a three-engine comparison also set `SKRAPE_BLOOD` and `SKRAPE_BLOOD_VERSION` to the executable
+path and version. Leave both unset for the standard two-engine comparison. The full run requires
+Chromium, a revision label, external engine versions and the pinned ZIP.
+
+```sh
+java -cp "$bundle" "$runner" measure build/browser-measured.json "$archive" 6
+```
+
+The final argument sets the number of measured rounds (1–100). A multiple of the engine count
+balances first position. Each round includes the smoke set and all 13 TodoMVC apps. In jQuery,
+the input exists before the application registers its Enter handler. Every engine waits for the
+fixture's `#appIsReady` marker before typing. This wait counts toward the deadline. At creation,
+completion and reopening, each app must show exactly one named task with the right checkbox state
+and remaining count. The check polls the live document and reachable open shadow roots. Each
+successful transition leaves its own marker for final snapshot verification. A stale counter,
+a missing input or an incorrect title alone cannot satisfy that check.
+
+The fixture server serves the same files for each engine. Tests use same-origin GET requests.
+domBrowser uses its browser resource policy and restricts navigation to the test origins. CDP uses
+the browser's normal resource loader. Rendering, CSS, image loading and timer behavior differ
+between engines. The comparison measures a verified user workflow, including browser startup,
+transport and final parsing. It cannot isolate JavaScript execution speed.
+
+## Read the JSON
+
+- `host` records versions, artifact hashes, time, OS, limits, fixture revision and omissions.
+  The reported JVM heap limit and processor count belong to the coordinator. Set common JVM
+  options through `JAVA_TOOL_OPTIONS` when you need the same settings for each fork.
+  A launcher script's hash identifies the launcher. Record the actual binary version separately.
+- `workerStartupMs` measures each dedicated JVM up to its ready signal. `first-render` measures
+  its first static page. `warmup` visits every case once. `measured` reuses each adapter JVM
+  and rotates engine order by round and case. Every render launches a fresh browser or DOM worker.
+- `raw` preserves execution order, deadline, result and diagnostics. `summary` groups by phase,
+  engine and case. Latency p50 and p95 use nearest rank over passing samples. A group with zero
+  successes has null percentiles. Failures include unexpected timeouts. Expected negative outcomes
+  have separate counts. Any failed attempt, including warm-up, causes a nonzero exit after writing
+  the report. A worker that cannot start has a null startup time and `unavailable` rows.
+  Other engines continue. No action is retried.
+- Resource summaries include all attempts with readings, even failed attempts. The coordinator
+  samples the adapter JVM and its descendants before and after each request and approximately
+  every 10 ms while waiting. CPU is accumulated observed process time. Peak RSS in KiB and
+  thread counts are sums across the tree at the same instant. Shared memory may count more
+  than once. Processes can exit between samples. `incompleteSamples` flags detected gaps.
+  Unavailable metrics are null. The shared fixture server and coordinator run outside the tree.
+
+## Set a baseline
+
+Repeat the full command with distinct output files on an idle host. Keep binaries, revision,
+network policy, JVM settings and cgroup limits fixed. Check every failure before comparing
+timings. Keep raw reports for review. Compare the spread of each case's p50 and p95 between
+independent runs. Collect enough observations for the tail before proposing a time budget.
+A short run with three or six samples reports the maximum as p95.
+
+Agree on a budget per host, engine and case with the maintainers after reviewing the variance.
+Rebaseline after changes to the dispatcher, runner or engine. CI checks correctness only.
+A new failed case always warrants investigation, even if the remaining cases run faster.

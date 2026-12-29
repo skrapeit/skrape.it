@@ -162,7 +162,29 @@ jobs:
           macosArm64Test assembleAndroidMain linkNativeTests
 
       - name: Compare domBrowser with Chromium before starting parallel publication tasks
-        run: ./gradlew :browser:dom:jvmTest -PdomTests=true -PplaywrightTests=true --stacktrace
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+        run: ./gradlew :browser:dom:jvmTest --rerun -PdomTests=true -PplaywrightTests=true --stacktrace
+
+      - name: Check the offline browser comparison against the same Chromium
+        if: github.event_name == 'pull_request'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+          SKRAPE_REVISION: ${{ github.sha }}
+        run: |
+          ./gradlew -PbrowserPoc=true :examples:browser-poc:jvmTest :examples:browser-poc:bundleCdp
+          export SKRAPE_CHROMIUM SKRAPE_CHROMIUM_VERSION
+          SKRAPE_CHROMIUM=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
+          test -x "$SKRAPE_CHROMIUM"
+          SKRAPE_CHROMIUM_VERSION=$("$SKRAPE_CHROMIUM" --version)
+          java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.BenchmarkKt smoke build/browser-smoke.json
+
+      - name: Store browser correctness results
+        if: always() && hashFiles('build/browser-smoke.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-smoke
+          path: build/browser-smoke.json
 
       - name: Check the public ABI on all targets and stage complete publications
         run: ./gradlew checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$STAGED_VERSION" -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
