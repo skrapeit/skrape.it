@@ -35,13 +35,39 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import it.skrape.fetcher.requestTimeoutMillis
 
-/** Controls a supplied Chromium executable over its private DevTools pipe on Linux and macOS. */
-public class CdpBackend(private val executable: Path) : BrowserBackend {
+private enum class Engine(val label: String, val proxy: ProxyCapabilities) {
+    CHROMIUM("Chromium", ProxyCapabilities(http = true, authentication = true, socks5 = true)),
+    BLOOD("Blood Browser", ProxyCapabilities(http = true, authentication = true)),
+}
+
+/** Controls one supplied executable over its private DevTools pipe. No installation or fallback. */
+public class CdpBackend private constructor(
+    private val executable: Path,
+    private val engine: Engine,
+) : BrowserBackend {
+    /** Use Chromium Headless Shell on Linux or macOS. */
+    public constructor(executable: Path) : this(executable, Engine.CHROMIUM)
+
+    public companion object {
+        /**
+         * Opt into Blood Browser with a caller-provisioned [executable]. Tested with 0.1.12 on Linux ARM64.
+         * Use trusted pages in an isolated environment. Worker processes do not provide a sandbox.
+         * The caller verifies the binary. Rendering rejects a missing path and unsupported proxy options.
+         */
+        public fun blood(executable: Path): CdpBackend = CdpBackend(executable, Engine.BLOOD)
+    }
+
     override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
-        backend = "Chromium CDP",
-        actions = BrowserAction.entries.toSet(),
+        backend = "${engine.label} CDP",
+        actions = when (engine) {
+            Engine.CHROMIUM -> BrowserAction.entries.toSet()
+            Engine.BLOOD -> setOf(
+                BrowserAction.WAIT_FOR, BrowserAction.CLICK, BrowserAction.FILL, BrowserAction.PRESS,
+                BrowserAction.JAVASCRIPT,
+            )
+        },
         navigation = NavigationCapabilities(BrowserSupport.CONDITIONAL),
-        proxy = ProxyCapabilities(http = true, authentication = true, socks5 = true),
+        proxy = engine.proxy,
         requestHeaders = true,
     )
 
@@ -51,24 +77,24 @@ public class CdpBackend(private val executable: Path) : BrowserBackend {
         input.validate()
         capabilities(input.steps).validate(input)
         require(Files.isRegularFile(executable) && executable.isExecutable()) {
-            "Expected a runnable Chromium executable at $executable"
+            "Expected a runnable ${engine.label} executable at $executable"
         }
         return try {
             runInterruptible(Dispatchers.IO) { renderInProcess(input) }
         } catch (error: TimeoutException) {
             currentCoroutineContext().ensureActive()
-            throw BrowserTimeout("Chromium CDP command timed out", error)
+            throw BrowserTimeout("${engine.label} CDP command timed out", error)
         } catch (error: IOException) {
             currentCoroutineContext().ensureActive()
-            throw BrowserFailure("Could not run Chromium at $executable", error)
+            throw BrowserFailure("Could not run ${engine.label} at $executable", error)
         }
     }
 
     private fun renderInProcess(request: BrowserRequest): BrowserSnapshot {
-        val deadline = Deadline(requestTimeoutMillis(request.timeout))
+        val deadline = Deadline(requestTimeoutMillis(request.timeout), engine.label)
         val profile = Files.createTempDirectory("skrape-cdp-")
         val log = if (request.proxyConfig?.username == null && request.headers.isEmpty()) {
-            profile.resolve("chromium.log")
+            profile.resolve("browser.log")
         } else null
         try {
             // Map the child's inherited DevTools FDs to the Java process streams.
@@ -87,7 +113,7 @@ public class CdpBackend(private val executable: Path) : BrowserBackend {
             builder.command().add("about:blank")
             val browser = builder.start()
             try {
-                return CdpConnection(browser, deadline).use { connection ->
+                return CdpConnection(browser, deadline, engine.label).use { connection ->
                     val target = connection.command("Target.createTarget", buildJsonObject {
                         put("url", "about:blank")
                     })
@@ -144,7 +170,7 @@ private class CdpPage(
         command("Network.enable")
         command("Page.setLifecycleEventsEnabled", buildJsonObject { put("enabled", true) })
         val started = command("Page.navigate", buildJsonObject { put("url", request.url) })
-        started.text("errorText")?.let { throw BrowserFailure("Chromium navigation failed: $it") }
+        started.text("errorText")?.let { throw BrowserFailure("${connection.engineName} navigation failed: $it") }
         awaitDocument(navigation, started.text("loaderId"))
 
         request.steps.forEach(::perform)
@@ -252,7 +278,7 @@ private class CdpPage(
         data["exceptionDetails"]?.jsonObject?.let { details ->
             val reason = data.getValue("result").jsonObject.text("description")
                 ?: details["exception"]?.jsonObject?.text("description")
-            throw BrowserFailure(reason ?: "JavaScript failed in Chromium")
+            throw BrowserFailure("JavaScript failed in ${connection.engineName}" + reason?.let { ": $it" }.orEmpty())
         }
         return data.getValue("result").jsonObject.getValue("value")
     }
@@ -261,12 +287,12 @@ private class CdpPage(
         connection.command(method, params, session)
 }
 
-internal class Deadline(private val timeoutMillis: Int) {
+internal class Deadline(private val timeoutMillis: Int, private val engineName: String) {
     private val start = TimeSource.Monotonic.markNow()
 
     fun remainingMillis(): Long {
         val remaining = timeoutMillis - start.elapsedNow().inWholeMilliseconds
-        if (remaining <= 0) throw BrowserTimeout("Chromium CDP render exceeded $timeoutMillis ms")
+        if (remaining <= 0) throw BrowserTimeout("$engineName CDP render exceeded $timeoutMillis ms")
         return remaining
     }
 }
@@ -274,13 +300,25 @@ internal class Deadline(private val timeoutMillis: Int) {
 // Wait for two matching frames before sending a single pair of trusted mouse events.
 private const val CLICK_POINT = """
     return (async () => {
+        // A transform can report the same bounds twice while it is starting or delayed.
+        function hasFiniteMotion() {
+            if (typeof element.getAnimations !== 'function') return false;
+            return element.getAnimations().some(animation => {
+                const effect = animation.effect;
+                if (animation.playState !== 'running' || animation.playbackRate === 0 ||
+                        !Number.isFinite(effect?.getComputedTiming?.().endTime)) return false;
+                return effect.getKeyframes?.().some(frame =>
+                    'transform' in frame || 'translate' in frame || 'rotate' in frame || 'scale' in frame);
+            });
+        }
         element.scrollIntoView({ block: 'center', inline: 'center' });
         await new Promise(requestAnimationFrame);
+        if (hasFiniteMotion()) return null;
         const before = element.getBoundingClientRect();
         await new Promise(requestAnimationFrame);
         const rect = element.getBoundingClientRect();
         if (before.x !== rect.x || before.y !== rect.y ||
-                before.width !== rect.width || before.height !== rect.height) return null;
+                before.width !== rect.width || before.height !== rect.height || hasFiniteMotion()) return null;
         if (firstMatch() !== element) return null;
         const x = rect.x + rect.width / 2;
         const y = rect.y + rect.height / 2;

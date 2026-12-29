@@ -63,6 +63,14 @@ class StudyTest(unittest.TestCase):
         self.assertTrue(self.summary("repeat")["repeatCostTarget"])
         self.assertEqual({"hits": 5, "total": 5}, self.summary()["unnecessaryUse"])
 
+    def test_repeat_metrics_stay_with_their_host_arm_and_phase(self):
+        for row in self.sheet["trials"]:
+            if row["host"] == "beta" and row["arm"] == "mcp" and row["phase"] == "repeat":
+                cost(row, 175)
+        reports = study.score(self.spec, self.sheet)["results"]
+        missed = [(r["host"], r["arm"], r["phase"]) for r in reports if r.get("repeatCostTarget") is False]
+        self.assertEqual([("beta", "mcp", "repeat")], missed)
+
     def test_held_out_prompts_two_hosts_and_controls(self):
         for field in ("promptSha256", "id", "fixture", "tasks", "scenario", "label"):
             spec = manifest()

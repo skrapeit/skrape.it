@@ -42,7 +42,7 @@ internal fun decodeRequest(body: String): BrowserRequest = Json.parseToJsonEleme
     }
     BrowserRequest(
         url = string("url"),
-        steps = required("steps").jsonArray.map { it.jsonObject.decodeStep() },
+        steps = required("steps").jsonArray.mapIndexed { index, step -> step.jsonObject.decodeStep(index) },
         timeout = required("timeoutMillis").jsonPrimitive.int.milliseconds,
         proxyProfile = profile,
     ).also { remoteCapabilities.validate(it) }
@@ -70,13 +70,19 @@ private fun BrowserStep.encode(): JsonObject = buildJsonObject {
     }
 }
 
-private fun JsonObject.decodeStep(): BrowserStep = when (string("type")) {
+internal class UnknownRemoteAction(val stepIndex: Int) :
+    IllegalArgumentException("Unsupported browser action at step ${stepIndex + 1}")
+
+private fun JsonObject.decodeStep(index: Int): BrowserStep = when (string("type")) {
     "wait" -> BrowserStep.WaitFor(string("selector"))
     "click" -> BrowserStep.Click(string("selector"))
     "fill" -> BrowserStep.Fill(string("selector"), string("value"))
-    "press" -> BrowserStep.Press(Key.valueOf(string("key")))
+    "press" -> {
+        val key = string("key")
+        BrowserStep.Press(Key.entries.firstOrNull { it.name == key } ?: throw UnknownRemoteAction(index))
+    }
     "javascript" -> BrowserStep.JavaScript(string("source"))
-    else -> throw IllegalArgumentException("Unknown browser action")
+    else -> throw UnknownRemoteAction(index)
 }
 
 internal fun JsonObject.required(name: String): JsonElement = requireNotNull(get(name)) { "Missing field $name" }

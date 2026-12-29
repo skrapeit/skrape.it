@@ -39,30 +39,27 @@ internal class Replay(private val root: Skrape) : CoreCliktCommand("replay") {
 private fun incompatible(pointer: String = ""): Nothing = throw ReplayFailure("INCOMPATIBLE_REPLAY", pointer)
 private fun changed(pointer: String = ""): Nothing = throw ReplayFailure("INPUT_CHANGED", pointer)
 
-private fun JsonObject.string(key: String): String =
-    (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: incompatible("/$key")
+private fun JsonObject.string(key: String): String = text(key) ?: incompatible("/$key")
+
+private fun RunFiles.readForReplay(name: String, size: Int): String = try {
+    read(name, size)
+} catch (failure: InputFailure) {
+    when (failure.reason) {
+        InputError.INPUT_MISSING -> throw ReplayFailure("INPUT_MISSING", "/$name")
+        InputError.DENIED -> throw failure
+        InputError.INVALID_INPUT, InputError.INVALID_LIMIT -> changed("/$name")
+    }
+}
 
 private fun RunFiles.checked(name: String, size: Int, expected: JsonElement?): String {
-    val value = try {
-        read(name, size)
-    } catch (error: InputFailure) {
-        if (error.reason == InputError.INPUT_MISSING) throw ReplayFailure("INPUT_MISSING", "/$name")
-        if (error.reason == InputError.DENIED) throw error
-        changed("/$name")
-    }
+    val value = readForReplay(name, size)
     if (expected != JsonPrimitive(value.digest())) changed("/$name")
     return value
 }
 
 internal fun restore(saved: String, inputs: String?): VerifiedRun = directory(saved) { files ->
     val manifest = try {
-        readDefinition(files.read("manifest.json", DEFINITION_BYTES))
-    } catch (failure: InputFailure) {
-        when (failure.reason) {
-            InputError.INPUT_MISSING -> throw ReplayFailure("INPUT_MISSING", "/manifest.json")
-            InputError.DENIED -> throw failure
-            else -> changed("/manifest.json")
-        }
+        readDefinition(files.readForReplay("manifest.json", DEFINITION_BYTES))
     } catch (_: DefinitionException) {
         changed("/manifest.json")
     }

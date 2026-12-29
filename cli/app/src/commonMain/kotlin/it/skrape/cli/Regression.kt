@@ -48,11 +48,7 @@ internal class TestJob(root: Skrape) : Comparison("test", root) {
             val html = try {
                 prepared.read(source)
             } catch (error: InputFailure) {
-                problems[source.id] = when (error.reason) {
-                    InputError.INVALID_LIMIT -> "LIMIT_REACHED"
-                    InputError.INPUT_MISSING -> "INPUT_MISSING"
-                    else -> "ACQUISITION_FAILED"
-                }
+                problems[source.id] = if (error.reason == InputError.INPUT_MISSING) "INPUT_MISSING" else error.acquisitionCode
                 null
             }
             Document(source.id, prepared.recipe(source), html, bases[source.id])

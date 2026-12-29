@@ -17,6 +17,12 @@ The development build adds [`pageMetadata`](extractors.md#read-a-link-preview) t
 parser. Existing `titleText` calls keep their behavior. The new extractor returns a nullable title,
 retains competing declarations and resolves URLs without loading resources.
 
+For JSON-LD, the development build adds
+[`jsonLdBlocks`](extractors.md#inspect-json-ld-offers). Keep using `textContent`
+for an individual script or extract all matching blocks with their positions.
+Pass your JSON decoder to `block.decode` to limit input length and nesting.
+The standalone parser has no new dependency.
+
 `DocElement.textContent` is an optional [DOM-compatible text accessor](extractors.md#choose-the-text-to-extract).
 Existing `text`, `ownText` and `wholeText` calls keep their whitespace and line break behavior.
 
@@ -406,6 +412,12 @@ The [2.0 example](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/c
 Use `page.links.associate { it.text to it.url }` only when the last URL for each label should win.
 
 ## Browser rendering
+
+The JVM constructor `CdpBackend(executable)` still selects Chromium. To try the
+[Blood Browser preview](../../browser/cdp/README.md#try-a-supplied-blood-browser-executable)
+in the development build after rc.3, pass a verified local executable to
+`CdpBackend.blood(executable)` for that job. Do not rely on SOCKS5 in this mode.
+Return to the existing constructor with your Chromium path to switch back.
 
 Existing JVM sessions need no source changes. The [desktop Native preview](../decisions/0007-native-dom-worker.md)
 adds an explicit worker argument on its own targets and keeps the release artifacts unchanged.

@@ -26,13 +26,16 @@ import it.skrape.fetcher.Expires
 import it.skrape.fetcher.SameSite
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import java.net.InetSocketAddress
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.contains
@@ -233,6 +236,47 @@ class RemoteRendererTest {
     }
 
     @Test
+    fun olderClientsCanStillSubmitV1WithoutNegotiation() {
+        val received = CopyOnWriteArrayList<BrowserRequest>()
+        withRenderer({ request ->
+            received += request
+            BrowserSnapshot("done", request.url)
+        }) { endpoint ->
+            // Keep the fixture independent of today's encoder, including tolerated per-step fields.
+            val submit = """{"type":"click","selector":"#submit","label":"continue"}"""
+            val v1 = """{"version":1,"url":"$TARGET","timeoutMillis":5000,"steps":[$submit]}"""
+            val response = HttpClient.newHttpClient().post(endpoint, v1)
+            expectThat(response.statusCode()).isEqualTo(200)
+            val expected = Json.parseToJsonElement("""{"version":1,"url":"$TARGET","html":"done"}""")
+            expectThat(Json.parseToJsonElement(response.body())).isEqualTo(expected)
+            expectThat(received.single()).isEqualTo(BrowserRequest(TARGET, listOf(BrowserStep.Click("#submit"))))
+        }
+    }
+
+    @Test
+    fun rejectsUnknownRemoteOperationsBeforeAnEarlierSubmit() {
+        val renders = AtomicInteger()
+        withRenderer({ request ->
+            renders.incrementAndGet()
+            BrowserSnapshot("done", request.url)
+        }) { endpoint ->
+            val client = HttpClient.newHttpClient()
+            val body = """
+                {"version":1,"url":"$TARGET","timeoutMillis":5000,
+                 "steps":[{"type":"click","selector":"#submit"},{"type":"private","value":"secret"}]}
+            """.trimIndent()
+            val error = client.post(endpoint, body)
+            expectThat(error.statusCode()).isEqualTo(422)
+            expectThat(error.body()).isEqualTo("1")
+            val v3 = """
+                {"version":3,"url":"$TARGET","timeoutMillis":5000,"steps":[{"type":"click","selector":"#submit"}]}
+            """.trimIndent()
+            expectThat(client.post(endpoint, v3).statusCode()).isEqualTo(400)
+            expectThat(renders.get()).isEqualTo(0)
+        }
+    }
+
+    @Test
     fun rejectsMalformedRequestsAndUnsupportedProtocolVersions() =
         withRenderer({ error("This backend must not run") }) { endpoint ->
             val client = HttpClient.newHttpClient()
@@ -240,10 +284,7 @@ class RemoteRendererTest {
             val get = client.send(request.build(), HttpResponse.BodyHandlers.discarding())
             expectThat(get.statusCode()).isEqualTo(405)
             expectThat(get.headers().firstValue("Allow").orElse("")).isEqualTo("POST")
-            fun post(body: String) = client.send(
-                request.POST(HttpRequest.BodyPublishers.ofString(body)).build(),
-                HttpResponse.BodyHandlers.discarding(),
-            ).statusCode()
+            fun post(body: String) = client.post(endpoint, body).statusCode()
             val limit = "é".repeat(32 * 1024)
             expectThat(post(limit)).isEqualTo(400)
             expectThat(post(limit + "x")).isEqualTo(413)
@@ -251,6 +292,12 @@ class RemoteRendererTest {
                 expectThat(post(body)).isEqualTo(400)
             }
         }
+
+    private fun HttpClient.post(endpoint: String, body: String) = send(
+        HttpRequest.newBuilder(URI(endpoint)).header("Authorization", "Bearer $TOKEN")
+            .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+        HttpResponse.BodyHandlers.ofString(),
+    )
 
     private inline fun withRenderer(
         backend: BrowserBackend,

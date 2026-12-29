@@ -31,6 +31,19 @@ class RemoteProtocolTest {
     }
 
     @Test
+    fun unknownStepsAndKeysReportOnlyTheRejectedIndex() {
+        for (operation in listOf("""{"type":"private"}""", """{"type":"press","key":"private"}""")) {
+            val payload = """
+                {"version":1,"url":"https://example.test/","timeoutMillis":5000,
+                 "steps":[{"type":"click","selector":"#submit"},$operation]}
+            """.trimIndent()
+            val error = assertFailsWith<UnknownRemoteAction> { decodeRequest(payload) }
+            assertEquals(1, error.stepIndex)
+            assertEquals("Unsupported browser action at step 2", error.message)
+        }
+    }
+
+    @Test
     fun navigationCanOmitCookieMetadataButEveryHeaderNeedsAValue() {
         val navigation = Navigation(200, headers = listOf("Set-Cookie" to "id=1"))
         val page = BrowserSnapshot("html", "https://example.test/", navigation)

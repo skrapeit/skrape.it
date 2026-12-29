@@ -98,8 +98,11 @@ public class RemoteRenderer(
             request = decodeRequest(payload)
             request.validate()
             require(request.timeout <= maxTimeout)
-        } catch (_: IllegalArgumentException) {
-            return Reply(HttpURLConnection.HTTP_BAD_REQUEST)
+        } catch (error: IllegalArgumentException) {
+            return when (error) {
+                is UnknownRemoteAction -> unsupportedAction(error.stepIndex)
+                else -> Reply(HttpURLConnection.HTTP_BAD_REQUEST)
+            }
         }
 
         return authorize(request)
@@ -123,7 +126,7 @@ public class RemoteRenderer(
             if (result == null) Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
             else Reply(HttpURLConnection.HTTP_OK, encodeSnapshot(result, version))
         } catch (error: UnsupportedBrowserAction) {
-            Reply(HTTP_UNSUPPORTED_ACTION, error.stepIndex.toString())
+            unsupportedAction(error.stepIndex)
         } catch (_: UnsupportedBrowserOption) {
             Reply(HTTP_UNSUPPORTED_OPTION)
         } catch (_: BrowserTimeout) {
@@ -134,6 +137,8 @@ public class RemoteRenderer(
 }
 
 private data class Reply(val status: Int, val body: String? = null)
+
+private fun unsupportedAction(index: Int) = Reply(HTTP_UNSUPPORTED_ACTION, index.toString())
 
 private fun HttpExchange.reply(status: Int, body: String? = null) {
     responseHeaders.set("Cache-Control", "no-store")

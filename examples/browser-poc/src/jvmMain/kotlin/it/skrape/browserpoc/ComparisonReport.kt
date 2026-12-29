@@ -54,9 +54,10 @@ private fun File.sha256(): String {
 
 private fun Class<*>.artifact() = File(protectionDomain.codeSource.location.toURI())
 
-internal fun environment(engines: List<String>, full: Boolean) = buildJsonObject {
+internal fun environment(engines: List<String>, mode: String) = buildJsonObject {
+    val full = mode != "smoke"
     fun label(key: String) = System.getenv(key)?.takeIf { it.isNotBlank() }.also {
-        require(!full || it != null) { "Set $key for a measured run" }
+        require(!full || it != null) { "Set $key for $mode" }
     }
     val runtime = Runtime.getRuntime()
     put("started", Instant.now().toString())
@@ -88,15 +89,23 @@ internal fun environment(engines: List<String>, full: Boolean) = buildJsonObject
             } else {
                 File(System.getenv(prefix))
             }
+            val readable = file.isFile && file.canRead()
+            require(mode != "blood" || readable && file.canExecute()) {
+                "SKRAPE_BLOOD must point to a readable executable for qualification"
+            }
             putJsonObject(engine) {
                 put("version", if (engine == "dom") file.name else label("${prefix}_VERSION"))
-                put("sha256", if (file.isFile && file.canRead()) file.sha256() else null)
+                put("sha256", if (readable) file.sha256() else null)
             }
         }
     }
     putJsonArray("omissions") {
         if (!full) add("Smoke mode skips TodoMVC, warm-up and repeated measurements.")
-        for (engine in listOf("chromium", "blood") - engines.toSet()) add("$engine executable not supplied.")
+        if (mode == "blood") {
+            add("Blood qualification skips other engines, warm-up and repeated measurements.")
+        } else {
+            for (engine in listOf("chromium", "blood") - engines.toSet()) add("$engine executable not supplied.")
+        }
         if (System.getProperty("os.name") != "Linux") add("Tree RSS and thread counts require Linux procfs. CPU can be unavailable.")
         add("CPU and peaks are sampled. Brief children may be missed and RSS may count shared pages more than once.")
         add("Each render launches a fresh browser or worker. Warm runs reuse only the adapter JVM.")

@@ -61,16 +61,9 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
 
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
-    suspend fun exposesFinalResponseForRenderOnly(name: String): Unit = NativeBrowserFixture().use { fixture ->
-        val engine = backend(name)
+    suspend fun exposesFinalResponseForRenderOnly(name: String) {
         val expected = if (name == "cdp") BrowserSupport.CONDITIONAL else BrowserSupport.GUARANTEED
-        expectThat(engine.capabilities().navigation)
-            .isEqualTo(NavigationCapabilities(expected))
-        (val url, val navigation) = engine.render(BrowserRequest(fixture.url + "/start", timeout = 15.seconds))
-        expectThat(url).isEqualTo(fixture.url + "/form")
-        checkNotNull(navigation)
-        expectThat(navigation.responseUrl).isEqualTo(url)
-        expectThat(navigation.cookiesFor(url).map { it.name }.toSet()).isEqualTo(setOf("initial", "visit"))
+        NativeBrowserChecks(backend(name)).checkFinalResponse(expected)
     }
 
     @ParameterizedTest
@@ -126,11 +119,13 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
         expectThat(result.htmlDocument { findSingle("output").text }).isEqualTo("latest")
     }
 
-    @Test
-    suspend fun chromiumClicksAnOpenHostAndWaitsForItsMovingControlToSettle() {
+    @ParameterizedTest
+    @ValueSource(ints = [0, 250])
+    suspend fun chromiumClicksAnOpenHostAndWaitsForItsMovingControlToSettle(delayMillis: Int) {
         val result = components {
             // Start the animation only after the delayed input has moved the host into place.
             waitFor("#query")
+            javascript("document.querySelector('#start').dataset.delay = '$delayMillis'")
             click("#start")
             waitFor("#moving")
             click("#moving")
@@ -156,6 +151,41 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
                 .describedAs("Chromium reached the component fixture before timing out")
                 .isTrue()
         }
+    }
+
+    @Test
+    fun chromiumStopsWaitingForDelayedMotionAtTheRequestDeadline() {
+        NativeBrowserFixture().use { fixture ->
+            val request = BrowserRequest(fixture.url + "/components", timeout = 2.seconds)
+            request.actions {
+                waitFor("#query")
+                javascript("document.querySelector('#start').dataset.delay = '30000'")
+                click("#start")
+                waitFor("#moving")
+                javascript("fetch('/motion-started')")
+                click("#moving")
+            }
+            expectThrows<BrowserTimeout> { chromium().render(request) }
+            expectThat(fixture.motionStarted.isCompleted)
+                .describedAs("The button was animated before the click timed out")
+                .isTrue()
+        }
+    }
+
+    @Test
+    suspend fun chromiumClicksAStationaryControlWithDecorativeAndPausedAnimations() {
+        val result = components {
+            waitFor("#query")
+            javascript(
+                """
+                const button = document.querySelector('.choice');
+                button.animate({opacity: [0.8, 1]}, 30000);
+                button.animate({transform: ['none', 'translateX(60px)']}, 30000).pause();
+                """.trimIndent(),
+            )
+            click(".choice")
+        }
+        expectThat(result.htmlDocument { findSingle("output").text }).isEqualTo("document")
     }
 
     @Test
@@ -187,17 +217,49 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
 
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
-    suspend fun submitsByClick(name: String) = checkForm(name) { click("button") }
+    suspend fun submitsByClick(name: String) {
+        NativeBrowserChecks(backend(name)).checkForm { click("button") }
+    }
 
     @ParameterizedTest
     @ValueSource(strings = ["cdp", "lightpanda"])
-    suspend fun submitsByEnter(name: String) = checkForm(name) { press(Key.Enter) }
+    suspend fun submitsByEnter(name: String) {
+        NativeBrowserChecks(backend(name)).checkForm { press(Key.Enter) }
+    }
 
-    private suspend fun checkForm(
-        name: String,
-        submit: BrowserActions.() -> Unit,
-    ): Unit = NativeBrowserFixture().use { fixture ->
-        skrape(backend(name)) {
+    @ParameterizedTest
+    @ValueSource(strings = ["cdp", "lightpanda"])
+    fun boundsAStalledJavaScriptAction(name: String) {
+        NativeBrowserChecks(backend(name)).checkJavaScriptTimeout()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["cdp", "lightpanda"])
+    suspend fun reapsBrowserProcessesOnCancellation(name: String) {
+        NativeBrowserChecks(backend(name)).checkCancellation()
+    }
+
+    private fun backend(name: String): BrowserBackend = when (name) {
+        "cdp" -> chromium()
+        "lightpanda" -> LightpandaBackend(System.getenv("SKRAPE_LIGHTPANDA")?.let(Path::of))
+        else -> error("Unknown backend $name")
+    }
+}
+
+internal class NativeBrowserChecks(private val backend: BrowserBackend) {
+    suspend fun checkFinalResponse(expected: BrowserSupport): Unit = NativeBrowserFixture().use { fixture ->
+        expectThat(backend.capabilities().navigation).isEqualTo(NavigationCapabilities(expected))
+        (val url, val navigation) = backend.render(BrowserRequest(fixture.url + "/start", timeout = 15.seconds))
+        expectThat(url).isEqualTo(fixture.url + "/form")
+        checkNotNull(navigation)
+        expectThat(navigation.responseUrl).isEqualTo(url)
+        expectThat(navigation.status).isEqualTo(200)
+        expectThat(navigation.headers.count { it.first.equals("Set-Cookie", ignoreCase = true) }).isEqualTo(2)
+        expectThat(navigation.cookiesFor(url).map { it.name }.toSet()).isEqualTo(setOf("initial", "visit"))
+    }
+
+    suspend fun checkForm(submit: BrowserActions.() -> Unit): Unit = NativeBrowserFixture().use { fixture ->
+        skrape(backend) {
             request {
                 url = fixture.url + "/start"
                 timeout = 15.seconds
@@ -212,10 +274,11 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
             response {
                 expectThat(url).isEqualTo(fixture.url + "/result?q=Kotlin+browser")
                 expectThat(htmlDocument { findFirst("#result").text }).isEqualTo("Kotlin browser")
-                if (name == "cdp") {
+                if (backend is CdpBackend) {
                     val http = checkNotNull(navigation)
                     expectThat(http.responseUrl).isEqualTo(url)
                     expectThat(http.status).isEqualTo(418)
+                    expectThat(http.headers.count { it.first.equals("Set-Cookie", ignoreCase = true) }).isEqualTo(2)
                     expectThat(http.cookiesFor(url).map { it.name }.toSet()).isEqualTo(setOf("sent", "accepted"))
                 } else {
                     expectThat(navigation).isNull()
@@ -224,27 +287,30 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["cdp", "lightpanda"])
-    fun boundsAStalledJavaScriptAction(name: String): Unit = NativeBrowserFixture().use { fixture ->
+    fun checkJavaScriptTimeout(): Unit = NativeBrowserFixture().use { fixture ->
         expectThrows<BrowserTimeout> {
             val request = BrowserRequest(fixture.url + "/form", timeout = 5.seconds)
-            request.actions { javascript("while (true) {}") }
-            backend(name).render(request)
+            request.actions {
+                javascript("""
+                    const started = new XMLHttpRequest();
+                    started.open('GET', '/before-stall', false);
+                    started.send();
+                    while (true) {}
+                """.trimIndent())
+            }
+            backend.render(request)
         }
-        expectThat(fixture.opened.isCompleted)
-            .describedAs("The browser reached the fixture before timing out")
+        expectThat(fixture.startedScript.isCompleted)
+            .describedAs("The browser reached the JavaScript action before timing out")
             .isTrue()
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["cdp", "lightpanda"])
-    suspend fun reapsBrowserProcessesOnCancellation(name: String): Unit = NativeBrowserFixture().use { fixture ->
+    suspend fun checkCancellation(): Unit = NativeBrowserFixture().use { fixture ->
         coroutineScope {
             val initial = childProcesses().map(ProcessHandle::pid).toSet()
             val request = BrowserRequest(fixture.url + "/form", timeout = 20.seconds)
             request.actions { waitFor("#ready"); waitFor("#never") }
-            val job = launch { backend(name).render(request) }
+            val job = launch { backend.render(request) }
             withTimeout(12.seconds) { fixture.opened.await() }
             val started = childProcesses().filter { it.pid() !in initial }
             expectThat(started).describedAs("Expected an active browser process").isNotEmpty()
@@ -254,12 +320,6 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
             }
             expectThat(job.isCancelled).isTrue()
         }
-    }
-
-    private fun backend(name: String): BrowserBackend = when (name) {
-        "cdp" -> chromium()
-        "lightpanda" -> LightpandaBackend(System.getenv("SKRAPE_LIGHTPANDA")?.let(Path::of))
-        else -> error("Unknown backend $name")
     }
 
     private fun childProcesses(): List<ProcessHandle> =
@@ -308,14 +368,24 @@ internal suspend fun BrowserBackend.checkProxyRouting(io: CoroutineDispatcher = 
 internal class NativeBrowserFixture : AutoCloseable {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val url: String get() = "http://127.0.0.1:${server.address.port}"
+    val motionStarted = CompletableDeferred<Unit>()
     val opened = CompletableDeferred<Unit>()
+    val startedScript = CompletableDeferred<Unit>()
 
     init {
+        server.createContext("/motion-started") {
+            motionStarted.complete(Unit)
+            it.reply(200, "ok")
+        }
         server.createContext("/components") {
             it.reply(200, checkNotNull(javaClass.getResource("/cdp-components.html")).readText())
             opened.complete(Unit)
         }
         server.createContext("/start") { it.redirect("/form") }
+        server.createContext("/before-stall") {
+            startedScript.complete(Unit)
+            it.reply(200, "ok")
+        }
         server.createContext("/form") {
             opened.complete(Unit)
             it.responseHeaders.add("Set-Cookie", "initial=1; Path=/")

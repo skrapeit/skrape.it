@@ -77,6 +77,15 @@ abstract class it.skrape.selects/DomTreeElement : it.skrape.selects/CssSelectabl
     open fun toString(): kotlin/String // it.skrape.selects/DomTreeElement.toString|toString(){}[0]
 }
 
+final class it.skrape.core/JsonLdBlock { // it.skrape.core/JsonLdBlock|null[0]
+    final val raw // it.skrape.core/JsonLdBlock.raw|{}raw[0]
+        final fun <get-raw>(): kotlin/String // it.skrape.core/JsonLdBlock.raw.<get-raw>|<get-raw>(){}[0]
+    final val scriptIndex // it.skrape.core/JsonLdBlock.scriptIndex|{}scriptIndex[0]
+        final fun <get-scriptIndex>(): kotlin/Int // it.skrape.core/JsonLdBlock.scriptIndex.<get-scriptIndex>|<get-scriptIndex>(){}[0]
+
+    final fun <#A1: kotlin/Any?> decode(kotlin/Int = ..., kotlin/Int = ..., kotlin/Function1<kotlin/String, #A1>): #A1 // it.skrape.core/JsonLdBlock.decode|decode(kotlin.Int;kotlin.Int;kotlin.Function1<kotlin.String,0:0>){0§<kotlin.Any?>}[0]
+}
+
 final class it.skrape.core/MainContentSelection { // it.skrape.core/MainContentSelection|null[0]
     final val candidates // it.skrape.core/MainContentSelection.candidates|{}candidates[0]
         final fun <get-candidates>(): kotlin.collections/List<it.skrape.selects/DocElement> // it.skrape.core/MainContentSelection.candidates.<get-candidates>|<get-candidates>(){}[0]
@@ -268,6 +277,8 @@ open class it.skrape.selects/ElementNotFoundException : it.skrape/SkrapeExceptio
     constructor <init>(kotlin/String, kotlin/String = ...) // it.skrape.selects/ElementNotFoundException.<init>|<init>(kotlin.String;kotlin.String){}[0]
 }
 
+final val it.skrape.core/jsonLdBlocks // it.skrape.core/jsonLdBlocks|{}jsonLdBlocks[0]
+    final fun <get-jsonLdBlocks>(): kotlin/Function1<it.skrape.selects/DomTreeElement, kotlin.collections/List<it.skrape.core/JsonLdBlock>> // it.skrape.core/jsonLdBlocks.<get-jsonLdBlocks>|<get-jsonLdBlocks>(){}[0]
 final val it.skrape.core/pageMetadata // it.skrape.core/pageMetadata|{}pageMetadata[0]
     final fun <get-pageMetadata>(): kotlin/Function1<it.skrape.selects/DomTreeElement, it.skrape.core/PageMetadata> // it.skrape.core/pageMetadata.<get-pageMetadata>|<get-pageMetadata>(){}[0]
 final val it.skrape.selects/eachAttribute // it.skrape.selects/eachAttribute|@kotlin.collections.List<it.skrape.selects.DocElement>{}eachAttribute[0]
