@@ -19,24 +19,49 @@
     "run": {"$ref": "common.schema.json#/$defs/id"},
     "source": {"$ref": "common.schema.json#/$defs/id"},
     "capture": {
-      "type": "object", "additionalProperties": false,
-      "required": ["requestedUrl", "finalUrl", "capturedAt", "requests", "status", "encoding", "sha256"],
-      "properties": {
-        "requestedUrl": {"$ref": "#/$defs/publicUrl"},
-        "finalUrl": {"$ref": "#/$defs/publicUrl"},
-        "capturedAt": {"type": "string", "format": "date-time"},
-        "requests": {"type": "integer", "minimum": 0, "maximum": 5},
-        "status": {"type": ["integer", "null"], "minimum": 100, "maximum": 599},
-        "encoding": {"type": ["string", "null"], "maxLength": 64},
-        "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "maxLength": 64},
-        "reason": {"enum": [
-          "ROBOTS", "REDIRECT", "HTTP_STATUS", "CONTENT_TYPE", "INCOMPLETE_INPUT",
-          "TIMEOUT", "TRANSPORT", "LIMIT_REACHED"
-        ]}
-      },
-      "if": {"required": ["reason"]},
-      "then": {"properties": {"sha256": {"type": "null"}}},
-      "else": {"properties": {"sha256": {"type": "string"}, "status": {"const": 200}, "encoding": {"type": "string"}}}
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": [
+            "kind", "handoffVersion", "upstreamExit", "complete", "sha256", "renderer",
+            "rendererVersion", "finalUrl", "status", "capturedAt"
+          ],
+          "properties": {
+            "kind": {"const": "supplied"},
+            "handoffVersion": {"const": 1},
+            "upstreamExit": {"const": 0},
+            "complete": {"const": true},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64},
+            "renderer": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$", "maxLength": 64},
+            "rendererVersion": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$", "maxLength": 64},
+            "finalUrl": {"oneOf": [{"$ref": "#/$defs/publicUrl", "not": {"pattern": ";"}}, {"type": "null"}]},
+            "status": {"enum": [200, null]},
+            "capturedAt": {"type": ["string", "null"], "format": "date-time"}
+          },
+          "if": {"properties": {"renderer": {"type": "null"}}},
+          "then": {"properties": {"rendererVersion": {"type": "null"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["requestedUrl", "finalUrl", "capturedAt", "requests", "status", "encoding", "sha256"],
+          "properties": {
+            "requestedUrl": {"$ref": "#/$defs/publicUrl"},
+            "finalUrl": {"$ref": "#/$defs/publicUrl"},
+            "capturedAt": {"type": "string", "format": "date-time"},
+            "requests": {"type": "integer", "minimum": 0, "maximum": 5},
+            "status": {"type": ["integer", "null"], "minimum": 100, "maximum": 599},
+            "encoding": {"type": ["string", "null"], "maxLength": 64},
+            "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "maxLength": 64},
+            "reason": {"enum": [
+              "ROBOTS", "REDIRECT", "HTTP_STATUS", "CONTENT_TYPE", "INCOMPLETE_INPUT",
+              "TIMEOUT", "TRANSPORT", "LIMIT_REACHED"
+            ]}
+          },
+          "if": {"required": ["reason"]},
+          "then": {"properties": {"sha256": {"type": "null"}}},
+          "else": {"properties": {"sha256": {"type": "string"}, "status": {"const": 200}, "encoding": {"type": "string"}}}
+        }
+      ]
     },
     "status": {"enum": ["ok", "needs_review", "failed"]},
     "coverage": {"enum": ["complete", "partial"]},
