@@ -126,11 +126,13 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
         expectThat(result.htmlDocument { findSingle("output").text }).isEqualTo("latest")
     }
 
-    @Test
-    suspend fun chromiumClicksAnOpenHostAndWaitsForItsMovingControlToSettle() {
+    @ParameterizedTest
+    @ValueSource(ints = [0, 250])
+    suspend fun chromiumClicksAnOpenHostAndWaitsForItsMovingControlToSettle(delayMillis: Int) {
         val result = components {
             // Start the animation only after the delayed input has moved the host into place.
             waitFor("#query")
+            javascript("document.querySelector('#start').dataset.delay = '$delayMillis'")
             click("#start")
             waitFor("#moving")
             click("#moving")
@@ -156,6 +158,37 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
                 .describedAs("Chromium reached the component fixture before timing out")
                 .isTrue()
         }
+    }
+
+    @Test
+    fun chromiumStopsWaitingForDelayedMotionAtTheRequestDeadline() {
+        NativeBrowserFixture().use { fixture ->
+            val request = BrowserRequest(fixture.url + "/components", timeout = 2.seconds)
+            request.actions {
+                waitFor("#query")
+                javascript("document.querySelector('#start').dataset.delay = '30000'")
+                click("#start")
+                click("#moving")
+            }
+            expectThrows<BrowserTimeout> { chromium().render(request) }
+            expectThat(fixture.opened.isCompleted).isTrue()
+        }
+    }
+
+    @Test
+    suspend fun chromiumClicksAStationaryControlWithDecorativeAndPausedAnimations() {
+        val result = components {
+            waitFor("#query")
+            javascript(
+                """
+                const button = document.querySelector('.choice');
+                button.animate({opacity: [0.8, 1]}, 30000);
+                button.animate({transform: ['none', 'translateX(60px)']}, 30000).pause();
+                """.trimIndent(),
+            )
+            click(".choice")
+        }
+        expectThat(result.htmlDocument { findSingle("output").text }).isEqualTo("document")
     }
 
     @Test

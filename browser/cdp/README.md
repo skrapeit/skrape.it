@@ -85,7 +85,9 @@ the shadow boundary. Closed roots and iframe documents stay outside the search.
 
 Fill targets text inputs or textareas. Clicks wait for the element's bounds to match across two
 animation frames, verify it is still the first match and check its center in the element's own
-root. A covered center fails the click.
+root. When the browser exposes Web Animations, clicks also wait for finite transform
+animations on the target, including their start delay. Paused animations and unrelated
+effects such as opacity do not require a separate wait. A covered center fails the click.
 Searches and stability checks share the render deadline. The adapter sends one mouse press and
 release and never retries the click. Use `waitFor` to check the resulting state or destination page.
 

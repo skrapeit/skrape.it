@@ -274,13 +274,25 @@ internal class Deadline(private val timeoutMillis: Int) {
 // Wait for two matching frames before sending a single pair of trusted mouse events.
 private const val CLICK_POINT = """
     return (async () => {
+        // A transform can report the same bounds twice while it is starting or delayed.
+        function hasFiniteMotion() {
+            if (typeof element.getAnimations !== 'function') return false;
+            return element.getAnimations().some(animation => {
+                const effect = animation.effect;
+                if (animation.playState !== 'running' || animation.playbackRate === 0 ||
+                        !Number.isFinite(effect?.getComputedTiming?.().endTime)) return false;
+                return effect.getKeyframes?.().some(frame =>
+                    'transform' in frame || 'translate' in frame || 'rotate' in frame || 'scale' in frame);
+            });
+        }
         element.scrollIntoView({ block: 'center', inline: 'center' });
         await new Promise(requestAnimationFrame);
+        if (hasFiniteMotion()) return null;
         const before = element.getBoundingClientRect();
         await new Promise(requestAnimationFrame);
         const rect = element.getBoundingClientRect();
         if (before.x !== rect.x || before.y !== rect.y ||
-                before.width !== rect.width || before.height !== rect.height) return null;
+                before.width !== rect.width || before.height !== rect.height || hasFiniteMotion()) return null;
         if (firstMatch() !== element) return null;
         const x = rect.x + rect.width / 2;
         const y = rect.y + rect.height / 2;
