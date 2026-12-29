@@ -35,7 +35,8 @@ median transport time was 178.675 ms, compared with 1.985 ms for launch
 and 30.124 ms for scripting. On the static page, launch took a median
 2.878 ms out of a median 9.108 ms render. These stage medians are
 independent. They suggest measuring startup separately on small pages
-before deciding whether to keep idle workers.
+before deciding whether to keep idle workers. The [single-use worker experiment](worker-trial.md)
+compares both request latency and the cost of the full process lifecycle.
 
 The Linux sampler reported a child process high water mark for 209 of
 220 measured attempts. It caught a child on the static page only once
