@@ -13,6 +13,19 @@ class InspectionTest {
     """.trimIndent()
 
     @Test
+    fun inspectionAndActionTargetsRejectOverBudgetTrees() {
+        val candidate = "<h1 id=price>99</h1>"
+        assertEquals(1, targetCount(candidate, "#price"))
+        for (prefix in listOf("<div>".repeat(97), "<br>".repeat(4097))) {
+            val html = prefix + candidate
+            val report = inspectDocument(html, null, 12, 4096)
+            assertTrue(report.getValue("incomplete").jsonPrimitive.boolean)
+            assertTrue(report.getValue("candidates").jsonArray.isEmpty())
+            assertNull(targetCount(html, "#price"))
+        }
+    }
+
+    @Test
     fun onlyComparesExplicitlyMatchedVariants() {
         val result = inspectDocument(page, "sku", 12, 4096)
         assertTrue(result.getValue("priceConflict").jsonPrimitive.boolean)

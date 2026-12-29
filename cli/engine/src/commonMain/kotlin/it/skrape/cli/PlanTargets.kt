@@ -1,6 +1,5 @@
 package it.skrape.cli
 
-import it.skrape.core.htmlDocument
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
@@ -23,12 +22,7 @@ public fun validTarget(selector: String, mutation: Boolean): Boolean =
 /** Count exact, case-sensitive light DOM matches. Return null for invalid or over-budget observations. */
 public fun targetCount(html: String, selector: String): Int? {
     if (!validTarget(selector, mutation = false)) return null
-    val document = try {
-        htmlDocument(html)
-    } catch (_: IllegalArgumentException) {
-        return null
-    }
-    if (!document.withinBudget()) return null
+    val document = parseWithinBudget(html) ?: return null
     val parts = selector.split('[')
     val anchor = parts.first()
     val tests = parts.drop(1).map { it.substringBefore('=') to it.substringAfter('=').removeSuffix("]") }

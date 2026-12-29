@@ -4,9 +4,10 @@ import json
 import re
 import sys
 
-from test_contracts import SCHEMA, decode
+from skrape_wire import SCHEMA, decode
 
 PROFILE = "studio-data-v1"
+STUDIO_FIELD = ("key", "css", "attr")
 DATA = r"data-[a-z][a-z0-9-]*"
 ROW = re.compile(r"(?:article|li|div|section|tr)(?:\[" + DATA + r"\])+")
 URL = re.compile(r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}/[a-zA-Z0-9_./-]*")
@@ -23,8 +24,10 @@ def require(condition, pointer, reason):
         raise Unsupported(pointer, reason)
 
 
-def exact(value, keys, path=""):
-    require(type(value) is dict and value.keys() == set(keys), path, "unexpected or missing property")
+def exact(value, keys, path="", optional=()):
+    required = set(keys)
+    require(type(value) is dict and required <= value.keys() <= required.union(optional),
+            path, "unexpected or missing property")
 
 
 def source(url):
@@ -32,27 +35,17 @@ def source(url):
     return url
 
 
-def mapping(rule, local):
-    exact(rule, ["recipeVersion", "selector", "expectRows", "fields"] if local else ["url", "selector", "fields"])
-    if local:
-        require(type(rule["recipeVersion"]) is int and rule["recipeVersion"] == 1, "/recipeVersion", "version")
-        require(rule["expectRows"] == "many", "/expectRows", "fixed row count has no Studio equivalent")
+def checked_fields(rule, keys, optional=()):
     css = rule["selector"]
     require(type(css) is str and len(css) <= 150 and ROW.fullmatch(css), "/selector", "use a guarded row tag")
     guards = re.findall(r"\[(" + DATA + r")\]", css)
     require(len(guards) == len(set(guards)) <= 10, "/selector", "duplicate or excessive guards")
     fields = rule["fields"]
     require(type(fields) is list and 1 <= len(fields) <= 10, "/fields", "expected one to ten fields")
-    output = []
     seen = set()
     for i, field in enumerate(fields):
         path = f"/fields/{i}"
-        keys = ["key", "css", "attr"]
-        if local:
-            keys.append("expect")
-            if isinstance(field, dict) and "type" in field:
-                keys.append("type")
-        exact(field, keys, path)
+        exact(field, keys, path, optional)
         key = field["key"]
         require(type(key) is str and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,40}", key), path + "/key", "field name")
         require(key not in seen, path + "/key", "duplicate field")
@@ -60,26 +53,34 @@ def mapping(rule, local):
         require(field["css"] == "", path + "/css", "a first match cannot preserve cardinality")
         require(type(field["attr"]) is str and len(field["attr"]) <= 128, path + "/attr", "attribute length")
         require(field["attr"] in guards, path + "/attr", "expected an attribute guaranteed by the row selector")
-        mapped = {"key": key, "css": "", "attr": field["attr"]}
-        if local:
-            require(field["expect"] == "one", path + "/expect", "only the row itself has exactly one match")
-            require(field.get("type", "string") == "string", path + "/type", "conversion would change values")
-        else:
-            mapped["expect"] = "one"
-        output.append(mapped)
-    return {"selector": css, "fields": output}
+        yield path, field
+
+
+def studio_field(field):
+    return {name: field[name] for name in STUDIO_FIELD}
 
 
 def to_local(request):
-    rule = mapping(request, local=False)
+    exact(request, ["url", "selector", "fields"])
+    fields = [studio_field(field) | {"expect": "one"} for _, field in checked_fields(request, STUDIO_FIELD)]
     return {"profile": PROFILE, "url": source(request["url"]),
-            "recipe": {"recipeVersion": 1, "expectRows": "many", **rule}}
+            "recipe": {"recipeVersion": 1, "expectRows": "many", "selector": request["selector"], "fields": fields}}
 
 
 def to_studio(binding):
     exact(binding, ["profile", "url", "recipe"])
     require(binding["profile"] == PROFILE, "/profile", "profile version")
-    return {"url": source(binding["url"]), **mapping(binding["recipe"], local=True)}
+    url = source(binding["url"])
+    rule = binding["recipe"]
+    exact(rule, ["recipeVersion", "selector", "expectRows", "fields"])
+    require(type(rule["recipeVersion"]) is int and rule["recipeVersion"] == 1, "/recipeVersion", "version")
+    require(rule["expectRows"] == "many", "/expectRows", "fixed row count has no Studio equivalent")
+    fields = []
+    for path, field in checked_fields(rule, (*STUDIO_FIELD, "expect"), optional=("type",)):
+        require(field["expect"] == "one", path + "/expect", "only the row itself has exactly one match")
+        require(field.get("type", "string") == "string", path + "/type", "conversion would change values")
+        fields.append(studio_field(field))
+    return {"url": url, "selector": rule["selector"], "fields": fields}
 
 
 def verify(binding, local, studio):

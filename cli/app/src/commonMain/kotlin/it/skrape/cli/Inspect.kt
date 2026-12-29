@@ -31,8 +31,7 @@ internal class Inspect(private val root: Skrape) : CoreCliktCommand("inspect") {
             root.exit = preflight("CAPABILITY_UNAVAILABLE")
             return
         }
-        val html = if (path == null || path == "-") readStdin() else readFile(path, DOCUMENT_BYTES)
-        val report = inspectDocument(html, sku, count, maximum)
+        val report = inspectDocument(localInput(path), sku, count, maximum)
         writeText("$report\n")
         root.exit = if (report["incomplete"] == JsonPrimitive(true)) 3 else 0
     }

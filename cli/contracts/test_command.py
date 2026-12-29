@@ -12,6 +12,16 @@ import unittest
 from skrape_wire import EXAMPLES, SCHEMA, check_stream, decode, read
 
 
+def failing_pages(page):
+    """Expected acquisition and regression codes for each unreadable input."""
+    page.write_bytes(b"x" * 65537)
+    yield "LIMIT_REACHED", "LIMIT_REACHED"
+    page.write_bytes(b"\xff")
+    yield "ACQUISITION_FAILED", "ACQUISITION_FAILED"
+    page.unlink()
+    yield "ACQUISITION_FAILED", "INPUT_MISSING"
+
+
 class Command(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory(prefix="skrape cases ")
@@ -313,6 +323,24 @@ class Command(unittest.TestCase):
         (saved / "manifest.json").write_text(json.dumps(manifest))
         self.reject("INCOMPATIBLE_REPLAY", "replay", saved)
 
+    def test_replay_read_failures_preserve_pointers_and_denials(self):
+        self.invoke("extract", "--css", "p", "--save-inputs", "--save", "sample", data=b"<p>123</p>")
+        for name in ("manifest.json", "job.json", "page-0.html"):
+            path = self.root / "sample" / name
+            original = path.read_bytes()
+            with self.subTest(file=name):
+                path.write_bytes(b"\xff")
+                changed = self.reject("INPUT_CHANGED", "replay", "sample", "--check")
+                pointer = "/sources/0/page-0.html" if name == "page-0.html" else "/" + name
+                self.assertEqual(pointer, changed["pointer"])
+                path.unlink()
+                missing = self.reject("INPUT_MISSING", "replay", "sample", "--check")
+                self.assertEqual(pointer, missing["pointer"])
+                path.symlink_to(self.files / "a.html")
+                self.reject("DENIED", "replay", "sample", "--check")
+                path.unlink()
+                path.write_bytes(original)
+
     def test_digest_check_and_semantic_comparison_are_independent(self):
         args = ["extract", "--css", "p", "--save-inputs", "--save", "sample"]
         self.invoke(*args, data=b"<p>123</p>")
@@ -481,11 +509,7 @@ class Command(unittest.TestCase):
         self.assertEqual("wed", unresolved["identity"])
         self.assertIn("Events/2/event/2", unresolved["newEvidence"])
         self.assertIn("Events/2/event/1", unresolved["oldEvidence"])
-        for data, reason in [(b"x" * 65537, "LIMIT_REACHED"), (b"\xff", "ACQUISITION_FAILED"), (None, "INPUT_MISSING")]:
-            if data is None:
-                page.unlink()
-            else:
-                page.write_bytes(data)
+        for _, reason in failing_pages(page):
             result = decode(self.invoke(*args, status=3).stdout)["sources"][1]
             self.assertEqual(reason, result["reason"])
             self.assertTrue(result["oldEvidence"])
@@ -525,6 +549,9 @@ class Command(unittest.TestCase):
                 + b"<script>" + "東京".encode() * 1000 + b"</script>")
         output = self.invoke("inspect", "-", data=data).stdout
         self.assertEqual(output, self.invoke("inspect", "--json", data=data).stdout)
+        capture = self.files / "capture.html"
+        capture.write_bytes(data)
+        self.assertEqual(output, self.invoke("inspect", capture).stdout)
         report = decode(output)
         self.assertEqual(len(data), report["inputBytes"])
         self.assertLess(len(output), len(data) // 10)
@@ -628,6 +655,17 @@ class Command(unittest.TestCase):
             return structured
 
         return process, tools, send, call
+
+    def test_compact_and_full_runs_agree_on_input_failures(self):
+        folder = self.fixtures()
+        job = folder / "job.json"
+        page = folder / "offer.html"
+        for code, _ in failing_pages(page):
+            full = self.response(self.invoke("run", job, status=3), ("Shop", "Events"))
+            compact = decode(self.invoke("run", job, "--compact", status=3).stdout)["results"]
+            self.assertEqual(code, full[0]["diagnostics"][0]["code"])
+            self.assertEqual([code], compact[0]["issues"])
+            self.assertEqual(full[1]["rows"], compact[1]["rows"])
 
     def test_compact_cli_and_approved_job_tool_parity(self):
         shops = self.root / "shops"

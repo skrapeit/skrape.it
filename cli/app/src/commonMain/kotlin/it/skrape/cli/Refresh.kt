@@ -149,7 +149,7 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
         val page = try {
             grant?.read(source.id) ?: Snapshot(job.read(source), null)
         } catch (failure: InputFailure) {
-            Snapshot(error = if (failure.reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED")
+            Snapshot(error = failure.acquisitionCode)
         }
         val observed = Clock.System.now().toString()
         val document = page.html?.let { Document(source.id, rule, it, page.base) }

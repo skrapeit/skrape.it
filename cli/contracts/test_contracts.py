@@ -59,6 +59,28 @@ class Contracts(unittest.TestCase):
         with self.assertRaises(Unsupported):
             to_studio(binding | {"profile": "next"})
 
+    def test_studio_and_local_field_properties_are_direction_specific(self):
+        from studio_profile import Unsupported, to_local, to_studio
+
+        request = read(V1.parent / "studio" / "request.json")
+        for extra in [{"expect": "one"}, {"type": "string"}, {"unknown": True}]:
+            fields = [request["fields"][0], request["fields"][1] | extra]
+            with self.assertRaises(Unsupported) as failure:
+                to_local(request | {"fields": fields})
+            self.assertEqual("/fields/1", failure.exception.pointer)
+        binding = to_local(request)
+        reordered = [dict(reversed(field.items())) for field in request["fields"]]
+        imported = to_local(request | {"fields": reordered})
+        self.assertEqual(["key", "css", "attr", "expect"], list(imported["recipe"]["fields"][0]))
+        field = binding["recipe"]["fields"][1]
+        field["type"] = "string"
+        self.assertEqual(request, to_studio(binding))
+        self.assertEqual("string", field["type"])
+        del field["expect"]
+        with self.assertRaises(Unsupported) as failure:
+            to_studio(binding)
+        self.assertEqual("/fields/1", failure.exception.pointer)
+
     def test_studio_profile_requires_complete_equal_results(self):
         from studio_profile import Unsupported, to_local, verify
 

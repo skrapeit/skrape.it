@@ -11,10 +11,20 @@ internal const val DOCUMENT_BYTES = 64 * 1024
 internal const val DEFINITION_BYTES = 128 * 1024
 
 internal enum class InputError { INVALID_INPUT, INVALID_LIMIT, INPUT_MISSING, DENIED }
-internal class InputFailure(val reason: InputError) : Exception()
+internal class InputFailure(val reason: InputError) : Exception() {
+    val acquisitionCode: String
+        get() = when (reason) {
+            InputError.INVALID_LIMIT -> "LIMIT_REACHED"
+            InputError.INVALID_INPUT, InputError.INPUT_MISSING, InputError.DENIED -> "ACQUISITION_FAILED"
+        }
+}
+
 internal expect fun readFile(path: String, limit: Int): String
 internal expect fun readStdin(): String
 internal expect fun withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> Int): Int
+
+internal fun localInput(path: String?): String =
+    if (path == null || path == "-") readStdin() else readFile(path, DOCUMENT_BYTES)
 
 internal fun execute(args: Array<String>): Int {
     // Clikt may report trailing arguments before reporting a missing subcommand.
@@ -205,9 +215,6 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
         }
     }
 
-    private fun localInput(path: String?) =
-        if (path == null || path == "-") readStdin() else readFile(path, DOCUMENT_BYTES)
-
     private fun shortcut(selector: String): Recipe {
         val definition = buildJsonObject {
             put("recipeVersion", 1)
@@ -254,8 +261,6 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
     }
 }
 
-private fun InputFailure.acquisitionCode() = if (reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED"
-
 private fun Report.local(
     id: String,
     rule: Recipe,
@@ -267,7 +272,7 @@ private fun Report.local(
     val content = try {
         read()
     } catch (error: InputFailure) {
-        failure(id, rule, error.acquisitionCode())
+        failure(id, rule, error.acquisitionCode)
         return
     }
     val snapshot = provider?.render?.invoke(content, baseUrl, actions) ?: Snapshot(content, baseUrl)
