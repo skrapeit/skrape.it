@@ -406,6 +406,12 @@ Use `page.links.associate { it.text to it.url }` only when the last URL for each
 
 ## Browser rendering
 
+After rc.3, import `it.skrape.browser.plan` and `it.skrape.browser.render`
+to [wait for a value inside an existing element](browser.md#wait-for-a-new-price-in-an-existing-element).
+On the JVM, opt into `it.skrape.browser.dom.withConditions` for the bundled DOM
+worker. The original `actions` builder, CSS waits, sealed step types and
+Remote v1/v2 requests still work unchanged.
+
 The JVM constructor `CdpBackend(executable)` still selects Chromium. To try the
 [Blood Browser preview](../../browser/cdp/README.md#try-a-supplied-blood-browser-executable)
 in the development build after rc.3, pass a verified local executable to
