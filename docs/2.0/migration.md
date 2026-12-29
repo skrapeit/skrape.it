@@ -418,6 +418,12 @@ On the JVM, opt into `it.skrape.browser.dom.withConditions` for the bundled DOM
 worker. The original `actions` builder, CSS waits, sealed step types and
 Remote v1/v2 requests still work unchanged.
 
+For [form controls, scrolling and hover](browser.md#select-a-size-and-open-a-delivery-menu),
+use a plan with direct Chromium CDP. Existing `BrowserPlanExecutor` implementations
+need no changes. Implement `BrowserControlExecutor` and declare the exact identifiers
+in `supportedControls` only when your engine implements their semantics. A backend
+that supports clicks or JavaScript gains no control capabilities automatically.
+
 The JVM constructor `CdpBackend(executable)` still selects Chromium. To try the
 [Blood Browser preview](../../browser/cdp/README.md#try-a-supplied-blood-browser-executable)
 in the development build after rc.3, pass a verified local executable to
@@ -436,6 +442,11 @@ The staged desktop extensions `fillForEnter(id, value)` and
 keypress on the same live control. Pass the bare ID. A changed target
 fails the exchange. Use a matching staged worker. Existing `press(Key.Enter)`
 still addresses whichever control has focus.
+
+To [collect an attachment](browser.md#collect-an-attachment-after-one-click)
+with the development build, import `it.skrape.browser.cdp.download` and
+specify a `DownloadTarget`. This is a separate, local Chromium call.
+Existing `render` calls and Remote protocol versions are unchanged.
 
 For script-driven extraction on Apple Silicon and Linux JVMs, the optional
 [DOM backend](../../browser/dom/README.md) bundles its own JavaScript engine.
@@ -541,6 +552,12 @@ val title = skrapeBlocking(HtmlUnitBackend()) {
 For shared code, the [Remote example](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTest.kt) sends actions
 to a local fixture. Check [backend capabilities](browser.md#choose-a-browser-before-rendering)
 before relying on individual actions or navigation metadata.
+
+For an optional file with the same HTML, import `it.skrape.browser.cdp.capture`
+and `it.skrape.browser.cdp.CaptureFormat` in the JVM development build after
+rc.3. Use [one capture call](../../browser/cdp/README.md#capture-an-invoice-after-one-purchase)
+in place of `render(plan)`. Existing `BrowserSnapshot` signatures, ordinary
+HTML responses and Remote protocols are unchanged.
 
 ## Earlier snapshot imports
 

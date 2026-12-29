@@ -2,27 +2,18 @@ package it.skrape.browser.cdp
 
 import it.skrape.browser.BrowserCondition
 import it.skrape.browser.BrowserFailure
-import it.skrape.browser.BrowserTimeout
-import java.util.concurrent.TimeoutException
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonPrimitive
 
-internal fun CdpPage.awaitCondition(navigation: CdpNavigation, index: Int, condition: BrowserCondition) {
+internal fun CdpPage.awaitCondition(navigation: CdpNavigation, label: String, condition: BrowserCondition) {
     val expression = condition.expression()
-    val label = "step ${index + 1} (${condition.capability})"
-    try {
-        while (true) {
-            val loader = mainFrame().text("loaderId")
-            if (!navigation.loading && matches(expression, navigation, label)) {
-                if (loader == mainFrame().text("loaderId") && !navigation.loading) return
-            }
-            Thread.sleep(minOf(SELECTOR_POLL_MILLIS, deadline.remainingMillis()))
+    while (true) {
+        val loader = mainFrame().text("loaderId")
+        if (!navigation.loading && matches(expression, navigation, label)) {
+            if (loader == mainFrame().text("loaderId") && !navigation.loading) return
         }
-    } catch (_: BrowserTimeout) {
-        throw BrowserTimeout("CDP timed out at $label")
-    } catch (_: TimeoutException) {
-        throw BrowserTimeout("CDP timed out at $label")
+        Thread.sleep(minOf(SELECTOR_POLL_MILLIS, deadline.remainingMillis()))
     }
 }
 
