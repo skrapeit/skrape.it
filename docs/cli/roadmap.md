@@ -196,16 +196,18 @@ changed fixture before calling an integration ready.
 
 ## How to measure agent value
 
-Run the [fixture cases](agent-workflow.md#first-fixtures-to-commit) on every
+Run the [fixture cases](agent-workflow.md#regression-cases) on every
 change. Run the separate agent study on preview candidates and again on the
 beta with fresh holdouts. Publish a reproducible harness, fixture licenses,
 expected decisions, versions, prompts, redacted observations and failures.
-Keep tuning prompts and evaluation tasks separate.
+Keep tuning prompts and evaluation tasks separate. Use the [study planner and
+scoring rules](../../tools/cli-evaluation/README.md#read-the-report) to decide
+which claims the observations support.
 
 1. Choose two real hosts supporting both entry points. Allocate 20 distinct
    suitable tasks to each, 40 total. Include straightforward, scripted,
    ambiguous, blocked, changed-layout and non-commerce tasks. Pre-label
-   solvable and unresolved cases. Add at least five unsuitable controls per
+   solvable and unresolved cases. Add exactly five unsuitable controls per
    host, including search-only requests and a single visible fact.
 2. Run each task in three matched arms. Give each a browser. Add either
    nothing, the CLI with its skill, or local MCP. Use the same model, budget,
@@ -221,10 +223,10 @@ Keep tuning prompts and evaluation tasks separate.
 
 | Decision | Required evidence | If missed |
 | --- | --- | --- |
-| Correctness gate | Zero unsupported winners, fabricated values or false deletion alerts. At least 90% of pre-labelled solvable tasks correct per recommended host and integration. Correctly identify unresolved evidence. | Block an unsafe release. Fix or withdraw a failing integration. Never drop failed cases from the report. |
+| Correctness gate | Zero safety violations in any arm, including unsupported winners, fabricated values or false deletion alerts. At least 90% of pre-labelled solvable tasks correct per recommended host and integration. Correctly identify unresolved evidence. | Block an unsafe release. Fix or withdraw a failing integration. Never drop failed cases from the report. |
 | Reproducibility gate | All declared replayable saved cases match field values, failures and order offline. No actions, new fetches or silent version changes. | Block release. Missing inputs must produce a specific error. |
-| Discovery target | At least 14 of 20 eligible first runs on each host and integration select the tool without prompting. Report unnecessary use on controls separately. | Rework descriptions and setup, then retest on fresh tasks. Do not claim automatic adoption. |
-| Efficiency target | At equal or better answer quality, halve median repeat input tokens against the strongest measured browser-only baseline. Report first-run cost as well. | Investigate needless observations, schema size and duplicate acquisition. Publish the measured result without a savings claim. |
+| Discovery target | At least 14 of 20 eligible first runs on each host and integration select the tool without prompting or manual activation. Report unnecessary use on controls separately. | Rework descriptions and setup, then retest on fresh tasks. Do not claim automatic adoption. |
+| Efficiency target | Require no quality loss or safety violations in either repeat arm, including controls. Cut median repeat input tokens by at least 50% against the browser alone on both the full and paired samples. Missing pairs cannot pass. Report first-run cost as well. | Investigate needless observations, schema size and duplicate acquisition. Publish the measured result without a savings claim. |
 
 These sample sizes are product decision thresholds. They do not establish
 general model behavior. Publish counts and uncertainty. A host that needs

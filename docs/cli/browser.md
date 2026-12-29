@@ -95,7 +95,7 @@ future automatic mode would need an explicit budget and a trace of its choices.
 The [native worker host](../decisions/0007-native-dom-worker.md) supervises
 the same [renderer](../../browser/dom/worker/src/nativeMain/kotlin/Renderer.kt)
 as the [JVM browser](../../browser/dom/README.md). Host and worker communicate
-over private pipes. [Online navigation](../decisions/0008-native-online.md)
+over a private socket pair. [Online navigation](../decisions/0008-native-online.md)
 keeps network policy on the host. The [portable source build](../../browser/dom/portable/README.md)
 is for trusted fixtures and cannot provide this isolation boundary.
 
@@ -114,11 +114,12 @@ Report any isolation failure and keep plain HTML extraction usable.
 - **One document.** Run load handlers once. Keep the DOM, field values,
   JavaScript closures and timers in one worker through same-document actions.
   The host owns the latest observation, permissions and remaining budget.
-- **A full navigation.** The worker reports the destination and how many steps
-  it consumed. For an allowed GET, the host checks each hop, retains permitted
-  session cookies, replaces the worker and resumes only the remaining steps.
-  Drop the old document, globals and element references. Offline, return the
-  destination and stop.
+- **A full navigation.** In an online plan the worker reports the destination
+  and how many steps it consumed. For an allowed GET, the host checks each hop,
+  retains permitted session cookies, replaces the worker and resumes only the
+  remaining steps. Drop the old document, globals and element references.
+  In an [offline plan](../../cli/dom/README.md#run-a-plan-on-one-offline-document)
+  navigation fails the source. The CLI neither follows nor returns the destination.
 - **Four shops.** Use four independent sessions with bounded concurrency and
   an overall job budget. No shared cookies or selected tab. One failed source
   leaves the other results usable.

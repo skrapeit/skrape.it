@@ -42,8 +42,8 @@ asks for that detail. A browser can pass along a page it already has open.
 | Source | What the page contains | What the comparison can say |
 | --- | --- | --- |
 | A | EUR 499.00, free delivery and a EUR 9.99 accessory outside the offer | EUR 499.00 delivered. The accessory belongs to a different item. |
-| B | A script updates the offer to EUR 489.00 plus EUR 12.90 shipping after the user chooses 256 GB and confirms the destination region. | EUR 501.90 delivered once the quote matches the requested variant and destination. The initial price belongs to a different variant. |
-| C | EUR 449.00 for the 128 GB variant | Exclude it and explain the mismatch. |
+| B | The rendered capture shows EUR 489.00 plus EUR 12.90 shipping. The raw page has only an accessory until JavaScript runs. | EUR 501.90 delivered. In the separate [interactive example](browser.md), select 256 GB and confirm the region before trusting the new quote. |
+| C | EUR 399.00 for the 128 GB variant | Exclude it and explain the mismatch. |
 | D | EUR 469.00 and EUR 519.00 both match the current price rule | Keep both references. Leave the offer unresolved. |
 
 A useful answer would be short.
@@ -135,8 +135,9 @@ the whole document into its context again.
 In the [sample result stream](../../cli/contracts/v1/examples/results.jsonl),
 source D has status `needs_review` and a `FIELD_COUNT` diagnostic with two
 matches. Use `D/1/price/1` and `D/1/price/2` to inspect the two observations.
-A price comparison must leave this shop unresolved. The
-[v1 contract](../../cli/contracts/README.md) defines ordering, exit codes and
+The four-shop example uses a different rule. It requests every price, so
+extraction succeeds with both candidates. In either case the comparison must
+leave D unresolved. The [v1 contract](../../cli/contracts/README.md) defines ordering, exit codes and
 how to interpret an incomplete stream.
 
 ## Define what can be reproduced

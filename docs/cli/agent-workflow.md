@@ -76,7 +76,8 @@ A connected MCP client can now call `run_job` with these arguments.
 Inspect `refresh.results` and `refresh.summary`. The client checks product,
 shipping, variant and destination before comparing totals. In the example
 A is cheapest among the confirmed offers, B costs EUR 2.90 more and C is
-the wrong variant. D has two prices. A local file's read time cannot prove
+the wrong variant. D returns `status: ok` because its rule requests all prices.
+The two matches still leave its price unresolved. A local file's read time cannot prove
 its freshness. Do not name an overall winner.
 
 Call `explain_result` with the returned run ID and source D. When the host
@@ -88,7 +89,7 @@ refresh, [approve network sources separately](../../cli/mcp/README.md#refresh-an
 ## Contract shared by all entry points
 
 - **Discover.** `--help` includes a pasteable local example. `capabilities --json`
-  lists contract versions, engines, supported actions, limits and reason codes.
+  lists contract versions, input formats, limits and DOM availability.
   Check the selected build and its host permissions before reading any inputs.
 - **Preflight.** Validate schema, unique IDs, selectors, field types, required
   capabilities, grants and budget before side effects. An invalid job starts
@@ -96,7 +97,7 @@ refresh, [approve network sources separately](../../cli/mcp/README.md#refresh-an
 - **Run.** Stable source and row order, exact counts, locale-independent typed
   values and explicit units. Never coerce missing shipping to zero. A shortcut
   and a saved rule go through the same evaluator. Keep acquisition policy in
-  the host. A job may request smaller limits.
+  the host. Only the host may impose smaller [budgets](../../cli/contracts/README.md#reading-the-contracts).
 - **Respond.** Default to JSON. Use `--table` for people and JSON Lines for
   batches with one correlated record per source and a final summary. For
   interactive sessions use one request and one reply per line. Reserve stdout
@@ -134,7 +135,7 @@ one owner. Document mode offers `inspect_page`, `extract_rows` and
 `browser_session` tool over MCP. Discover the tools actually offered.
 Never infer a current tab or new permissions from a connection or handle.
 
-## First fixtures to commit
+## Regression cases
 
 | Case | Expected decision |
 | --- | --- |
