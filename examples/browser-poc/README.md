@@ -88,6 +88,23 @@ To run CDP with no Playwright driver files on the JVM classpath, use the smaller
     ./gradlew -PbrowserPoc=true :examples:browser-poc:bundleCdp
     java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.MainKt compare cdp
 
+## Check a supplied Blood Browser executable
+
+Use the same CDP bundle with your own trusted binary in an isolated environment with
+loopback access and external networking disabled. The [CDP adapter](../../browser/cdp/README.md)
+communicates over a private pipe. The example uses only the supplied executable.
+
+```sh
+export SKRAPE_BLOOD=/absolute/path/to/blood-browser
+java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.MainKt compare blood
+```
+
+The explicit `blood` argument runs seven local scenarios, including browser-dispatched input
+and a selector timeout after the page signals readiness. Missing or unusable executables,
+partial results and failed Blood scenarios cause a nonzero exit. The default `compare` list
+stays unchanged. For a versioned report including all 13 TodoMVC apps, use
+[Blood qualification](benchmark.md#qualify-blood-browser).
+
 ## Measure local browser workflows
 
 Use the [offline comparison](benchmark.md) for a correctness run or a repeatable comparison of

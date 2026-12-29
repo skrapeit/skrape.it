@@ -19,6 +19,7 @@ import kotlin.concurrent.thread
 internal class CdpConnection(
     private val browser: Process,
     private val deadline: Deadline,
+    val engineName: String,
 ) : AutoCloseable {
     private val incoming = ArrayBlockingQueue<JsonObject>(64)
     private val writer = Executors.newSingleThreadExecutor { task ->
@@ -48,7 +49,7 @@ internal class CdpConnection(
         try {
             send.get(deadline.remainingMillis(), MILLISECONDS)
         } catch (error: ExecutionException) {
-            throw BrowserFailure("Could not send Chromium CDP command $method", error)
+            throw BrowserFailure("Could not send $engineName CDP command $method", error)
         }
         return id
     }
@@ -59,7 +60,7 @@ internal class CdpConnection(
             val reply = read()
             if (reply["id"]?.jsonPrimitive?.intOrNull == id) {
                 val error = reply["error"]?.jsonObject
-                if (error != null) throw BrowserFailure("$method: " + error.text("message"))
+                if (error != null) throw BrowserFailure("$engineName CDP $method: " + error.text("message"))
                 return reply.getValue("result").jsonObject
             }
             dispatch(reply)
@@ -71,14 +72,14 @@ internal class CdpConnection(
     }
 
     private fun dispatch(message: JsonObject) {
-        if ("error" in message) throw BrowserFailure("Chromium failed to resume an intercepted request")
+        if ("error" in message) throw BrowserFailure("$engineName failed to resume an intercepted request")
         if ("method" in message) onEvent(message)
     }
 
     private fun read(): JsonObject {
         while (true) {
             incoming.poll(minOf(REPLY_POLL_MILLIS, deadline.remainingMillis()), MILLISECONDS)?.let { return it }
-            failure?.let { throw BrowserFailure("Lost Chromium CDP connection", it) }
+            failure?.let { throw BrowserFailure("Lost $engineName CDP connection", it) }
         }
     }
 
@@ -86,7 +87,7 @@ internal class CdpConnection(
     private fun receive() {
         try {
             browser.inputStream.buffered().use(::readFrames)
-            failure = BrowserFailure("Chromium closed the CDP pipe")
+            failure = BrowserFailure("$engineName closed the CDP pipe")
         } catch (error: Exception) {
             failure = error
         }

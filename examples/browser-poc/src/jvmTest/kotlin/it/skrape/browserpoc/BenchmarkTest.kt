@@ -7,6 +7,7 @@ import it.skrape.browser.BrowserStep
 import it.skrape.browser.BrowserTimeout
 import it.skrape.fixtures.TodoMvc
 import it.skrape.selects.ElementNotFoundException
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.*
 import org.junit.jupiter.api.Test
@@ -14,10 +15,41 @@ import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.isA
 import strikt.assertions.isEqualTo
+import strikt.assertions.message
 
 class BenchmarkTest {
     private val smoke = smokeCases("http://127.0.0.1")
     private val todos = todoCases("http://127.0.0.1")
+
+    @Test
+    fun `blood qualification requires its own executable even when Chromium is configured`() {
+        expectThat(benchmarkEngines("smoke", null, null)).isEqualTo(listOf("dom"))
+        expectThat(benchmarkEngines("measure", "chrome", null)).isEqualTo(listOf("dom", "chromium"))
+        expectThat(benchmarkEngines("measure", "chrome", "blood-browser"))
+            .isEqualTo(listOf("dom", "chromium", "blood"))
+        expectThat(benchmarkEngines("blood", "chrome", "blood-browser")).isEqualTo(listOf("blood"))
+        expectThat(benchmarkEngines("blood", null, "blood-browser")).isEqualTo(listOf("blood"))
+        expectThrows<IllegalArgumentException> { benchmarkEngines("blood", "chrome", null) }
+        expectThrows<IllegalArgumentException> { benchmarkEngines("blood", "chrome", " ") }
+        expectThrows<IllegalArgumentException> { benchmarkEngines("measure", null, "blood-browser") }
+    }
+
+    @Test
+    fun `the supplied path selects the named CDP engine without launching it`() {
+        val bin = File(System.getProperty("java.home"), "bin")
+        val program = listOf("java", "java.exe").map { bin.resolve(it) }.first { it.isFile }.path
+        expectThat(configuredCdp("blood", program).capabilities(emptyList()).backend).isEqualTo("Blood Browser CDP")
+        expectThat(configuredCdp("chromium", program).capabilities(emptyList()).backend).isEqualTo("Chromium CDP")
+        expectThrows<IllegalArgumentException> { configuredCdp("blood", null) }
+        expectThrows<IllegalArgumentException> { configuredCdp("blood", bin.path) }
+    }
+
+    @Test
+    fun `a stalled Blood startup fails all seven scenarios including the selector miss`() {
+        val stalled = BrowserBackend { throw BrowserTimeout("stalled startup") }
+        expectThrows<IllegalStateException> { compare(mapOf("blood" to stalled)) }
+            .message.isEqualTo("7 Blood Browser scenarios failed or were incomplete")
+    }
 
     @Test
     fun `one measured round includes each fixture and rotates engine order`() {

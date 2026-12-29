@@ -41,6 +41,7 @@ result on a representative page. A different browser can change what the site re
 | [Remote](../../browser/remote/README.md) | `it.skrape:skrapeit-browser-remote` | JVM, Android, iOS or JS client. Run a server with your choice of engine or use [Cloud](https://docs.skrape.it/cloud). |
 | Playwright | `it.skrape:skrapeit-browser-playwright` | Automatically prepares Headless Chromium on first use. [Setup and container example](../../browser/playwright/README.md) |
 | Direct CDP | `it.skrape:skrapeit-browser-cdp` | Supplied Chromium with direct keyboard and mouse input. [Setup and selector support](../../browser/cdp/README.md) |
+| Blood Browser preview | `it.skrape:skrapeit-browser-cdp` | In the development build after rc.3, [supply a verified executable](../../browser/cdp/README.md#try-a-supplied-blood-browser-executable) with `CdpBackend.blood(path)`. Tested on Linux ARM64 with 0.1.12. |
 | Lightpanda | `it.skrape:skrapeit-browser-lightpanda` | Automatically prepares Lightpanda for JavaScript and common DOM workflows. [Setup and capabilities](../../browser/lightpanda/README.md) |
 | Moli Fetch | `it.skrape:skrapeit-browser-moli` | Automatically prepares Moli on Linux, macOS and Windows for HTML rendering and a selector wait. [Setup](../../browser/moli/README.md) |
 | [HtmlUnit](../../browser/htmlunit/README.md) | `it.skrape:skrapeit-browser-htmlunit` | In-process JavaScript rendering and form interaction on Java 17 or newer. |

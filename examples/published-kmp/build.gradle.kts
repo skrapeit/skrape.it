@@ -66,6 +66,7 @@ kotlin {
         }
         jvmTest { kotlin.srcDir("contracts/fixtures") }
         jvmTest.dependencies {
+            implementation("it.skrape:skrapeit-browser-cdp:$version")
             implementation("it.skrape:skrapeit-browser-htmlunit:$version")
         }
         commonTest.dependencies {
