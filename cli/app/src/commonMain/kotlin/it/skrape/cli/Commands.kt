@@ -11,7 +11,11 @@ internal const val DOCUMENT_BYTES = 64 * 1024
 internal const val DEFINITION_BYTES = 128 * 1024
 
 internal enum class InputError { INVALID_INPUT, INVALID_LIMIT, INPUT_MISSING, DENIED }
-internal class InputFailure(val reason: InputError) : Exception()
+internal class InputFailure(val reason: InputError) : Exception() {
+    val acquisitionCode: String
+        get() = if (reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED"
+}
+
 internal expect fun readFile(path: String, limit: Int): String
 internal expect fun readStdin(): String
 internal expect fun withJobFiles(path: String, run: (String, (String, Int) -> String, (String) -> Unit) -> Int): Int
@@ -254,8 +258,6 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
     }
 }
 
-private fun InputFailure.acquisitionCode() = if (reason == InputError.INVALID_LIMIT) "LIMIT_REACHED" else "ACQUISITION_FAILED"
-
 private fun Report.local(
     id: String,
     rule: Recipe,
@@ -267,7 +269,7 @@ private fun Report.local(
     val content = try {
         read()
     } catch (error: InputFailure) {
-        failure(id, rule, error.acquisitionCode())
+        failure(id, rule, error.acquisitionCode)
         return
     }
     val snapshot = provider?.render?.invoke(content, baseUrl, actions) ?: Snapshot(content, baseUrl)
