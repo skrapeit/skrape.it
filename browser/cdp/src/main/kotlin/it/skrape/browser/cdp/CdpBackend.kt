@@ -4,6 +4,8 @@ import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserCondition
 import it.skrape.browser.BrowserControl
 import it.skrape.browser.BrowserControlExecutor
+import it.skrape.browser.BrowserObservation
+import it.skrape.browser.BrowserObservationExecutor
 import it.skrape.browser.BrowserOperation
 import it.skrape.browser.BrowserPlan
 import it.skrape.browser.BrowserEvaluation
@@ -53,7 +55,7 @@ private enum class Engine(val label: String, val proxy: ProxyCapabilities) {
 public class CdpBackend private constructor(
     private val executable: Path,
     private val engine: Engine,
-) : BrowserControlExecutor, BrowserEvaluator {
+) : BrowserControlExecutor, BrowserEvaluator, BrowserObservationExecutor {
     /** Use Chromium Headless Shell on Linux or macOS. */
     public constructor(executable: Path) : this(executable, Engine.CHROMIUM)
 
@@ -100,6 +102,9 @@ public class CdpBackend private constructor(
     }
 
     internal val isChromium: Boolean get() = engine == Engine.CHROMIUM
+
+    override val supportedObservations: Set<String> get() =
+        if (isChromium) setOf("observe.navigation@1", "observe.response@1") else emptySet()
 
     override val supportedEvaluations: Set<String> get() =
         if (isChromium) setOf("result.json@1", "condition.predicate@1") else emptySet()
@@ -229,6 +234,7 @@ internal class CdpPage(
     val deadline: Deadline,
 ) {
     private val controls = CdpControls(::awaitElement, ::command)
+    private var observer: CdpObserver? = null
 
     fun render(
         request: BrowserRequest,
@@ -244,7 +250,10 @@ internal class CdpPage(
         val intercept = CdpInterception(request, session, connection, origin)
         connection.onEvent = { event ->
             navigation.receive(event)
-            if (event.text("sessionId") == session && extension?.intercept(event) != true) intercept.receive(event)
+            if (event.text("sessionId") == session) {
+                observer?.receive(event)
+                if (extension?.intercept(event) != true) intercept.receive(event)
+            }
         }
         intercept.enable()
         command("Network.enable")
@@ -262,6 +271,9 @@ internal class CdpPage(
                 }
                 is BrowserControl -> withinDeadline(index, operation.capability) { label ->
                     controls.perform(label, operation)
+                }
+                is BrowserObservation -> withinDeadline(index, operation.capability) { label ->
+                    observeClick(operation, label)
                 }
                 else -> throw UnsupportedBrowserOperation(index)
             }
@@ -282,9 +294,23 @@ internal class CdpPage(
         return result
     }
 
-    private fun awaitDocument(navigation: CdpNavigation, loader: String?) {
-        while (loader != null && navigation.awaiting(loader)) {
-            connection.dispatchNextEvent()
+    private fun observeClick(operation: BrowserObservation, label: String) {
+        try {
+            controls.click(operation.click) {
+                // Drain earlier events through a command reply after the final hit test.
+                // Arm before mousePressed. Its handler can finish before the command returns.
+                connection.observing = true
+                val frame = mainFrame()
+                observer = CdpObserver(operation, checkNotNull(frame.text("id")), frame.text("loaderId"))
+            }
+            val active = checkNotNull(observer)
+            while (!active.matched) connection.dispatchNextEvent()
+            deadline.remainingMillis()
+        } catch (_: BrowserFailure) {
+            throw BrowserFailure("CDP could not observe $label")
+        } finally {
+            observer = null
+            connection.observing = false
         }
     }
 
@@ -377,6 +403,10 @@ internal class CdpPage(
 
     fun command(method: String, params: JsonObject? = null): JsonObject =
         connection.command(method, params, session)
+}
+
+private fun CdpPage.awaitDocument(navigation: CdpNavigation, loader: String?) {
+    while (loader != null && navigation.awaiting(loader)) dispatchNextEvent()
 }
 
 internal class Deadline(

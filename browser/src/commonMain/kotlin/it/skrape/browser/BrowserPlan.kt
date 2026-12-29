@@ -80,9 +80,12 @@ public class BrowserPlan(request: BrowserRequest, operations: List<BrowserOperat
         options.validate()
     }
 
-    /** For capability checks only. The returned steps omit postconditions. */
+    /**
+     * For capability checks only. Include the click of each observation when selecting the mode.
+     * Execute the original [operations] so the observer and its click stay together.
+     */
     public fun actionRequest(): BrowserRequest =
-        request.apply { steps = operations.mapNotNull { (it as? BrowserOperation.Action)?.step } }
+        request.apply { steps = operations.mapNotNull { it.stepForValidation() } }
 
     /** Check options and every operation before running any prefix of this plan. */
     public fun validateFor(backend: BrowserBackend) {
@@ -91,22 +94,31 @@ public class BrowserPlan(request: BrowserRequest, operations: List<BrowserOperat
         try {
             mode.validate(actions)
         } catch (failure: UnsupportedBrowserAction) {
-            val indexes = operations.indices.filter { operations[it] is BrowserOperation.Action }
+            val indexes = operations.indices.filter { operations[it].stepForValidation() != null }
             val index = indexes[failure.stepIndex]
             throw UnsupportedBrowserOperation(index, operations[index])
         }
         val supported = (backend as? BrowserPlanExecutor)?.supportedConditions.orEmpty()
         val controls = (backend as? BrowserControlExecutor)?.supportedControls.orEmpty()
+        val observations = (backend as? BrowserObservationExecutor)?.supportedObservations.orEmpty()
         operations.forEachIndexed { index, operation ->
             val allowed = when (operation) {
                 is BrowserOperation.Action -> backend !is BrowserPlanExecutor || mode.actions != null
                 is BrowserCondition -> operation.capability in supported
                 is BrowserControl -> operation.capability in controls
+                is BrowserObservation ->
+                    operation.capability in observations && BrowserAction.CLICK in mode.actions.orEmpty()
                 else -> false
             }
             if (!allowed) throw UnsupportedBrowserOperation(index, operation)
         }
     }
+}
+
+private fun BrowserOperation.stepForValidation(): BrowserStep? = when (this) {
+    is BrowserOperation.Action -> step
+    is BrowserObservation -> BrowserStep.Click(click)
+    else -> null
 }
 
 /**
@@ -129,6 +141,7 @@ private fun BrowserOperation?.label(): String = when (this) {
     is BrowserOperation.Action -> step.action.name
     is BrowserCondition -> capability
     is BrowserControl -> capability
+    is BrowserObservation -> capability
     else -> "unknown"
 }
 
@@ -161,6 +174,20 @@ public class BrowserPlanBuilder internal constructor() {
     public fun press(key: Key): Unit = action(BrowserStep.Press(key))
     public fun javascript(source: String): Unit = action(BrowserStep.JavaScript(source))
     public fun waitFor(selector: String): Unit = action(BrowserStep.WaitFor(selector))
+
+    /** Observe a top-level navigation to the exact [url]. The observer is armed before the single [click]. */
+    public fun waitForNavigation(
+        click: String,
+        url: String,
+        kind: BrowserNavigationKind = BrowserNavigationKind.DOCUMENT,
+    ) {
+        operations.add(BrowserObservation.Navigation(click, url, kind))
+    }
+
+    /** Observe a new response to a single [click]. Match [url], [method] and [status] exactly. */
+    public fun waitForResponse(click: String, url: String, method: String = "GET", status: Int = 200) {
+        operations.add(BrowserObservation.Response(click, url, method, status))
+    }
 
     /** Choose by exact option value. A missing, disabled or duplicate value fails the render. */
     public fun select(selector: String, value: String) {

@@ -30,6 +30,8 @@ internal class CdpConnection(
 
     @Volatile
     private var failure: Throwable? = null
+    @Volatile
+    var observing: Boolean = false
     private val reader = thread(isDaemon = true, name = "skrape-cdp-reader", block = ::receive)
     private var nextId = 0
     var onEvent: (JsonObject) -> Unit = {}
@@ -110,7 +112,7 @@ internal class CdpConnection(
                 -1 -> return
                 0 -> {
                     val message = Json.parseToJsonElement(frame.toString(Charsets.UTF_8)).jsonObject
-                    if (message.isRelevant()) incoming.put(message)
+                    if (message.isRelevant(observing)) incoming.put(message)
                     frame.reset()
                 }
                 else -> frame.write(byte)
@@ -124,15 +126,18 @@ internal class CdpConnection(
     }
 }
 
-private fun JsonObject.isRelevant(): Boolean {
-    val method = text("method")
-    return "id" in this || method == "Runtime.bindingCalled" ||
-        method == "Fetch.requestPaused" || method == "Fetch.authRequired" ||
-        method == "Page.lifecycleEvent" || method == "Network.responseReceivedExtraInfo" ||
-        (method == "Network.requestWillBeSent" || method == "Network.responseReceived" ||
-            method == "Network.loadingFailed") &&
-        getValue("params").jsonObject.text("type") == "Document"
+private fun JsonObject.isRelevant(observing: Boolean): Boolean = when (text("method")) {
+    "Page.frameNavigated", "Page.navigatedWithinDocument" -> observing
+    "Network.requestWillBeSent", "Network.responseReceived", "Network.loadingFailed" -> {
+        val data = getValue("params").jsonObject
+        data.text("type") == "Document" || observing && data.isDataRequest()
+    }
+    "Runtime.bindingCalled", "Fetch.requestPaused", "Fetch.authRequired",
+    "Page.lifecycleEvent", "Network.responseReceivedExtraInfo" -> true
+    else -> "id" in this
 }
+
+internal fun JsonObject.isDataRequest(): Boolean = text("type") == "Fetch" || text("type") == "XHR"
 
 internal fun JsonObject.text(name: String): String? = get(name)?.jsonPrimitive?.content
 

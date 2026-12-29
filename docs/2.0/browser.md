@@ -215,6 +215,47 @@ control rejects Blood, domBrowser, Remote v3 and other unsupported backends
 before navigation or an earlier click. The [staged consumer](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserControlsTest.kt)
 uses `plan.validateFor(backend)` to check support without starting a browser.
 
+### Wait for navigation or a response after one click
+
+In the development build after rc.3, a plan can wait for an event that might
+arrive before the click returns. Each wait clicks the first matching element
+once. Omit a separate `click` on that control.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.cdp.CdpBackend
+import it.skrape.browser.plan
+import it.skrape.browser.render
+import java.nio.file.Path
+import kotlin.time.Duration.Companion.seconds
+
+suspend fun tomorrowShows(shell: Path): String {
+    val cinema = "https://cinema.example"
+    val plan = BrowserRequest("$cinema/", timeout = 10.seconds).plan {
+        waitForNavigation(click = "#schedule", url = "$cinema/shows")
+        waitForResponse(click = "#tomorrow", url = "$cinema/api/shows?day=tomorrow")
+        waitForAttribute("#shows", "data-day", "tomorrow")
+    }
+    return CdpBackend(shell).render(plan).html
+}
+```
+
+The first click opens a new document. The next step clicks Tomorrow and
+waits for a `200` response to the specified `GET` request. The page may still
+be updating the list, so the last step checks the rendered day.
+See the [matching rules](../../browser/cdp/README.md#observe-a-click)
+for redirects, fragment and history changes, other methods and status codes.
+
+| Backend | `waitForNavigation` | `waitForResponse` |
+| --- | --- | --- |
+| Direct Chromium CDP | Main frame | Main-frame Fetch and XHR |
+| Blood, domBrowser, Playwright, Remote and other bundled adapters | Unsupported | Unsupported |
+
+Check support with `plan.validateFor(backend)` before rendering. If you only
+need the displayed day, choose the [portable click and CSS wait](#wait-for-the-result-of-an-action)
+up front. It checks the rendered result without confirming a network event.
+Avoid running a second plan after a timeout. The click may have succeeded.
+
 ## Choose a browser before rendering
 
 Call `capabilities(steps)` with the exact action list. This does not start the browser or

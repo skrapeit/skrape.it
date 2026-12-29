@@ -17,6 +17,8 @@ internal class CdpNavigation(private val session: String, private val frame: Str
     fun receive(event: JsonObject) {
         if (event.text("sessionId") != session) return
         val data = event.getValue("params").jsonObject
+        // A plan may also observe data requests. They never own the document's response or loader.
+        if (data.isDataRequest()) return
         when (event.text("method")) {
             "Network.requestWillBeSent" -> if (data.text("frameId") == frame) beginRequest(data)
             "Network.responseReceived" -> if (data.text("frameId") == frame) receiveResponse(data)
