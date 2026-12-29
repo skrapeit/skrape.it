@@ -16,9 +16,11 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -93,7 +95,10 @@ abstract class BrowserCaptureContract {
             expectThat(marker).isEqualTo(site.marker)
             when (format) {
                 CaptureFormat.PNG -> {
-                    val image = checkNotNull(ImageIO.read(result.bytes.inputStream()))
+                    @Suppress("InjectDispatcher")
+                    val image = withContext(Dispatchers.IO) {
+                        checkNotNull(ImageIO.read(result.bytes.inputStream()))
+                    }
                     expectThat(image.width to image.height).isEqualTo(480 to 320)
                     expectThat(image.getRGB(20, 20) and 0xffffff).isEqualTo(marker.toInt(16))
                 }
