@@ -6,6 +6,8 @@ To render scripted local HTML with the optional isolated worker, see the
 [DOM package rehearsal](dom/README.md). Keep a page alive between commands
 with a [foreground DOM session](dom/session.md) over a prompt, JSON Lines or MCP.
 
+[First job](../docs/cli/first-job.md) · [Local MCP](../docs/cli/local-mcp.md) · [Choose a client](../docs/2.0/clients.md)
+
 For packaged builds see the [offline quickstart](release/QUICKSTART.md),
 [preview rehearsal](release/README.md) and [agent skill](../skills/skrape-cli/SKILL.md).
 

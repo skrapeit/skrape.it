@@ -1,9 +1,23 @@
 # Choose a browser engine
 
-Start with [HTTP](fetch.md) if the first response contains your data. When a
-script or a click reveals it, try [skrape{it} Browser](../../browser/dom/README.md).
-The JVM package contains its own headless browser. It runs locally without a
-Chromium installation, driver, browser download at startup or remote service.
+Use [HTTP](fetch.md) if the initial HTML already contains the data.
+For a price calculated after you select a variant, try
+[skrape{it} Browser](../../browser/dom/README.md). Its Kotlin entry point
+is `domBrowser()`. The bundled worker runs JavaScript and updates the DOM
+in an isolated local process. It needs no separate Chromium installation.
+
+## Choose how to drive the page
+
+- **Kotlin** — [click and wait](#wait-for-the-result-of-an-action), then
+  run your extractor against the snapshot.
+- **CLI** — run a [reviewed action plan](../../cli/dom/README.md#run-a-plan-on-one-offline-document).
+  Save the final HTML to test the rule again without repeating the action.
+- **Agent** — [keep the page open](../../cli/dom/session.md) while choosing
+  among approved steps. Inspect the result after each change. If an
+  existing browser has already loaded the page, [reuse its capture](../../cli/handoff/README.md).
+
+The web platform coverage is [documented by feature](../../browser/dom/reference.md#what-runs).
+Check the state you need on a representative page before choosing an engine.
 
 [Try a JavaScript page offline](recipes/javascript.md) · [How browsers fit in](architecture.md) · [Share actions across mobile apps](recipes/mobile.md)
 
@@ -38,7 +52,7 @@ result on a representative page. A different browser can change what the site re
 | --- | --- | --- |
 | [skrape{it} Browser](../../browser/dom/README.md) | `it.skrape:skrapeit-browser-dom` | Bundled JVM renderer on [glibc Linux x64/ARM64 or macOS 14+ ARM64](../../browser/dom/README.md#supported-hosts). One isolated process per document. |
 | [WebView](../../browser/webview/README.md) | `it.skrape:skrapeit-browser-webview` | On-device Android WebView or WKWebView. |
-| [Remote](../../browser/remote/README.md) | `it.skrape:skrapeit-browser-remote` | JVM, Android, iOS or JS client. Run a server with your choice of engine or use [Cloud](https://docs.skrape.it/cloud). |
+| [Remote](../../browser/remote/README.md) | `it.skrape:skrapeit-browser-remote` | JVM, Android, iOS or JS client. Run a server with your choice of engine. |
 | Playwright | `it.skrape:skrapeit-browser-playwright` | Automatically prepares Headless Chromium on first use. [Setup and container example](../../browser/playwright/README.md) |
 | Direct CDP | `it.skrape:skrapeit-browser-cdp` | Supplied Chromium with direct keyboard and mouse input. [Setup and selector support](../../browser/cdp/README.md) |
 | Lightpanda | `it.skrape:skrapeit-browser-lightpanda` | Automatically prepares Lightpanda for JavaScript and common DOM workflows. [Setup and capabilities](../../browser/lightpanda/README.md) |
