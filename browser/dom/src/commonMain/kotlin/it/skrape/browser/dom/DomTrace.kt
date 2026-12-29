@@ -34,7 +34,7 @@ public class DomResponse internal constructor(
     public val binaryBody: ByteArray? get() = bytes?.copyOf()
 }
 
-internal class TraceRecorder {
+internal class TraceRecorder : RenderCapture {
     val responses = mutableListOf<DomResponse>()
     val errors = mutableListOf<String>()
 }

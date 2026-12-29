@@ -2,6 +2,7 @@ package it.skrape.browser.dom
 
 import io.ktor.http.HttpStatusCode
 import io.ktor.util.sha256
+import it.skrape.browser.protocol.Destination
 import it.skrape.fetcher.Method
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
@@ -81,7 +82,7 @@ internal class FixtureRecorder(
     private val source: String,
     maxBytes: Int,
     private val approve: (DomRecordedHop) -> Boolean,
-) {
+) : RenderCapture {
     private val started = Clock.System.now().toString()
     private val entries = mutableListOf<DomRecordedHop>()
     private var remaining = maxBytes
@@ -111,12 +112,12 @@ internal class FixtureRecorder(
         }
         val slot = entries.size
         entries += DomRecordedHop(request.method, document, null, DomOmission.INCOMPLETE_RESPONSE)
-        return Pending(slot, request, access?.opaque == true)
+        return Pending(slot, request, access)
     }
 
-    inner class Pending(private val slot: Int, request: Request, opaque: Boolean) {
+    inner class Pending(private val slot: Int, request: Request, access: ResourceLoad?) {
         private val url = request.url
-        private val excluded = if (opaque) DomOmission.DENIED else request.exclusion()
+        private val excluded = request.exclusion(access)
 
         fun deny(status: Int) = skip(status, DomOmission.DENIED)
 
@@ -138,6 +139,7 @@ internal class FixtureRecorder(
             val headers = response.fixtureHeaders() ?: return skip(status, DomOmission.LIMIT)
             val bytes = binary ?: response.body.encodeToByteArray()
             when {
+                response.missingFetchHeaders(finalAccess, headers) -> skip(status, DomOmission.INCOMPLETE_RESPONSE)
                 bytes.size > remaining -> skip(status, DomOmission.LIMIT)
                 binary == null && !response.supportsText(headers, bytes) ->
                     skip(status, DomOmission.UNSUPPORTED_ENCODING)
@@ -158,12 +160,23 @@ internal class FixtureRecorder(
     }
 }
 
-private fun Request.exclusion(): DomOmission? = when {
+private val defaultUserAgent = Request().userAgent
+
+private fun Request.exclusion(access: ResourceLoad?): DomOmission? = when {
+    access?.opaque == true -> DomOmission.DENIED
+    // The worker verifies integrity only after the transport has returned.
+    !access?.request?.integrity.isNullOrEmpty() -> DomOmission.UNSUPPORTED_REQUEST
     method != Method.GET || body != null -> DomOmission.UNSUPPORTED_REQUEST
     authentication != null || cookies.isNotEmpty() || proxyConfig != null ||
-        headers.isNotEmpty() || url.sensitiveAddress() -> DomOmission.SENSITIVE
+        headers.isNotEmpty() || userAgent != defaultUserAgent || url.sensitiveAddress() -> DomOmission.SENSITIVE
     else -> null
 }
+
+// Browser-mode fetch can expose custom fields to scripts. Never silently lose one or copy it by default.
+private fun SkrapeResponse.missingFetchHeaders(
+    access: ResourceLoad?,
+    selected: Map<String, List<String>>,
+): Boolean = access?.request?.destination == Destination.FETCH && headers.keys.any { it.lowercase() !in selected }
 
 private val httpStatus = 200..599
 

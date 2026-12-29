@@ -41,6 +41,9 @@ internal interface ResourceServices : DocumentServices {
     override suspend fun resource(url: String): String? = loadResource(url)?.response?.body
 }
 
+/** A render can collect a private trace or an approval-filtered fixture, never both. */
+internal sealed interface RenderCapture
+
 private fun FixtureRecorder?.deniedResource(): DocumentResponse? {
     this?.omit(DomOmission.DENIED)
     return null
@@ -50,11 +53,12 @@ internal class NavigationSession(
     private val initial: Request,
     private val fetch: suspend (Request) -> SkrapeResponse,
     private val allowExternalResource: (String) -> Boolean = { false },
-    val trace: TraceRecorder? = null,
+    capture: RenderCapture? = null,
     private val policy: ResourcePolicy = ResourcePolicy.SAME_ORIGIN,
-    private val recording: FixtureRecorder? = null,
     private val allowUrl: (String) -> Boolean,
 ) {
+    val trace = capture as? TraceRecorder
+    private val recording = capture as? FixtureRecorder
     private val origin = address(initial.url)
     private val started = TimeSource.Monotonic.markNow()
     private val jar = SessionCookies()

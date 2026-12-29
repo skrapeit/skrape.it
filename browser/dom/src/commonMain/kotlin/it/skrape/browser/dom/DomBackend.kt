@@ -74,6 +74,8 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
      *
      * The browser still performs its configured actions. Approval controls only retention.
      * Normal render failures and cancellation propagate without returning a partial manifest.
+     * A failing [approve] is not retried. Ordinary exceptions are wrapped in [BrowserFailure]
+     * with the original cause. Cancellation and the browser deadline still apply.
      * @throws IllegalArgumentException for an invalid source ID or byte budget.
      */
     public suspend fun record(
@@ -83,15 +85,11 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         approve: (DomRecordedHop) -> Boolean = { false },
     ): DomRecording {
         val recorder = FixtureRecorder(source, maxBytes, approve)
-        render(request, null, recorder)
+        render(request, recorder)
         return recorder.finish(policy)
     }
 
-    private suspend fun render(
-        request: BrowserRequest,
-        trace: TraceRecorder?,
-        recording: FixtureRecorder? = null,
-    ): BrowserSnapshot {
+    private suspend fun render(request: BrowserRequest, capture: RenderCapture?): BrowserSnapshot {
         val input = request.snapshot()
         input.validate()
         val mode = capabilities(input.steps)
@@ -109,7 +107,7 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
             cookies = options.cookies.toMap(), headers = headers,
         )
         return withBrowserDeadline(input.timeout) {
-            val session = NavigationSession(initial, fetch, allowExternalResource, trace, policy, recording, allowUrl)
+            val session = NavigationSession(initial, fetch, allowExternalResource, capture, policy, allowUrl)
             session.browse(input.steps)
         }
     }

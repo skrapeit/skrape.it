@@ -199,6 +199,54 @@ class DomRecordingTest {
 
 class DomRecordingBoundaryTest {
     @Test
+    fun dropsPersonalizedResponsesAndPropagatesApprovalErrorsOnce() = runTest {
+        val request = BrowserRequest(PAGE)
+        val identified = DomBackend(loads(), { response(it.userAgent) }) { userAgent = "private device id" }
+        identified.record(request, "shop") { fail() }.entries.single().assertOmitted(DomOmission.SENSITIVE)
+
+        val cause = IllegalStateException("stop")
+        val backend = DomBackend(loads(DATA), { response() })
+        var approvals = 0
+        val failure = assertFailsWith<BrowserFailure> {
+            backend.record(request, "shop") {
+                approvals++
+                throw cause
+            }
+        }
+        assertEquals(cause.message, assertIs<IllegalStateException>(failure.cause).message)
+        assertEquals(1, approvals)
+    }
+
+    @Test
+    fun keepsTheBudgetForLaterApprovedResponses() = runTest {
+        val backend = DomBackend(loads(DATA), { response() })
+        val recording = backend.record(BrowserRequest(PAGE), "shop", maxBytes = 3) { it.url == DATA }
+        recording.entries.first().assertOmitted(DomOmission.NOT_APPROVED)
+        assertFalse(recording.truncated)
+        assertEquals("abc", recording.entries.last().body?.decodeToString())
+    }
+
+    @Test
+    fun omitsUncheckedIntegrityAndFetchHeadersOutsideTheFixtureFormat() = runTest {
+        val backend = DomBackend({ url, html, _, services ->
+            val resources = services as ResourceServices
+            val script = ResourceRequest(Destination.SCRIPT, integrity = "sha256-AA==")
+            assertNotNull(resources.loadResource(DATA, script))
+            assertEquals("abc", resources.resource(DATA))
+            RenderedDocument(html, url)
+        }, { request ->
+            if (request.url == PAGE) response() else response(headers = mapOf("X-Price" to listOf("499")))
+        }).withResourcePolicy(ResourcePolicy.BROWSER)
+        val recording = backend.record(BrowserRequest(PAGE), "shop") {
+            assertEquals(PAGE, it.url)
+            true
+        }
+        assertFalse(recording.complete)
+        recording.entries[1].assertOmitted(DomOmission.UNSUPPORTED_REQUEST)
+        recording.entries[2].assertOmitted(DomOmission.INCOMPLETE_RESPONSE)
+    }
+
+    @Test
     fun recordsTheDispatchedIdentityEvenIfTheTransportEditsItsRequest() = runTest {
         val backend = DomBackend(loads(), {
             it.url = DATA

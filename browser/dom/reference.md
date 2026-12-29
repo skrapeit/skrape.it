@@ -506,10 +506,15 @@ suspend fun recordExample(backend: DomBackend): DomRecording {
 ### Redaction and retention
 
 Only bodyless GETs qualify. The recorder excludes requests with credentials,
-cookies, a proxy or added headers, URLs or redirect targets containing a query,
+cookies, a proxy, a custom user agent or added headers, URLs or redirect targets containing a query,
 `;` or `@`, responses setting cookies, denied or opaque resources, partial responses,
 non-identity content encodings and text with an unsupported charset. Preflights
-and writes appear as omissions. The recorder cannot detect every secret in a
+and writes appear as omissions. In browser modes, resources with an integrity
+attribute are omitted because the worker checks integrity later. A fetch with
+response headers outside the selection is marked incomplete in these modes.
+This prevents a script from silently losing a header it could read.
+
+The recorder cannot detect every secret in a
 path, page, header or custom transport. Inspect the whole candidate before
 approving it. Drop the entire entry by returning `false`. Never log candidates.
 
