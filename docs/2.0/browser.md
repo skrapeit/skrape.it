@@ -130,6 +130,14 @@ before starting a known HTML-only mode. Conditional and unknown modes can execut
 before that exception if the response is absent or belongs to a different URL. After a URL
 change, the adapter requires a matching `responseUrl`. A fragment change alone keeps the same document. Avoid retrying actions automatically.
 
+## Inspect requests from a DOM render
+
+Use [`renderWithTrace`](../../browser/dom/reference.md#inspect-a-render) for private
+diagnostics with the final snapshot. For a public regression fixture, use
+[`DomBackend.record`](../../browser/dom/reference.md#record-a-public-fixture) and
+approve only known responses. Each call performs a render. Check `complete` and
+the individual omissions before relying on the recorded sequence.
+
 ## Extract from a rendered page
 
 Import `it.skrape.browser.extract` and pass the same mapping used

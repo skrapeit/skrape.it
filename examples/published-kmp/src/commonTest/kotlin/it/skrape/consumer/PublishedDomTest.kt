@@ -3,6 +3,8 @@ package it.skrape.consumer
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserStep
 import it.skrape.browser.dom.DomBackend
+import it.skrape.browser.dom.DomOmission
+import it.skrape.browser.dom.DomRecording
 import it.skrape.browser.dom.RenderedDocument
 import it.skrape.browser.dom.ScriptNavigation
 import it.skrape.browser.extract
@@ -17,6 +19,27 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PublishedDomTest {
+    @Test
+    fun recordsOnlyTheApprovedPublicFixture() = runTest {
+        val page = "https://example.test/fixture"
+        val backend = DomBackend(
+            renderer = { url, html, _, _ -> RenderedDocument(html, url) },
+            fetch = {
+                SkrapeResponse("abc", SkrapeResponse.Status(200, "OK"), "text/html", emptyMap(), cookies = emptyList())
+            },
+        )
+        val request = BrowserRequest(page)
+        val omitted = backend.record(request, source = "public").entries.single()
+        assertEquals(DomOmission.NOT_APPROVED, omitted.omission)
+        val recording: DomRecording = backend.record(request, source = "public", maxBytes = 3) { hop ->
+            hop.url == page && hop.status == 200 && hop.contentType == "text/html" && hop.headers.isEmpty() &&
+                hop.sha256 == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        }
+        assertTrue(recording.complete)
+        assertEquals(1, recording.version)
+        assertEquals("abc", recording.entries.single().body?.decodeToString())
+    }
+
     @Test
     fun rendersWithAnInjectedTransportAndRenderer() = runTest {
         val page = "https://example.test/"

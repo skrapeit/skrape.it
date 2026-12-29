@@ -12,6 +12,9 @@ import it.skrape.fetcher.SkrapeResponse
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
+internal const val MAX_SESSION_REQUESTS = 144
+internal const val MAX_SESSION_BYTES = 16 shl 20
+
 private fun redirectAsGet(status: Int, method: Method): Boolean = when (status) {
     HttpStatusCode.SeeOther.value -> method != Method.HEAD
     HttpStatusCode.MovedPermanently.value, HttpStatusCode.Found.value -> method == Method.POST
@@ -38,20 +41,26 @@ internal interface ResourceServices : DocumentServices {
     override suspend fun resource(url: String): String? = loadResource(url)?.response?.body
 }
 
+private fun FixtureRecorder?.deniedResource(): DocumentResponse? {
+    this?.omit(DomOmission.DENIED)
+    return null
+}
+
 internal class NavigationSession(
     private val initial: Request,
     private val fetch: suspend (Request) -> SkrapeResponse,
     private val allowExternalResource: (String) -> Boolean = { false },
     val trace: TraceRecorder? = null,
     private val policy: ResourcePolicy = ResourcePolicy.SAME_ORIGIN,
+    private val recording: FixtureRecorder? = null,
     private val allowUrl: (String) -> Boolean,
 ) {
     private val origin = address(initial.url)
     private val started = TimeSource.Monotonic.markNow()
     private val jar = SessionCookies()
     private val preflights = Preflights()
-    private var remainingRequests = MAX_REQUESTS
-    private var remainingBytes = MAX_TOTAL_BYTES
+    private var remainingRequests = MAX_SESSION_REQUESTS
+    private var remainingBytes = MAX_SESSION_BYTES
 
     fun services(document: Url, headers: List<String> = emptyList()): ResourceServices = object : ResourceServices {
         override val contentPolicy =
@@ -60,15 +69,15 @@ internal class NavigationSession(
         override suspend fun loadResource(url: String, request: ResourceRequest): DocumentResponse? {
             val address = resourceAddress(url)
             val options = request.options(policy)
-            if (address == null || options == null) return null
+            if (address == null || options == null) return recording.deniedResource()
             val target = contentPolicy?.upgrade(address) ?: address
             val access = contentPolicy?.let {
                 val extended = policy == ResourcePolicy.BROWSER_WITH_REQUESTS
                 ResourceLoad(document, request.copy(fetch = options), it, extended)
             }
             return when {
-                access == null && !allowed(target, document) -> null
-                access != null && !permitted(access, target) -> null
+                access == null && !allowed(target, document) -> recording.deniedResource()
+                access != null && !permitted(access, target) -> recording.deniedResource()
                 else -> load(target, Method.valueOf(options.method), options.body, document, access)?.takeIf {
                     access?.usable(it.response) ?: (it.response.status.code in successful)
                 }
@@ -108,17 +117,23 @@ internal class NavigationSession(
         val trustedOwner = resourceOwner == null || origin.sameOrigin(resourceOwner)
         repeat(MAX_HOPS) { index ->
             url.requireDistinctOrigin(initial.proxyConfig)
-            if (access != null && !preflightAllowed(url, access, method)) return null
-            val response = dispatch(hop(url, method, body, trustedOwner, access))
+            if (access != null && !preflightAllowed(url, access, method)) return recording.deniedResource()
+            val request = hop(url, method, body, trustedOwner, access)
+            val pending = recording?.begin(request, resourceOwner == null, access)
+            val response = dispatch(request)
             val binary = response.binaryBody
             accept(url, response, binary?.size, access)
-            if (access != null && !access.accepts(response)) return null
             val status = response.status.code
+            if (access != null && !access.accepts(response)) {
+                pending?.deny(status)
+                return null
+            }
             trace?.responses?.add(
                 DomResponse(url.networkUrl, method, response, resourceOwner == null, binary),
             )
             val location = response.header("Location")
             if (!initial.followRedirects || status !in redirectCodes || location == null) {
+                pending?.capture(response, binary, access)
                 return DocumentResponse(
                     url, response, binary, redirected = index > 0, opaque = access?.opaque == true,
                     cors = access?.origin != null,
@@ -129,12 +144,15 @@ internal class NavigationSession(
                 access?.dropBodyHeaders()
                 body = null
             }
-            val next = url.redirect(location, body, access) ?: return null
-            if (access == null) {
-                requireBrowser(allowed(next, resourceOwner), "Redirect destination denied")
-            } else if (!permitted(access, next, url)) {
+            val next = url.redirect(location, body, access)
+            if (next == null || (access != null && !permitted(access, next, url))) {
+                pending?.deny(status)
                 return null
             }
+            if (access == null) {
+                requireBrowser(allowed(next, resourceOwner), "Redirect destination denied")
+            }
+            pending?.capture(response, binary)
             url = next
         }
         throw BrowserFailure("Redirect limit exceeded")
@@ -158,6 +176,7 @@ internal class NavigationSession(
             ))
             val bytes = response.binaryBody
             charge(response, bytes?.size)
+            recording?.omit(DomOmission.UNSUPPORTED_REQUEST, Method.OPTIONS, response.status.code)
             trace?.responses?.add(DomResponse(url.networkUrl, Method.OPTIONS, response, false, bytes))
             response
         }
@@ -210,8 +229,6 @@ internal class NavigationSession(
 
     private companion object {
         const val MAX_HOPS = 10
-        const val MAX_REQUESTS = 144
-        const val MAX_TOTAL_BYTES = 16 shl 20
         val successful = 200..299
         val redirectCodes = setOf(301, 302, 303, 307, 308)
     }

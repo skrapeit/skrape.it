@@ -65,7 +65,33 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         return DomTrace(snapshot, trace.responses.toList(), trace.errors.toList())
     }
 
-    private suspend fun render(request: BrowserRequest, trace: TraceRecorder?): BrowserSnapshot {
+    /**
+     * Run one normal render and return a bounded, in-memory manifest instead of its snapshot.
+     * [source] is a public identifier matching `[A-Za-z][A-Za-z0-9._-]{0,63}`. [maxBytes] limits
+     * total retained bodies to 0..16 MiB. Ineligible hops are marked and never sent to [approve].
+     * Returning true explicitly retains the whole candidate, including its URL, headers and body.
+     * Inspect all three before approving. The default retains no content.
+     *
+     * The browser still performs its configured actions. Approval controls only retention.
+     * Normal render failures and cancellation propagate without returning a partial manifest.
+     * @throws IllegalArgumentException for an invalid source ID or byte budget.
+     */
+    public suspend fun record(
+        request: BrowserRequest,
+        source: String,
+        maxBytes: Int = MAX_SESSION_BYTES,
+        approve: (DomRecordedHop) -> Boolean = { false },
+    ): DomRecording {
+        val recorder = FixtureRecorder(source, maxBytes, approve)
+        render(request, null, recorder)
+        return recorder.finish(policy)
+    }
+
+    private suspend fun render(
+        request: BrowserRequest,
+        trace: TraceRecorder?,
+        recording: FixtureRecorder? = null,
+    ): BrowserSnapshot {
         val input = request.snapshot()
         input.validate()
         val mode = capabilities(input.steps)
@@ -83,7 +109,7 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
             cookies = options.cookies.toMap(), headers = headers,
         )
         return withBrowserDeadline(input.timeout) {
-            val session = NavigationSession(initial, fetch, allowExternalResource, trace, policy, allowUrl)
+            val session = NavigationSession(initial, fetch, allowExternalResource, trace, policy, recording, allowUrl)
             session.browse(input.steps)
         }
     }

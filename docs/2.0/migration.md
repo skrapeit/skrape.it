@@ -475,6 +475,11 @@ The same resource policy applies at each hop.
 
 For per-request diagnostics, call [`renderWithTrace`](../../browser/dom/reference.md#inspect-a-render)
 on the backend. Treat the captured response bodies and URLs as sensitive data.
+Existing renders and traces keep their behavior. The optional
+[`DomBackend.record`](../../browser/dom/reference.md#record-a-public-fixture)
+performs a separate render and returns an in-memory manifest. By default it
+omits all URLs, headers and bodies. Use a public source ID and explicitly
+approve each response you intend to retain.
 
 Replace `skrape(BrowserFetcher) { … }` with the [JVM HtmlUnit example](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserTest.kt).
 The browser DSL has its own `it.skrape.browser.skrapeBlocking` and `it.skrape.browser.htmlDocument` imports.

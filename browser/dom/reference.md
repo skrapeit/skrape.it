@@ -455,6 +455,76 @@ from script and data requests. Recording makes no extra requests. Normal renders
 no response history. Keep traces private. URLs, bodies, errors and snapshot navigation
 headers can contain sensitive data.
 
+## Record a public fixture
+
+Use `DomBackend.record` to inspect the GET responses from **one** render. It uses
+the same one-hop transport, URL checks, cookies, actions and deadline as `render`.
+Approval controls retention only. A page can still send requests, including writes
+if you enabled them. Restrict destinations and use public test data. Rendering,
+cancellation and approval errors propagate without returning a partial manifest.
+
+The default records only the order, document flag, method, status and reason for
+each omission. To retain content, check the candidate against independently
+reviewed values. This example expects the public test body `abc`. Even a matching
+body can arrive with an unexpected redirect or a sensitive response header.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.dom.DomBackend
+import it.skrape.browser.dom.DomRecording
+
+suspend fun recordExample(backend: DomBackend): DomRecording {
+    val page = "https://example.test/fixture"
+    return backend.record(BrowserRequest(page), source = "public", maxBytes = 3) { hop ->
+        hop.url == page && hop.status == 200 && hop.contentType == "text/html" &&
+            hop.headers.isEmpty() &&
+            hop.sha256 == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    }
+}
+```
+
+### Read the manifest
+
+- Version 1 uses the [CLI evidence](https://github.com/skrapeit/skrape.it/issues/413)
+  conventions for a public `source` ID (`[A-Za-z][A-Za-z0-9._-]{0,63}`), UTC
+  `capturedAt` and lowercase SHA-256. It also names the resource `policy`.
+  This in-memory format is independent of the CLI archive. Opening a saved
+  snapshot in the CLI still runs no JavaScript.
+- Read `entries` in order. Each request occupies its own slot, including repeated
+  URLs and redirect responses. Approved entries expose the network URL without
+  the fragment, MIME information and selected response headers under lowercase
+  names. Repeated values keep their order. The selection covers Location,
+  Content-Type, Content-Language, Cache-Control, X-Content-Type-Options, CSP,
+  Cross-Origin-Resource-Policy and CORS origin, credentials and exposed headers.
+- `body` returns a fresh copy. `sha256` covers those bytes, including an empty body.
+  `exactBytes` distinguishes bytes supplied by the transport from text re-encoded
+  as UTF-8. A digest checks content equality. It says nothing about who sent it.
+- Check `complete` before using a fixture. A non-null `omission` means the entry
+  has no URL, headers, MIME type, digest or body. A denied resource may have
+  no method or status. No rendered HTML snapshot or script errors are included.
+
+### Redaction and retention
+
+Only bodyless GETs qualify. The recorder excludes requests with credentials,
+cookies, a proxy or added headers, URLs or redirect targets containing a query,
+`;` or `@`, responses setting cookies, denied or opaque resources, partial responses,
+non-identity content encodings and text with an unsupported charset. Preflights
+and writes appear as omissions. The recorder cannot detect every secret in a
+path, page, header or custom transport. Inspect the whole candidate before
+approving it. Drop the entire entry by returning `false`. Never log candidates.
+
+The session limits still apply (144 requests, 4 MiB per response, 16 MiB total).
+`maxBytes` caps retained bodies at 0–16 MiB and defaults to 16 MiB. The recorder
+allows 144 slots including denied attempts, 64 selected header values per hop and
+16 Ki characters for their names, values and MIME type. A recording limit sets
+`truncated` and omits the affected content without keeping a prefix. Once slots
+run out the manifest stops growing. Recording limits do not stop the page.
+
+The library writes no files. Release the recording, callback references and body
+copies when done. Garbage collection does not guarantee immediate erasure.
+If you export a fixture, review all retained data, restrict access, set an expiry
+and delete all copies, including logs and backups, under your retention policy.
+
 ## Network and isolation
 
 Use trusted starting URLs. The parent performs HTTP requests, checks `allowUrl` on
