@@ -49,8 +49,8 @@ jobs:
             echo "The approved commit must match the selected master SHA." >&2
             exit 1
           fi
-          [[ ${#TAG} -le 69 ]]
-          [[ $TAG =~ ^cli-v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]]
+          [[ ${#TAG} -le 69 ]] || exit 1
+          [[ $TAG =~ ^cli-v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]] || exit 1
           bash cli/release/test-history.sh
       - uses: actions/setup-java@v6
         with:
@@ -106,7 +106,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           files=(verified/skrape-cli-v*)
-          [[ ${#files[@]} == 8 ]]
+          [[ ${#files[@]} == 8 ]] || exit 1
           for file in "${files[@]}"; do
             gh attestation verify "$file" --repo skrapeit/skrape.it --source-digest "$GITHUB_SHA" \
               --source-ref refs/heads/master --signer-workflow skrapeit/skrape.it/.github/workflows/cli-preview.yml

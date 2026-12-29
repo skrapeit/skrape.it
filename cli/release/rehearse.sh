@@ -46,8 +46,14 @@ cd -P "$temp/verified"
 case "$(uname -sm)/$target" in
     "Darwin arm64/macosArm64")
         codesign --verify --strict skrape
-        bash check.sh "${tag#cli-v}" /usr/bin/sandbox-exec -D "BINARY=$PWD/skrape" -D "METER=$PWD/skrape" \
-            -D "PROBE=$PWD/skrape" -D "RUNS=$PWD/empty" -f offline.sb
+        sandbox=(/usr/bin/sandbox-exec -D "BINARY=$PWD/skrape" -D "METER=$PWD/skrape"
+            -D "PROBE=$PWD/skrape" -D "RUNS=$PWD/empty" -f offline.sb)
+        if bash check.sh wrong-version "${sandbox[@]}" 2>"$temp/wrong-version.log"; then
+            echo "Package harness accepted an incorrect CLI version" >&2
+            exit 1
+        fi
+        grep -Fxq 'Unexpected CLI version' "$temp/wrong-version.log"
+        bash check.sh "${tag#cli-v}" "${sandbox[@]}"
         ;;
     "Linux x86_64/linuxX64")
         # Docker cannot create a nested tmpfs mount point inside a read-only bind.
