@@ -60,7 +60,8 @@ public interface BrowserObservationExecutor : BrowserPlanExecutor {
 
 private val HTTP_METHOD = Regex("""[A-Za-z0-9!#$%&'*+.^_`|~-]+""")
 private val FINAL_STATUS = 200..599
-private val AUTHORITY = Regex("""(?:\[([0-9a-fA-F:]+)\]|[^%:@\[\]]+)(?::[0-9]+)?""")
+// A bare closing bracket outside a character class is invalid in JavaScript Unicode mode.
+private val AUTHORITY = Regex("""(?:\[([0-9a-fA-F:]+)\x5D|[^%:@\[\]]+)(?::[0-9]+)?""")
 private const val IPV6_GROUPS = 8
 private val IPV6_GROUP = Regex("[0-9A-Fa-f]{1,4}")
 

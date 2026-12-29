@@ -115,6 +115,7 @@ class BrowserObservationsTest {
             "https://private@example.test/", "https://name:private@example.test/", "https://example.test:65536/private",
             "https://example.test/private path", "https://example.test/private\n",
             "https://[abc]/private", "https://[1::2::3]/private", "https://[12345::1]/private",
+            "https://[::1/private", "https://example.test]/private",
         )
         for (url in invalid) {
             val failure = assertFailsWith<IllegalArgumentException> { request.plan { waitForNavigation("#go", url) } }
