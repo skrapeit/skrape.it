@@ -91,7 +91,10 @@ def invoke(binary, *args, exit_code=0, data=b""):
     assert proc.returncode == exit_code, (args, proc.returncode, proc.stdout[:300], proc.stderr[:300])
     if exit_code == 2:
         assert not proc.stdout
-        return json.loads(proc.stderr)["code"]
+        diagnostic = json.loads(proc.stderr)
+        if "--url" in args and "--allow-network" not in args and diagnostic["code"] == "DENIED":
+            assert "--allow-network" in diagnostic["hint"] and "approved origin" in diagnostic["hint"]
+        return diagnostic["code"]
     if not exit_code:
         assert not proc.stderr, proc.stderr[:300]
     return json.loads(proc.stdout)

@@ -194,6 +194,15 @@ def check(directory, layout):
     assert invoke(link, *DOM, data=b"<script>throw Error('private-marker')</script>", status=4)["summary"]["failed"] == 1
     assert invoke(link, *DOM, data=b"<script>location.href='/away'</script>", status=4)["summary"]["failed"] == 1
     assert invoke(link, *DOM, data=b"<script>while(true){}</script>", status=4)["summary"]["failed"] == 1
+    if not info["network"]:
+        for command in (DOM, ["session"]):
+            error = subprocess.run(
+                [link, *command, "--url", "https://private-marker.example/", "--allow-network"],
+                input=b"", env=ENV, capture_output=True, timeout=10,
+            )
+            assert error.returncode == 2 and not error.stdout and b"private-marker" not in error.stderr
+            diagnostic = json.loads(error.stderr)
+            assert diagnostic["code"] == "DENIED" and "build with HTTP" in diagnostic["hint"]
     saved = directory / "saved"
     original = invoke(link, *DOM, "--save", saved, "--save-inputs", data=PAGE)
     metadata = json.loads((saved / "manifest.json").read_bytes())["sources"][0]

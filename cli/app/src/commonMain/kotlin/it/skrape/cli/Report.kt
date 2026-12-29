@@ -9,17 +9,35 @@ internal expect fun writeText(text: String, error: Boolean = false)
 
 internal class OutputFailure : Exception()
 
-internal fun preflight(code: String, pointer: String = "", source: String? = null): Int {
+internal class SaveConflict : Exception()
+
+internal fun preflight(
+    code: String,
+    pointer: String = "",
+    source: String? = null,
+    hint: String? = null,
+): Int {
     val diagnostic = buildJsonObject {
         put("diagnosticVersion", 1)
         put("phase", "preflight")
         put("code", code)
         put("pointer", pointer)
+        when {
+            hint != null -> put("hint", hint)
+            code == "CAPABILITY_UNAVAILABLE" -> put("hint", capabilityHint())
+        }
         source?.let { put("source", it) }
         put("retryable", false)
     }
     writeText("$diagnostic\n", error = true)
     return 2
+}
+
+private fun capabilityHint(): String = "Run skrape capabilities --json. " + when {
+    !networkEnabled && !domPackaged -> "Use a saved HTML file or choose the HTTP and DOM build for URLs and sessions."
+    !networkEnabled -> "Use a local file or choose a build with HTTP for URLs."
+    !domPackaged -> "Use static HTML or choose a build with domBrowser for actions and sessions."
+    else -> "Check dom.reason for worker availability and use skrape extract --help for supported flags."
 }
 
 // Stream one bounded source at a time, keeping only the counters for the final summary.

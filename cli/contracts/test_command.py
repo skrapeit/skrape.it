@@ -374,6 +374,26 @@ class Command(unittest.TestCase):
         update()
         self.reject("INPUT_CHANGED", "replay", path)
 
+    def test_recovery_hints_do_not_echo_untrusted_arguments_or_overwrite_a_run(self):
+        for args in (["extract", "--url", "https://private-marker.example/", "--css", "h1"],
+                     ["extract", "--engine", "dom", "--css", "#private-marker"],
+                     ["session", "private-marker"]):
+            problem = self.reject("CAPABILITY_UNAVAILABLE", *args)
+            self.assertIn("skrape capabilities", problem["hint"])
+            self.assertIn("HTML", problem["hint"])
+            self.assertNotIn("private-marker", str(problem))
+        target = self.root / "private-marker"
+        target.mkdir()
+        marker = target / "keep"
+        marker.write_bytes(b"untouched")
+        for path in (target, marker):
+            problem = self.reject("DENIED", "extract", "--css", "p", "--save", path)
+            self.assertIn("--save", problem["hint"])
+            self.assertNotIn("private-marker", str(problem))
+        self.assertEqual(b"untouched", marker.read_bytes())
+        self.assertNotIn("hint", self.reject("DENIED", "extract", "--css", "p", "--save", "bad",
+                                               "--base-url", "https://shop.example/?secret"))
+
     def test_explicit_approval_and_private_paths(self):
         saved = self.root / "references"
         job = self.files / "job.json"

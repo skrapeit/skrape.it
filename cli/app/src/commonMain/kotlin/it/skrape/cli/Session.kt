@@ -42,7 +42,11 @@ internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
             ?: throw InputFailure(InputError.INVALID_LIMIT)
         val local = file
         if ((local == null) == (url == null) || local == "-" || local?.contains("://") == true) invalid()
-        if (network != (url != null) || network && !networkEnabled) throw InputFailure(InputError.DENIED)
+        if (url != null && (!network || !networkEnabled)) {
+            root.exit = networkGrantRequired()
+            return
+        }
+        if (network && url == null) throw InputFailure(InputError.DENIED)
         val start = browser().session ?: throw ReplayFailure("CAPABILITY_UNAVAILABLE")
         val plan = plan(actions ?: invalid(), emptyList(), parameters) ?: invalid()
         val rule = Recipe.parse(readFile(recipe ?: invalid(), DEFINITION_BYTES))
