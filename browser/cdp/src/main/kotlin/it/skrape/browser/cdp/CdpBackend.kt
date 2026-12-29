@@ -19,6 +19,7 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.io.path.isExecutable
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -287,9 +288,11 @@ private class CdpPage(
         connection.command(method, params, session)
 }
 
-internal class Deadline(private val timeoutMillis: Int, private val engineName: String) {
-    private val start = TimeSource.Monotonic.markNow()
-
+internal class Deadline(
+    private val timeoutMillis: Int,
+    private val engineName: String,
+    private val start: TimeMark = TimeSource.Monotonic.markNow(),
+) {
     fun remainingMillis(): Long {
         val remaining = timeoutMillis - start.elapsedNow().inWholeMilliseconds
         if (remaining <= 0) throw BrowserTimeout("$engineName CDP render exceeded $timeoutMillis ms")
