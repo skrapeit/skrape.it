@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Order options</title>
+<form>
+    <select id="size">
+        <option value="">Choose</option>
+        <option value='XL "blue"'>Large</option>
+        <optgroup disabled label="Sold out"><option value="M">Medium</option></optgroup>
+        <option value="S" disabled>Small</option>
+        <option value="L">Large</option>
+        <option value="L">Tall</option>
+    </select>
+    <input id="delivery" type="checkbox">
+    <input id="radio" type="radio">
+    <input id="blocked" type="checkbox" onclick="event.preventDefault()">
+    <select id="multiple" multiple><option value="L">Large</option></select>
+    <fieldset disabled>
+        <select id="sizes"><option value="XL">Large</option></select>
+        <input id="inactive" type="checkbox">
+    </fieldset>
+</form>
+<output id="events"></output>
+<output id="trusted"></output>
+<div id="hidden" hidden></div>
+<div id="component"></div>
+<output id="shadow"></output>
+<div style="height:300vh"></div>
+<ul></ul>
+<div id="more">Show more</div>
+<button id="menu">Menu</button>
+<output id="details"></output>
+<script>
+    const log = document.querySelector('#events');
+    for (const name of ['click', 'input', 'change']) {
+        document.querySelector('form').addEventListener(name, event => {
+            const target = event.target;
+            if (event.isTrusted && (target.id === 'size' || name === 'click')) {
+                document.querySelector('#trusted').textContent += name;
+            }
+            const state = target.type === 'checkbox' ? target.checked : target.value;
+            log.textContent += [target.id, name, state].join(':') + '|';
+        });
+    }
+    const root = document.querySelector('#component').attachShadow({ mode: 'open' });
+    root.innerHTML = '<input type="checkbox" id="gift">';
+    root.querySelector('#gift').onchange = event => {
+        document.querySelector('#shadow').textContent = String(event.target.checked);
+    };
+    const observer = new IntersectionObserver(entries => {
+        if (entries[0].isIntersecting) {
+            observer.disconnect();
+            document.querySelector('ul').innerHTML = '<li>Additional option</li>';
+        }
+    });
+    observer.observe(document.querySelector('#more'));
+    const menu = document.querySelector('#menu');
+    const details = document.querySelector('#details');
+    menu.onpointermove = event => {
+        if (event.isTrusted && event.pointerType === 'mouse' && menu.matches(':hover')) {
+            details.textContent = 'Open';
+        }
+    };
+    menu.onclick = () => { details.textContent = 'Clicked'; };
+</script>

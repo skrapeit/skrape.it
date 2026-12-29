@@ -48,6 +48,11 @@ abstract fun interface it.skrape.browser/BrowserBackend { // it.skrape.browser/B
     open fun capabilities(kotlin.collections/List<it.skrape.browser/BrowserStep> = ...): it.skrape.browser/BrowserCapabilities // it.skrape.browser/BrowserBackend.capabilities|capabilities(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
 }
 
+abstract interface it.skrape.browser/BrowserControlExecutor : it.skrape.browser/BrowserPlanExecutor { // it.skrape.browser/BrowserControlExecutor|null[0]
+    abstract val supportedControls // it.skrape.browser/BrowserControlExecutor.supportedControls|{}supportedControls[0]
+        abstract fun <get-supportedControls>(): kotlin.collections/Set<kotlin/String> // it.skrape.browser/BrowserControlExecutor.supportedControls.<get-supportedControls>|<get-supportedControls>(){}[0]
+}
+
 abstract interface it.skrape.browser/BrowserOperation { // it.skrape.browser/BrowserOperation|null[0]
     final class Action : it.skrape.browser/BrowserOperation { // it.skrape.browser/BrowserOperation.Action|null[0]
         constructor <init>(it.skrape.browser/BrowserStep) // it.skrape.browser/BrowserOperation.Action.<init>|<init>(it.skrape.browser.BrowserStep){}[0]
@@ -194,10 +199,15 @@ final class it.skrape.browser/BrowserPlan { // it.skrape.browser/BrowserPlan|nul
 }
 
 final class it.skrape.browser/BrowserPlanBuilder { // it.skrape.browser/BrowserPlanBuilder|null[0]
+    final fun check(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.check|check(kotlin.String){}[0]
     final fun click(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.click|click(kotlin.String){}[0]
     final fun fill(kotlin/String, kotlin/String) // it.skrape.browser/BrowserPlanBuilder.fill|fill(kotlin.String;kotlin.String){}[0]
+    final fun hover(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.hover|hover(kotlin.String){}[0]
     final fun javascript(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.javascript|javascript(kotlin.String){}[0]
     final fun press(it.skrape.browser/Key) // it.skrape.browser/BrowserPlanBuilder.press|press(it.skrape.browser.Key){}[0]
+    final fun scrollTo(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.scrollTo|scrollTo(kotlin.String){}[0]
+    final fun select(kotlin/String, kotlin/String) // it.skrape.browser/BrowserPlanBuilder.select|select(kotlin.String;kotlin.String){}[0]
+    final fun uncheck(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.uncheck|uncheck(kotlin.String){}[0]
     final fun waitFor(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.waitFor|waitFor(kotlin.String){}[0]
     final fun waitForAttribute(kotlin/String, kotlin/String, kotlin/String, kotlin/Boolean = ...) // it.skrape.browser/BrowserPlanBuilder.waitForAttribute|waitForAttribute(kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean){}[0]
     final fun waitForCount(kotlin/String, kotlin/Int) // it.skrape.browser/BrowserPlanBuilder.waitForCount|waitForCount(kotlin.String;kotlin.Int){}[0]
@@ -413,6 +423,36 @@ sealed class it.skrape.browser/BrowserCondition : it.skrape.browser/BrowserOpera
 
         final val visible // it.skrape.browser/BrowserCondition.Visibility.visible|{}visible[0]
             final fun <get-visible>(): kotlin/Boolean // it.skrape.browser/BrowserCondition.Visibility.visible.<get-visible>|<get-visible>(){}[0]
+    }
+}
+
+sealed class it.skrape.browser/BrowserControl : it.skrape.browser/BrowserOperation { // it.skrape.browser/BrowserControl|null[0]
+    final val capability // it.skrape.browser/BrowserControl.capability|{}capability[0]
+        final fun <get-capability>(): kotlin/String // it.skrape.browser/BrowserControl.capability.<get-capability>|<get-capability>(){}[0]
+    final val selector // it.skrape.browser/BrowserControl.selector|{}selector[0]
+        final fun <get-selector>(): kotlin/String // it.skrape.browser/BrowserControl.selector.<get-selector>|<get-selector>(){}[0]
+
+    final class Check : it.skrape.browser/BrowserControl { // it.skrape.browser/BrowserControl.Check|null[0]
+        constructor <init>(kotlin/String) // it.skrape.browser/BrowserControl.Check.<init>|<init>(kotlin.String){}[0]
+    }
+
+    final class Hover : it.skrape.browser/BrowserControl { // it.skrape.browser/BrowserControl.Hover|null[0]
+        constructor <init>(kotlin/String) // it.skrape.browser/BrowserControl.Hover.<init>|<init>(kotlin.String){}[0]
+    }
+
+    final class ScrollTo : it.skrape.browser/BrowserControl { // it.skrape.browser/BrowserControl.ScrollTo|null[0]
+        constructor <init>(kotlin/String) // it.skrape.browser/BrowserControl.ScrollTo.<init>|<init>(kotlin.String){}[0]
+    }
+
+    final class Select : it.skrape.browser/BrowserControl { // it.skrape.browser/BrowserControl.Select|null[0]
+        constructor <init>(kotlin/String, kotlin/String) // it.skrape.browser/BrowserControl.Select.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+        final val value // it.skrape.browser/BrowserControl.Select.value|{}value[0]
+            final fun <get-value>(): kotlin/String // it.skrape.browser/BrowserControl.Select.value.<get-value>|<get-value>(){}[0]
+    }
+
+    final class Uncheck : it.skrape.browser/BrowserControl { // it.skrape.browser/BrowserControl.Uncheck|null[0]
+        constructor <init>(kotlin/String) // it.skrape.browser/BrowserControl.Uncheck.<init>|<init>(kotlin.String){}[0]
     }
 }
 

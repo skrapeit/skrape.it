@@ -160,6 +160,13 @@ The snapshot still serializes the light DOM. A successful `waitFor("#apply")` in
 does not make the button available to HTML extractors. Extract a result the page exposes in the
 light DOM, such as a filter summary or a new product price.
 
+After rc.3, [Chromium plans](../../docs/2.0/browser.md#select-a-size-and-open-a-delivery-menu)
+also support `select`, `check`, `uncheck`, `scrollTo` and `hover`. Form controls
+use simulated DOM actions. Hover uses CDP pointer input at the same stable
+center as click. The supplied Blood engine rejects plans with these controls.
+See the [local runtime tests](../../integrationtests/src/test/kotlin/NativeBrowserControlsTest.kt)
+for event order, disabled controls and a menu that requires a trusted pointer.
+
 ## Render lifecycle
 
 - Each call starts the selected executable with its own temporary profile. The adapter closes that process

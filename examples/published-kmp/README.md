@@ -36,6 +36,11 @@ The [browser example](src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTe
 reuses one render for `response` and `extract`. The same extractor works without HTTP metadata.
 It combines `withClass("page", "title")` and two `withAttribute` filters.
 
+The [JVM control example](src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserControlsTest.kt)
+uses named arguments for select, check, uncheck, scroll and hover. It verifies
+support for the entire plan on direct Chromium CDP and early rejection on
+Blood, the bundled DOM renderer and Remote v3.
+
 The [Markdown example](src/markdownTest/kotlin/it/skrape/consumer/PublishedMarkdownTest.kt)
 opts into `it.skrape:skrapeit-markdown` in `commonTest` for snapshots only. It parses saved HTML once,
 selects an article and uses the same element for `extract(readArticle)` and `toMarkdown()`.

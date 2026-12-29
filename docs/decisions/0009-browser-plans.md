@@ -11,6 +11,9 @@ Use a separate, opt-in plan and executor for operations that require new
 capabilities. [Live conditions](../2.0/browser.md#wait-for-a-new-price-in-an-existing-element)
 implement the first subset in the development build after rc.3. The separate
 [Remote v3 endpoint](../../browser/remote/README.md) accepts that subset.
+[Typed controls](../2.0/browser.md#select-a-size-and-open-a-delivery-menu)
+are a separate opt-in for direct Chromium CDP. A `BrowserControlExecutor`
+declares `supportedControls` independently of actions and conditions.
 Computed results and artifacts remain proposals. The 2.0 release criteria stay unchanged.
 
 Consider a form submit followed by a wait for a new price and a screenshot.
@@ -42,6 +45,10 @@ for the selected mode. One capability never implies another.
 | `condition.attribute@1` | Compare a present attribute on the first match. |
 | `condition.count@1` | Compare the total match count, including zero. |
 | `condition.visibility@1` | Check CSS visibility and a positive layout box, or wait for the element to disappear or fail that check. |
+| `control.select@1` | Select a unique enabled option by value. |
+| `control.check@1`, `control.uncheck@1` | Check or uncheck an enabled checkbox. Each direction requires its own declaration. |
+| `control.scrollTo@1` | Scroll an element into view. |
+| `control.hover@1` | Move the browser pointer over an element without clicking. |
 | `result.json@1` | Evaluate a trusted expression once and return a bounded value. Executing a script alone gives no result capability. |
 | `output.png@1` | Return a bounded image alongside the snapshot. Output is optional until requested, then required. PDF needs its own capability. |
 
