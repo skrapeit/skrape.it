@@ -667,6 +667,40 @@ class Command(unittest.TestCase):
             self.assertEqual([code], compact[0]["issues"])
             self.assertEqual(full[1]["rows"], compact[1]["rows"])
 
+    def test_check_candidate_counts_separately_from_complete_extraction(self):
+        shops = self.root / "shops"
+        shutil.copytree(Path(__file__).parent.parent / "examples/four-shops/fixtures", shops)
+        path = shops / "job.json"
+        base = ["run", path, "--compact"]
+        checks = ["--require-one", "A/prices", "--require-one", "D/prices", "--require-field", "B/region=DE"]
+        self.assertEqual("not_requested", decode(self.invoke(*base).stdout)["summary"]["requirements"])
+        failed = decode(self.invoke(*base, *checks, status=3).stdout)
+        self.assertEqual("unmet", failed["summary"]["requirements"])
+        row = failed["results"][3]
+        self.assertEqual(("complete", "needs_review"), (row["coverage"], row["status"]))
+        self.assertEqual(["469.00", "519.00"], row["rows"][0]["prices"])
+        self.assertEqual(["REQUIREMENT_UNMET"], row["issues"])
+        self.reject("INVALID_INPUT", "run", path, *checks)
+        self.reject("INVALID_INPUT", *base, "--require-one", "D/variant")
+        self.reject("INVALID_INPUT", *base, "--require-one", "D/unknown")
+        self.reject("INVALID_INPUT", *base, *checks, "--require-one", "A/prices")
+
+        process, _, _, call = self.start_mcp("--job", path)
+        args = {"job": "nova-x1", "jobVersion": 1, "requireOne": ["A/prices", "D/prices"],
+                "require": {"source": "B", "field": "region", "value": "DE"}}
+        first = call("run_job", **args)["refresh"]
+        self.assertEqual("unmet", first["summary"]["requirements"])
+        self.assertEqual(row["issues"], first["results"][3]["issues"])
+        retry = dict(previous=first["summary"]["run"], retry="D")
+        call("run_job", "DENIED", **(args | {"requireOne": ["A/prices"]}), **retry)
+        shutil.copyfile(shops / "d-corrected.html", shops / "d.html")
+        fixed = call("run_job", **args, **retry)["refresh"]["summary"]
+        self.assertEqual(("met", 1, 0), (fixed["requirements"], fixed["readAttempts"], fixed["exit"]))
+        process.stdin.close()
+        self.assertEqual(0, process.wait(timeout=10))
+        (shops / "d.html").unlink()
+        self.assertEqual("unverified", decode(self.invoke(*base, *checks, status=3).stdout)["summary"]["requirements"])
+
     def test_compact_cli_and_approved_job_tool_parity(self):
         shops = self.root / "shops"
         shutil.copytree(Path(__file__).parent.parent / "examples/four-shops/fixtures", shops)

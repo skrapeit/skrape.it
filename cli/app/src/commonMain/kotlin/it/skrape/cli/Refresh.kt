@@ -11,12 +11,29 @@ private const val DISPLAY_BYTES = 896
 private const val DISPLAY_REFS = 4
 private const val MAX_RECORD_BYTES = 1984
 
-internal data class Requirement(val source: String, val field: String, val value: String)
+/** A null expected value checks for exactly one list item. Equality checks only apply to strings. */
+internal data class Requirement(val source: String, val field: String, val value: String?) {
+    fun matches(row: JsonObject?): Boolean = when {
+        row == null -> false
+        value != null -> row.text(field) == value
+        else -> (row[field] as? JsonArray)?.size == 1
+    }
+}
+
+internal fun requirements(expected: Requirement?, singles: List<String>): List<Requirement> {
+    if (singles.size > MAX_REFRESH_SOURCES) throw InputFailure(InputError.INVALID_LIMIT)
+    if (singles.distinct().size != singles.size) throw InputFailure(InputError.INVALID_INPUT)
+    return listOfNotNull(expected) + singles.map { parseField(it, null) }
+}
 
 internal fun parseRequirement(argument: String): Requirement {
-    val key = argument.substringBefore('=')
-    if ('/' !in key || '=' !in argument) throw InputFailure(InputError.INVALID_INPUT)
-    return Requirement(key.substringBefore('/'), key.substringAfter('/'), argument.substringAfter('='))
+    if ('=' !in argument) throw InputFailure(InputError.INVALID_INPUT)
+    return parseField(argument.substringBefore('='), argument.substringAfter('='))
+}
+
+private fun parseField(key: String, expected: String?): Requirement {
+    if ('/' !in key) throw InputFailure(InputError.INVALID_INPUT)
+    return Requirement(key.substringBefore('/'), key.substringAfter('/'), expected)
 }
 
 private class Observation(
@@ -47,7 +64,7 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
     val id = job.id
     val sources = job.sources.map { it.id }
     private var lastRun: String? = null
-    private var lastRequirement: Requirement? = null
+    private var lastChecks = emptyList<Requirement>()
     private var latest = emptyMap<String, Observation>()
 
     init {
@@ -60,12 +77,12 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
     private val grant = RefreshGrant.load(job, grants, network)
     val online: Boolean get() = grant != null
 
-    fun execute(required: Requirement?, retry: String? = null, previous: String? = null): RefreshResult {
+    fun execute(required: List<Requirement>, retry: String? = null, previous: String? = null): RefreshResult {
         if ((retry == null) != (previous == null)) throw InputFailure(InputError.INVALID_INPUT)
-        if (retry != null && (previous != lastRun || retry !in latest || required != lastRequirement)) {
+        if (retry != null && (previous != lastRun || retry !in latest || required != lastChecks)) {
             throw InputFailure(InputError.DENIED)
         }
-        if (required != null) validate(required)
+        required.forEach(::validate)
         if (latest.any { (id, observation) ->
                 (retry == null || retry == id) && observation.action != null
             }) throw InputFailure(InputError.DENIED)
@@ -80,7 +97,7 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
         }.orEmpty()
         val results = next.map { (id, value) ->
             value.compact(
-                id, required?.takeIf { it.source == id },
+                id, required.filter { it.source == id },
                 reused = retry != null && retry != id, expired = id in expired, online = online,
             )
         }
@@ -103,6 +120,12 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
                 put("decodedBytes", fetched.sumOf { it.bytes })
                 put("requests", fetched.sumOf { it.requests })
                 put("incomplete", incomplete)
+                put("requirements", when {
+                    required.isEmpty() -> "not_requested"
+                    results.any { JsonPrimitive("REQUIREMENT_UNMET") in it.getValue("issues").jsonArray } -> "unmet"
+                    incomplete -> "unverified"
+                    else -> "met"
+                })
                 put("freshness", when {
                     expired.isNotEmpty() -> "expired"
                     !online || failed > 0 -> "unknown"
@@ -116,7 +139,7 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
         }
         latest = next
         lastRun = run
-        lastRequirement = required
+        lastChecks = required
         return RefreshResult(response, VerifiedRun(run, next.values.mapNotNull { it.document }))
     }
 
@@ -135,10 +158,12 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
 
     private fun validate(required: Requirement) {
         val source = job.sources.singleOrNull { it.id == required.source } ?: throw InputFailure(InputError.DENIED)
-        if (!job.recipe(source).requiresString(required.field) ||
-            required.value.isEmpty() || required.value.codePointCount() > 128) {
-            throw InputFailure(InputError.INVALID_INPUT)
+        val rule = job.recipe(source)
+        val valid = when (val value = required.value) {
+            null -> rule.declaresList(required.field)
+            else -> rule.requiresString(required.field) && value.isNotEmpty() && value.codePointCount() <= 128
         }
+        if (!valid) throw InputFailure(InputError.INVALID_INPUT)
     }
 
     private fun read(source: Job.Source, run: String): Observation {
@@ -162,9 +187,10 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
     }
 }
 
-private fun Observation.compact(source: String, required: Requirement?, reused: Boolean, expired: Boolean, online: Boolean): JsonObject {
+private fun Observation.compact(source: String, required: List<Requirement>, reused: Boolean, expired: Boolean, online: Boolean): JsonObject {
     val rows = record.getValue("rows").jsonArray
-    val matches = required == null || rows.singleOrNull()?.jsonObject?.text(required.field) == required.value
+    val checked = !expired && record.text("status") == "ok"
+    val matches = !checked || required.all { it.matches(rows.singleOrNull()?.jsonObject) }
     val fits = rows.toString().encodeToByteArray().size <= DISPLAY_BYTES
     val status = when {
         record.text("status") == "failed" -> "failed"

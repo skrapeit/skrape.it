@@ -68,6 +68,31 @@ change which elements the recipe selects.
 {"job":"nova-x1","jobVersion":1,"require":{"source":"B","field":"region","value":"DE"}}
 ```
 
+### Require one candidate without dropping conflicting values
+
+The recipe for D keeps every displayed price. Reading both prices succeeds.
+Before comparing offers, check that each price list contains one candidate.
+
+```sh
+"$binary" run "$job" --compact --require-field B/region=DE --require-one A/prices --require-one D/prices
+```
+
+Pass `"requireOne":["A/prices","D/prices"]` alongside `require` in
+`run_job`. Up to eight distinct checks may target list fields. Keep the
+same checks in the same order on retry. Each check needs a single row.
+Shop D keeps both candidates with complete coverage, `needs_review` and
+`REQUIREMENT_UNMET`. The process exits 3. Inspect `summary.requirements`.
+
+| Value | Meaning |
+| --- | --- |
+| `not_requested` | No extra conditions were supplied. |
+| `unmet` | At least one check failed on a successfully read source. |
+| `unverified` | The run is incomplete and no check conclusively failed. |
+| `met` | All requested checks passed on a complete run. |
+
+These checks cover only the fields you specify. Confirm SKU, freshness,
+shipping, currency and payment terms before ranking offers.
+
 The host approves the directory, manifest, rules and named input slots.
 Only use a host-owned directory. The process pins that directory and the
 parsed job and recipes at startup. Each call reads the current contents

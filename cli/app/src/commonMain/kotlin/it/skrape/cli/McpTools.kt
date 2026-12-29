@@ -48,7 +48,7 @@ internal class McpTools(
 
     private fun jobCall(job: Refresh, name: String, args: JsonObject): JsonObject? = when (name) {
         RUN_JOB -> {
-            args.only("job", "jobVersion", "require", "retry", "previous")
+            args.only("job", "jobVersion", "require", "requireOne", "retry", "previous")
             if (args.text("job") != job.id) denied()
             if (args["jobVersion"].countAt("/jobVersion") != 1L) throw ToolFailure("UNSUPPORTED_VERSION")
             val required = args["require"]?.let { value ->
@@ -56,7 +56,11 @@ internal class McpTools(
                 field.only("source", "field", "value")
                 Requirement(field.text("source") ?: invalid(), field.text("field") ?: invalid(), field.text("value") ?: invalid())
             }
-            val batch = job.execute(required, args.optional("retry"), args.optional("previous"))
+            val singles = args["requireOne"]?.let { values ->
+                if (values !is JsonArray || values.isEmpty()) invalid()
+                values.map { (it as? JsonPrimitive)?.takeIf { item -> item.isString }?.content ?: invalid() }
+            }.orEmpty()
+            val batch = job.execute(requirements(required, singles), args.optional("retry"), args.optional("previous"))
             val answer = result("refresh", batch.json)
             latest = batch.verified
             answer

@@ -241,6 +241,9 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
     private val compact by option("--compact", help = "Read a bounded job and emit a compact refresh").flag()
     private val expected by value("--require-field", help = "Require one string value in compact mode (source/field=value)")
 
+    private val singles by option("--require-one", help = "Require one candidate in a list (source/field, compact mode)")
+        .transformAll { it }
+
     override fun help(context: Context): String = "Run a job in source order. Resolve files beside JOB."
 
     override fun process(output: DestinationFiles, baseUrl: String?): Int = withPreparedJob(file) { job ->
@@ -248,10 +251,10 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
             if (baseUrl != null || output.path != null || output.format == Format.TABLE) {
                 return@withPreparedJob preflight("INVALID_INPUT")
             }
-            val refresh = Refresh(job, grants, network).execute(expected?.let(::parseRequirement))
+            val refresh = Refresh(job, grants, network).execute(requirements(expected?.let(::parseRequirement), singles))
             return@withPreparedJob refresh.emit(output.format)
         }
-        if (expected != null || grants != null || network) return@withPreparedJob preflight("INVALID_INPUT")
+        if (expected != null || singles.isNotEmpty() || grants != null || network) return@withPreparedJob preflight("INVALID_INPUT")
         output.process(job.manifest) { report ->
             for (source in job.sources) {
                 report.local(source.id, job.recipe(source), baseUrl) { job.read(source) }
