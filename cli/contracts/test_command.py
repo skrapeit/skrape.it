@@ -88,7 +88,7 @@ class Command(unittest.TestCase):
         self.assertEqual(65536, capabilities["limits"]["documentBytes"])
         self.assertEqual(64, capabilities["limits"]["sources"])
 
-    def test_composite_parser_identity_is_portable_and_pinned_for_replay(self):
+    def test_parser_identity_is_portable_and_pinned_for_replay(self):
         root = Path(__file__).resolve().parents[2]
         paths = sorted(p.relative_to(root).as_posix() for module in ("dsl", "html-parser")
                        for p in (root / module / "src/commonMain").rglob("*.kt"))
@@ -98,7 +98,8 @@ class Command(unittest.TestCase):
             digest.update(f"{path}\0{len(data)}\0".encode())
             digest.update(data)
         version = decode(self.invoke("capabilities").stdout)["parserVersion"]
-        self.assertEqual(digest.hexdigest(), version)
+        expected = os.environ.get("SKRAPE_STAGED_VERSION", digest.hexdigest())
+        self.assertEqual(expected, version)
         self.invoke("extract", "--css", "p", "--save-inputs", "--save", "pinned", data=b"<p>123</p>")
         path = self.root / "pinned/manifest.json"
         manifest = read(path)

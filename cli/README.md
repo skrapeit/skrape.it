@@ -324,6 +324,8 @@ bash cli/smoke/check.sh "$binary" "$probe"
 
 To check the packaged CLI as a subprocess, set up the [test environment](contracts/README.md#check-the-examples)
 and run `SKRAPE="$binary" cli/contracts/build/venv/bin/python cli/contracts/test_command.py -v`.
+For an offline staged build, also set `SKRAPE_STAGED_VERSION` to the
+library version passed to Gradle so the harness checks that exact coordinate.
 Only the test harness needs Python.
 
 ### Repeat the measurements
