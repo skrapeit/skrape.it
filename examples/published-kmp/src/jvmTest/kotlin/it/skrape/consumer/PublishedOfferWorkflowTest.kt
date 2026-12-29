@@ -7,6 +7,7 @@ import it.skrape.browser.dom.ScriptRenderer
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.Method
 import it.skrape.fetcher.SkrapeResponse
+import it.skrape.selects.Doc
 import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.assertions.isEmpty
@@ -26,7 +27,10 @@ class PublishedOfferWorkflowTest {
         $initial
         <button id="large">256 GB</button>
         <script>
-          document.querySelector('#large').onclick = () => {
+          const button = document.querySelector('#large')
+          let clicks = 0
+          button.onclick = () => {
+            button.dataset.clicks = String(++clicks)
             $select
             history.pushState({}, '', '$variant')
           }
@@ -35,7 +39,7 @@ class PublishedOfferWorkflowTest {
 
     @Test
     suspend fun selectsAVariantOnceAndRechecksItsPublicPageOffline() {
-        expectThat(readOffer(saved)).isEqualTo(Offer("NX1-128-BK", 48_900))
+        expectThat(htmlDocument(saved).readOffer()).isEqualTo(Offer("NX1-128-BK", 48_900))
         val selected = Offer("NX1-256-BK", 49_900)
         val pages = mapOf(page to saved, variant to """$initial<script src="$script"></script>""", script to select)
         val calls = mutableListOf<String>()
@@ -59,7 +63,9 @@ class PublishedOfferWorkflowTest {
         )
         val clicked = browser.render(BrowserRequest(page).apply { actions { click("#large") } })
         expectThat(clicked.url).isEqualTo(variant)
-        expectThat(readOffer(clicked.html)).isEqualTo(selected)
+        val result = htmlDocument(clicked.html)
+        expectThat(result.findSingle("#large").attribute("data-clicks")).isEqualTo("1")
+        expectThat(result.readOffer()).isEqualTo(selected)
         expectThat(calls.toList()).isEqualTo(listOf(page))
 
         // Strict replay accepts passive requests. Record the selected URL without repeating the click.
@@ -76,7 +82,7 @@ class PublishedOfferWorkflowTest {
         )
         val replayed = offline.replay(request, recording)
         expectThat(replayed.url).isEqualTo(variant)
-        expectThat(readOffer(replayed.html)).isEqualTo(selected)
+        expectThat(htmlDocument(replayed.html).readOffer()).isEqualTo(selected)
         expectThat(calls.toList()).isEqualTo(listOf(page, variant, script))
         expectThat(renders.toList()).isEqualTo(listOf(page, variant, variant))
     }
@@ -85,8 +91,8 @@ class PublishedOfferWorkflowTest {
 
     private fun contentType(url: String) = if (url == script) "text/javascript" else "text/html"
 
-    private fun readOffer(html: String): Offer {
-        val row = htmlDocument(html).findSingle("main[data-offer]")
+    private fun Doc.readOffer(): Offer {
+        val row = findSingle("main[data-offer]")
         val sku = checkNotNull(row.attribute("data-offer"))
         val price = checkNotNull(row.findSingle(".now").attribute("data-eur-cents"))
         return Offer(sku, price.toInt())
