@@ -123,12 +123,12 @@ public suspend fun BrowserBackend.download(
 }
 
 private fun BrowserPlan.validateTransfer(target: DownloadTarget, uploading: Boolean) {
-    val input = request
-    require(input.headers.isEmpty() && input.proxyConfig == null && input.proxyProfile == null) {
+    (val url, val timeout, val proxyConfig, val proxyProfile, val headers) = request
+    require(headers.isEmpty() && proxyConfig == null && proxyProfile == null) {
         "File transfers cannot use headers or proxies"
     }
-    require(input.timeout <= maxDuration) { "File transfer deadline exceeds 60 seconds" }
-    require(origin(input.url) == target.origin) { "Expected a same-origin download URL" }
+    require(timeout <= maxDuration) { "File transfer deadline exceeds 60 seconds" }
+    require(origin(url) == target.origin) { "Expected a same-origin download URL" }
     val extra = if (uploading) 2 else 1
     require(operations.size + extra <= MAX_OPERATIONS) { "Too many browser operations" }
     operations.forEachIndexed { index, operation ->
