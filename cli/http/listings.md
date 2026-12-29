@@ -71,7 +71,7 @@ The public HTTP policy still applies. Only the exact starting origin and simple
 ASCII paths with an optional numeric `?page=N` (up to six digits) are supported.
 Redirects, fragments, other queries, cycles and arbitrary links cannot advance the scan.
 
-Each scan accepts four pages and 128 KiB of decoded HTML in total, up to 64 KiB
+Each scan accepts four pages and 2 MiB of decoded HTML in total, up to 1 MiB
 per page. HTTP checks robots before every page and makes at most eight requests,
 each subject to the separate transport limit in `capabilities` (4 MiB). The
 remaining decoded HTML budget applies before accepting each page for extraction. The 20 s monotonic budget

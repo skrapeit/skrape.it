@@ -44,7 +44,9 @@ public class MatchGroup internal constructor(
     public val conversion: String,
 )
 
-private const val MAX_HTML_UNITS = 64 * 1024
+/** Maximum decoded UTF-8 bytes per page across the CLI input providers. */
+public const val DOCUMENT_BYTES: Int = 1024 * 1024
+private const val MAX_HTML_UNITS = DOCUMENT_BYTES
 /** Maximum effective base length in UTF-16 code units. */
 public const val MAX_BASE_UNITS: Int = 2048
 private const val MAX_ELEMENTS = 4096
