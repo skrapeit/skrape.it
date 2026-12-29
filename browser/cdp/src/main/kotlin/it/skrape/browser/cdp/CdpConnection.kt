@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlin.concurrent.thread
@@ -21,11 +22,11 @@ internal class CdpConnection(
     private val browser: Process,
     private val deadline: Deadline,
     val engineName: String,
+    private val writer: ExecutorService = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "skrape-cdp-writer").apply { isDaemon = true }
+    },
 ) : AutoCloseable {
     private val incoming = ArrayBlockingQueue<JsonObject>(64)
-    private val writer = Executors.newSingleThreadExecutor { task ->
-        Thread(task, "skrape-cdp-writer").apply { isDaemon = true }
-    }
 
     @Volatile
     private var failure: Throwable? = null
@@ -49,6 +50,8 @@ internal class CdpConnection(
             // Scheduling and serialization can consume the rest of the action budget.
             deadline.remainingMillis()
             pipe.write(bytes)
+            // Only the NUL terminator makes the command executable by the browser.
+            deadline.remainingMillis()
             pipe.write(0)
             pipe.flush()
         }
