@@ -19,7 +19,6 @@ on:
       - "LICENSE"
       - "cli/**"
       - "skills/skrape-cli/**"
-      - "tools/cli-evaluation/**"
       - "tools/verification/check-cli-*.sh"
       - ".github/workflows/cli-*.yml"
       - "docs/cli/**"

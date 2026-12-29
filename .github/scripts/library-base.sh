@@ -22,7 +22,7 @@ base=${PUSH_BEFORE:-$previous}
 paths=("${library[@]}")
 if [[ -n ${PUSH_BEFORE:-} ]]; then
     # A change to the snapshot filter itself runs CI but needs no new Maven artifacts.
-    paths+=(':(exclude).github/scripts/library-base.sh' ':(exclude).github/workflows/build.yml')
+    paths+=(':(exclude).github/scripts/library-base.sh')
 fi
 if git diff --quiet "$base" HEAD -- "${paths[@]}"; then
     echo "changed=false"

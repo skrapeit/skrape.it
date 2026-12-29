@@ -76,13 +76,15 @@ expect_selection v2.0.1 false
 expect_selection v2.0.1 false HEAD^
 subjects=$(bash "$selector" --subjects)
 if grep -q 'score the study' <<< "$subjects"; then exit 1; fi
-sed -n '/^  push:$/,/^  pull_request:$/p' "$snapshot" | grep -Fx '      - "tools/cli-evaluation/**"' > /dev/null
 mkdir -p .github/scripts .github/workflows
-echo "filters" > .github/workflows/build.yml
 echo "filters" > .github/scripts/library-base.sh
 git add .github
 git commit -qm 'Keep the CLI out of snapshot selection'
 expect_selection v2.0.1 false HEAD^
+echo "publish" > .github/workflows/build.yml
+git add .github
+git commit -qm 'Change the library publishing job'
+expect_selection v2.0.1 true HEAD^
 echo "lib-4" > library
 echo "new score" > tools/cli-evaluation/study.py
 git commit -qam 'fix: library with CLI changes'
