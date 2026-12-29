@@ -109,6 +109,8 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
     @Test
     suspend fun chromiumPrefersDocumentThenOpenRootsInBreadthFirstHostOrder() {
         val result = components {
+            // The delayed input adds a row above the document button.
+            waitFor("#query")
             click(".choice")
             javascript("document.querySelector('.choice').remove()")
             click(".choice")
@@ -127,6 +129,8 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
     @Test
     suspend fun chromiumClicksAnOpenHostAndWaitsForItsMovingControlToSettle() {
         val result = components {
+            // Start the animation only after the delayed input has moved the host into place.
+            waitFor("#query")
             click("#start")
             waitFor("#moving")
             click("#moving")
