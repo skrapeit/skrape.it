@@ -38,6 +38,99 @@ snapshot storage describe the **final rendered HTML**. The manifest records
 the worker digest as its renderer version. Replay verifies the final bytes
 without probing, starting or repeating a worker.
 
+## Run a plan on one offline document
+
+The [Shop B fixture](shop-b.html) starts with 39900 cents for the wrong
+variant. In one worker, enter the region, confirm with Enter and click the
+black 256 GB variant. The page schedules its update on a timer. Wait for
+the readiness marker and check both the SKU and the delivery region before
+projecting the final price. From the repository root, set `binary` to a
+packaged DOM executable and try either form.
+
+```sh
+"$binary" extract cli/dom/shop-b.html --engine dom --css '#offer' --attr data-eur-cents --type uint \
+  --step 'fill:#region=region' --param region=DE --step enter --step 'click:#black' \
+  --step 'wait:#offer[data-ready=yes]' --step 'assert:#offer[data-sku=BLACK-256-X1][data-region=DE]'
+"$binary" extract cli/dom/shop-b.html --engine dom --css '#offer' --attr data-eur-cents --type uint \
+  --plan cli/dom/shop-b.json --param region=DE --save shop-b --save-inputs
+"$binary" replay shop-b --offline
+```
+
+Both plans yield 48900. The fixture models the phone price in the
+four-shop example. Delivery cost and comparison remain host decisions.
+The [v1 plan](shop-b.json) and repeated flags share one compiler. A final
+extraction is implicit. Use only public parameter values. They are visible
+to the host process and page, and can appear in the rendered snapshot.
+Use `--plan` or `--step` exclusively. Supply each named parameter once.
+
+Up to 32 ordered steps run on one document. Click and fill accept simple
+ASCII ID selectors, checked for exactly one match in the serialized light
+DOM. Enter immediately follows fill. It requires the very same connected, focused
+control in the original document and form when Enter runs. A new private
+ticket binds each host fill to this check. A page calling `fillControl`
+cannot transfer the ticket to another input. An older worker without the
+guarded operation fails closed. Ordinary Kotlin `press(Key.Enter)` keeps
+its focused-element semantics. Wait and assert accept an ID or
+lowercase tag with up to four exact unquoted data-attribute conditions.
+Use explicit markers for the postcondition. Wait uses the worker's bounded
+timer queue. Assert makes no changes. Shadow trees and frames are outside
+this preview. No flag accepts JavaScript. Keep untrusted instructions on
+the page separate from your approved actions.
+
+Failures identify the one-based step and reason, with the observed count
+for rejected targets. After one or more successful steps, the last confirmed
+observation includes the step number and snapshot digest. A failed action
+never returns rows or retries a click. A saved failure preserves the plan
+and confirmed checkpoints without a final page. Navigation is denied.
+A successful save records the normalized
+plan without parameter bindings and a receipt of ordered step types,
+counts and snapshot digests. Replay checks these files, the plan binding
+and final HTML digest, then evaluates only the final capture. It does
+not reconstruct intermediate HTML. Local digests cannot authenticate a
+wholesale replacement of the archive.
+
+## Try an explicitly granted online plan
+
+The local rehearsal also builds separate `dom-online` test executables.
+Use only the public variant for an approved shop. It combines the embedded
+worker with the [Native HTTP destination grant](../http/README.md).
+The fixture variant maps a reserved name to loopback for tests only.
+Neither is a release download.
+
+```sh
+binary=build/tests/macosArm64/dom-online/skrape-public
+"$binary" capabilities
+"$binary" extract --engine dom --url "$approved_offer" --allow-network \
+  --plan cli/dom/shop-b.json --param region=DE \
+  --css '#offer' --attr data-eur-cents --type uint --save selected --save-inputs
+"$binary" replay selected --offline
+```
+
+Check `dom.network` first. Use the sample plan only on an equivalent page.
+Grant a trusted public, read-only origin. The grant permits same-origin
+GETs initiated by page scripts and actions, including requests you did
+not name individually. Never submit private data. The host resolves once,
+checks robots rules and holds cookies in memory. Each navigation starts
+a new isolated worker with only the outstanding actions. The grant covers
+five requests including robots, a 20-second overall deadline and at most
+64 KiB per response. This prototype accepts 200 responses with UTF-8
+or unspecified encoding. It denies HTTP redirects. See the HTTP preview
+for limits on naming, networking and URL redaction. Its GET policy does
+not provide the full platform security model of a general web browser.
+
+A successful result records the effective public URL, request count,
+time and digest of the final serialized HTML. A failure can report
+`DOM` when a rendered result is unavailable. The CLI never repeats
+an uncertain click. Saving the final HTML may retain page content,
+including visible form data. Use a private directory and public fixtures.
+
+The [online test](online.py) verifies the same Shop B price and digest
+for flags and a stored plan. Each run reads robots once, loads one page
+and requests one quote with a path-scoped cookie. A second page checks
+that a navigation consumes the first click before the next one runs.
+The suite also covers blocked destinations, redirects, request exhaustion,
+cancellation and replay after server shutdown.
+
 ## Layout and isolation
 
 - The companion binary resolves its own real location through the OS and

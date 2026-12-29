@@ -9,7 +9,7 @@ for target in macosArm64 linuxX64; do
     out="build/tests/$target/dom-cli"
     mkdir -p "$out"
     openssl pkey -in "$scratch/key.pem" -pubout -out "$out/rehearsal.pub"
-    cp cli/dom/check.py "$out/"
+    cp cli/dom/{check.py,shop-b.html,shop-b.json} "$out/"
     for kind in companion embedded; do
         stage="$scratch/$target-$kind"
         mkdir -p "$stage/notices"

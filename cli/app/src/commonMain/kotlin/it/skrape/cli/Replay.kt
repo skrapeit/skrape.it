@@ -136,7 +136,13 @@ private fun loadPage(
     if (metadata != null) metadata.checkCapture(base, digest)
     val renderer = if (entry["rendererVersion"] == JsonNull) null else entry.string("rendererVersion")
     if (renderer != null && !Regex("[0-9a-f]{64}").matches(renderer)) incompatible("/rendererVersion")
-    val page = Document(source.id, rule, html, base, metadata, renderer)
+    val proof = if ("planVersion" in entry) {
+        if (renderer == null || metadata?.containsKey("kind") == true) incompatible("/planVersion")
+        val plan = files.checked("plan-$index.json", DEFINITION_BYTES, entry["planSha256"])
+        val checkpoints = files.checked("checkpoints-$index.json", DEFINITION_BYTES, entry["checkpointsSha256"])
+        ActionProof(plan, checkpoints).also { it.verify(html.digest()) }
+    } else null
+    val page = Document(source.id, rule, html, base, metadata, renderer, proof)
     if (page.metadata(retention) != entry) incompatible()
     return page
 }

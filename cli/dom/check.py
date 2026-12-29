@@ -108,6 +108,73 @@ def measure(host):
     print(json.dumps([elapsed, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // unit]))
 
 
+def check_plan(host, directory):
+    args = ["extract", "--engine", "dom", "--css", "#offer", "--type", "uint", "--attr", "data-eur-cents"]
+    html = Path("shop-b.html").read_bytes()
+    steps = ["--step", "fill:#region=region", "--step", "enter", "--step", "click:#black",
+             "--step", "wait:#offer[data-ready=yes]", "--step", "assert:#offer[data-sku=BLACK-256-X1][data-region=DE]"]
+    assert invoke(host, *args, data=html)["results"][0]["rows"] == [{"value": 39900}]
+    baseline = directory / "action"
+    saved = invoke(host, *args, "--param", "region=DE", "--plan", "shop-b.json",
+                   "--save", baseline, "--save-inputs", data=html)
+    alternative = invoke(host, *args, *steps, "--param", "region=DE", data=html)
+    expected = saved["results"][0]
+    assert expected["rows"] == [{"value": 48900}]
+    assert alternative["results"][0] == dict(expected, run=alternative["summary"]["run"])
+    receipt = json.loads((baseline / "checkpoints-0.json").read_bytes())
+    assert [item["type"] for item in receipt["observations"]] == ["fill", "enter", "click", "wait", "assert"]
+    assert receipt["observations"][-1]["htmlSha256"] == hashlib.sha256((baseline / "page-0.html").read_bytes()).hexdigest()
+    assert invoke(host, *args, "--plan", "shop-b.json", status=2) == "MISSING_PARAMETER"
+    assert invoke(host, *args, "--step", "javascript:secret", status=2) == "UNSUPPORTED_OPERATION"
+    assert invoke(host, *args, "--step", "enter", status=2) == "INVALID_INPUT"
+    assert invoke(host, *args, "--step", "click:#black", "--plan", "shop-b.json", status=2) == "INVALID_INPUT"
+    assert invoke(host, *args, *(["--step", "click:#black"] * 33), status=2) == "INVALID_LIMIT"
+    assert invoke(host, "extract", "--css", "#offer", *steps, status=2) == "CAPABILITY_UNAVAILABLE"
+    assert invoke(host, *args, "--step", "enter", "--step", "unknown", status=2) == "INVALID_INPUT"
+    assert invoke(host, *args, "--step", "unknown", "--step", "enter:x", status=2) == "UNSUPPORTED_OPERATION"
+    protected = directory / "action-protected"
+    sensitive = html + b'<script>history.replaceState({}, "", "/?private-marker")</script>'
+    invoke(host, *args, "--base-url", "https://shop.example/phone", *steps, "--param", "region=DE",
+           "--save", protected, "--save-inputs", data=sensitive, status=4)
+    source = json.loads((protected / "manifest.json").read_bytes())["sources"][0]
+    assert source["rendererVersion"] and source["planSha256"] and source["checkpointsSha256"]
+    assert not (protected / "page-0.html").exists()
+    assert all(b"private-marker" not in p.read_bytes() for p in protected.iterdir())
+    for action in ("wait", "assert"):
+        page = html + b'<article data-ready="yes"></article>'
+        invoke(host, *args, "--step", action + ":article[data-ready=yes]", data=page)
+    invalid = directory / "plan.json"
+    for change in ({"planVersion": "1"}, {"steps": [{}]}, {"steps": [{"type": True}]}):
+        invalid.write_text(json.dumps({"planVersion": 1, "steps": [{"type": "click", "selector": "#black"}], **change}))
+        assert invoke(host, *args, "--plan", invalid, status=2) == "INVALID_INPUT"
+    invalid.write_text('{"planVersion":1e0,"steps":[{"type":"assert","selector":"#offer"}]}')
+    invoke(host, *args, "--plan", invalid, data=html)
+    partial = directory / "partial"
+    failure = invoke(host, *args, *steps[:-1], steps[-1].replace("BLACK", "black"), "--param", "region=DE",
+                     "--save", partial, "--save-inputs", data=html, status=4)["results"][0]
+    assert not failure["rows"]
+    problem = failure["diagnostics"][0]
+    assert problem["step"] == 5 and problem["matched"] == 0
+    latest = json.loads((partial / "checkpoints-0.json").read_bytes())["observations"]
+    assert len(latest) == 4 and latest[-1] == problem["lastObservation"]
+    assert not (partial / "page-0.html").exists()
+    assert invoke(host, "replay", partial, status=2) == "INPUT_MISSING"
+    for markup, actions, code, number, matched in [
+        (html + b'<button id="black">second</button>', steps, "ACTION_TARGET_COUNT", 3, 2),
+        (html, ["--step", "assert:#offer[data-region=DE]"], "ACTION_TARGET_COUNT", 1, 0),
+        (html, ["--step", "wait:#absent"], "WAIT_TIMEOUT", 1, None),
+        (b'<a id="link" href="https://elsewhere.invalid/">go</a>', ["--step", "click:#link"],
+         "ACTION_UNCERTAIN", 1, None),
+    ]:
+        params = ["--param", "region=DE"] if actions == steps else []
+        result = invoke(host, *args, *actions, *params, data=markup, status=4)["results"][0]
+        assert result["rows"] == []
+        issue = result["diagnostics"][0]
+        assert (issue["code"], issue["step"], issue.get("matched")) == (code, number, matched), issue
+        assert not issue["retryable"]
+    return baseline, saved
+
+
 def check(directory, layout):
     binary = directory / "renamed host"
     (directory / "skrape").rename(binary)
@@ -149,6 +216,7 @@ def check(directory, layout):
     invoke(link, *args, "--save", protected, data=query, status=4)
     assert all(b"private-marker" not in p.read_bytes() for p in protected.iterdir())
     cancelled(link)
+    baseline, action = check_plan(link, directory)
     if sys.platform == "linux":
         clean_linux(directory)
     if worker.exists():
@@ -161,6 +229,13 @@ def check(directory, layout):
         worker.write_bytes(original_bytes[:-1] + bytes([original_bytes[-1] ^ 1]))
         no_worker(link, "WORKER_MISMATCH")
     assert invoke(link, "replay", saved) == original
+    assert invoke(link, "replay", baseline, "--offline") == action
+    for name in ("plan-0.json", "checkpoints-0.json"):
+        path = baseline / name
+        content = path.read_bytes()
+        path.write_bytes(content + b" ")
+        assert invoke(link, "replay", baseline, status=2) == "INPUT_CHANGED"
+        path.write_bytes(content)
     return elapsed, info["dom"]["workerSha256"]
 
 

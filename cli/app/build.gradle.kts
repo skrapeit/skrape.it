@@ -5,7 +5,7 @@ require(dom == null || dom in setOf("companion", "embedded"))
 val http = providers.gradleProperty("cliHttp").orNull
 require(http == null || http in listOf("public", "fixture"))
 val staged = providers.gradleProperty("skrapeitVersion")
-require(dom == null || (staged.isPresent && http == null)) { "Use explicit staged coordinates for the offline DOM build." }
+require(dom == null || staged.isPresent) { "Use explicit staged coordinates for the DOM build." }
 require(http == null || staged.isPresent) { "HTTP requires explicit staged Native coordinates." }
 val localVersion = providers.gradleProperty("cliRelease").orNull
 if (localVersion != null) {
@@ -63,6 +63,7 @@ kotlin {
         }
         platform.binaries.executable {
             baseName = when {
+                dom != null && http != null -> "skrape-$dom-$http"
                 dom != null -> "skrape-$dom"
                 http != null -> "skrape-$http"
                 else -> "skrape"
@@ -92,6 +93,7 @@ kotlin {
                 kotlin.srcDir("src/inertMain/kotlin")
             } else {
                 kotlin.srcDir("src/domMain/kotlin")
+                kotlin.srcDir(if (http == null) "src/domOnlyMain/kotlin" else "src/domHttpMain/kotlin")
                 dependencies {
                     implementation("it.skrape:skrapeit-browser-dom:${staged.get()}")
                     implementation(libs.kotlinx.coroutines.core)

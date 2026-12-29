@@ -53,6 +53,7 @@
           "recipeSha256": {"$ref": "#/$defs/digest"},
           "planVersion": {"const": 1},
           "planSha256": {"$ref": "#/$defs/digest"},
+          "checkpointsSha256": {"$ref": "#/$defs/digest"},
           "inputSha256": {"oneOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]},
           "capture": {"$ref": "result.schema.json#/properties/capture"},
           "baseUrl": {"$ref": "#/$defs/url"},
@@ -66,7 +67,10 @@
         "if": {"properties": {"retention": {"const": "missing"}}},
         "then": {"properties": {"inputSha256": {"type": "null"}}},
         "else": {"properties": {"inputSha256": {"type": "string"}}},
-        "dependentRequired": {"planVersion": ["planSha256"], "planSha256": ["planVersion"]}
+        "dependentRequired": {
+          "planVersion": ["planSha256"], "planSha256": ["planVersion"],
+          "checkpointsSha256": ["planVersion"]
+        }
       }
     }
   }

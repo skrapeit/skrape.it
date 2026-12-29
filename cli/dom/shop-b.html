@@ -1,0 +1,25 @@
+<!doctype html>
+<aside>Case 9.99</aside>
+<input id="region">
+<button id="black">Black 256 GB</button>
+<main id="offer" data-sku="C128" data-eur-cents="39900">399</main>
+<script>
+  const region = document.getElementById("region");
+  const offer = document.getElementById("offer");
+  let confirmed = false;
+  region.addEventListener("keydown", event => {
+    if (event.key === "Enter" && region.value === "DE") confirmed = true;
+  });
+  let clicks = 0;
+  document.getElementById("black").addEventListener("click", () => {
+    clicks++;
+    setTimeout(() => {
+      if (confirmed && clicks === 1) {
+        offer.setAttribute("data-sku", "BLACK-256-X1");
+        offer.setAttribute("data-region", region.value);
+        offer.setAttribute("data-eur-cents", "48900");
+        offer.setAttribute("data-ready", "yes");
+      }
+    }, 20);
+  });
+</script>

@@ -159,6 +159,9 @@ class Command(unittest.TestCase):
         self.reject("CAPABILITY_UNAVAILABLE", "extract", "--url", "https://secret.example", "--css", "h1")
         self.reject("CAPABILITY_UNAVAILABLE", "extract", "--engine", "dom", "--css", "h1")
         self.reject("CAPABILITY_UNAVAILABLE", "run", path, "--plan", "secret.json")
+        for flag, value in [("--step", "click:#black"), ("--plan", "secret.json"), ("--param", "region=DE")]:
+            self.reject("CAPABILITY_UNAVAILABLE", "extract", "--css", "h1", flag, value)
+            self.reject("CAPABILITY_UNAVAILABLE", "extract", "--recipe", "secret.json", flag, value)
 
     def test_reserved_commands_are_unavailable_even_with_arguments(self):
         self.reject("INVALID_INPUT", "replay")
@@ -193,7 +196,8 @@ class Command(unittest.TestCase):
         self.reject("DENIED", *args, "--base-url", "https://elsewhere.example/")
         self.reject("DENIED", *args, "--engine", "dom")
         self.reject("INPUT_CHANGED", *args)
-        self.reject("CAPABILITY_UNAVAILABLE", *args, page, "--plan", "secret.json")
+        for flag, value in [("--plan", "secret.json"), ("--step", "click:#absent"), ("--param", "region=DE")]:
+            self.reject("CAPABILITY_UNAVAILABLE", *args, page, flag, value)
         exact = json.dumps(capture | {"handoffVersion": 1.0, "status": 200.0}).replace('"upstreamExit": 0,', '"upstreamExit": 0e0,')
         path.write_text(exact)
         self.assertEqual(capture, self.response(self.invoke(*args, page))[0]["capture"])

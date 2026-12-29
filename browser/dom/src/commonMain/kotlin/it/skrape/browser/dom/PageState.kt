@@ -11,7 +11,7 @@ internal object Offline : DocumentServices {
     override fun setCookie(value: String) = Unit
 }
 
-/** One offline document. The owning session serializes batches and closes its worker on failure. */
+/** One document. The owning session serializes batches and closes its worker on failure. */
 internal class PageState(url: String) {
     private val origin = address(url)
     private var actionsLeft = WorkerWire.ACTIONS
@@ -31,8 +31,9 @@ internal class PageState(url: String) {
         html: String,
         steps: List<BrowserStep>,
         capture: WorkerCapture? = null,
+        services: DocumentServices = Offline,
     ): RenderedDocument {
-        val result = protocol.exchange(origin.pageUrl(), html, steps, Offline, capture)
+        val result = protocol.exchange(origin.pageUrl(), html, steps, services, capture)
         val current = resourceAddress(result.url)
         requireBrowser(current != null && origin.sameOrigin(current), "Invalid history origin")
         framesLeft--

@@ -105,6 +105,10 @@ class Contracts(unittest.TestCase):
                 decode(text)
 
     def test_action_failures_distinguish_rejected_and_uncertain_steps(self):
+        steps = read(V1.parents[1] / "dom" / "shop-b.json")
+        SCHEMA["plan"].validate(steps)
+        steps["steps"][1]["selector"] = "#unexpected"
+        self.assertFalse(SCHEMA["plan"].is_valid(steps))
         diagnostic = SCHEMA["diagnostic"]
         step = {"diagnosticVersion": 1, "phase": "run", "source": "B", "retryable": False}
         rejected = step | {"code": "ACTION_TARGET_COUNT"}

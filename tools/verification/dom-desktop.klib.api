@@ -1,5 +1,16 @@
 
 // Targets: [linux, macosArm64]
+final class it.skrape.browser.dom/DomFilledControl // it.skrape.browser.dom/DomFilledControl|null[0]
+
+// Targets: [linux, macosArm64]
+final class it.skrape.browser.dom/DomOnlineSession : kotlin/AutoCloseable { // it.skrape.browser.dom/DomOnlineSession|null[0]
+    constructor <init>(it.skrape.browser.dom/DomWorker, kotlin/String, kotlin.coroutines/SuspendFunction1<it.skrape.fetcher/Request, it.skrape.fetcher/SkrapeResponse>, kotlin/Function1<kotlin/String, kotlin/Boolean>, kotlin.time/Duration = ...) // it.skrape.browser.dom/DomOnlineSession.<init>|<init>(it.skrape.browser.dom.DomWorker;kotlin.String;kotlin.coroutines.SuspendFunction1<it.skrape.fetcher.Request,it.skrape.fetcher.SkrapeResponse>;kotlin.Function1<kotlin.String,kotlin.Boolean>;kotlin.time.Duration){}[0]
+
+    final fun close() // it.skrape.browser.dom/DomOnlineSession.close|close(){}[0]
+    final suspend fun snapshot(kotlin/Function1<it.skrape.browser/BrowserActions, kotlin/Unit> = ...): it.skrape.browser.dom/RenderedDocument // it.skrape.browser.dom/DomOnlineSession.snapshot|snapshot(kotlin.Function1<it.skrape.browser.BrowserActions,kotlin.Unit>){}[0]
+}
+
+// Targets: [linux, macosArm64]
 final class it.skrape.browser.dom/DomPageSession : kotlin/AutoCloseable { // it.skrape.browser.dom/DomPageSession|null[0]
     constructor <init>(it.skrape.browser.dom/DomWorker, kotlin/String, kotlin/String = ...) // it.skrape.browser.dom/DomPageSession.<init>|<init>(it.skrape.browser.dom.DomWorker;kotlin.String;kotlin.String){}[0]
 
@@ -11,6 +22,12 @@ final class it.skrape.browser.dom/DomPageSession : kotlin/AutoCloseable { // it.
 final class it.skrape.browser.dom/DomWorker { // it.skrape.browser.dom/DomWorker|null[0]
     constructor <init>(kotlin/ByteArray, kotlin/String) // it.skrape.browser.dom/DomWorker.<init>|<init>(kotlin.ByteArray;kotlin.String){}[0]
 }
+
+// Targets: [linux, macosArm64]
+final fun (it.skrape.browser/BrowserActions).it.skrape.browser.dom/fillForEnter(kotlin/String, kotlin/String): it.skrape.browser.dom/DomFilledControl // it.skrape.browser.dom/fillForEnter|fillForEnter@it.skrape.browser.BrowserActions(kotlin.String;kotlin.String){}[0]
+
+// Targets: [linux, macosArm64]
+final fun (it.skrape.browser/BrowserActions).it.skrape.browser.dom/pressEnter(it.skrape.browser.dom/DomFilledControl) // it.skrape.browser.dom/pressEnter|pressEnter@it.skrape.browser.BrowserActions(it.skrape.browser.dom.DomFilledControl){}[0]
 
 // Targets: [linux, macosArm64]
 final fun it.skrape.browser.dom/domBrowser(it.skrape.browser.dom/DomWorker, kotlin.coroutines/SuspendFunction1<it.skrape.fetcher/Request, it.skrape.fetcher/SkrapeResponse>, kotlin/Function1<kotlin/String, kotlin/Boolean>, kotlin/Int = ..., kotlin/Function1<it.skrape.fetcher/Request, kotlin/Unit> = ...): it.skrape.browser.dom/DomBackend // it.skrape.browser.dom/domBrowser|domBrowser(it.skrape.browser.dom.DomWorker;kotlin.coroutines.SuspendFunction1<it.skrape.fetcher.Request,it.skrape.fetcher.SkrapeResponse>;kotlin.Function1<kotlin.String,kotlin.Boolean>;kotlin.Int;kotlin.Function1<it.skrape.fetcher.Request,kotlin.Unit>){}[0]

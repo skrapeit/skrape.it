@@ -95,7 +95,7 @@ private fun overBudget(): Evaluation =
     Evaluation(emptyList(), listOf(Diagnostic(RunCode.LIMIT_REACHED, "")))
 
 // Nested rows can revisit the same descendants. Bound depth as well as total selector scope.
-private fun Doc.withinBudget(): Boolean {
+internal fun Doc.withinBudget(): Boolean {
     var level = children
     var count = 1
     var depth = 0
