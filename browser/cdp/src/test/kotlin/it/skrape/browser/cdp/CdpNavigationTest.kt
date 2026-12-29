@@ -10,6 +10,27 @@ import strikt.assertions.isTrue
 
 class CdpNavigationTest {
     @Test
+    fun lateHeadersForTheActivePageSurviveANewerPendingRequest() {
+        val page = CdpNavigation("session", "main")
+        val url = "https://shop.test/"
+        val current = """"frameId":"main","loaderId":"active","requestId":"old""""
+        page.receive(event("Network.requestWillBeSent", current))
+        page.receive(event(
+            "Network.responseReceived",
+            """$current,"response":{"status":200,"url":"$url","headers":{}}""",
+        ))
+        page.receive(event("Network.requestWillBeSent", """"frameId":"main","loaderId":"next","requestId":"new""""))
+        for (id in listOf("old", "new")) {
+            page.receive(event(
+                "Network.responseReceivedExtraInfo",
+                """"requestId":"$id","statusCode":200,"headers":{"X-Page":"$id"}""",
+            ))
+        }
+        val active = checkNotNull(page.snapshot("active", url))
+        expectThat(active.headers).isEqualTo(listOf("X-Page" to "old"))
+    }
+
+    @Test
     fun keepsTheActiveResponsesRawHeadersThroughANoContentNavigation() {
         val page = CdpNavigation("session", "main")
         val url = "https://shop.test/"

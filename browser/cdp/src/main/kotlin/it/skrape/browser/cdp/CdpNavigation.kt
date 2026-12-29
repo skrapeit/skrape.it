@@ -11,8 +11,8 @@ internal class CdpNavigation(private val session: String, private val frame: Str
     private var requestedLoader: String? = null
     private var readyLoader: String? = null
     private var response: JsonObject? = null
-    private var pendingResponseHeaders = mutableMapOf<Int, JsonObject>()
-    private var responseHeaders = mutableMapOf<Int, JsonObject>()
+    private var pendingResponseHeaders = emptyMap<Int, JsonObject>()
+    private var responseHeaders = emptyMap<Int, JsonObject>()
 
     fun receive(event: JsonObject) {
         if (event.text("sessionId") != session) return
@@ -31,19 +31,18 @@ internal class CdpNavigation(private val session: String, private val frame: Str
     }
 
     private fun beginRequest(data: JsonObject) {
-        if (request != data.text("requestId")) pendingResponseHeaders = mutableMapOf()
+        if (request != data.text("requestId")) pendingResponseHeaders = emptyMap()
         request = data.text("requestId")
         requestedLoader = data.text("loaderId")
     }
 
     private fun receiveHeaders(data: JsonObject) {
         val id = data.text("requestId") ?: return
-        val target = when (id) {
-            request -> pendingResponseHeaders
-            response?.text("requestId") -> responseHeaders
-            else -> return
-        }
-        target[data.getValue("statusCode").jsonPrimitive.int] = data.getValue("headers").jsonObject
+        val active = response?.text("requestId")
+        if (id != request && id != active) return
+        val entry = data.getValue("statusCode").jsonPrimitive.int to data.getValue("headers").jsonObject
+        if (id == request) pendingResponseHeaders += entry
+        if (id == active) responseHeaders += entry
     }
 
     private fun receiveResponse(data: JsonObject) {
@@ -54,9 +53,9 @@ internal class CdpNavigation(private val session: String, private val frame: Str
             if (data.text("requestId") == request) requestedLoader = readyLoader
         } else {
             response = data
-            // ExtraInfo may arrive on either side of the response. A provisional request
-            // gets a fresh map so it cannot discard headers for a still-active document.
-            responseHeaders = if (data.text("requestId") == request) pendingResponseHeaders else mutableMapOf()
+            // Preserve a separate snapshot when a provisional request starts. ExtraInfo
+            // arriving after the response also updates the active entry in receiveHeaders.
+            responseHeaders = if (data.text("requestId") == request) pendingResponseHeaders else emptyMap()
         }
     }
 
