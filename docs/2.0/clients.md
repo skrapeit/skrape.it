@@ -26,10 +26,10 @@ import java.io.File
 data class Offer(val variant: String, val price: Int)
 
 val offer = extractor {
-    "main[data-offer]" {
+    findSingle("main[data-offer]") {
         Offer(
             variant = requireNotNull(attribute("data-offer")),
-            price = ".now" { requireNotNull(attribute("data-eur-cents")).toInt() },
+            price = findSingle(".now") { requireNotNull(attribute("data-eur-cents")).toInt() },
         )
     }
 }
@@ -49,10 +49,11 @@ check a changed page in CI. From the repository root, run the checked-in
 Use the path to your built executable in place of `skrape`.
 
 ```sh
-skrape extract cli/contracts/v1/examples/a.html --recipe cli/contracts/v1/examples/offer.json
+skrape extract cli/contracts/v1/examples/a.html --source shop --recipe cli/contracts/v1/examples/offer.json
 ```
 
-The recipe requires one row and one match per field. If two prices appear,
+The recipe requires one row and one match per field. The Kotlin example
+uses `findSingle` to enforce the same counts. If two prices appear,
 check the `FIELD_COUNT` diagnostic and the evidence for both candidates.
 
 ## Local MCP server

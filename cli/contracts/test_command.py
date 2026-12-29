@@ -803,11 +803,13 @@ class Command(unittest.TestCase):
         clients = (root / "docs/2.0/clients.md").read_text()
         html = re.search(r"```html\n(.*?)\n```", clients, re.S).group(1).encode()
         row = [{"variant": "NX1-256-BK", "price": 49900}]
-        cli = self.invoke("extract", "-", "--recipe", self.files / "offer.json", data=html)
-        self.assertEqual(row, self.response(cli)[0]["rows"])
+        cli = self.invoke("extract", "-", "--source", "shop", "--recipe", self.files / "offer.json", data=html)
+        local = self.response(cli, ("shop",))[0]
+        self.assertEqual(row, local["rows"])
         process, _, _, call = self.start_mcp("--document", f"shop={self.files / 'a.html'}")
         report = call("extract_rows", **arguments)["report"]
         self.assertEqual(row, report["results"][0]["rows"])
+        self.assertEqual(local["evidence"], report["results"][0]["evidence"])
         evidence = call("explain_result", run=report["summary"]["run"])["explanation"]
         self.assertEqual(report["results"][0]["evidence"], evidence["evidence"])
         process.stdin.close()

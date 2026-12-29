@@ -39,7 +39,7 @@ import it.skrape.core.extractor
 import it.skrape.core.htmlDocument
 import it.skrape.fetcher.skrape
 
-val phonePrice = extractor { "main[data-offer=phone] .now" { text } }
+val phonePrice = extractor { findSingle("main[data-offer=phone] .now") { text } }
 
 fun fromFile(html: String) = htmlDocument(html).extract(phonePrice)
 suspend fun fromWebsite(url: String) = skrape(url, phonePrice)
