@@ -4,6 +4,7 @@ import it.skrape.browser.BrowserNavigationKind
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.cdp.CdpBackend
+import it.skrape.browser.evaluate
 import it.skrape.browser.htmlDocument
 import it.skrape.browser.plan
 import it.skrape.browser.render
@@ -110,9 +111,11 @@ class NativeBrowserObservationTest {
             val plan = site.request.copy(timeout = 4.seconds).plan {
                 waitForResponse("#order", site.url + "/confirmation")
             }
-            val snapshot = browser.render(plan)
-            expectThat(snapshot.url).isEqualTo(site.url + "/receipt?order=42#summary")
-            expectThat(snapshot.navigation?.status).isEqualTo(201)
+            val result = browser.evaluate(plan, expression = "location.hash")
+            expectThat(result.json).isEqualTo("\"#summary\"")
+            expectThat(result.stepIndex).isEqualTo(1)
+            expectThat(result.snapshot.url).isEqualTo("${site.url}/receipt?order=42#summary")
+            expectThat(result.snapshot.navigation?.status).isEqualTo(201)
             expectThat(site.confirmations.get()).isEqualTo(1)
             expectThat(site.receipts.get()).isEqualTo(1)
             expectThat(site.clicks.get()).isEqualTo(1)
@@ -193,8 +196,8 @@ private class ObservationSite : AutoCloseable {
     private val pending = CountDownLatch(1)
     private val clicked = CountDownLatch(1)
     private val release = CountDownLatch(1)
-    val url = "http://127.0.0.1:" + server.address.port
-    val request = BrowserRequest(url + "/catalog", timeout = 15.seconds)
+    val url = "http://127.0.0.1:${server.address.port}"
+    val request = BrowserRequest("$url/catalog", timeout = 15.seconds)
     val clicks = AtomicInteger()
     val instant = AtomicInteger()
     val posts = AtomicInteger()
