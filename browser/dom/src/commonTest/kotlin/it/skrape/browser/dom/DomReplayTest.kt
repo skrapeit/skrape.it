@@ -158,6 +158,39 @@ class DomReplayTest {
     }
 
     @Test
+    fun cannotSwallowAnExtraGetAtTheSessionLimit() = runTest {
+        val urls = Array(MAX_SESSION_REQUESTS - 1) { DATA }
+        val fixture = DomBackend(loader(*urls), { reply() }).record(request, "full") { true }
+        assertEquals(MAX_SESSION_REQUESTS, fixture.entries.size)
+        assertTrue(fixture.complete)
+        val renderer = ScriptRenderer { url, html, _, services ->
+            urls.forEach { services.resource(it) }
+            assertFailsWith<BrowserFailure> { services.resource(DATA) }
+            RenderedDocument(html, url)
+        }
+        assertFailsWith<BrowserFailure> { offline(renderer).replay(request, fixture) }
+        assertEquals(0, liveRequests)
+    }
+
+    @Test
+    fun classifiesAndRendersTheSameSnapshotOfCallerSteps() = runTest {
+        val first = BrowserStep.WaitFor("body")
+        var reads = 0
+        val changing = object : AbstractList<BrowserStep>() {
+            override val size = 1
+            override fun get(index: Int): BrowserStep =
+                if (reads++ == 0) first else BrowserStep.Click("button")
+        }
+        val renderer = ScriptRenderer { url, html, steps, _ ->
+            assertEquals(first, steps.single())
+            RenderedDocument(html, url)
+        }
+        val recording = DomBackend(renderer, { reply() }).record(request.copy(steps = changing), "stable") { true }
+        assertEquals(1, reads)
+        assertEquals(START, offline().replay(request, recording).url)
+    }
+
+    @Test
     fun refusesSessionStateProxyCredentialsAndMutatingActions() = runTest {
         val fixture = capture()
         val withCookies = ScriptRenderer { url, html, _, services ->

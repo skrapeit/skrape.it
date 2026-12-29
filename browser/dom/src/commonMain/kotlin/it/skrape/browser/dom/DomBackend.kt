@@ -56,12 +56,12 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         requestHeaders = true,
     )
 
-    override suspend fun render(request: BrowserRequest): BrowserSnapshot = render(request, null)
+    override suspend fun render(request: BrowserRequest): BrowserSnapshot = render(request.snapshot(), null)
 
     /** Capture the bounded responses of this call in memory. Regular [render] does not retain them. */
     public suspend fun renderWithTrace(request: BrowserRequest): DomTrace {
         val trace = TraceRecorder()
-        val snapshot = render(request, trace)
+        val snapshot = render(request.snapshot(), trace)
         return DomTrace(snapshot, trace.responses.toList(), trace.errors.toList())
     }
 
@@ -85,8 +85,9 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         approve: (DomRecordedHop) -> Boolean = { false },
     ): DomRecording {
         val recorder = FixtureRecorder(source, maxBytes, approve)
-        val passive = request.passive()
-        render(request, recorder)
+        val input = request.snapshot()
+        val passive = input.passive()
+        render(input, recorder)
         return recorder.finish(policy, passive)
     }
 
@@ -114,8 +115,7 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         }
     }
 
-    private suspend fun render(request: BrowserRequest, capture: RenderCapture?): BrowserSnapshot {
-        val input = request.snapshot()
+    private suspend fun render(input: BrowserRequest, capture: RenderCapture?): BrowserSnapshot {
         input.validate()
         val mode = capabilities(input.steps)
         mode.validate(input)

@@ -109,7 +109,9 @@ internal class NavigationSession(
 
     private fun allowed(target: Url, owner: Url? = null): Boolean {
         val url = target.networkUrl
-        return allowUrl(url) && (owner == null || owner.sameOrigin(target) || allowExternalResource(url))
+        val permitted = allowUrl(url) && (owner == null || owner.sameOrigin(target) || allowExternalResource(url))
+        if (!permitted) replay?.reject(if (owner == null) "destination denied" else "resource denied")
+        return permitted
     }
 
     private fun permitted(access: ResourceLoad, target: Url, previous: Url? = null): Boolean =
@@ -175,8 +177,9 @@ internal class NavigationSession(
     }
 
     private suspend fun dispatch(request: Request, resource: ResourceContext? = null): SkrapeResponse {
-        requireBrowser(--remainingRequests >= 0, "Request limit exceeded")
+        // The prevalidated replay cursor enforces the same limit and remembers every extra attempt.
         if (replay != null) return replay.next(request, resource?.request, resource?.access)
+        requireBrowser(--remainingRequests >= 0, "Request limit exceeded")
         return checkNotNull(fetch)(request)
     }
 
