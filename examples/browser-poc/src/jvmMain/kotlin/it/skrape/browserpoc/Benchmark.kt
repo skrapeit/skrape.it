@@ -9,12 +9,13 @@ import kotlinx.serialization.json.*
 fun main(args: Array<String>) {
     require(args.size == 2 && args[0] == "smoke" ||
         args.size == 3 && args[0] == "blood" ||
-        args.size == 4 && args[0] == "measure") {
-        "Usage: smoke <report.json> | blood <report.json> <TodoMVC.zip> | measure <report.json> <TodoMVC.zip> <rounds>"
+        args.size == 4 && args[0] in setOf("measure", "profile", "profile-loss")) {
+        "Usage: smoke <report.json> | blood <report.json> <TodoMVC.zip> | " +
+            "(measure|profile|profile-loss) <report.json> <TodoMVC.zip> <rounds>"
     }
     val mode = args[0]
     val output = File(args[1])
-    val rounds = if (mode == "measure") args[3].toInt() else 1
+    val rounds = args.getOrNull(3)?.toInt() ?: 1
     require(rounds in 1..100)
     val names = benchmarkEngines(mode, System.getenv("SKRAPE_CHROMIUM"), System.getenv("SKRAPE_BLOOD"))
     val host = environment(names, mode)
@@ -22,9 +23,10 @@ fun main(args: Array<String>) {
     archive.use {
         (if (archive == null) Fixtures() else Fixtures(archive)).use { site ->
             val cases = smokeCases(site.baseUrl) + if (archive != null) todoCases(site.baseUrl) else emptyList()
+            val offers = if (mode.isProfile()) OfferSite() else null
             val workers = mutableMapOf<String, Result<EngineProcess>>()
             try {
-                for (name in names) workers[name] = startWorker(name, site.baseUrl)
+                for (name in names) workers[name] = startWorker(name, site.baseUrl, offers?.origin)
                 val rows = mutableListOf<JsonObject>()
                 fun run(phase: String, round: Int, scenarios: List<ComparisonCase>) {
                     for ((index, case) in scenarios.withIndex()) {
@@ -45,10 +47,15 @@ fun main(args: Array<String>) {
                     }
                 }
                 when (mode) {
-                    "measure" -> {
+                    "profile-loss" -> {
+                        val loss = lossCases(checkNotNull(offers).origin)
+                        repeat(rounds) { run("negative", it + 1, rotated(loss, it)) }
+                    }
+                    "measure", "profile" -> {
+                        val pair = offers?.let { offerCases(it.origin) }.orEmpty()
                         run("first-render", 0, cases.take(1))
-                        run("warmup", 0, cases)
-                        repeat(rounds) { run("measured", it + 1, cases) }
+                        run("warmup", 0, cases + pair)
+                        repeat(rounds) { run("measured", it + 1, cases + rotated(pair, it)) }
                     }
                     "blood" -> run("qualification", 1, cases)
                     else -> run("smoke", 1, cases)
@@ -68,13 +75,18 @@ fun main(args: Array<String>) {
                 val failures = rows.count { !it.passed() }
                 check(failures == 0) { "$failures of ${rows.size} attempts failed. See $output" }
             } finally {
-                workers.values.forEach { it.getOrNull()?.close() }
+                try {
+                    workers.values.forEach { it.getOrNull()?.close() }
+                } finally {
+                    offers?.close()
+                }
             }
         }
     }
 }
 
 internal fun benchmarkEngines(mode: String, chromium: String?, blood: String?): List<String> {
+    if (mode.isProfile()) return listOf("dom")
     if (mode == "blood") {
         require(!blood.isNullOrBlank()) { "Set SKRAPE_BLOOD for Blood qualification" }
         return listOf("blood")

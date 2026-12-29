@@ -93,7 +93,7 @@ internal object BundledWorker {
         return Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r-x------"))
     }
 
-    fun start(profile: DomResourceProfile = DomResourceProfile.STANDARD): Process {
+    fun start(profile: DomResourceProfile = DomResourceProfile.STANDARD, measure: Boolean = false): Process {
         val mac = target == "macosArm64"
         val args = buildList {
             if (mac) {
@@ -102,6 +102,7 @@ internal object BundledWorker {
             }
             add(binary.toString())
             if (profile == DomResourceProfile.EXTENDED) add("--extended")
+            if (measure) add("--profile")
         }
         val builder = ProcessBuilder(args).directory(binary.parent.toFile())
         builder.environment().apply {

@@ -11,7 +11,14 @@ internal fun jvmProtocol(
     output: OutputStream,
     session: Boolean = false,
     animationRead: String? = null,
-): WorkerProtocol = WorkerProtocol(JvmWorkerPipe(input, output), session, animationRead, jvmChecks)
+    timings: WorkerTimings? = null,
+): WorkerProtocol {
+    val pipe = JvmWorkerPipe(input, output)
+    if (timings == null) return WorkerProtocol(pipe, session, animationRead, jvmChecks)
+    check(!session && animationRead == null)
+    pipe.awaitReady()
+    return WorkerProtocol(pipe, checks = jvmChecks, timing = timings::record)
+}
 
 private class JvmWorkerPipe(input: InputStream, output: OutputStream) : WorkerPipe {
     private val source = DataInputStream(input.buffered())

@@ -53,6 +53,7 @@ internal class WorkerProtocol(
     private val session: Boolean = false,
     private val animationRead: String? = null,
     private val checks: WorkerChecks? = null,
+    private val timing: ((String) -> Unit)? = null,
 ) {
     private var remainingInput = 7 * 1024 * 1024
     private var started = false
@@ -229,15 +230,20 @@ internal class WorkerProtocol(
         )
         capture?.accept(document, read(WorkerWire.LAYOUT_BYTES))
         if (capture?.preview == true) capture.details(read(PreviewWire.BYTES), read(PreviewWire.RESULT_BYTES))
-        if (final) requireBrowser(pipe.atEnd(), "Trailing worker output")
-        else requireBrowser(destination == null, "Interactive page already navigated")
+        if (final) {
+            // The one timing field has its own cap. Profiling never changes the document quota.
+            timing?.invoke(read(WorkerWire.PROFILE_BYTES, metadata = true))
+            requireBrowser(pipe.atEnd(), "Trailing worker output")
+        } else {
+            requireBrowser(destination == null, "Interactive page already navigated")
+        }
         return document
     }
 
-    private fun read(limit: Int = WorkerWire.URL_BYTES): String {
+    private fun read(limit: Int = WorkerWire.URL_BYTES, metadata: Boolean = false): String {
         val size = pipe.readInt()
-        requireBrowser(size in 0..minOf(limit, remainingInput), "Invalid worker frame")
-        remainingInput -= size
+        requireBrowser(size in 0..limit && (metadata || size <= remainingInput), "Invalid worker frame")
+        if (!metadata) remainingInput -= size
         val data = ByteArray(size).also(pipe::readFully)
         return try {
             data.decodeToString(throwOnInvalidSequence = true)

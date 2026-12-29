@@ -8,6 +8,21 @@ import strikt.assertions.isEqualTo
 
 class ProcessTreeSampleTest {
     @Test
+    fun `worker high water marks exclude the adapter JVM and are never added together`() {
+        val totals = ProcessTreeTotals(linux = true, profileRoot = "adapter")
+        val adapter = ProcessReading("adapter", 0L, LinuxStatus(90, 1, 200))
+        totals.record(listOf(adapter))
+        expectThat(totals.metrics()["childHwmKiB"]).isEqualTo(JsonNull)
+        totals.record(listOf(adapter, ProcessReading("a", 0, LinuxStatus(30, 2, 55))))
+        totals.record(listOf(adapter, ProcessReading("a", 0, LinuxStatus(20, 2, 65))))
+        totals.record(listOf(adapter, ProcessReading("b", 0, LinuxStatus(40, 2, 42))))
+        val metrics = totals.metrics()
+        expectThat(metrics["childrenObserved"]).isEqualTo(JsonPrimitive(2))
+        expectThat(metrics["childHwmKiB"]).isEqualTo(JsonPrimitive(65))
+        expectThat(metrics["peakRssKiB"]).isEqualTo(JsonPrimitive(130))
+    }
+
+    @Test
     fun `CPU counts new children from launch and peaks use simultaneous readings`() {
         val totals = ProcessTreeTotals<String>(linux = true)
         totals.record(listOf(

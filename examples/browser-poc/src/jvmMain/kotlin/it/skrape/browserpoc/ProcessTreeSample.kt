@@ -8,9 +8,9 @@ import java.io.IOException
 
 // Sample from the coordinator so its CPU and memory do not count towards the worker.
 // Processes that start and exit between observations can escape sampling entirely.
-internal class ProcessTreeSample(private val root: ProcessHandle) {
+internal class ProcessTreeSample(private val root: ProcessHandle, profile: Boolean = false) {
     private val linux = System.getProperty("os.name") == "Linux"
-    private val totals = ProcessTreeTotals<ProcessHandle>(linux)
+    private val totals = ProcessTreeTotals(linux, profileRoot = root.takeIf { profile })
 
     fun sample() {
         val processes = root.descendants().use { listOf(root) + it.toList() }
@@ -25,13 +25,15 @@ internal class ProcessTreeSample(private val root: ProcessHandle) {
 
 internal class ProcessReading<P>(val process: P, val cpuNanos: Long?, val status: LinuxStatus?)
 
-internal class ProcessTreeTotals<P>(private val linux: Boolean) {
+internal class ProcessTreeTotals<P>(private val linux: Boolean, private val profileRoot: P? = null) {
     private val previousCpu = mutableMapOf<P, Long?>()
     private var cpuNanos: Long? = null
     private var peakRssKiB: Long? = null
     private var peakThreads: Long? = null
     private var samples = 0
     private var incompleteSamples = 0
+    private val observedChildren = mutableSetOf<P>()
+    private var childHwmKiB: Long? = null
 
     fun record(readings: List<ProcessReading<P>>) {
         var rss = 0L
@@ -46,6 +48,11 @@ internal class ProcessTreeTotals<P>(private val linux: Boolean) {
             } else {
                 rss += status.rssKiB
                 threads += status.threads
+                // The long-lived adapter JVM would carry its high water mark across cases.
+                if (profileRoot != null && reading.process != profileRoot && status.hwmKiB != null) {
+                    observedChildren += reading.process
+                    childHwmKiB = maxOf(childHwmKiB ?: 0L, status.hwmKiB)
+                }
             }
         }
         if (threads > 0) {
@@ -68,22 +75,28 @@ internal class ProcessTreeTotals<P>(private val linux: Boolean) {
     fun metrics(): JsonObject = buildJsonObject {
         put("cpuMs", cpuNanos?.div(1_000_000.0))
         put("peakRssKiB", peakRssKiB)
+        if (profileRoot != null) {
+            put("childHwmKiB", childHwmKiB)
+            put("childrenObserved", observedChildren.size)
+        }
         put("peakThreads", peakThreads)
         put("samples", samples)
         put("incompleteSamples", incompleteSamples)
     }
 }
 
-internal data class LinuxStatus(val rssKiB: Long, val threads: Long)
+internal data class LinuxStatus(val rssKiB: Long, val threads: Long, val hwmKiB: Long? = null)
 
 private fun ProcessHandle.linuxStatus(): LinuxStatus? = try {
     File("/proc/${pid()}/status").useLines { lines ->
         var rss: Long? = null
+        var highWater: Long? = null
         for (line in lines) {
+            if (line.startsWith("VmHWM:")) highWater = line.substringAfter(':').trim().substringBefore(' ').toLongOrNull()
             if (line.startsWith("VmRSS:")) rss = line.substringAfter(':').trim().substringBefore(' ').toLongOrNull()
             if (line.startsWith("Threads:")) {
                 val threads = line.substringAfter(':').trim().toLongOrNull()
-                if (rss != null && threads != null) return@useLines LinuxStatus(rss, threads)
+                if (rss != null && threads != null) return@useLines LinuxStatus(rss, threads, highWater)
             }
         }
         null

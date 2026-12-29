@@ -31,6 +31,7 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
     private val allowExternalResource: (String) -> Boolean,
     private val proxy: ProxyCapabilities,
     private val configureNavigation: Request.() -> Unit,
+    private val skippedResources: ResourceSkips,
 ) : BrowserBackend {
     public constructor(
         renderer: ScriptRenderer,
@@ -39,14 +40,36 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         allowExternalResource: (String) -> Boolean = { false },
         proxy: ProxyCapabilities = ProxyCapabilities(),
         configureNavigation: Request.() -> Unit = {},
-    ) : this(ResourcePolicy.SAME_ORIGIN, renderer, fetch, allowUrl, allowExternalResource, proxy, configureNavigation)
+    ) : this(
+        ResourcePolicy.SAME_ORIGIN, renderer, fetch, allowUrl, allowExternalResource, proxy, configureNavigation,
+        ResourceSkips.NONE,
+    )
 
     /** Return a new backend. In browser mode the legacy external read grant has no effect. */
-    public fun withResourcePolicy(policy: ResourcePolicy): DomBackend =
-        DomBackend(policy, renderer, fetch, allowUrl, allowExternalResource, proxy, configureNavigation)
+    public fun withResourcePolicy(policy: ResourcePolicy): DomBackend = DomBackend(
+        policy, renderer, fetch, allowUrl, allowExternalResource, proxy, configureNavigation, skippedResources,
+    )
 
-    internal fun withRenderer(wrap: (ScriptRenderer) -> ScriptRenderer): DomBackend =
-        DomBackend(policy, wrap(renderer), fetch, allowUrl, allowExternalResource, proxy, configureNavigation)
+    /**
+     * Return a new backend that skips GETs for external scripts, modules and stylesheets
+     * at the exact outgoing [urls], including query strings. The rules apply after policy
+     * checks on each hop, including redirects. Documents and Fetch/XHR are unaffected.
+     * Missing resources can change the result. Skipped requests make a recording incomplete.
+     * Pass an empty set to restore normal loading.
+     *
+     * @throws IllegalArgumentException for more than 32 URLs or an entry that exceeds 2 KiB
+     * in UTF-8 or is not an absolute HTTP(S) URL without user information or a fragment.
+     */
+    public fun withSkippedResources(urls: Set<String>): DomBackend = DomBackend(
+        policy, renderer, fetch, allowUrl, allowExternalResource, proxy, configureNavigation, ResourceSkips(urls),
+    )
+
+    internal fun withRenderer(wrap: (ScriptRenderer) -> ScriptRenderer): DomBackend = DomBackend(
+        policy, wrap(renderer), fetch, allowUrl, allowExternalResource, proxy, configureNavigation, skippedResources,
+    )
+
+    internal suspend fun renderMeasured(request: BrowserRequest, capture: RenderCapture): BrowserSnapshot =
+        render(request.snapshot(), capture)
 
     override fun capabilities(steps: List<BrowserStep>): BrowserCapabilities = BrowserCapabilities(
         backend = "DOM",
@@ -87,7 +110,7 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         val recorder = FixtureRecorder(source, maxBytes, approve)
         val input = request.snapshot()
         val passive = input.passive()
-        val initial = initialRequest(input)
+        val initial = initialRequest(input, configureNavigation)
         render(input, recorder, initial)
         return recorder.finish(policy, passive, initial.followRedirects)
     }
@@ -109,39 +132,26 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         require(input.steps.size <= WorkerWire.ACTIONS) { "Too many browser actions" }
         return withBrowserDeadline(input.timeout) {
             val replay = FixtureReplay.open(recording, policy, input)
+            skippedResources.requireCompatible(recording)
             val initial = Request(url = input.url, timeout = input.timeout, followRedirects = recording.followRedirects)
-            val session = NavigationSession(initial, null, allowExternalResource, replay, policy, allowUrl)
-            val result = session.browse(input.steps)
+            val session = NavigationSession(
+                initial, null, allowExternalResource, SessionRequests(replay, skippedResources), policy, allowUrl,
+            )
+            val result = session.browse(renderer, policy, input.steps)
             replay.finish()
             result
         }
     }
 
-    private fun initialRequest(input: BrowserRequest): Request {
-        input.validate()
-        val mode = capabilities(input.steps)
-        mode.validate(input)
-        require(input.steps.size <= WorkerWire.ACTIONS) { "Too many browser actions" }
-        val options = Request().apply(configureNavigation)
-        require(options.proxyConfig == null) { "Select the proxy on BrowserRequest" }
-        val headers = buildHeaders(emptyMap()) {
-            options.headers.forEach { [name, value] -> name to value }
-            input.headers.forEach { [name, value] -> name to value }
-        }
-        mode.validate(input.copy(headers = headers))
-        return options.copy(
-            url = input.url, timeout = input.timeout, proxyConfig = input.proxyConfig,
-            cookies = options.cookies.toMap(), headers = headers,
-        )
-    }
-
     private suspend fun render(
         input: BrowserRequest,
         capture: RenderCapture?,
-        initial: Request = initialRequest(input),
+        initial: Request = initialRequest(input, configureNavigation),
     ): BrowserSnapshot = withBrowserDeadline(input.timeout) {
-        val session = NavigationSession(initial, fetch, allowExternalResource, capture, policy, allowUrl)
-        session.browse(input.steps)
+        val session = NavigationSession(
+            initial, fetch, allowExternalResource, SessionRequests(capture, skippedResources), policy, allowUrl,
+        )
+        session.browse(renderer, policy, input.steps)
     }
 
     /** Render supplied HTML offline. [timeout] must be a positive whole number of milliseconds. */
@@ -153,46 +163,66 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
             renderer.render(url, html, emptyList(), session.services(Url(url))).html
         }
     }
-
-    private suspend fun NavigationSession.browse(steps: List<BrowserStep>): BrowserSnapshot {
-        var next: Url? = null
-        var pending = steps
-        repeat(MAX_DOCUMENTS) {
-            (val url, val response) = navigate(next)
-            val location = url.pageUrl()
-            val responseUrl = location.substringBefore('#')
-            val type = response.contentType?.substringBefore(';')?.trim()
-            if (type != null && !type.equals("text/html", ignoreCase = true)) {
-                requireBrowser(pending.isEmpty(), "Actions require HTML")
-                return BrowserSnapshot(response.body, location, response.navigation(responseUrl))
-            }
-            val headers = response.headerValues("Content-Security-Policy")
-            val result = renderer.render(location, response.body, pending, services(url, headers))
-            if (result.scriptErrors.isNotEmpty()) replay?.rejectResponse("script failed")
-            trace?.errors?.addAll(result.scriptErrors)
-            val finalUrl = address(result.url)
-            requireBrowser(url.sameOrigin(finalUrl), "Invalid history origin")
-            val move = result.navigation
-            if (move == null) {
-                val navigation = if (responseUrl == finalUrl.networkUrl) response.navigation(responseUrl) else null
-                return BrowserSnapshot(result.html, result.url, navigation)
-            }
-            requireBrowser(move.completedSteps in 0..pending.size, "Invalid action continuation")
-            val destination = address(move.destination)
-            requireBrowser(
-                policy != ResourcePolicy.SAME_ORIGIN || url.sameOrigin(destination),
-                "Cross-origin action navigation",
-            )
-            pending = pending.drop(move.completedSteps)
-            next = destination
-        }
-        throw BrowserFailure("Document navigation limit exceeded")
-    }
-
-    private companion object {
-        const val MAX_DOCUMENTS = 8
-    }
 }
+
+private fun DomBackend.initialRequest(input: BrowserRequest, configureNavigation: Request.() -> Unit): Request {
+    input.validate()
+    val mode = capabilities(input.steps)
+    mode.validate(input)
+    require(input.steps.size <= WorkerWire.ACTIONS) { "Too many browser actions" }
+    val options = Request().apply(configureNavigation)
+    require(options.proxyConfig == null) { "Select the proxy on BrowserRequest" }
+    val headers = buildHeaders(emptyMap()) {
+        options.headers.forEach { [name, value] -> name to value }
+        input.headers.forEach { [name, value] -> name to value }
+    }
+    mode.validate(input.copy(headers = headers))
+    return options.copy(
+        url = input.url, timeout = input.timeout, proxyConfig = input.proxyConfig,
+        cookies = options.cookies.toMap(), headers = headers,
+    )
+}
+
+private suspend fun NavigationSession.browse(
+    renderer: ScriptRenderer,
+    policy: ResourcePolicy,
+    steps: List<BrowserStep>,
+): BrowserSnapshot {
+    var next: Url? = null
+    var pending = steps
+    repeat(MAX_DOCUMENTS) {
+        (val url, val response) = navigate(next)
+        val location = url.pageUrl()
+        val responseUrl = location.substringBefore('#')
+        val type = response.contentType?.substringBefore(';')?.trim()
+        if (type != null && !type.equals("text/html", ignoreCase = true)) {
+            requireBrowser(pending.isEmpty(), "Actions require HTML")
+            return BrowserSnapshot(response.body, location, response.navigation(responseUrl))
+        }
+        val headers = response.headerValues("Content-Security-Policy")
+        val result = renderer.render(location, response.body, pending, services(url, headers))
+        if (result.scriptErrors.isNotEmpty()) replay?.rejectResponse("script failed")
+        trace?.errors?.addAll(result.scriptErrors)
+        val finalUrl = address(result.url)
+        requireBrowser(url.sameOrigin(finalUrl), "Invalid history origin")
+        val move = result.navigation
+        if (move == null) {
+            val navigation = if (responseUrl == finalUrl.networkUrl) response.navigation(responseUrl) else null
+            return BrowserSnapshot(result.html, result.url, navigation)
+        }
+        requireBrowser(move.completedSteps in 0..pending.size, "Invalid action continuation")
+        val destination = address(move.destination)
+        requireBrowser(
+            policy != ResourcePolicy.SAME_ORIGIN || url.sameOrigin(destination),
+            "Cross-origin action navigation",
+        )
+        pending = pending.drop(move.completedSteps)
+        next = destination
+    }
+    throw BrowserFailure("Document navigation limit exceeded")
+}
+
+private const val MAX_DOCUMENTS = 8
 
 private fun SkrapeResponse.navigation(location: String): Navigation = Navigation(
     status.code,

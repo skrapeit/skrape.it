@@ -30,6 +30,49 @@ to select a network policy independently. Injected JVM backends can use
 `BundledRenderer(profile = DomResourceProfile.EXTENDED)`. Offline sessions and the portable renderer
 keep their existing limits.
 
+### Measure one render
+
+The development build after 2.0.0-rc.3 adds the JVM extension
+`it.skrape.browser.dom.renderWithProfile`. It returns a `DomRenderProfile`
+with the [snapshot from that call](../../docs/2.0/browser.md#measure-a-render-before-skipping-resources).
+It shares the bundled renderer's concurrency limit and applies the same
+request timeout, policy and execution profile. A custom renderer fails
+before transport. Cancellation, timeouts and failed renders propagate
+without partial results. A successful snapshot can still have `scriptErrors`.
+The metrics contain counts and durations. Handle the snapshot itself as sensitive data.
+
+| Field | What it measures across a render |
+| --- | --- |
+| `elapsed` | Host wall time from starting the render through the final result, including waiting for worker slots. |
+| `transport` and `requests` | Time in the configured transport and number of calls, including preflights and redirects. |
+| `requestBodyBytes` and `responseBodyBytes` | Body bytes at the adapter boundary. Text counts as UTF-8. Headers and compression on the wire are excluded. |
+| `snapshotBytes` | UTF-8 length of the final HTML. |
+| `documents` and `launch` | Workers started and time through their isolation handshakes, including first extraction of the executable. A non-HTML response can skip the worker. |
+| `initialization`, `parsing`, `scripting`, `serialization` | Separate [worker intervals](worker/README.md) for engine and page setup, parsing, script execution and building the snapshot. |
+| `parentWait` | Worker time exchanging messages with the host. This can overlap transport. |
+
+Use `elapsed` for end-to-end comparisons. Adding stage times can count
+network waits twice and omit scheduling and cleanup. The
+[offline harness](../../examples/browser-poc/dom-profile.md) also samples
+process memory on Linux. Ordinary `render` calls request no timing data.
+
+### Skip an optional script or stylesheet
+
+`withSkippedResources(urls)` returns a backend with a copy of the supplied set.
+It replaces the previous selection. Use up to 32 absolute HTTP(S) URLs,
+each at most 2 KiB in UTF-8, without user information or a fragment.
+Match the exact outgoing URL including its query. Only GETs for embedded
+scripts, modules and stylesheets can be skipped. Document navigation,
+Fetch and XHR keep working even if they use the same URL.
+
+The existing URL, origin, credential and proxy checks still run on each hop.
+The selection grants no new access. A skipped redirect target prevents
+that request only. Earlier hops still count towards traffic and may have
+set cookies. A skipped hop consumes a session request slot but never reaches
+the transport. Skipping makes a recording incomplete and conflicting replay
+entries are rejected. Always check the fields you need, even if scripts
+reported no errors. Pass `emptySet()` or reuse the original backend to restore loading.
+
 ### What does rendering mean here?
 
 For `document.querySelector("h1").textContent = "Hello"`, QuickJS executes the

@@ -115,6 +115,8 @@ private val largePages = domBrowser(profile = DomResourceProfile.EXTENDED, paral
 ```
 
 [Compare the limits](reference.md#execution-profiles) before changing the default for a workload.
+Use [`renderWithProfile`](reference.md#measure-one-render) on the bundled JVM renderer
+to measure the cost of a page and check which resources the result depends on.
 
 ### Control scripts and inspect requests
 

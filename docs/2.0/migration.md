@@ -443,6 +443,12 @@ import `it.skrape.browser.dom.DomResourceProfile` and pass
 `profile = DomResourceProfile.EXTENDED` to `domBrowser` or `BundledRenderer`.
 The backend never repeats a navigation or action to change profiles.
 
+The development build after 2.0.0-rc.3 also supports [one-call measurements](browser.md#measure-a-render-before-skipping-resources).
+Import `it.skrape.browser.dom.renderWithProfile` on the JVM and read the returned
+`snapshot`. Existing `render` calls keep their protocol and limits. Resource
+skipping is opt-in. Clear a selection with `withSkippedResources(emptySet())`
+before recording a complete fixture.
+
 Existing calls keep the same-origin resource policy. For pages that load scripts
 from a CDN or read a separate API, import `it.skrape.browser.dom.ResourcePolicy`
 and opt in with `domBrowser(resourcePolicy = ResourcePolicy.BROWSER)`. For an

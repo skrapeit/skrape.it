@@ -85,6 +85,36 @@ and try `domBrowser(profile = DomResourceProfile.EXTENDED, parallelism = 2)`.
 The [execution profile](../../browser/dom/reference.md#execution-profiles) changes the
 QuickJS time and heap limits. Network permissions and the request timeout stay the same.
 
+### Measure a render before skipping resources
+
+In the development build after 2.0.0-rc.3, the bundled JVM renderer can
+[measure one navigation](../../browser/dom/reference.md#measure-one-render).
+Read the extracted value and timings from the same call. Running a second
+render repeats the actions and may repeat writes.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.dom.ResourcePolicy
+import it.skrape.browser.dom.domBrowser
+import it.skrape.browser.dom.renderWithProfile
+import it.skrape.browser.htmlDocument
+
+suspend fun inspectPrice() {
+    val browser = domBrowser(ResourcePolicy.BROWSER, allowUrl = { it.startsWith("https://shop.example/") })
+    val request = BrowserRequest("https://shop.example/offer")
+    val report = browser.renderWithProfile(request)
+    val price = report.snapshot.htmlDocument { findSingle("#price").text }
+    check(price == "499" && report.scriptErrors == 0)
+    println("${report.requests} requests in ${report.elapsed}, worker launch ${report.launch}")
+}
+```
+
+To try a smaller load on a repeatable fixture, create
+`browser.withSkippedResources(setOf("https://shop.example/badge.js"))`.
+Check the extracted fields again. The [offer example](../../examples/browser-poc/dom-profile.md)
+also tests an essential stylesheet and script. Keep the original backend
+or pass `emptySet()` to restore normal loading. Use `render(request)` to stop profiling.
+
 ### Wait for a new price in an existing element
 
 In the development build after rc.3, use a plan when a CSS match alone would still
