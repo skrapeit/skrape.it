@@ -128,7 +128,8 @@ private fun JsonObject.isRelevant(): Boolean {
     val method = text("method")
     return "id" in this || method == "Fetch.requestPaused" || method == "Fetch.authRequired" ||
         method == "Page.lifecycleEvent" || method == "Network.responseReceivedExtraInfo" ||
-        (method == "Network.requestWillBeSent" || method == "Network.responseReceived") &&
+        (method == "Network.requestWillBeSent" || method == "Network.responseReceived" ||
+            method == "Network.loadingFailed") &&
         getValue("params").jsonObject.text("type") == "Document"
 }
 

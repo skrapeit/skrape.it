@@ -75,8 +75,15 @@ public class RemotePlanRenderer(
                     backend.execute(BrowserPlan(request, plan.operations))
                 }
             }
-            if (snapshot == null) Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
-            else Reply(HttpURLConnection.HTTP_OK, encodeSnapshot(snapshot, PLAN_VERSION))
+            if (snapshot == null) {
+                Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
+            } else {
+                // A blocking executor can prevent the timeout callback from running.
+                budget.remaining()
+                val body = encodeSnapshot(snapshot, PLAN_VERSION)
+                budget.remaining()
+                Reply(HttpURLConnection.HTTP_OK, body)
+            }
         }
     } catch (error: UnsupportedBrowserOperation) {
         rejected(error.stepIndex, "unsupported")

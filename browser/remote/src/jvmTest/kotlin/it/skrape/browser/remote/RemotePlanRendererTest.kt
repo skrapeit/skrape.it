@@ -186,6 +186,22 @@ class RemotePlanRendererTest {
     }
 
     @Test
+    fun refusesALateResultEvenIfTheEngineBlocksTimeoutDispatch() {
+        val engine = PlanEngine {
+            Thread.sleep(300)
+            PAGE
+        }
+        withEndpoint(RemotePlanRenderer(engine, TOKEN, { true })) { endpoint ->
+            val body = """{"version":3,"url":"$TARGET","timeoutMillis":150,"operations":[]}"""
+            val post = HttpRequest.newBuilder(URI(endpoint)).header("Authorization", "Bearer $TOKEN")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build()
+            val response = HttpClient.newHttpClient().send(post, HttpResponse.BodyHandlers.ofString())
+            expectThat(response.statusCode()).isEqualTo(504)
+        }
+        expectThat(engine.plans.size).isEqualTo(1)
+    }
+
+    @Test
     fun propagatesAnEngineTimeoutWithoutEchoingTheSelectorOrRetrying() {
         val engine = PlanEngine { throw BrowserTimeout("private") }
         withEndpoint(RemotePlanRenderer(engine, TOKEN, { true })) { endpoint ->

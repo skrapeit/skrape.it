@@ -38,6 +38,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import strikt.api.expectThat
@@ -233,6 +234,28 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
             }
             val result = chromium().render(plan)
             expectThat(result.url).isEqualTo(site.url + "/result?q=Test")
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [204, 205])
+    suspend fun chromiumKeepsWaitingOnTheCurrentPageAfterANoContentSubmit(status: Int) {
+        NativeBrowserFixture(noContentStatus = status).use { site ->
+            val plan = BrowserRequest(site.url + "/form", timeout = 4.seconds).plan {
+                javascript("""
+                    const form = document.querySelector("form");
+                    form.action = "/no-content";
+                    form.onsubmit = () => setTimeout(() => {
+                        document.querySelector('button').textContent = 'Saved';
+                    }, 200);
+                """.trimIndent())
+                click("button")
+                waitForText("button", "Saved")
+            }
+            val result = chromium().render(plan)
+            expectThat(result.url).isEqualTo(site.url + "/form")
+            expectThat(result.navigation?.status).isEqualTo(200)
+            expectThat(site.noContentRequests.get()).isEqualTo(1)
         }
     }
 
@@ -450,12 +473,13 @@ internal suspend fun BrowserBackend.checkProxyRouting(io: CoroutineDispatcher = 
     }
 }
 
-internal class NativeBrowserFixture : AutoCloseable {
+internal class NativeBrowserFixture(noContentStatus: Int = 204) : AutoCloseable {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val url: String get() = "http://127.0.0.1:${server.address.port}"
     val motionStarted = CompletableDeferred<Unit>()
     val opened = CompletableDeferred<Unit>()
     val startedScript = CompletableDeferred<Unit>()
+    val noContentRequests = AtomicInteger()
 
     init {
         server.createContext("/motion-started") {
@@ -488,6 +512,11 @@ internal class NativeBrowserFixture : AutoCloseable {
             """.trimIndent())
         }
         server.createContext("/submit") { it.redirect("/result?" + it.requestURI.rawQuery) }
+        server.createContext("/no-content") {
+            noContentRequests.incrementAndGet()
+            it.sendResponseHeaders(noContentStatus, -1)
+            it.close()
+        }
         server.createContext("/result") {
             it.responseHeaders.add("Set-Cookie", "sent=1; Path=/")
             it.responseHeaders.add("Set-Cookie", "accepted=2; Path=/")

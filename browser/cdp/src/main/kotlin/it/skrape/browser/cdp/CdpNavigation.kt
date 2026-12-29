@@ -17,18 +17,34 @@ internal class CdpNavigation(private val session: String, private val frame: Str
         if (event.text("sessionId") != session) return
         val data = event.getValue("params").jsonObject
         when (event.text("method")) {
-            "Network.requestWillBeSent" -> if (data.text("frameId") == frame) {
-                if (request != data.text("requestId")) rawHeaders.clear()
-                request = data.text("requestId")
-                requestedLoader = data.text("loaderId")
+            "Network.requestWillBeSent" -> if (data.text("frameId") == frame) beginRequest(data)
+            "Network.responseReceived" -> if (data.text("frameId") == frame) receiveResponse(data)
+            "Network.loadingFailed" -> if (data.text("requestId") == request && data.text("canceled") == "true") {
+                requestedLoader = readyLoader
             }
-            "Network.responseReceived" -> if (data.text("frameId") == frame) response = data
             "Network.responseReceivedExtraInfo" -> if (request == data.text("requestId")) {
                 rawHeaders[data.getValue("statusCode").jsonPrimitive.int] = data.getValue("headers").jsonObject
             }
             "Page.lifecycleEvent" -> if (data.text("frameId") == frame && data.text("name") == "DOMContentLoaded") {
                 readyLoader = data.text("loaderId")
             }
+        }
+    }
+
+    private fun beginRequest(data: JsonObject) {
+        if (request != data.text("requestId")) rawHeaders.clear()
+        request = data.text("requestId")
+        requestedLoader = data.text("loaderId")
+    }
+
+    private fun receiveResponse(data: JsonObject) {
+        // A no-content submission keeps the active document. Its provisional loader will
+        // never dispatch DOMContentLoaded. Keep the existing document's response as well.
+        val status = data.getValue("response").jsonObject.getValue("status").jsonPrimitive.int
+        if (status == HTTP_NO_CONTENT || status == HTTP_RESET_CONTENT) {
+            if (data.text("requestId") == request) requestedLoader = readyLoader
+        } else {
+            response = data
         }
     }
 
@@ -56,3 +72,6 @@ internal class CdpNavigation(private val session: String, private val frame: Str
         }
     }
 }
+
+private const val HTTP_NO_CONTENT = 204
+private const val HTTP_RESET_CONTENT = 205
