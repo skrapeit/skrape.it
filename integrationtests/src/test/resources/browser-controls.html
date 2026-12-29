@@ -13,6 +13,15 @@
     <input id="delivery" type="checkbox">
     <input id="radio" type="radio">
     <input id="blocked" type="checkbox" onclick="event.preventDefault()">
+    <input id="newDelivery" type="checkbox" onchange="this.outerHTML = this.outerHTML">
+    <select id="newSize" onchange="this.outerHTML = this.outerHTML">
+        <option value="">Choose</option>
+        <option value="XL">Large</option>
+    </select>
+    <select id="newOptions" onchange="this.innerHTML = '<option value=XL>New</option>'">
+        <option value="">Choose</option>
+        <option value="XL">Large</option>
+    </select>
     <select id="multiple" multiple><option value="L">Large</option></select>
     <fieldset disabled>
         <select id="sizes"><option value="XL">Large</option></select>

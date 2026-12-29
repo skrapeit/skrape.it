@@ -94,6 +94,17 @@ class NativeBrowserControlsTest {
     }
 
     @Test
+    fun rejectsAChangeWhenTheHandlerReplacesTheCheckbox() {
+        reject("control.check@1", "state rejected") { check("#newDelivery") }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["#newSize", "#newOptions"])
+    fun rejectsASelectionOnAReplacedSelectOrOption(selector: String) {
+        reject("control.select@1", "state rejected") { select(selector, "XL") }
+    }
+
+    @Test
     fun invalidSelectorsDoNotLeakTheSelectorOrTheOptionValue() {
         ControlSite().use { site ->
             val plan = site.request.plan { select("[!private]", "secret") }

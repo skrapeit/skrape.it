@@ -69,7 +69,8 @@ private fun BrowserControl.Select.selectionScript(): String = """
     element.selectedIndex = option.index;
     element.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     element.dispatchEvent(new Event('change', { bubbles: true }));
-    return option.selected && element.value === value ? "ok" : "state rejected";
+    return element.isConnected && !element.multiple && element.selectedOptions[0] === option &&
+        element.value === value ? "ok" : "state rejected";
 """.trimIndent()
 
 private fun checkboxScript(checked: Boolean): String = """
@@ -77,7 +78,8 @@ private fun checkboxScript(checked: Boolean): String = """
     if (element.matches(':disabled')) return "disabled";
     const checked = $checked;
     if (element.checked !== checked) element.click();
-    return element.checked === checked ? "ok" : "state rejected";
+    return element.isConnected && element.type === 'checkbox' &&
+        element.checked === checked ? "ok" : "state rejected";
 """.trimIndent()
 
 private const val SCROLL_TO = """

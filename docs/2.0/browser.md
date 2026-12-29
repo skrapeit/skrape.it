@@ -189,8 +189,9 @@ suspend fun deliveryOptions(shell: Path, url: String): String {
 An enabled control already in the requested state emits no events. Form actions
 use the DOM and can work on hidden controls. They do not operate the native
 option popup or issue trusted mouse clicks. The checkbox comparison uses
-`checked` alone, regardless of `indeterminate`. Use a wait to observe a page
-update. Serializing HTML may omit live property changes.
+`checked` alone, regardless of `indeterminate`. If a synchronous event handler
+replaces the control or the selected option, the plan fails without retrying.
+Use a wait to observe a page update. Serializing HTML may omit live property changes.
 
 Controls follow the same [selector search](../../browser/cdp/README.md#css-actions-and-shadow-roots)
 and deadline as `click`. The first match wins. A missing target waits, but a
