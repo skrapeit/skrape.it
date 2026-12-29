@@ -210,9 +210,9 @@ private class ReceiptShop(private val mode: String = "valid") : AutoCloseable {
         server.start()
     }
 
-    fun target(limit: Int = body.size) = DownloadTarget(url + "/receipt", "order.bin", maxBytes = limit)
+    fun target(limit: Int = body.size) = DownloadTarget("$url/receipt", "order.bin", maxBytes = limit)
 
-    fun plan(timeout: Duration = 10.seconds) = BrowserRequest(url + "/form", timeout = timeout).plan {
+    fun plan(timeout: Duration = 10.seconds) = BrowserRequest("$url/form", timeout = timeout).plan {
         waitForVisible("#send")
     }
 
@@ -223,7 +223,7 @@ private class ReceiptShop(private val mode: String = "valid") : AutoCloseable {
         val disposition = if (mode == "inline") "inline" else "attachment"
         exchange.responseHeaders.apply {
             add("Content-Type", "application/octet-stream")
-            add("Content-Disposition", disposition + "; filename=\"../../remote.bin\"")
+            add("Content-Disposition", "$disposition; filename=\"../../remote.bin\"")
             add("Connection", "close")
             if (mode == "redirect") add("Location", "/receipt")
         }
