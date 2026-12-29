@@ -16,6 +16,9 @@ public class Recipe internal constructor(
     internal val expectRows: Long?,
     internal val fields: List<Field>,
 ) {
+    /** A scalar row key must be declared even for an empty listing. */
+    public fun declaresScalar(key: String): Boolean = fields.any { it.key == key && it.expect != Expect.MANY }
+
     public companion object {
         /**
          * Validate all fields and selectors without access to the page. Throws [RecipeException]

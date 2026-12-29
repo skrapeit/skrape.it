@@ -6,6 +6,8 @@ import kotlinx.serialization.json.*
 
 internal const val PAGE_SIZE = 16
 
+internal fun MatchGroup.reference(source: String, candidate: Int) = "$source/$row/$field/$candidate"
+
 internal fun JsonObjectBuilder.putEvidence(source: String, groups: List<MatchGroup>, run: String?, offset: Int = 0) {
     var skip = offset
     var emitted = 0
@@ -19,7 +21,7 @@ internal fun JsonObjectBuilder.putEvidence(source: String, groups: List<MatchGro
                 if (emitted == PAGE_SIZE) break
                 addJsonObject {
                     put("evidenceVersion", 1)
-                    put("id", "$source/${group.row}/${group.field}/$candidate")
+                    put("id", group.reference(source, candidate))
                     put("rule", group.rule)
                     put("locator", "row[${group.row}]/${group.field}[$candidate]")
                     put("matched", group.count)
