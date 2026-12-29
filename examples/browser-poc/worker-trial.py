@@ -45,13 +45,20 @@ def checked(folder, rounds):
         row = rows[0]
         require(row["remainingChildren"] == 0, f"Unreaped process {key}")
         require(row["idleChildren"] == (width if arm == "READY" else 0), f"Wrong idle supply {key}")
-        require((row["peakChildren"] or 0) <= width, f"Process limit exceeded {key}")
+        if row["samples"] == 0:
+            require(row["peakChildren"] is None, f"Peak without a sample {key}")
+        else:
+            require(row["peakChildren"] is not None, f"Missing child count {key}")
+            require(row["peakChildren"] <= width, f"Process limit exceeded {key}")
         require(row["incomplete"] <= row["samples"], f"Wrong sample count {key}")
         require(row["setupNs"] + row["activeNs"] + row["refillNs"] <= row["totalNs"], f"Bad clock {key}")
         require(len(requests[key]) == count, f"Missing completion {key}")
         require(all(0 < x["completionNs"] <= row["activeNs"] for x in requests[key]), f"Bad completion {key}")
         if arm != "DEFAULT":
             require(len(workers[key]) == count, f"Missing worker timing {key}")
+            fields = ("queueNs", "waitForReadyNs", "launchNs", "idleNs")
+            require(all(x.get(field) is not None for x in workers[key] for field in fields),
+                    f"Incomplete timing {key}")
             require(all(x["launchNs"] > 0 for x in workers[key]), f"Missing launch {key}")
             if arm == "COLD":
                 require(all(x["idleNs"] == 0 for x in workers[key]), f"Unexpected cold idle time {key}")
