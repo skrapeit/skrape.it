@@ -168,10 +168,14 @@ class NativeBrowserBackendTest : BrowserProxyContract(chromium()) {
                 waitFor("#query")
                 javascript("document.querySelector('#start').dataset.delay = '30000'")
                 click("#start")
+                waitFor("#moving")
+                javascript("fetch('/motion-started')")
                 click("#moving")
             }
             expectThrows<BrowserTimeout> { chromium().render(request) }
-            expectThat(fixture.opened.isCompleted).isTrue()
+            expectThat(fixture.motionStarted.isCompleted)
+                .describedAs("The button was animated before the click timed out")
+                .isTrue()
         }
     }
 
@@ -341,9 +345,14 @@ internal suspend fun BrowserBackend.checkProxyRouting(io: CoroutineDispatcher = 
 internal class NativeBrowserFixture : AutoCloseable {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val url: String get() = "http://127.0.0.1:${server.address.port}"
+    val motionStarted = CompletableDeferred<Unit>()
     val opened = CompletableDeferred<Unit>()
 
     init {
+        server.createContext("/motion-started") {
+            motionStarted.complete(Unit)
+            it.reply(200, "ok")
+        }
         server.createContext("/components") {
             it.reply(200, checkNotNull(javaClass.getResource("/cdp-components.html")).readText())
             opened.complete(Unit)
