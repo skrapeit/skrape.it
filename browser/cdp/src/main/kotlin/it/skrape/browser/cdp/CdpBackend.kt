@@ -287,8 +287,12 @@ private class CdpPage(
         connection.command(method, params, session)
 }
 
-internal class Deadline(private val timeoutMillis: Int, private val engineName: String) {
-    private val start = TimeSource.Monotonic.markNow()
+internal class Deadline(
+    private val timeoutMillis: Int,
+    private val engineName: String,
+    clock: TimeSource = TimeSource.Monotonic,
+) {
+    private val start = clock.markNow()
 
     fun remainingMillis(): Long {
         val remaining = timeoutMillis - start.elapsedNow().inWholeMilliseconds

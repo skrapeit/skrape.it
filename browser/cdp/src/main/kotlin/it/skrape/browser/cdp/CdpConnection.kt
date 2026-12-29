@@ -1,6 +1,7 @@
 package it.skrape.browser.cdp
 
 import it.skrape.browser.BrowserFailure
+import it.skrape.browser.BrowserTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -41,14 +42,20 @@ internal class CdpConnection(
             if (params != null) put("params", params)
             if (session != null) put("sessionId", session)
         }
+        deadline.remainingMillis()
         val send = writer.submit {
-            browser.outputStream.write(message.toString().encodeToByteArray())
-            browser.outputStream.write(0)
-            browser.outputStream.flush()
+            val bytes = message.toString().encodeToByteArray()
+            val pipe = browser.outputStream
+            // Scheduling and serialization can consume the rest of the action budget.
+            deadline.remainingMillis()
+            pipe.write(bytes)
+            pipe.write(0)
+            pipe.flush()
         }
         try {
             send.get(deadline.remainingMillis(), MILLISECONDS)
         } catch (error: ExecutionException) {
+            if (error.cause is BrowserTimeout) throw BrowserTimeout("$engineName CDP command timed out", error)
             throw BrowserFailure("Could not send $engineName CDP command $method", error)
         }
         return id
