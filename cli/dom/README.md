@@ -14,7 +14,8 @@ The last step builds two offline layouts and a [single executable](SINGLE.md)
 with public HTTP, embedded domBrowser, sessions and MCP. The combined
 archive is `build/tests/TARGET/dom-cli/skrape-single-TARGET.tar.gz`
 for `macosArm64` and `linuxX64` (glibc). Extract it into a fresh directory.
-Only `skrape` is required at runtime. The example recipes are optional.
+Copy the `skrape` executable to a [supported host](../http/README.md#limits-and-connection-policy).
+The example recipes are optional.
 The native contracts workflow runs the archives on the matching hosts.
 For a trusted local build, from that directory on macOS, try
 
@@ -127,6 +128,8 @@ time and digest of the final serialized HTML. A failure can report
 an uncertain click. Saving the final HTML may retain page content,
 including visible form data. Use a private directory and public fixtures.
 
+Online success cases use a release-optimized test build with a loopback
+resolver. Public-network qualification of the final download remains open.
 The [online test](online.py) verifies the same Shop B price and digest
 for flags and a stored plan. Each run reads robots once, loads one page
 and requests one quote with a path-scoped cookie. A second page checks

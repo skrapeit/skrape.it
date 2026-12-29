@@ -1,8 +1,11 @@
 # skrape · HTTP and DOM preview
 
 Use this development build after verifying its origin. Run the commands
-from the unpacked folder. Only `skrape` is needed at runtime. Keep the
-license notices if you redistribute the package.
+from the unpacked folder. Copy just the `skrape` executable to run it.
+HTTP needs a loopback socket and HTTPS needs the system CA file. Linux
+x64 requires glibc, zlib, libcrypt and compiler runtimes. See the
+[host requirements](https://github.com/skrapeit/skrape.it/blob/master/cli/http/README.md#limits-and-connection-policy).
+Keep the license notices if you redistribute the package.
 
 ```sh
 ./skrape capabilities --json
