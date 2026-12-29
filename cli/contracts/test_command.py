@@ -181,6 +181,12 @@ class Command(unittest.TestCase):
         result = self.invoke("extract", "--css", "h1", "--save", "large", "--save-inputs", data=exact)
         self.assertEqual(result.stdout, self.invoke("replay", "large", "--offline").stdout)
         self.assertEqual(PAGE_BYTES, decode(self.invoke("inspect", data=exact).stdout)["inputBytes"])
+        saved = self.root / "large/manifest.json"
+        manifest = read(saved)
+        self.assertEqual(PAGE_BYTES, manifest["limits"]["inputBytes"])
+        manifest["limits"]["inputBytes"] = 65536
+        saved.write_text(json.dumps(manifest))
+        self.assertEqual("/limits", self.reject("INCOMPATIBLE_REPLAY", "replay", "large")["pointer"])
         self.invoke("extract", "--css", "h1", data=exact + b"x", status=4)
         page = self.files / "oversize.html"
         page.write_bytes(b"x" * (PAGE_BYTES + 1))

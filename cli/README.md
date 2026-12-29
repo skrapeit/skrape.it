@@ -122,6 +122,10 @@ cache or automatic cleanup. Delete the directory, including incomplete saves,
 when it is no longer needed. Keep trusted copies. Digests detect changes but
 cannot authenticate a replacement archive.
 
+Keep the original executable for archives saved with the previous 64 KiB
+page budget. Replay rejects a different budget with `INCOMPATIBLE_REPLAY`
+at `/limits` when all version identifiers still match.
+
 Replay is always offline and checks every component before emitting any row.
 `--check` returns availability or a preflight error naming the first missing,
 changed, redacted or incompatible component. Use the same CLI and parser build.

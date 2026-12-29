@@ -135,7 +135,7 @@ class Shop(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Content-Type", "text/html; charset=utf-8")
-        if self.path in ("/move", "/shop"):
+        if self.path in ("/move", "/shop", "/catalog"):
             self.send_header("Set-Cookie", "cart=42; HttpOnly; Path=/cart")
         self.end_headers()
         self.wfile.write(data)
@@ -196,7 +196,9 @@ def exercise(host, root, origin):
     assert check["results"][0]["capture"]["finalUrl"] == origin + "/cart/order"
     assert check["results"][0]["diagnostics"][0]["step"] == 2
 
+    REQUESTS.clear()
     assert invoke(host, *url("/catalog"), *PLAN)["results"][0]["rows"] == result["rows"]
+    assert REQUESTS == [(RULES, None), ("/catalog", None), ("/cart/quote", "cart=42")]
     for path, error in (("/partial", "INCOMPLETE_INPUT"), ("/large", "LIMIT_REACHED")):
         failure = invoke(host, *url(path), status=4)["results"][0]
         assert failure["diagnostics"][0]["code"] == error and failure["capture"]["reason"] == error
