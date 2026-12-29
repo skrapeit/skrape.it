@@ -1,4 +1,4 @@
-# Direct Chromium CDP backend
+# Direct CDP backend
 
 Launch your own Chromium Headless Shell and drive it through the Chrome DevTools Protocol
 on Linux or macOS (JVM 17+). Choose this when you manage the executable and need real
@@ -44,6 +44,71 @@ directory into the deployment and include Chromium's native libraries in your Li
 The application depends only on the CDP adapter. Chromium uses its sandbox and talks to the
 adapter over a private process pipe.
 [Chromium DevTools pipe](https://chromium.googlesource.com/chromium/src/+/main/content/browser/devtools/devtools_pipe_handler.cc)
+
+## Try a supplied Blood Browser executable
+
+The development build after 2.0.0-rc.3 adds `CdpBackend.blood` in the same JVM
+artifact. Choose it for an individual job. The existing `CdpBackend(path)`
+constructor continues to select Chromium. Both use a
+[private DevTools pipe](https://github.com/context-dot-dev/blood-browser/blob/v0.1.12/docs/CDP.md).
+The adapter opens no control port and uses no Playwright driver. It starts the
+file you supply. Verify its origin, version and digest before use. The adapter
+checks that the file is executable and makes no attempt to identify, install
+or substitute a browser.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.cdp.CdpBackend
+import it.skrape.browser.htmlDocument
+import java.nio.file.Path
+import kotlin.time.Duration.Companion.seconds
+
+suspend fun readOffer(executable: Path, localFixture: String): String {
+    val browser = CdpBackend.blood(executable)
+    val request = BrowserRequest(localFixture, timeout = 15.seconds).apply {
+        actions {
+            click("#blue")
+            waitFor("#price[data-variant=blue]")
+        }
+    }
+    return browser.render(request).htmlDocument { findSingle("#price").text }
+}
+```
+
+**Qualification on Linux ARM64** used [Blood Browser 0.1.12](https://github.com/context-dot-dev/blood-browser/releases/tag/v0.1.12),
+Temurin 21, glibc, `/bin/sh`, a writable temporary directory and loopback-only
+networking. The JVM module targets Java 17. Linux x64 and macOS ARM64 remain
+unverified for Blood. Recheck each binary and host before relying on them.
+
+- The 15 integration cases cover final URL, status, repeated cookies, history
+  changes, waits, form input, click, Enter, JavaScript, timeouts, cancellation,
+  proxy routing and origin-scoped headers. HTTP proxies with and without
+  authentication are supported. Blood mode rejects SOCKS5, custom CONNECT
+  headers and remote proxy profiles.
+- The [offline qualification](../../examples/browser-poc/benchmark.md#qualify-blood-browser)
+  passed all seven browser cases and 13 TodoMVC workflows on browser-fixtures
+  0.2.0. The selector timeout counts only after the fixture is ready. The
+  [30-round comparison](https://github.com/skrapeit/skrape.it/pull/479) includes
+  a prior jQuery miss and the rerun after waiting for the fixture's ready signal.
+- All eight proxy contract cases passed over direct CDP. In a separate check
+  with the same executable, Playwright Java 1.65.2 failed the authenticated
+  proxy plus custom header case with `Fetch.continueRequest: Invalid InterceptionId`.
+  That observation applies to this combination only.
+
+To repeat the integration cases after preparing dependencies, run from the
+repository root on the isolated Linux ARM64 host with JDK 25 for Gradle.
+
+```sh
+export SKRAPE_BLOOD=/absolute/path/to/blood-browser
+./gradlew --offline :integrationtests:test -PbloodBrowserTests=true \
+  --tests '*BloodBrowserBackendTest*'
+```
+
+Use trusted fixtures only. The [upstream isolation guidance](https://github.com/context-dot-dev/blood-browser/blob/v0.1.12/SECURITY.md)
+explains why worker processes cannot isolate tenants. For untrusted page testing,
+use a disposable environment without secrets or shared user data, deny outbound
+network access and limit CPU, memory and process counts. Keep automation endpoints
+private. This preview does not qualify a shared browser service.
 
 ## Proxy and request headers
 
@@ -97,7 +162,7 @@ light DOM, such as a filter summary or a new product price.
 
 ## Render lifecycle
 
-- Each call starts Chromium with its own temporary profile. The adapter closes that process
+- Each call starts the selected executable with its own temporary profile. The adapter closes that process
   when the call completes, times out or is cancelled.
 - The snapshot includes the current document's status and repeated response headers when CDP
   reports a matching navigation. A URL set by the History API can yield a snapshot with absent

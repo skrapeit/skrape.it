@@ -1,8 +1,8 @@
 # Offline browser comparison
 
 Use `smoke` to check a change before timing it. Use `measure` to collect repeated observations on
-a controlled host. Both modes use the same local inputs, action plans and checks for all engines.
-Blood Browser is an optional CDP experiment. Supply your own trusted executable.
+a controlled host. The optional `blood` mode runs the same checks once against a supplied Blood
+Browser executable through its private CDP pipe.
 
 ## Prepare once
 
@@ -46,6 +46,25 @@ Enter and a missing selector. The last case must reach a loopback checkpoint fro
 before the selector miss counts. domBrowser drains virtual timers and reports a missing target.
 CDP waits for the deadline. The report distinguishes these outcomes from startup and navigation
 timeouts. Pull requests run these cases with domBrowser and Chromium on the macOS staging runner.
+
+## Qualify Blood Browser
+
+Use the prepared bundle and ZIP on an isolated host. Supply a trusted binary and set its
+actual version. Keep `SKRAPE_REVISION` from the build. For the 0.1.12 comparison, run
+
+```sh
+export SKRAPE_BLOOD=/absolute/path/to/blood-browser
+export SKRAPE_BLOOD_VERSION=0.1.12
+java -cp "$bundle" "$runner" blood build/blood.json "$archive"
+```
+
+This command runs only Blood, even when `SKRAPE_CHROMIUM` is set. It checks all seven smoke
+cases and 13 TodoMVC workflows once, with phase `qualification`. The report records your
+version label and the executable's SHA-256. Supply a readable, executable file.
+A missing path or version stops the command.
+A worker that cannot start produces unavailable rows. Any failed case causes a nonzero exit.
+Use the [direct CDP tests](../../browser/cdp/README.md) for separate checks of process cleanup,
+proxy routing and origin-scoped headers.
 
 ## Measure whole workflows
 

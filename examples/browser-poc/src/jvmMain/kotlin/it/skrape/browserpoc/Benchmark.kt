@@ -7,24 +7,21 @@ import kotlinx.serialization.json.*
 
 /** Run local checks without contacting a live site. See the example README for machine setup. */
 fun main(args: Array<String>) {
-    require(args.size == 2 && args[0] == "smoke" || args.size == 4 && args[0] == "measure") {
-        "Usage: smoke <report.json> | measure <report.json> <TodoMVC.zip> <rounds>"
+    require(args.size == 2 && args[0] == "smoke" ||
+        args.size == 3 && args[0] == "blood" ||
+        args.size == 4 && args[0] == "measure") {
+        "Usage: smoke <report.json> | blood <report.json> <TodoMVC.zip> | measure <report.json> <TodoMVC.zip> <rounds>"
     }
-    val full = args[0] == "measure"
+    val mode = args[0]
     val output = File(args[1])
-    val rounds = if (full) args[3].toInt() else 1
+    val rounds = if (mode == "measure") args[3].toInt() else 1
     require(rounds in 1..100)
-    val names = buildList {
-        add("dom")
-        if (!System.getenv("SKRAPE_CHROMIUM").isNullOrBlank()) add("chromium")
-        if (!System.getenv("SKRAPE_BLOOD").isNullOrBlank()) add("blood")
-    }
-    if (full) require("chromium" in names) { "Set SKRAPE_CHROMIUM for a full comparison" }
-    val host = environment(names, full)
-    val archive = if (full) TodoMvc(File(args[2])) else null
+    val names = benchmarkEngines(mode, System.getenv("SKRAPE_CHROMIUM"), System.getenv("SKRAPE_BLOOD"))
+    val host = environment(names, mode)
+    val archive = if (mode == "smoke") null else TodoMvc(File(args[2]))
     archive.use {
         (if (archive == null) Fixtures() else Fixtures(archive)).use { site ->
-            val cases = smokeCases(site.baseUrl) + if (full) todoCases(site.baseUrl) else emptyList()
+            val cases = smokeCases(site.baseUrl) + if (archive != null) todoCases(site.baseUrl) else emptyList()
             val workers = mutableMapOf<String, Result<EngineProcess>>()
             try {
                 for (name in names) workers[name] = startWorker(name, site.baseUrl)
@@ -47,11 +44,15 @@ fun main(args: Array<String>) {
                         }
                     }
                 }
-                if (full) {
-                    run("first-render", 0, cases.take(1))
-                    run("warmup", 0, cases)
+                when (mode) {
+                    "measure" -> {
+                        run("first-render", 0, cases.take(1))
+                        run("warmup", 0, cases)
+                        repeat(rounds) { run("measured", it + 1, cases) }
+                    }
+                    "blood" -> run("qualification", 1, cases)
+                    else -> run("smoke", 1, cases)
                 }
-                repeat(rounds) { run(if (full) "measured" else "smoke", it + 1, cases) }
                 val report = buildJsonObject {
                     put("schema", 1)
                     put("host", host)
@@ -70,6 +71,19 @@ fun main(args: Array<String>) {
                 workers.values.forEach { it.getOrNull()?.close() }
             }
         }
+    }
+}
+
+internal fun benchmarkEngines(mode: String, chromium: String?, blood: String?): List<String> {
+    if (mode == "blood") {
+        require(!blood.isNullOrBlank()) { "Set SKRAPE_BLOOD for Blood qualification" }
+        return listOf("blood")
+    }
+    require(mode != "measure" || !chromium.isNullOrBlank()) { "Set SKRAPE_CHROMIUM for a full comparison" }
+    return buildList {
+        add("dom")
+        if (!chromium.isNullOrBlank()) add("chromium")
+        if (!blood.isNullOrBlank()) add("blood")
     }
 }
 

@@ -18,12 +18,7 @@ suspend fun main(args: Array<String>): Unit = MissingPage().use { missing ->
         "dom" -> domBrowser(ResourcePolicy.BROWSER, allowUrl = {
             it.startsWith("$origin/") || it.startsWith("${missing.origin}/")
         })
-        "chromium", "blood" -> {
-            val variable = "SKRAPE_${engine.uppercase()}"
-            val file = File(System.getenv(variable))
-            require(file.isFile && file.canExecute()) { "Invalid $variable" }
-            CdpBackend(file.toPath())
-        }
+        "chromium", "blood" -> configuredCdp(engine)
         else -> error("Unknown engine $engine")
     }
     val cases = (smokeCases(origin, missing) + todoCases(origin)).associateBy { it.name }
@@ -31,6 +26,18 @@ suspend fun main(args: Array<String>): Unit = MissingPage().use { missing ->
     while (true) {
         val case = cases.getValue(readlnOrNull() ?: return)
         println(runCase(backend, case))
+    }
+}
+
+internal fun configuredCdp(engine: String, path: String? = System.getenv("SKRAPE_${engine.uppercase()}")): CdpBackend {
+    val variable = "SKRAPE_${engine.uppercase()}"
+    require(!path.isNullOrBlank()) { "Set $variable to a browser executable" }
+    val file = File(path)
+    require(file.isFile && file.canExecute()) { "Invalid $variable" }
+    return when (engine) {
+        "blood" -> CdpBackend.blood(file.toPath())
+        "chromium" -> CdpBackend(file.toPath())
+        else -> error("Unknown CDP engine $engine")
     }
 }
 
