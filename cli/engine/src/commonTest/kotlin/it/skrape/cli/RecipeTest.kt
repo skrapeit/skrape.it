@@ -97,6 +97,8 @@ class RecipeTest {
                 {"key":"links","css":"a","attr":"href","type":"url","expect":"many"}
             ]}
         """)
+        assertTrue(recipe.expectsManyRows)
+        assertFalse(offer.expectsManyRows)
         val expected = htmlDocument(html, base).findAll("li").map { item ->
             item.findAll("a").map { it.absoluteUrl("href") }
         }

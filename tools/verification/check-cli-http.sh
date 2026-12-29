@@ -13,7 +13,7 @@ for kind in public fixture; do
     dir="build/tests/$target/cli-http"
     mkdir -p "$dir"
     cp "cli/app/build/bin/$target/debugExecutable/skrape-$kind.kexe" "$dir/skrape-$kind"
-    cp cli/http/check.py examples/published-kmp/online/quote.html "$dir/"
+    cp cli/http/check.py cli/http/listings.py examples/published-kmp/online/quote.html "$dir/"
   done
   if [[ "$kind" = public ]]; then
     cp cli/app/build/bin/linuxX64/debugTest/test.kexe build/tests/linuxX64/cli-http/policy
@@ -22,3 +22,4 @@ done
 cd build/tests/macosArm64/cli-http
 otool -L ./skrape-public
 python3 check.py ./skrape-public ./skrape-fixture quote.html
+python3 -B listings.py ./skrape-fixture

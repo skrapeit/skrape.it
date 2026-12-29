@@ -78,6 +78,43 @@ class Command(unittest.TestCase):
         self.assertEqual(65536, capabilities["limits"]["documentBytes"])
         self.assertEqual(64, capabilities["limits"]["sources"])
 
+    def test_listing_requires_explicit_coverage_and_a_complete_baseline(self):
+        capability = decode(self.invoke("capabilities").stdout)["listing"]
+        self.assertTrue(capability["experimental"])
+        self.assertEqual(0, capability["requests"])
+        args = ["listing", "--recipe", "rule", "--key", "id", "--next", "a.more", "--end", "#end"]
+        rule = {"recipeVersion": 1, "selector": "article", "expectRows": "many",
+                "fields": [{"key": "id", "attr": "data-id", "css": "", "expect": "one"}]}
+        (self.root / "rule").write_text(json.dumps(rule))
+        start = "https://careers.example/jobs"
+        old = {"listingVersion": 1, "start": start, "pages": [{"url": start, "file": "a"}]}
+        new = dict(old, pages=[{"url": start, "file": "b"}])
+        (self.root / "a").write_text('<a class="more" href="/missing"></a>')
+        (self.root / "b").write_text('<article data-id="X"></article><div id="end"></div>')
+        (self.root / "old").write_text(json.dumps(old))
+        (self.root / "new").write_text(json.dumps(new))
+        current = decode(self.invoke(*args, "--captures", "new").stdout)
+        self.assertEqual([{"id": "X"}], current["current"]["rows"])
+        partial = decode(self.invoke(*args, "--captures", "new", "--against", "old", status=3).stdout)
+        self.assertEqual("partial", partial["comparison"])
+        self.assertEqual([], partial["changes"])
+        self.assertNotIn("count", partial["baseline"])
+        self.reject("DENIED", *args, "--url", start)
+        self.reject("CAPABILITY_UNAVAILABLE", *args, "--url", start, "--allow-network")
+        self.reject("DENIED", *args, "--captures", "new", "--allow-network")
+        self.reject("INVALID_INPUT", *args, "--captures", "new", "--next", "a")
+        self.reject("INVALID_INPUT", *args[:6], "button", "--end", "#end", "--captures", "new")
+        new["pages"][0]["file"] = "../a"
+        (self.root / "new").write_text(json.dumps(new))
+        error = self.reject("INVALID_INPUT", *args, "--captures", "new", "--against", "old")
+        self.assertEqual("/pages/0/file", error["pointer"])
+        (self.root / "new").write_text(json.dumps(dict(old, listingVersion=9)))
+        error = self.reject("UNSUPPORTED_VERSION", *args, "--captures", "new")
+        self.assertEqual("/listingVersion", error["pointer"])
+        (self.root / "a").unlink()
+        (self.root / "a").symlink_to("b")
+        self.reject("DENIED", *args, "--captures", "old")
+
     def test_pipes_paths_and_shortcut_equivalence(self):
         content = "<h1>Grüße 東京 🐈</h1>".encode()
         page = self.files / "📄 title.html"

@@ -19,6 +19,9 @@ public class Recipe internal constructor(
     /** Whether the recipe checks that the result contains exactly one row. */
     public val expectsSingleRow: Boolean get() = expectRows == 1L
 
+    /** Whether the recipe permits any row count, including an empty terminal page. */
+    public val expectsManyRows: Boolean get() = expectRows == null
+
     /** A scalar row key must be declared even for an empty listing. */
     public fun declaresScalar(key: String): Boolean = fields.any { it.key == key && it.expect != Expect.MANY }
 

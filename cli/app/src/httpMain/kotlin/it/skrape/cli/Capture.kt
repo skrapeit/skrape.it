@@ -16,14 +16,20 @@ internal actual fun jobTarget(raw: String): String? {
     return target.requestUrl
 }
 
-internal actual fun acquire(raw: String): Capture? = runBlocking {
+internal actual fun acquire(raw: String): Capture? =
+    requestPage(raw, HTTP_SECONDS.seconds.inWholeMilliseconds, redirects = true)
+
+internal actual fun listingPage(raw: String, millis: Long, bytes: Int): Capture? =
+    requestPage(raw, millis, redirects = false, documentBytes = bytes)
+
+private fun requestPage(raw: String, millis: Long, redirects: Boolean, documentBytes: Int = DOCUMENT_BYTES): Capture? = runBlocking {
     val initial = destination(raw) ?: return@runBlocking null
-    val capture = Acquisition(initial)
+    val capture = Acquisition(initial, documentBytes)
     try {
-        withTimeout(HTTP_SECONDS.seconds) {
+        withTimeout(millis) {
             val address = withContext(Dispatchers.IO) { resolveGrantedHost(initial.url) } ?: return@withTimeout null
             ensureActive()
-            withConnectionGrant(initial.url, address, capture::received) { fetcher -> capture.fetch(fetcher) }
+            withConnectionGrant(initial.url, address, capture::received) { fetcher -> capture.fetch(fetcher, redirects) }
         }
     } catch (_: TimeoutCancellationException) {
         capture.failed("TIMEOUT")
@@ -56,7 +62,7 @@ internal fun grantedRequest(url: String, template: Request? = null) = Request(
     timeout = minOf(8.seconds, template?.timeout ?: 8.seconds),
 )
 
-private class Acquisition(private val initial: Destination) {
+private class Acquisition(private val initial: Destination, private val documentBytes: Int) {
     private var current = initial
     private var status: Int? = null
     private var charset: String? = null
@@ -66,7 +72,7 @@ private class Acquisition(private val initial: Destination) {
         status = value.takeIf { it in 100..599 }
     }
 
-    suspend fun fetch(transport: suspend (Request) -> SkrapeResponse): Capture {
+    suspend fun fetch(transport: suspend (Request) -> SkrapeResponse, redirects: Boolean): Capture {
         val rules = request(transport, initial.origin + "/robots.txt")
         val robots = rules.robots() ?: return failed("ROBOTS")
         status = null
@@ -78,6 +84,7 @@ private class Acquisition(private val initial: Destination) {
             val response = request(transport, current.requestUrl)
             when (response.status.code) {
                 301, 302, 303, 307, 308 -> {
+                    if (!redirects) return failed("REDIRECT")
                     val location = response.headerValues("Location").singleOrNull() ?: return failed("REDIRECT")
                     if (requests == REQUEST_LIMIT) return failed("LIMIT_REACHED")
                     target = current.redirect(location) ?: return failed("REDIRECT")
@@ -105,7 +112,7 @@ private class Acquisition(private val initial: Destination) {
             else -> return failed("CONTENT_TYPE")
         }
         val body = response.body
-        if (body.length > DOCUMENT_BYTES || body.encodeToByteArray().size > DOCUMENT_BYTES) return failed("LIMIT_REACHED")
+        if (body.length > documentBytes || body.encodeToByteArray().size > documentBytes) return failed("LIMIT_REACHED")
         return Capture.Page(body, current.redacted, metadata(html = body))
     }
 

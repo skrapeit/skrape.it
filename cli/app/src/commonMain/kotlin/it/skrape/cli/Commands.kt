@@ -22,7 +22,7 @@ internal fun execute(args: Array<String>): Int {
     val root = Skrape()
     val command = root.versionOption(CLI_VERSION).subcommands(
         Extract(root), Run(root), Replay(root), Explain(), Capabilities(),
-        Validate(root), TestJob(root), Diff(root), Inspect(root), Mcp(root), Session(root),
+        Validate(root), TestJob(root), Diff(root), Inspect(root), Mcp(root), Session(root), Listing(root),
     )
     return try {
         command.parse(if (args.isEmpty()) arrayOf("--help") else args)

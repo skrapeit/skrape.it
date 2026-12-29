@@ -141,6 +141,7 @@ jobs:
           ldd ./skrape-public | tee linkage.log
           ! grep -Eq 'not found|libcurl|libssl|libcrypto' linkage.log || exit 1
           python3 check.py ./skrape-public ./skrape-fixture quote.html
+          python3 -B listings.py ./skrape-fixture
       - name: Verify the signed rehearsal archives, offline rendering and cleanup
         if: matrix.target == 'linuxX64'
         working-directory: linuxX64/dom-cli
