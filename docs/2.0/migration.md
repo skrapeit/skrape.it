@@ -418,12 +418,6 @@ in the development build after rc.3, pass a verified local executable to
 `CdpBackend.blood(executable)` for that job. Do not rely on SOCKS5 in this mode.
 Return to the existing constructor with your Chromium path to switch back.
 
-For an optional file with the same HTML, import `it.skrape.browser.cdp.capture`
-and `it.skrape.browser.cdp.CaptureFormat` in the JVM development build after
-rc.3. Use [one capture call](../../browser/cdp/README.md#capture-an-invoice-after-one-purchase)
-in place of `render(plan)`. Existing `BrowserSnapshot` signatures, ordinary
-HTML responses and Remote protocols are unchanged.
-
 Existing JVM sessions need no source changes. The [desktop Native preview](../decisions/0007-native-dom-worker.md)
 adds an explicit worker argument on its own targets and keeps the release artifacts unchanged.
 Pass `HttpFetcher::fetch` and a destination predicate to the
@@ -541,6 +535,12 @@ val title = skrapeBlocking(HtmlUnitBackend()) {
 For shared code, the [Remote example](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTest.kt) sends actions
 to a local fixture. Check [backend capabilities](browser.md#choose-a-browser-before-rendering)
 before relying on individual actions or navigation metadata.
+
+For an optional file with the same HTML, import `it.skrape.browser.cdp.capture`
+and `it.skrape.browser.cdp.CaptureFormat` in the JVM development build after
+rc.3. Use [one capture call](../../browser/cdp/README.md#capture-an-invoice-after-one-purchase)
+in place of `render(plan)`. Existing `BrowserSnapshot` signatures, ordinary
+HTML responses and Remote protocols are unchanged.
 
 ## Earlier snapshot imports
 
