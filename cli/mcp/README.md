@@ -74,10 +74,11 @@ The recipe for D keeps every displayed price. Reading both prices succeeds.
 Before comparing offers, check that each price list contains one candidate.
 
 ```sh
-"$binary" run "$job" --compact --require-field B/region=DE --require-one A/prices --require-one D/prices
+"$binary" run "$job" --compact --require-field B/region=DE \
+  --require-one A/prices --require-one B/prices --require-one C/prices --require-one D/prices
 ```
 
-Pass `"requireOne":["A/prices","D/prices"]` alongside `require` in
+Pass `"requireOne":["A/prices","B/prices","C/prices","D/prices"]` alongside `require` in
 `run_job`. Up to eight distinct checks may target list fields. Keep the
 same checks in the same order on retry. Each check needs a single row.
 Shop D keeps both candidates with complete coverage, `needs_review` and
