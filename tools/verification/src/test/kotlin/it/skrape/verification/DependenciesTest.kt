@@ -149,6 +149,18 @@ internal class DependenciesTest {
     }
 
     @Test
+    fun `the optional Blood Browser adapter stays out of the core and DOM dependency graphs`() {
+        val blood = Dependency(Coordinates(GROUP, BLOOD, "1.0"))
+        val clean = JsonObject(api - "dependencies")
+        for (module in listOf("skrapeit", BROWSER, "$BROWSER-dom", "$BROWSER-cdp")) {
+            val consumer = Dependencies(module, "jvm", "1.0")
+            expectCatching { consumer.verify(listOf(blood), listOf(clean)) }.isFailure()
+            val runtime = variant("runtime", module = BLOOD)
+            expectCatching { consumer.verify(emptyList(), listOf(clean, runtime)) }.isFailure()
+        }
+    }
+
+    @Test
     fun `the DSL may not depend on the parser`() {
         val dsl = Dependencies(DSL, "jvm", "1.0")
         expectCatching { dsl.verify(emptyList(), listOf(variant("api", module = PARSER))) }.isFailure()

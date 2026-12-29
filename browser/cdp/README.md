@@ -56,6 +56,9 @@ file you supply. Verify its origin, version and digest before use. The adapter
 checks that the file is executable and makes no attempt to identify, install
 or substitute a browser.
 
+For automatic installation on Linux ARM64, opt into the separate
+[managed Blood Browser preview](../blood/README.md) in a snapshot build.
+
 ```kotlin
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.cdp.CdpBackend

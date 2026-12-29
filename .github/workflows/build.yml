@@ -332,7 +332,11 @@ jobs:
           maven_repo="$RUNNER_TEMP/skrapeit-maven-java17"
           mkdir -p "$maven_repo/it"
           cp -R build/maven-smoke-test/it/skrape "$maven_repo/it/"
-          for artifact in skrapeit-jvm skrapeit-html-parser-jvm; do
+          artifacts=(skrapeit-jvm skrapeit-html-parser-jvm)
+          if [[ "$STAGED_VERSION" == *-SNAPSHOT ]]; then
+            artifacts+=(skrapeit-browser-blood)
+          fi
+          for artifact in "${artifacts[@]}"; do
             mvn -B -f examples/published-kmp/maven/pom.xml \
               -Dmaven.repo.local="$maven_repo" -Dskrapeit.artifact="$artifact" -Dskrapeit.version="$STAGED_VERSION" \
               org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
@@ -342,7 +346,15 @@ jobs:
               echo "Standalone parser resolved an HTTP dependency"
               exit 1
             fi
-            "$JAVA_HOME/bin/java" --class-path "$classpath" examples/published-kmp/maven/ParseTitle.java
+            if [[ "$artifact" == skrapeit-browser-blood ]]; then
+              if [[ "$classpath" =~ /com/microsoft/playwright/|/skrapeit-browser-dom- ]]; then
+                echo "Blood preview resolved a separate browser runtime"
+                exit 1
+              fi
+              "$JAVA_HOME/bin/java" --class-path "$classpath" examples/published-kmp/maven/BloodPreview.java
+            else
+              "$JAVA_HOME/bin/java" --class-path "$classpath" examples/published-kmp/maven/ParseTitle.java
+            fi
           done
 
   playwright_container:

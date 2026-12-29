@@ -12,6 +12,7 @@ internal const val MARKDOWN = "skrapeit-markdown"
 internal const val DSL = "skrapeit-dsl"
 internal const val MATCHERS = "skrapeit-assertions-kotlinx-html"
 internal const val BROWSER = "skrapeit-browser"
+internal const val BLOOD = "$BROWSER-blood"
 internal const val BASE = "skrapeit-fetcher-base"
 internal const val ASYNC = "skrapeit-fetcher-async"
 internal val desktop = setOf("macosarm64", "linuxx64", "linuxarm64")
@@ -47,8 +48,9 @@ internal fun verifyPublications(path: String, version: String, nativeContracts: 
         targets.forEach { repository.verify(module, it) }
         println("Verified $GROUP:$module:$version and ${targets.size} target publications")
     }
-    jvmOnly.forEach { repository.verify(it) }
-    println("Verified ${jvmOnly.size} JVM backends and extensions")
+    val jvm = if (version.endsWith("-SNAPSHOT")) jvmOnly + BLOOD else jvmOnly
+    jvm.forEach { repository.verify(it) }
+    println("Verified ${jvm.size} JVM backends and extensions")
     repository.reportSize()
 }
 
@@ -89,6 +91,7 @@ private class Repository(private val group: File, private val version: String) {
         val pom = published(".pom").readPom(Coordinates(GROUP, artifact, version))
         Dependencies(module, target, version).verify(pom, variants)
         if (module == PARSER) verifyNotices(directory)
+        if (module == BLOOD) verifyBlood(binary)
         if (module == "$BROWSER-dom" && target == "jvm") verifyRenderers(binary)
         publications += directory
     }
@@ -142,6 +145,16 @@ private class Repository(private val group: File, private val version: String) {
             val minimum = sdk?.attributes
                 ?.getNamedItemNS("http://schemas.android.com/apk/res/android", "minSdkVersion")?.nodeValue
             check(minimum == "26") { "$artifact expected minSdk 26, found $minimum" }
+        }
+    }
+
+    private fun verifyBlood(artifact: File) {
+        ZipFile(artifact).use { jar ->
+            val resource = "META-INF/skrapeit-browser-blood/THIRD-PARTY-NOTICES.txt"
+            val entry = checkNotNull(jar.getEntry(resource))
+            val notices = jar.getInputStream(entry).bufferedReader().use { it.readText() }
+            check("Blood Browser 0.1.12" in notices && "linux-arm64" in notices)
+            check(jar.entries().asSequence().none { it.name.contains("blood-browser-linux-") })
         }
     }
 
