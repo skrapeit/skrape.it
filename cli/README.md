@@ -65,7 +65,9 @@ It validates all recipes before reading a page. An invalid rule rejects the
 entire job. An unreadable page fails just its source. Input limits are
 65,536 bytes per page, 131,072 per job or recipe and 64 sources per run.
 Use `capabilities` to inspect versions, operations and other budgets. A
-parser version of `checkout` means the local composite build.
+composite build reports the SHA-256 of the parser and DSL Kotlin sources
+as `parserVersion`. Staged builds report the resolved library version.
+Keep old binaries for runs saved with the previous `checkout` identifier.
 
 Choose `--format json` (default), `--format jsonl` or `--format table`.
 The flags `--json`, `--jsonl` and `--table` are equivalent shortcuts.

@@ -88,6 +88,25 @@ class Command(unittest.TestCase):
         self.assertEqual(65536, capabilities["limits"]["documentBytes"])
         self.assertEqual(64, capabilities["limits"]["sources"])
 
+    def test_composite_parser_identity_is_portable_and_pinned_for_replay(self):
+        root = Path(__file__).resolve().parents[2]
+        paths = sorted(p.relative_to(root).as_posix() for module in ("dsl", "html-parser")
+                       for p in (root / module / "src/commonMain").rglob("*.kt"))
+        digest = hashlib.sha256()
+        for path in paths:
+            data = (root / path).read_bytes()
+            digest.update(f"{path}\0{len(data)}\0".encode())
+            digest.update(data)
+        version = decode(self.invoke("capabilities").stdout)["parserVersion"]
+        self.assertEqual(digest.hexdigest(), version)
+        self.invoke("extract", "--css", "p", "--save-inputs", "--save", "pinned", data=b"<p>123</p>")
+        path = self.root / "pinned/manifest.json"
+        manifest = read(path)
+        self.assertEqual(version, manifest["parserVersion"])
+        self.invoke("replay", "pinned", "--offline")
+        path.write_text(json.dumps(manifest | {"parserVersion": "checkout"}))
+        self.assertEqual("/parserVersion", self.reject("INCOMPATIBLE_REPLAY", "replay", "pinned")["pointer"])
+
     def test_listing_requires_explicit_coverage_and_a_complete_baseline(self):
         capability = decode(self.invoke("capabilities").stdout)["listing"]
         self.assertTrue(capability["experimental"])

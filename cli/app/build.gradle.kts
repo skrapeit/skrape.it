@@ -1,3 +1,6 @@
+import java.security.MessageDigest
+import java.util.HexFormat
+
 plugins { alias(libs.plugins.kotlinMultiplatform) }
 
 val dom = providers.gradleProperty("cliDom").orNull
@@ -16,16 +19,33 @@ if (localVersion != null) {
 
 // Keep staged parser versions distinguishable from a local composite build.
 val buildInfo = tasks.register("buildInfo") {
-    val version = providers.gradleProperty("skrapeitVersion").orElse("checkout")
+    val version = providers.gradleProperty("skrapeitVersion").orNull
+    val root = rootProject.layout.projectDirectory.dir("..").asFile
+    val sources = fileTree(root) {
+        include("html-parser/src/commonMain/**/*.kt", "dsl/src/commonMain/**/*.kt")
+    }
     val generated = layout.buildDirectory.dir("generated/buildInfo")
-    inputs.property("parserVersion", version)
+    if (version == null) inputs.files(sources).withPathSensitivity(PathSensitivity.RELATIVE)
+    else inputs.property("parserVersion", version)
     val preview = localVersion ?: "0.1.0-dev"
     inputs.property("previewVersion", preview)
     outputs.dir(generated)
     doLast {
         val source = generated.get().file("BuildInfo.kt").asFile
         source.parentFile.mkdirs()
-        val bytes = version.get().toByteArray().joinToString()
+        val identity = version ?: run {
+            // Same parser on both hosts, including uncommitted edits and source distributions without Git.
+            val digest = MessageDigest.getInstance("SHA-256")
+            val paths = sources.files.map { it.relativeTo(root).invariantSeparatorsPath }.sorted()
+            check(paths.isNotEmpty())
+            for (path in paths) {
+                val data = root.resolve(path).readBytes()
+                digest.update("$path\u0000${data.size}\u0000".toByteArray())
+                digest.update(data)
+            }
+            HexFormat.of().formatHex(digest.digest())
+        }
+        val bytes = identity.toByteArray().joinToString()
         source.writeText(
             "package it.skrape.cli\ninternal val parserVersion = byteArrayOf($bytes).decodeToString()\n" +
                 "internal const val previewVersion = \"$preview\"\n"
