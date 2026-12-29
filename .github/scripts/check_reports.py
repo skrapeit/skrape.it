@@ -1,7 +1,9 @@
-"""Check changed Markdown links and the offline Linux ARM64 comparison tables."""
+"""Check local Markdown links and the offline Linux ARM64 comparison tables."""
 import csv
 import math
+import os
 import re
+import subprocess
 from itertools import product
 from pathlib import Path
 from urllib.parse import unquote
@@ -135,3 +137,15 @@ def check(paths):
             series.extend(["repeatC", "repeatD"])
             check_runs(series)
         check_cases(series)
+
+
+def check_repository():
+    # An unchanged page can still point at a removed file or renamed heading.
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "*.md"])
+    pages = [os.fsdecode(name) for name in tracked.split(b"\0") if name]
+    check([*pages, CASES_CSV, RUNS_CSV])
+    print(f"Checked local links in {len(pages)} Markdown files and any browser comparison tables.")
+
+
+if __name__ == "__main__":
+    check_repository()

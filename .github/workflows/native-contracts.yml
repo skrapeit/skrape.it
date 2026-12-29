@@ -29,6 +29,13 @@ on:
       - "cli/settings.gradle.kts"
       - "examples/published-kmp/**"
       - "tools/verification/**"
+      - "!html-parser/README.md"
+      - "!html-parser/measurements/README.md"
+      - "!cli/dom/README.md"
+      - "!cli/dom/session.md"
+      - "!cli/http/README.md"
+      - "!cli/http/listings.md"
+      - "!examples/published-kmp/README.md"
 
 permissions:
   contents: read

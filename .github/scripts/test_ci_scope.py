@@ -6,20 +6,22 @@ import ci_scope
 
 
 class ScopeTest(unittest.TestCase):
-    @patch("ci_scope.check_reports.check")
-    def test_only_known_report_paths_skip_staging(self, check):
+    def test_only_known_report_paths_skip_staging(self):
         docs = [Path(name) for name in (
             "docs/2.0/browser-support.md", "docs/roadmap/scale-and-output.md",
+            "browser/dom/README.md", "browser/dom/reference.md", "browser/cdp/README.md",
+            ".github/ISSUE_TEMPLATE/bug_report.md", "examples/README.md", "examples/published-kmp/README.md",
+            "html-parser/README.md", "cli/release/README.md",
             "examples/browser-poc/browser-comparison.md", "examples/browser-poc/benchmark.md",
             "examples/browser-poc/browser-comparison.csv", "examples/browser-poc/browser-comparison-runs.csv",
         )]
         self.assertTrue(ci_scope.reports_only(docs))
-        check.assert_called_once_with(docs)
         self.assertFalse(ci_scope.reports_only([]))
         for name in (
             "gradle/target-docs/README.md", "cli/release/QUICKSTART.md", "skills/skrape-cli/SKILL.md",
             "docs/2.0/quickstart/build.gradle.kts", ".github/workflows/build.yml",
             "examples/browser-poc/fixture.csv", "browser/src/Example.kt",
+            "browser/dom/worker/WPT-LICENSE.md", "examples/browser-poc/src/test/resources/README.md",
         ):
             with self.subTest(name=name):
                 self.assertFalse(ci_scope.reports_only(docs + [Path(name)]))

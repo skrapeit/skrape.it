@@ -6,6 +6,7 @@ on:
       - ".github/workflows/release.yml"
       - ".github/scripts/library-base.sh"
       - "cli/release/**"
+      - "!cli/release/README.md"
       - "skills/skrape-cli/**"
   workflow_dispatch:
     inputs:

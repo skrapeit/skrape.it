@@ -131,11 +131,12 @@ publication and checks JVM, Android host tests, iOS and Kotlin/JS.
 ### Publication checks in CI
 
 On pull requests to master, the Ubuntu `scope` job compares the merge commit with
-its first parent. A change confined to guide Markdown, the listed READMEs or the
-two browser comparison tables gets an offline link and report check. The tables
-are checked for completeness, expected outcomes and consistent statistics.
-Reproducing the measurements still requires the raw reports. To run the checks
-locally, use `python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'`.
+its first parent. Only [known documentation paths](.github/scripts/ci_scope.py)
+and the two browser comparison tables qualify for the shorter check.
+Run `python3 -B .github/scripts/check_reports.py` to check local links in tracked
+Markdown and verify completeness, expected outcomes and statistics in the tables.
+Reproducing the measurements still requires the raw reports. Run the CI unit
+tests with `python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'`.
 
 Other changes, including packaged Markdown, fixtures and mixed diffs, take the
 full path. Manual rehearsals always take that path. Windows builds on both JDKs

@@ -49,7 +49,9 @@ jobs:
           persist-credentials: false
       - name: Test CI decisions
         run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
-      - name: Check documentation and benchmark tables against the PR merge tree
+      - name: Check local links and benchmark tables
+        run: python3 -B .github/scripts/check_reports.py
+      - name: Identify documentation and report changes in the PR merge tree
         id: scope
         if: github.event_name == 'pull_request'
         env:

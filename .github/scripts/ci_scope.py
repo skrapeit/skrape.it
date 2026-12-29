@@ -1,5 +1,6 @@
 """Use the checked-out PR merge, including both names of every rename."""
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -8,12 +9,22 @@ import check_reports
 
 def report(path):
     # Other Markdown files can be package inputs, e.g. gradle/target-docs/README.md.
-    return path in {
-        Path("README.md"), Path("CONTRIBUTE.md"),
-        Path("examples/browser-poc/README.md"), Path("examples/browser-poc/benchmark.md"),
-        Path("examples/browser-poc/browser-comparison.md"),
-        check_reports.CASES_CSV, check_reports.RUNS_CSV,
-    } or (path.parts[0] == "docs" and path.suffix == ".md")
+    if path in (check_reports.CASES_CSV, check_reports.RUNS_CSV):
+        return True
+    name = path.as_posix()
+    if name.startswith(("docs/", ".github/ISSUE_TEMPLATE/")):
+        return path.suffix == ".md"
+    if re.fullmatch(r"(browser|cli|examples|extension)/[^/]+/README\.md", name):
+        return True
+    return name in {
+        "README.md", "CONTRIBUTE.md", "AGENTS.md", ".agents/skills/skrapeit-kotlin/SKILL.md",
+        "browser/dom/reference.md", "browser/dom/portable/README.md",
+        "cli/README.md", "cli/dom/session.md", "cli/http/listings.md",
+        "cli/contracts/studio/README.md", "cli/examples/four-shops/README.md",
+        "examples/README.md", "examples/browser-poc/benchmark.md", "examples/browser-poc/browser-comparison.md",
+        "html-parser/README.md", "html-parser/measurements/README.md", "skills/skrapeit/SKILL.md",
+        "tools/cli-evaluation/README.md", "tools/parser-conformance/README.md",
+    }
 
 
 def changed_files(base):
@@ -26,15 +37,13 @@ def changed_files(base):
 
 
 def reports_only(paths):
-    reports = [path for path in paths if report(path)]
-    check_reports.check(reports)
-    return bool(paths) and len(paths) == len(reports)
+    return bool(paths) and all(report(path) for path in paths)
 
 
 if __name__ == "__main__":
     files = changed_files(os.environ["BASE_SHA"])
     if reports_only(files):
-        print(f"Checked {len(files)} documentation or report paths.")
+        print(f"Only documentation or reports changed ({len(files)} paths).")
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             print("reports_only=true", file=output)
     else:

@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from itertools import product
 from pathlib import Path
+from unittest.mock import patch
 
 import check_reports as reports
 
@@ -19,7 +20,6 @@ class ReportTests(unittest.TestCase):
     def test_links(self):
         page = Path("notes.md")
         page.write_text("[link](a%20b.md#test-first)\n\n```\n[fake](absent)\n```\n[remote]: https://example.org")
-        reports.check([page.with_name("deleted.md")])
         with self.assertRaisesRegex(ValueError, "missing target"):
             reports.check([page])
         target = Path("a b.md")
@@ -32,6 +32,12 @@ class ReportTests(unittest.TestCase):
         target.symlink_to("../outside.md")
         with self.assertRaises(ValueError):
             reports.check([page])
+
+    @patch("check_reports.subprocess.check_output", return_value=b"unchanged.md\0")
+    def test_incoming_links_survive_deletions(self, _tracked):
+        Path("unchanged.md").write_text("[guide](deleted.md)")
+        with self.assertRaisesRegex(ValueError, "missing target deleted.md"):
+            reports.check_repository()
 
     @staticmethod
     def write(path, fields, rows):
@@ -54,6 +60,14 @@ class ReportTests(unittest.TestCase):
 
     def test_original_table(self):
         self.write_cases(["ready", "repeatA", "repeatB"])
+        self.assertEqual(len(self.cases), 60)
+        self.assertEqual(self.fields, """
+            engine case expected trialsPerSeries readyPassed repeatAPassed repeatBPassed
+            readyP50Ms repeatAP50Ms repeatBP50Ms p50SpreadPct readyP95Ms repeatAP95Ms repeatBP95Ms p95SpreadPct
+            readyTimeouts repeatATimeouts repeatBTimeouts readyUnavailable repeatAUnavailable repeatBUnavailable
+            readyMedianCpuMs repeatAMedianCpuMs repeatBMedianCpuMs readyPeakRssKiB repeatAPeakRssKiB repeatBPeakRssKiB
+            readyPeakThreads repeatAPeakThreads repeatBPeakThreads
+        """.split())
         reports.check([reports.CASES_CSV])
         for column, value, error in [
             ("p50SpreadPct", 99, "spread"),
