@@ -11,24 +11,36 @@ internal const val PARSER = "skrapeit-html-parser"
 internal const val DSL = "skrapeit-dsl"
 internal const val MATCHERS = "skrapeit-assertions-kotlinx-html"
 internal const val BROWSER = "skrapeit-browser"
+internal const val BASE = "skrapeit-fetcher-base"
+internal const val ASYNC = "skrapeit-fetcher-async"
+internal val desktop = setOf("macosarm64", "linuxx64", "linuxarm64")
 private const val NOTICE = "META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt"
 internal val core = setOf(
-    "skrapeit", "skrapeit-assertions", DSL, "skrapeit-fetcher-base", "skrapeit-fetcher-async", PARSER,
+    "skrapeit", "skrapeit-assertions", DSL, BASE, ASYNC, PARSER,
 )
 private val multiplatform = core + setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview", "$BROWSER-dom")
 private val backends = listOf("htmlunit", "playwright", "cdp", "lightpanda", "moli")
 private val jvmOnly = backends.map { "$BROWSER-$it" } + listOf("skrapeit-extension-ktor", "skrapeit-extension-mock-mvc")
 private val standard = setOf("jvm", "android", "iosarm64", "iossimulatorarm64", "js")
-private val standalone = standard + setOf(
-    "iosx64", "macosarm64", "linuxarm64", "linuxx64", "mingwx64", "watchosarm64", "watchosdevicearm64",
+private val standalone = standard + desktop + setOf(
+    "iosx64", "mingwx64", "watchosarm64", "watchosdevicearm64",
     "watchossimulatorarm64", "tvosarm64", "tvossimulatorarm64", "wasm-js", "wasm-wasi",
 )
 
 internal fun main(args: Array<String>) {
     val (path, version) = args
+    verifyPublications(path, version, nativeContracts = args.getOrNull(2) == "--native-contracts")
+}
+
+internal fun verifyPublications(path: String, version: String, nativeContracts: Boolean) {
     val repository = Repository(File(path, "it/skrape"), version)
+    val expanded = setOf(BASE, ASYNC, BROWSER, "$BROWSER-dom")
     for (module in multiplatform) {
-        val targets = if (module == PARSER || module == DSL) standalone else standard
+        val targets = when {
+            module == PARSER || module == DSL -> standalone
+            nativeContracts && module in expanded -> standard + desktop
+            else -> standard
+        }
         repository.verify(module, targets = targets)
         targets.forEach { repository.verify(module, it) }
         println("Verified $GROUP:$module:$version and ${targets.size} target publications")
@@ -68,6 +80,7 @@ private class Repository(private val group: File, private val version: String) {
         val component = metadata.getValue("component").jsonObject
         check(component.coordinates() == Coordinates(GROUP, module, version)) { "Wrong component for $artifact" }
         val variants = metadata.getValue("variants").jsonArray.map { it.jsonObject }
+        verifyVariantFiles(directory, variants)
         val redirects = variants.mapNotNull { it["available-at"]?.jsonObject?.coordinates() }
         val expected = targets.map { Coordinates(GROUP, "$module-$it", version) }
         check(redirects.toSet() == expected.toSet()) { "Unexpected redirects for $artifact: $redirects" }
@@ -76,6 +89,19 @@ private class Repository(private val group: File, private val version: String) {
         if (module == PARSER) verifyNotices(directory)
         if (module == "$BROWSER-dom" && target == "jvm") verifyRenderers(binary)
         publications += directory
+    }
+
+    // Include secondary files, in particular the launcher interop KLIB in each desktop DOM variant.
+    private fun verifyVariantFiles(directory: File, variants: List<JsonObject>) {
+        val files = variants.flatMap { it["files"]?.jsonArray.orEmpty() }
+        for (entry in files.distinct()) {
+            val file = entry.jsonObject
+            val name = file.string("url")
+            check(File(name).name == name) { "Invalid artifact name in $directory: $name" }
+            val artifact = directory.resolve(name)
+            val digest = MessageDigest.getInstance("SHA-256").digest(artifact.readBytes()).toHexString()
+            check(digest == file.string("sha256")) { "Incorrect SHA-256 for $artifact" }
+        }
     }
 
     private fun verifyDocumentation(artifact: File, module: String, target: String) {

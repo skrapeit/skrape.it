@@ -13,6 +13,10 @@ It resolves the published coordinates and serves its HTTP pages locally.
 
 ## HTML recovery and XML character conversion
 
+The development build adds [`pageMetadata`](extractors.md#read-a-link-preview) to the standalone
+parser. Existing `titleText` calls keep their behavior. The new extractor returns a nullable title,
+retains competing declarations and resolves URLs without loading resources.
+
 `DocElement.textContent` is an optional [DOM-compatible text accessor](extractors.md#choose-the-text-to-extract).
 Existing `text`, `ownText` and `wholeText` calls keep their whitespace and line break behavior.
 
@@ -237,6 +241,9 @@ to use before calling the filter. Pass one class per argument. See [dynamic filt
   share one render per `skrape(backend)`, including a failed or cancelled attempt. To reload
   deliberately, call `render()`. This repeats all actions, including clicks. For a different
   request, start a new block. HTTP keeps `scrape()` for explicit retries.
+- On JVM and Android the default HTTP client no longer replays a mutation after
+  a disconnect or a 503 with an immediate retry hint. Check the server-side
+  outcome before calling `scrape()` again. Injected clients own their retry policy.
 - Import `it.skrape.browser.extract` to read rendered HTML with `extract(readArticle)`.
   [The browser walkthrough](extractors.md#render-a-page) shows how to share an extractor across sources.
 
@@ -375,6 +382,19 @@ The [2.0 example](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/c
 Use `page.links.associate { it.text to it.url }` only when the last URL for each label should win.
 
 ## Browser rendering
+
+Existing JVM sessions need no source changes. The [desktop Native preview](../decisions/0007-native-dom-worker.md)
+adds an explicit worker argument on its own targets and keeps the release artifacts unchanged.
+Pass `HttpFetcher::fetch` and a destination predicate to the
+[online Native factory](../decisions/0008-native-online.md). The separate
+desktop rehearsal also offers `DomOnlineSession` for incremental snapshots.
+Its constructor requires a worker, URL, transport and destination predicate.
+Existing `DomPageSession` calls stay offline and need no changes.
+The staged desktop extensions `fillForEnter(id, value)` and
+`pressEnter(control)` in `it.skrape.browser.dom` pair input and a later
+keypress on the same live control. Pass the bare ID. A changed target
+fails the exchange. Use a matching staged worker. Existing `press(Key.Enter)`
+still addresses whichever control has focus.
 
 For script-driven extraction on Apple Silicon and Linux JVMs, the optional
 [DOM backend](../../browser/dom/README.md) bundles its own JavaScript engine.

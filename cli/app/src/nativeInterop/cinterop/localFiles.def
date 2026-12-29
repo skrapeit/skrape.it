@@ -1,0 +1,34 @@
+package = it.skrape.cli.files
+compilerOpts.linux = -D_GNU_SOURCE
+---
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <errno.h>
+
+// Validation does not require the fixture to exist, but refuses aliases and special files.
+static inline int safeReference(int root, const char *name) {
+    struct stat status;
+    if (fstatat(root, name, &status, AT_SYMLINK_NOFOLLOW)) return errno == ENOENT;
+    return S_ISREG(status.st_mode) && status.st_nlink == 1;
+}
+
+static inline int newFolder(const char *path) {
+    return mkdir(path, 0700);
+}
+
+// Drop only an empty reservation that still names the directory opened for this request.
+static inline void cancelFolder(int root, const char *path) {
+    struct stat expected, actual;
+    if (fstat(root, &expected) == 0 && lstat(path, &actual) == 0 &&
+        expected.st_dev == actual.st_dev && expected.st_ino == actual.st_ino) rmdir(path);
+}
+
+static inline int newFile(int root, const char *name) {
+    return openat(root, name, O_WRONLY | O_NOFOLLOW | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+}
+
+// Kotlin/Native's POSIX bindings omit the variadic openat function.
+static inline int openLocal(int root, const char *name, int flags) {
+    return openat(root, name, flags);
+}

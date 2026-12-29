@@ -231,6 +231,61 @@ The browser overload reads the rendered HTML even without HTTP metadata. Use `re
 or `response { navigation?.status }` for the final URL or optional status.
 [Try an example that needs a click](../../browser/dom/README.md).
 
+## Read a link preview
+
+The development build of `skrapeit-html-parser` includes the portable `pageMetadata` extractor.
+Use it with a saved page and supply the page URL when you have one.
+
+```kotlin
+import it.skrape.core.extract
+import it.skrape.core.htmlDocument
+import it.skrape.core.pageMetadata
+
+val saved = """
+    <title>Lunch menu</title>
+    <link rel="canonical" href="today">
+    <meta property="og:image" content="soup.png">
+    <meta property="og:image" content="tart.png">
+    <link rel="alternate" hreflang="de" href="/de/heute">
+""".trimIndent()
+val preview = htmlDocument(saved, baseUri = "https://food.example/en/menu").extract(pageMetadata)
+val headline = preview["og:title"].firstOrNull()?.value ?: preview.title
+val images = preview["og:image"].mapNotNull { it.url }
+val german = preview.alternateLanguages.firstOrNull { it.language == "de" }?.url
+
+fun main() {
+    check(headline == "Lunch menu")
+    check(preview.canonicalUrl == "https://food.example/en/today")
+    check(images == listOf("https://food.example/en/soup.png", "https://food.example/en/tart.png"))
+    check(german == "https://food.example/de/heute")
+}
+```
+
+With the [HTTP client](fetch.md), use `skrape(pageUrl, pageMetadata)`. In a
+[browser block](browser.md), call `extract(pageMetadata)` after configuring the actions.
+Both use the final page URL after redirects. A document's `<base href>` also applies.
+The extractor reads the supplied tree and never loads an image or follows a link.
+Check the scheme and destination yourself before using an extracted URL.
+
+- Only direct children of the first parsed `head` count. This uses the parser's recovered tree
+  for malformed HTML and excludes template contents. Missing or blank values are skipped.
+- `title`, `description` and `author` return the first nonblank value or `null`.
+  `canonicalUrl` returns the first resolvable canonical link or `null`.
+  To check conflicts, inspect `preview["canonical"]`. All lookup keys are case-insensitive.
+- `entries` keeps repeated declarations in document order, including identical images.
+  Each entry has a normalized `key`, decoded `value`, and the zero-based
+  `headIndex` among all element children. Surrounding ASCII padding is trimmed.
+  Nonbreaking spaces in URLs remain part of the reference, as in `absoluteUrl`.
+  `keyAttribute` identifies `rel`, `property` or `name` and is null for a title.
+  The title's whitespace is normalized.
+- For `meta` elements, a recognized `property` takes precedence over `name`.
+  Use the full Open Graph or Twitter card key, for example `preview["twitter:card"]`.
+  `url` resolves Open Graph page, image, audio and video URLs, as well as Twitter page,
+  image, player, stream and app URLs. Text and unresolved references have a null `url`.
+- `icons` includes `icon`, `apple-touch-icon`, `apple-touch-icon-precomposed` and `mask-icon`.
+  `alternateLanguages` keeps alternate links with a nonblank `hreflang` as `language`, including
+  `x-default`. Each recognized relation on one link contributes once.
+
 ## Turn the result into JSON
 
 With [kotlinx.serialization](https://kotlinlang.org/docs/serialization-get-started.html),

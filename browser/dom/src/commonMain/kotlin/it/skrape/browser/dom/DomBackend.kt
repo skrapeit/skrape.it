@@ -14,6 +14,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * One cookie jar and one deadline per render. Supply a [renderer] for the target platform and a
@@ -81,7 +82,7 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
             url = input.url, timeout = input.timeout, proxyConfig = input.proxyConfig,
             cookies = options.cookies.toMap(), headers = headers,
         )
-        return timed(input.timeout) {
+        return withBrowserDeadline(input.timeout) {
             val session = NavigationSession(initial, fetch, allowExternalResource, trace, policy, allowUrl)
             session.browse(input.steps)
         }
@@ -90,7 +91,7 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
     /** Render supplied HTML offline. [timeout] must be a positive whole number of milliseconds. */
     public suspend fun renderHtml(html: String, timeout: Duration = 5.seconds): String {
         requestTimeoutMillis(timeout)
-        return timed(timeout) {
+        return withBrowserDeadline(timeout) {
             val url = "https://inline.invalid/"
             val session = NavigationSession(Request(url = url), fetch, policy = policy) { false }
             renderer.render(url, html, emptyList(), session.services(Url(url))).html
@@ -131,23 +132,6 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         throw BrowserFailure("Document navigation limit exceeded")
     }
 
-    // A user-supplied transport or renderer can throw platform-specific exceptions.
-    @Suppress("TooGenericExceptionCaught")
-    private suspend fun <T : Any> timed(timeout: Duration, block: suspend () -> T): T = try {
-        withTimeoutOrNull(timeout) { block() } ?: throw BrowserTimeout("Browser deadline exceeded")
-    } catch (failure: CancellationException) {
-        throw failure
-    } catch (failure: BrowserTimeout) {
-        throw failure
-    } catch (failure: SkrapeTimeoutException) {
-        throw BrowserTimeout("Browser deadline exceeded", failure)
-    } catch (failure: BrowserFailure) {
-        throw failure
-    } catch (failure: Exception) {
-        currentCoroutineContext().ensureActive()
-        throw BrowserFailure("Browser session failed", failure)
-    }
-
     private companion object {
         const val MAX_DOCUMENTS = 8
     }
@@ -159,3 +143,30 @@ private fun SkrapeResponse.navigation(location: String): Navigation = Navigation
     headers.flatMap { (val key, val value) -> value.map { key to it } },
     responseUrl = location,
 )
+
+// A user-supplied transport or renderer can throw platform-specific exceptions.
+@Suppress("TooGenericExceptionCaught")
+internal suspend fun <T : Any> withBrowserDeadline(
+    timeout: Duration,
+    clock: TimeSource = TimeSource.Monotonic,
+    block: suspend () -> T,
+): T {
+    // A worker can finish or hit its own script limit before a delayed timeout callback runs.
+    val deadline = clock.markNow() + timeout
+    val result = try {
+        withTimeoutOrNull(timeout) { block() }
+    } catch (failure: Exception) {
+        currentCoroutineContext().ensureActive()
+        throw failure.asBrowserException(deadline.hasPassedNow())
+    }
+    currentCoroutineContext().ensureActive()
+    if (result == null || deadline.hasPassedNow()) throw BrowserTimeout("Browser deadline exceeded")
+    return result
+}
+
+private fun Exception.asBrowserException(expired: Boolean): Exception = when {
+    this is CancellationException || this is BrowserTimeout -> this
+    this is SkrapeTimeoutException || expired -> BrowserTimeout("Browser deadline exceeded", this)
+    this is BrowserFailure -> this
+    else -> BrowserFailure("Browser session failed", this)
+}

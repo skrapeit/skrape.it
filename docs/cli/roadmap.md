@@ -16,12 +16,26 @@ not a claim that the CLI has shipped.
 | [0.3.0 · Distribution beta](https://github.com/skrapeit/skrape.it/milestone/7) | Run the same job from an agent or CI, upgrade and recover safely. | A second domain, packaged-client tests, reliability results and a ship or defer decision for every channel. |
 | [1.0.0 · Stable](https://github.com/skrapeit/skrape.it/milestone/6) | Depend on documented commands, formats, supported platforms and migration paths. | Compatibility corpus, release rehearsal, verifiable downloads, support owners and rollback. |
 
-A parallel [native library milestone](https://github.com/skrapeit/skrape.it/milestone/8)
-supplies desktop HTTP and isolated DOM support for the agent preview.
-It can start alongside the first two CLI pull requests. The offline preview
-can ship independently. The [live issues](https://github.com/skrapeit/skrape.it/issues?q=is%3Aissue%20label%3Acli)
-hold individual acceptance criteria and blockers. The order below groups work
-that can share fixtures and release checks.
+## What works from source
+
+The [development build](../../cli/README.md) is the runnable reference.
+Check `skrape capabilities` on the actual executable. The default build is
+offline. HTTP and DOM require opt-in builds with staged library artifacts.
+
+| Task | Try it today | What still needs to happen |
+| --- | --- | --- |
+| Check a saved page | [Extract, validate, explain, replay, test and diff](../../cli/README.md#run-the-local-cli) against [v1 fixtures](../../cli/contracts/README.md). | [#414](https://github.com/skrapeit/skrape.it/issues/414) needs a signed, approved download and installation checks. The [package rehearsal](../../cli/release/README.md) creates no public release. |
+| Read an existing page | Use [browser captures](../../cli/handoff/README.md) from Moli, Lightpanda or Obscura, or grant one [HTTP origin](../../cli/http/README.md). | Qualify the provider and OS combination on the release artifact. |
+| Choose a variant | [Run a DOM plan](../../cli/dom/README.md) or keep a [foreground session](../../cli/dom/session.md) for up to 20 seconds. | [#426](https://github.com/skrapeit/skrape.it/issues/426) needs release signing, installation and rollback tests. The embedded worker uses a temporary file. The self-launching binary is a separate experiment. |
+| Compare four shops | [Inspect and refresh via MCP](../../cli/mcp/README.md) or use the [comparison example](../../cli/examples/four-shops/README.md). | [#420](https://github.com/skrapeit/skrape.it/issues/420) needs real trials on two hosts. The [planner and scorer](../../tools/cli-evaluation/README.md) are ready. No agent adoption or cost claim has been established. |
+| Detect vacancies | [Compare bounded listings](../../cli/http/listings.md) from captures or one granted origin. | Keep pagination experimental until coverage and cost are tested on more sites. |
+| Exchange rules with Studio | [Round-trip supported data attributes](../../cli/contracts/studio/README.md) locally. | Keep refusing unsupported conversions. Broader compatibility depends on the stable contract. |
+
+Prioritize the signed offline package, then qualify the DOM layouts and run
+the agent study. Use those results to choose distribution channels. The
+[live issues](https://github.com/skrapeit/skrape.it/issues?q=is%3Aissue%20label%3Acli)
+hold the acceptance criteria. The work sequence below records the design
+and its dependencies, including steps already implemented.
 
 ## Why an agent would pick it
 
@@ -46,26 +60,12 @@ service is always a separate choice.
 
 ## First two pull requests
 
-**Start both in parallel.** Keep the first example small enough to run on
-every change.
-
-- [#409](https://github.com/skrapeit/skrape.it/issues/409) **Agree on examples before adapters.**
-  Under a proposed `cli/contracts/v1/`, add machine-readable schemas and
-  valid and invalid fixtures. Start with one saved offer, an accessory outside
-  its row, two competing prices and a missing field. Specify exact outputs,
-  evidence, preflight errors and [stream and exit behavior](agent-workflow.md#proposed-shell-outcomes).
-  Test invalid examples in CI. Use synthetic data with clear redistribution rights.
-- [#410](https://github.com/skrapeit/skrape.it/issues/410) **Prove the binary runs.**
-  Create an independent build under `cli/` consuming the standalone parser.
-  Pipe the same UTF-8 input into downloaded macOS ARM64 and glibc Linux x64
-  artifacts outside the checkout. Record native dependencies, size, cold
-  launch and peak memory. Demonstrate a clean cache and no runtime network.
-  If a required host cannot run the parser, resolve that constraint before
-  investing in transport or wrappers.
-
-After these PRs, publish the measured baseline and agree on bounded input,
-output, memory and latency budgets per host. Use those budgets in candidate
-tests. No CLI release tag until the library tag selection test in #414 passes.
+The first two steps established the baseline. [#409](https://github.com/skrapeit/skrape.it/issues/409)
+defined the [contracts and fixtures](../../cli/contracts/README.md), including
+conflicts and partial coverage. [#410](https://github.com/skrapeit/skrape.it/issues/410)
+tested the [standalone native probe](../../cli/smoke) outside the checkout.
+Use the [candidate tests](../../cli/release/README.md) to qualify actual
+packages. The probe's size and launch times apply only to that experiment.
 
 ## Architecture and ownership
 
@@ -85,13 +85,13 @@ variants separately under the [contribution rules](../../CONTRIBUTE.md).
 ## Parallel library work
 
 Follow the [native HTTP and domBrowser decision](../decisions/0004-native-http-and-dom.md).
-Use one library implementation for ordinary Kotlin applications, the CLI and
-local MCP. Start with macOS ARM64 and glibc Linux x64 and qualify Linux ARM64
-separately. The Kotlin 2.0.0 release criteria remain unchanged.
+The [staged Native consumers](../decisions/0008-native-online.md) cover macOS ARM64,
+Linux x64 and Linux ARM64. The CLI packaging matrix is narrower. Select a separate
+library release for desktop variants. Kotlin 2.0.0 keeps its existing scope.
 
 | Library issue | Deliverable | Consumer |
 | --- | --- | --- |
-| [#437](https://github.com/skrapeit/skrape.it/issues/437) | Verify the smallest shared HTTP and browser dependency graph and enable desktop Native targets. | Start immediately. Unblocks #438 and #439. |
+| [#437](https://github.com/skrapeit/skrape.it/issues/437) | Verify the smallest shared HTTP and browser dependency graph and enable desktop Native targets. | Prerequisite for #438 and #439. |
 | [#438](https://github.com/skrapeit/skrape.it/issues/438) | Implement native HTTP, TLS and cancellation with one-hop requests for browser policy. | CLI URL adapter #416 and online DOM in #440. |
 | [#439](https://github.com/skrapeit/skrape.it/issues/439) | Reuse the isolated worker with a native host and offline sessions. | CLI packaging #426 and online DOM in #440. |
 | [#440](https://github.com/skrapeit/skrape.it/issues/440) | Test online domBrowser, HTTP, metadata and compatibility from independent Kotlin consumers of staged artifacts. | Required before #420 promotes the agent preview. |

@@ -17,6 +17,11 @@ on:
     paths-ignore:
       - "**/*.md"
       - "LICENSE"
+      - "cli/**"
+      - "skills/skrape-cli/**"
+      - "tools/verification/check-cli-*.sh"
+      - ".github/workflows/cli-*.yml"
+      - "docs/cli/**"
   pull_request:
     branches: [ "master" ]
     paths-ignore:
@@ -84,6 +89,7 @@ jobs:
       - name: Build with Gradle Wrapper
         env:
           ORG_GRADLE_PROJECT_domTests: ${{ runner.os == 'Linux' }}
+          ORG_GRADLE_PROJECT_testStagedVersion: ${{ runner.os == 'Linux' && env.STAGED_VERSION || '' }}
         # Docker-backed tests are skipped on Windows, so its coverage is not comparable to Ubuntu.
         run: >-
           ./gradlew
@@ -435,13 +441,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get latest tag
+      - name: Find the previous library release on master
         id: previous_tag
-        uses: WyriHaximus/github-action-get-previous-tag@v2.1.0
-        with:
-          fallback: 0.0.0
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: bash .github/scripts/library-base.sh >> "$GITHUB_OUTPUT"
 
       - name: Create snapshot version
+        if: steps.previous_tag.outputs.changed == 'true'
         id: version_by_fragment
         uses: christian-draeger/increment-semantic-version@1.2.3
         with:
@@ -466,6 +473,7 @@ jobs:
         run: ./gradlew -p browser/dom/worker bundleWorkers
 
       - name: Publish snapshot to Maven Central
+        if: steps.previous_tag.outputs.changed == 'true'
         env:
           PREVIOUS_TAG: ${{ steps.previous_tag.outputs.tag }}
           NEXT_MINOR: ${{ steps.version_by_fragment.outputs.next-version }}

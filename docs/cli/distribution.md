@@ -7,6 +7,11 @@ No CLI download or registry listing is announced here. Check namespace ownership
 before publishing installation commands. Keep one project, one executable name
 (`skrape`) and a CLI version independent of the Kotlin artifacts.
 
+For current artifacts see the [local rehearsal](../../cli/release/README.md)
+and [DOM packaging tests](../../cli/dom/README.md). The rehearsal uses a
+temporary test key. A production signing identity, approval and checks of
+a downloaded candidate are still required.
+
 ## What to download
 
 Publish release assets in [skrapeit/skrape.it](https://github.com/skrapeit/skrape.it/releases)
@@ -76,13 +81,11 @@ integration only for a tested upstream version and platform.
 
 ## Promote the same build
 
-1. **Protect library releases first.** The current [version selection](../../.github/workflows/release.yml#L45-L75)
-   consumes a previous tag for automatic and explicit increments. Add tests
-   for a newer CLI tag, a CLI-only commit range, mixed changes, prereleases
-   and an explicitly selected version. Filter tags and release inputs before
-   the first `cli-vX.Y.Z` tag. Use a separate workflow, permissions, changelog
-   and concurrency group. Verify that library tags cannot publish a CLI or
-   vice versa. Keep the repository's default release on the library using
+1. **Protect library releases first.** The [version selector](../../.github/scripts/library-base.sh)
+   filters the previous tag and commit subjects for the [library workflow](../../.github/workflows/release.yml).
+   Run the [history tests](../../cli/release/test-history.sh) with a newer CLI
+   tag and mixed and CLI-only ranges. Keep workflow permissions, changelogs
+   and concurrency groups separate. Keep the repository's default release on the library using
    [explicit release metadata](https://docs.github.com/en/rest/releases/releases#create-a-release).
 2. **Build once.** Pin the source revision, dependencies and build tools.
    Run the shared corpus and platform tests. Sign and finish platform-specific

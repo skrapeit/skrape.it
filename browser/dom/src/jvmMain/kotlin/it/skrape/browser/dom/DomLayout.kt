@@ -36,14 +36,14 @@ internal class BoxBounds(val left: Double, val top: Double, val width: Double, v
 
 @OptIn(ExperimentalDomBrowserApi::class)
 internal class LayoutCapture(
-    val inert: Boolean = false,
-    val preview: Boolean = false,
+    override val inert: Boolean = false,
+    override val preview: Boolean = false,
     private val readResult: Boolean = false,
-) {
+) : WorkerCapture {
     private var reader: PreviewReader? = null
     private var result: String? = null
 
-    fun details(styles: String, data: String) {
+    override fun details(styles: String, data: String) {
         reader = PreviewReader(styles)
         result = data.takeIf { readResult && layout.document.navigation == null }
     }
@@ -57,7 +57,7 @@ internal class LayoutCapture(
     lateinit var layout: DomLayout
         private set
 
-    fun accept(document: RenderedDocument, raw: String) {
+    override fun accept(document: RenderedDocument, raw: String) {
         val truncated = raw.endsWith('+')
         val boxes = buildList {
             for (line in raw.removeSuffix("+").lineSequence()) {

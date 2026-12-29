@@ -1,11 +1,26 @@
 package it.skrape.consumer
 
+import it.skrape.core.extract
 import it.skrape.core.htmlDocument
+import it.skrape.core.pageMetadata
 import it.skrape.selects.eachText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ParserTest {
+    @Test
+    fun readsAnOrderedLinkPreviewWithoutTransportDependencies() {
+        val html = """
+            <title>Specials</title>
+            <meta property="og:image" content="soup.png">
+            <meta property="og:image" content="tart.png">
+        """.trimIndent()
+        val preview = htmlDocument(html, baseUri = "https://food.example/").extract(pageMetadata)
+        assertEquals("Specials", preview.title)
+        val images = listOf("https://food.example/soup.png", "https://food.example/tart.png")
+        assertEquals(images, preview["og:image"].map { it.url })
+    }
+
     @Test
     fun distinguishesRawDomTextFromExplicitBreaks() {
         val price = htmlDocument("<span>12<br>34</span>").findSingle("span")

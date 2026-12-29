@@ -1,11 +1,20 @@
 # Native HTTP and domBrowser for Kotlin applications
 
-**Planned library work** · [Native milestone](https://github.com/skrapeit/skrape.it/milestone/8) · [CLI roadmap](../cli/roadmap.md)
+**Design implemented in staged builds** · [Native milestone](https://github.com/skrapeit/skrape.it/milestone/8) · [CLI roadmap](../cli/roadmap.md)
+
+## Current status
+
+The follow-up decisions record [desktop contracts](0005-desktop-contracts.md),
+[HTTP](0006-desktop-http.md), [worker isolation](0007-native-dom-worker.md)
+and [online qualification](0008-native-online.md). Desktop variants are
+staged for macOS ARM64, Linux x64 and Linux ARM64. The CLI has separate
+[development and packaging targets](../cli/roadmap.md#what-works-from-source).
+Public releases require a separate decision for each product.
 
 ## Decision
 
 Implement desktop Native HTTP and isolated DOM rendering in the Kotlin
-library. The CLI will consume the same implementations as an ordinary
+library. The CLI consumes the same implementations as an ordinary
 Kotlin application. Keep the [Kotlin 2.0.0 matrix](0001-kmp-first-release.md)
 unchanged. Select the library release separately after validation.
 
@@ -48,10 +57,11 @@ An ordinary library consumer supplies a matching verified worker through
 an explicit installation or packaging mechanism. It owns its application
 entry point. Never assume that relaunching a caller's binary starts a browser.
 
-A CLI that owns both entry points may carry the worker in its own executable.
-It dispatches the private role before parsing ordinary arguments and starts
-a second isolated process from that file. Keep the separate-worker archive
-as a distribution choice. A runtime isolation failure stops the request
+The [current CLI rehearsal](../../cli/dom/README.md#layout-and-isolation)
+checks a companion executable and a worker embedded as verified bytes.
+The latter writes a private temporary executable. A proposed alternative
+dispatches the private role before parsing ordinary arguments and starts
+a second isolated process from the CLI executable itself. A runtime isolation failure stops the request
 regardless of packaging.
 
 [Experiment #441](https://github.com/skrapeit/skrape.it/pull/441) exercises

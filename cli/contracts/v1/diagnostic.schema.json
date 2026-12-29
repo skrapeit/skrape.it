@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skrape.it/cli/contracts/v1/diagnostic.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["diagnosticVersion", "phase", "code", "retryable"],
+  "properties": {
+    "diagnosticVersion": {"const": 1},
+    "phase": {"enum": ["preflight", "run"]},
+    "code": {"type": "string"},
+    "retryable": {"type": "boolean"},
+    "source": {"$ref": "common.schema.json#/$defs/id"},
+    "pointer": {"type": "string", "pattern": "^(?:/[^/~]*(?:~[01][^/~]*)*)*$", "maxLength": 256},
+    "step": {"type": "integer", "minimum": 1, "maximum": 32},
+    "lastObservation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["step", "type", "htmlSha256"],
+      "properties": {
+        "step": {"type": "integer", "minimum": 1, "maximum": 31},
+        "type": {"enum": ["click", "fill", "enter", "wait", "assert"]},
+        "matched": {"const": 1},
+        "htmlSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$", "maxLength": 64}
+      }
+    },
+    "row": {"$ref": "common.schema.json#/$defs/count", "minimum": 1},
+    "field": {"$ref": "common.schema.json#/$defs/id"},
+    "matched": {"$ref": "common.schema.json#/$defs/count"}
+  },
+  "dependentRequired": {"field": ["row", "matched"], "lastObservation": ["step"]},
+  "if": {"properties": {"phase": {"const": "preflight"}}},
+  "then": {
+    "required": ["pointer"],
+    "properties": {
+      "code": {"enum": [
+        "INVALID_INPUT", "UNSUPPORTED_VERSION", "UNSUPPORTED_OPERATION", "DUPLICATE_ID",
+        "INVALID_CSS", "MISSING_PARAMETER", "CAPABILITY_UNAVAILABLE", "DENIED", "INVALID_LIMIT",
+        "INPUT_MISSING", "INPUT_CHANGED", "INPUT_REDACTED", "INCOMPATIBLE_REPLAY"
+      ]},
+      "retryable": {"const": false},
+      "row": false, "field": false, "step": false, "matched": false
+    }
+  },
+  "else": {
+    "required": ["source"],
+    "properties": {"pointer": false},
+    "oneOf": [
+      {
+        "properties": {"code": {"const": "ROW_COUNT"}, "row": false, "retryable": {"const": false}},
+        "required": ["matched"]
+      },
+      {
+        "properties": {
+          "code": {"enum": ["FIELD_COUNT", "MISSING_ATTRIBUTE", "INVALID_VALUE", "UNRESOLVED_URL"]},
+          "retryable": {"const": false}
+        },
+        "required": ["field"]
+      },
+      {"properties": {"code": {"enum": ["ACQUISITION_FAILED", "LIMIT_REACHED", "INCOMPLETE_INPUT"]}}},
+      {
+        "properties": {
+          "code": {"const": "ACTION_TARGET_COUNT"}, "retryable": {"const": false},
+          "matched": {"not": {"const": 1}}, "row": false, "field": false
+        },
+        "required": ["step", "matched"]
+      },
+      {
+        "properties": {
+          "code": {"enum": ["ACTION_UNCERTAIN", "WAIT_TIMEOUT"]}, "retryable": {"const": false},
+          "row": false, "field": false, "matched": false
+        },
+        "required": ["step"]
+      }
+    ]
+  }
+}

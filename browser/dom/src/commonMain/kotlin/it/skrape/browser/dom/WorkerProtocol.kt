@@ -8,12 +8,14 @@ import it.skrape.browser.protocol.ResourceRequest
 import it.skrape.browser.protocol.WorkerWire
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import java.io.DataInputStream
-import java.io.DataOutputStream
-import java.io.InputStream
-import java.io.OutputStream
 
 private const val OK_STATUS = 200
+
+private fun workerResource(payload: String): Pair<ResourceRequest, String> = try {
+    ResourceRequest.decode(payload)
+} catch (failure: IllegalArgumentException) {
+    throw BrowserFailure("Invalid worker resource", failure)
+}
 
 // No redirect, unchanged URL. Reuse this prefix on the common path.
 private val ordinaryFetch = "${OK_STATUS}0\n".encodeToByteArray()
@@ -45,18 +47,13 @@ private fun DocumentResponse.fetchHeader(requested: String, request: ResourceReq
     return header
 }
 
-/**
- * Blocking, length-prefixed pipe. The process owner runs the entire exchange on Dispatchers.IO
- * and terminates the worker on cancellation to unblock reads. Each send flushes one full message.
- */
+/** One bounded conversation. Process ownership and cancellation belong to the transport. */
 internal class WorkerProtocol(
-    input: InputStream,
-    output: OutputStream,
+    private val pipe: WorkerPipe,
     private val session: Boolean = false,
     private val animationRead: String? = null,
+    private val checks: WorkerChecks? = null,
 ) {
-    private val source = DataInputStream(input.buffered())
-    private val sink = DataOutputStream(output.buffered())
     private var remainingInput = 7 * 1024 * 1024
     private var started = false
     private var remainingOutput = WorkerWire.RESOURCE_BYTES
@@ -66,13 +63,15 @@ internal class WorkerProtocol(
         html: String,
         steps: List<BrowserStep>,
         services: DocumentServices,
-        capture: LayoutCapture? = null,
+        capture: WorkerCapture? = null,
     ): RenderedDocument {
         requireBrowser(steps.size <= WorkerWire.ACTIONS, "Too many browser actions")
         val interactive = session && capture?.inert != true
         sendRequest(url, html, steps, capture, (services as? ResourceServices)?.contentPolicy)
         return when (receive(services)) {
-            "done" -> result(steps.size, capture, final = true)
+            "done" -> result(steps.size, capture, final = true).also {
+                requireBrowser(!interactive || it.navigation != null, "Page ended without navigation")
+            }
             "frame" -> {
                 requireBrowser(interactive, "Unexpected interactive frame")
                 result(steps.size, capture, final = false)
@@ -81,44 +80,43 @@ internal class WorkerProtocol(
         }
     }
 
-    @OptIn(ExperimentalDomBrowserApi::class)
-    suspend fun animationFrame(elapsed: Int, services: DocumentServices): DomAnimationFrame {
-        sink.sendTick(elapsed)
+    suspend fun animationFrame(elapsed: Int, services: DocumentServices): AnimationReply {
+        pipe.sendTick(elapsed)
         requireBrowser(receive(services) == "tick", "Expected animation tick")
         val payload = read(WorkerWire.TICK_BYTES)
         val flag = payload.firstOrNull()
         requireBrowser(flag == '0' || flag == '1', "Invalid animation tick")
-        return DomAnimationFrame(payload.substring(1), flag == '1')
+        return AnimationReply(payload.substring(1), flag == '1')
     }
 
     private fun sendRequest(
         url: String,
         html: String,
         steps: List<BrowserStep>,
-        capture: LayoutCapture?,
+        capture: WorkerCapture?,
         policy: ContentPolicy?,
     ) {
         if (!started) {
-            sink.writeText(url, WorkerWire.URL_BYTES)
-            sink.writeText(html, WorkerWire.DOCUMENT_BYTES)
+            pipe.writeText(url, WorkerWire.URL_BYTES)
+            pipe.writeText(html, WorkerWire.DOCUMENT_BYTES)
             if (policy != null) {
-                sink.writeInt(WorkerWire.POLICY)
-                sink.writeText(policy.flags(), WorkerWire.FLAGS_BYTES)
+                pipe.writeInt(WorkerWire.POLICY)
+                pipe.writeText(policy.flags(), WorkerWire.FLAGS_BYTES)
             }
             if (session && capture?.inert != true) {
-                sink.writeInt(if (animationRead == null) WorkerWire.SESSION else WorkerWire.ANIMATED)
-                if (animationRead != null) sink.writeText(animationRead, WorkerWire.SCRIPT_BYTES)
+                pipe.writeInt(if (animationRead == null) WorkerWire.SESSION else WorkerWire.ANIMATED)
+                if (animationRead != null) pipe.writeText(animationRead, WorkerWire.SCRIPT_BYTES)
             }
             started = true
         }
         if (capture?.inert == true) {
-            sink.writeInt(WorkerWire.INERT)
+            pipe.writeInt(WorkerWire.INERT)
         } else {
-            if (capture != null) sink.writeInt(if (capture.preview) WorkerWire.PREVIEW else WorkerWire.INSPECT)
-            sink.writeInt(steps.size)
-            steps.forEach { sink.writeText(it.script(advanceTimers = animationRead == null), WorkerWire.SCRIPT_BYTES) }
+            if (capture != null) pipe.writeInt(if (capture.preview) WorkerWire.PREVIEW else WorkerWire.INSPECT)
+            pipe.writeInt(steps.size)
+            steps.forEach { pipe.writeText(it.script(advanceTimers = animationRead == null), WorkerWire.SCRIPT_BYTES) }
         }
-        sink.flush()
+        pipe.flush()
     }
 
     private suspend fun receive(services: DocumentServices): String {
@@ -144,7 +142,7 @@ internal class WorkerProtocol(
 
         when (operation) {
             "resource" -> {
-                val [request, url] = ResourceRequest.decode(read(WorkerWire.REQUEST_BYTES))
+                val [request, url] = workerResource(read(WorkerWire.REQUEST_BYTES))
                 sendResource(services, url, request)
             }
             "meta" -> {
@@ -152,8 +150,10 @@ internal class WorkerProtocol(
                 policy.add(read(WorkerWire.POLICY_BYTES), meta = true)
                 sendResponse(policy.flags())
             }
-            "script-src-elem", "style-src-elem", "style-src-attr" ->
-                sendDecision(policy().allowsInlineSource(operation, read(WorkerWire.DOCUMENT_BYTES)))
+            "script-src-elem", "style-src-elem", "style-src-attr" -> {
+                val verifier = checks ?: throw BrowserFailure("Unexpected policy request")
+                sendDecision(verifier.allowsInline(policy(), operation, read(WorkerWire.DOCUMENT_BYTES)))
+            }
             "base-uri", "form-action" -> sendDecision(policy().allowsUrl(operation, read()))
             "cookies" -> {
                 requireBrowser(read().isEmpty(), "Unexpected cookie payload")
@@ -176,7 +176,9 @@ internal class WorkerProtocol(
         }
         val resource = services.loadResource(url, request) ?: return sendResponse("")
         if (forFetch && resource.opaque) return sendTextResource("", "0000\n".encodeToByteArray())
-        if (services.contentPolicy != null && !resource.intact(request.integrity)) return sendResponse("")
+        if (services.contentPolicy != null && checks?.intact(resource, request.integrity) != true) {
+            return sendResponse("")
+        }
         val browserRequest = request.takeIf { services.contentPolicy != null }
         val header = if (forFetch) resource.fetchHeader(url, browserRequest) else null
         val moduleHeader = resource.moduleHeader(request)
@@ -200,20 +202,20 @@ internal class WorkerProtocol(
     private fun sendFrame(kind: Char, bytes: ByteArray, header: ByteArray?) {
         val size = bytes.size + 1 + (header?.size ?: 0)
         requireBrowser(bytes.size <= WorkerWire.DOCUMENT_BYTES && size <= remainingOutput, "Worker input exceeds limit")
-        sink.writeInt(size)
-        sink.writeByte(kind.code)
-        if (header != null) sink.write(header)
-        sink.write(bytes)
+        pipe.writeInt(size)
+        pipe.write(byteArrayOf(kind.code.toByte()))
+        if (header != null) pipe.write(header)
+        pipe.write(bytes)
         remainingOutput -= size
-        sink.flush()
+        pipe.flush()
     }
 
     private fun sendResponse(response: String) {
-        remainingOutput -= sink.writeText(response, minOf(remainingOutput, WorkerWire.DOCUMENT_BYTES + 1))
-        sink.flush()
+        remainingOutput -= pipe.writeText(response, minOf(remainingOutput, WorkerWire.DOCUMENT_BYTES + 1))
+        pipe.flush()
     }
 
-    private fun result(count: Int, capture: LayoutCapture?, final: Boolean): RenderedDocument {
+    private fun result(count: Int, capture: WorkerCapture?, final: Boolean): RenderedDocument {
         val consumed = read().toIntOrNull() ?: throw BrowserFailure("Invalid step count")
         val destination = read().ifEmpty { null }
         val url = read()
@@ -227,26 +229,31 @@ internal class WorkerProtocol(
         )
         capture?.accept(document, read(WorkerWire.LAYOUT_BYTES))
         if (capture?.preview == true) capture.details(read(PreviewWire.BYTES), read(PreviewWire.RESULT_BYTES))
-        if (final) requireBrowser(source.read() == -1, "Trailing worker output")
+        if (final) requireBrowser(pipe.atEnd(), "Trailing worker output")
         else requireBrowser(destination == null, "Interactive page already navigated")
         return document
     }
 
     private fun read(limit: Int = WorkerWire.URL_BYTES): String {
-        val size = source.readInt()
+        val size = pipe.readInt()
         requireBrowser(size in 0..minOf(limit, remainingInput), "Invalid worker frame")
         remainingInput -= size
-        return ByteArray(size).also(source::readFully).decodeToString(throwOnInvalidSequence = true)
+        val data = ByteArray(size).also(pipe::readFully)
+        return try {
+            data.decodeToString(throwOnInvalidSequence = true)
+        } catch (failure: CharacterCodingException) {
+            throw BrowserFailure("Invalid UTF-8 in worker reply", failure)
+        }
     }
 }
 
-private fun DataOutputStream.sendTick(elapsed: Int) {
+private fun WorkerPipe.sendTick(elapsed: Int) {
     writeInt(WorkerWire.TICK)
     writeInt(elapsed)
     flush()
 }
 
-private fun DataOutputStream.writeText(text: String, limit: Int): Int {
+private fun WorkerPipe.writeText(text: String, limit: Int): Int {
     requireBrowser(text.length <= limit, "Worker input exceeds limit")
     val bytes = text.encodeToByteArray()
     requireBrowser(bytes.size <= limit, "Worker input exceeds limit")

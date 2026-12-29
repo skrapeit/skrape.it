@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skrape.it/cli/contracts/v1/common.schema.json",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,63}$",
+      "not": {"pattern": "[\\r\\n]"}
+    },
+    "selector": {"type": "string", "pattern": "\\S", "maxLength": 1024},
+    "conversion": {"enum": ["string", "uint", "url"]},
+    "count": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "scalar": {"oneOf": [
+      {"type": "string", "maxLength": 4096},
+      {"$ref": "#/$defs/count"}
+    ]}
+  }
+}

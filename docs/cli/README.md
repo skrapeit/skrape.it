@@ -1,6 +1,6 @@
 # skrape{it} CLI product vision
 
-**Proposal · [Epic #408](https://github.com/skrapeit/skrape.it/issues/408) · Independent of the Kotlin 2.0.0 release**
+**Product direction · [Epic #408](https://github.com/skrapeit/skrape.it/issues/408) · Independent of the Kotlin 2.0.0 release**
 
 [Delivery roadmap](roadmap.md) · [Agent workflow](agent-workflow.md) · [Browser sessions](browser.md) · [Distribution](distribution.md)
 
@@ -9,9 +9,11 @@ A person or an agent should be able to ask where a value came from, inspect the
 evidence and run the same rule tomorrow without asking a model to interpret
 every page again.
 
-The working command name is `skrape`. The commands, recipe format and tools below
-are design examples. There is no CLI release yet. The [Kotlin library](../../README.md)
-and [Cloud MCP tools](https://docs.skrape.it/mcp) are separate ways to use skrape{it} today.
+The [development build](../../cli/README.md) runs locally on macOS ARM64
+and glibc Linux x64. There is no public CLI release yet. Check
+[what works from source](roadmap.md#what-works-from-source) before choosing
+an engine. The [Kotlin library](../../README.md) and
+[Cloud MCP tools](https://docs.skrape.it/mcp) have separate release tracks.
 
 For pages that need interaction, the [bundled browser and session design](browser.md)
 shows how to choose a variant, wait for an updated quote and extract it without
@@ -32,7 +34,7 @@ require a particular browser or programming language.
 > Compare the delivered price of a new black 256 GB Nova X1 across shops A, B,
 > C and D for delivery to Berlin. Which one should I look at first?
 
-The shops and prices are fictional. Assume one unit, tax included and prices in EUR.
+The [four shops and prices](../../cli/examples/four-shops/README.md) are fictional. Assume one unit, tax included and prices in EUR.
 If the user provides only shop names, the agent uses its search or browser tools to
 locate the pages. If the variant or delivery region would change the answer, it
 asks for that detail. A browser can pass along a page it already has open.
@@ -40,7 +42,7 @@ asks for that detail. A browser can pass along a page it already has open.
 | Source | What the page contains | What the comparison can say |
 | --- | --- | --- |
 | A | EUR 499.00, free delivery and a EUR 9.99 accessory outside the offer | EUR 499.00 delivered. The accessory belongs to a different item. |
-| B | A script updates the offer to EUR 489.00 plus EUR 12.90 shipping after the user selects 256 GB and enters the postcode. | EUR 501.90 delivered once the quote matches the requested variant and destination. The initial price belongs to a different variant. |
+| B | A script updates the offer to EUR 489.00 plus EUR 12.90 shipping after the user chooses 256 GB and confirms the destination region. | EUR 501.90 delivered once the quote matches the requested variant and destination. The initial price belongs to a different variant. |
 | C | EUR 449.00 for the 128 GB variant | Exclude it and explain the mismatch. |
 | D | EUR 469.00 and EUR 519.00 both match the current price rule | Keep both references. Leave the offer unresolved. |
 
@@ -93,42 +95,33 @@ easier to read with the browser alone.
 
 ## From one field to a repeatable job
 
-The first useful command should fit on one line. The shortcut and an equivalent
-recipe must use the same semantics.
+With the [local build](../../cli/README.md#build-and-try-it), run these
+commands from the repository root. Set `binary` to the executable path.
+Both extractions return 49900 cents. The accessory sits outside `main`.
 
 ```sh
-# Proposed CLI syntax
-./skrape extract - --css 'main .now' --attr data-eur-cents --one < shop-a.html
-./skrape inspect shop-d.html --limit 5
-./skrape extract - --recipe shop-b.json < rendered-b.html
-./skrape run comparison.json --save ./first
-./skrape replay ./first --offline
-./skrape run comparison.json --refresh --save ./second
+fixtures=cli/contracts/v1/examples
+"$binary" extract - --css 'main .now' --attr data-eur-cents --type uint --one < "$fixtures/a.html"
+"$binary" extract - --recipe "$fixtures/offer.json" < "$fixtures/a.html"
+"$binary" inspect "$fixtures/d.html" --limit 5
 ```
 
-A browser can supply the document through a pipe. For example, the proposed
-command could consume [Lightpanda's HTML output](https://lightpanda.io/docs/run-locally/commands).
-
-```sh
-# Proposed integration in a shell with pipefail support
-set -o pipefail
-lightpanda fetch --dump html --wait-selector 'main .now' "$URL" |
-  ./skrape extract - --recipe shop-b.json
-```
+A browser can [hand off an existing document](../../cli/handoff/README.md)
+through stdin or a local file. Check the producer's exit status and the
+capture's completeness before trusting a result.
 
 A job maps source IDs to inputs and recipes. Each seller can use a different
-layout while producing the same fields. The following proposed recipe reads
-one offer from an already selected document.
+layout while producing the same fields. This [v1 recipe](../../cli/contracts/v1/examples/offer.json)
+reads one offer.
 
 ```json
 {
-  "version": 1,
+  "recipeVersion": 1,
   "selector": "main[data-offer]",
   "expectRows": 1,
   "fields": [
     {"key": "variant", "css": "", "attr": "data-offer", "expect": "one"},
-    {"key": "price", "css": ".now", "attr": "data-eur-cents", "expect": "one", "type": "uint"},
-    {"key": "shipping", "css": "", "attr": "data-shipping-cents", "expect": "one", "type": "uint"}
+    {"key": "price", "css": ".now", "attr": "data-eur-cents", "expect": "one", "type": "uint"}
   ]
 }
 ```
@@ -139,23 +132,12 @@ empty, invalid and ambiguous values. Make optional fields and multiple results
 explicit. A model should be able to address an ambiguous price without loading
 the whole document into its context again.
 
-```json
-{
-  "source": "D",
-  "status": "needs_review",
-  "code": "AMBIGUOUS_PRICE",
-  "field": "price",
-  "matched": 2,
-  "evidence": ["D/price/1", "D/price/2"],
-  "retryable": false
-}
-```
-
-Preserve one outcome per input in source order. Keep successful records when
-another source fails. Use JSON for programs, JSON Lines for batches and a
-table for people. Keep diagnostics on stderr. The [format proposal](https://github.com/skrapeit/skrape.it/issues/409)
-will settle exit codes for completed jobs, invalid inputs, unresolved checks
-and acquisition failures, including mixed outcomes.
+In the [sample result stream](../../cli/contracts/v1/examples/results.jsonl),
+source D has status `needs_review` and a `FIELD_COUNT` diagnostic with two
+matches. Use `D/1/price/1` and `D/1/price/2` to inspect the two observations.
+A price comparison must leave this shop unresolved. The
+[v1 contract](../../cli/contracts/README.md) defines ordering, exit codes and
+how to interpret an incomplete stream.
 
 ## Define what can be reproduced
 
@@ -191,17 +173,17 @@ using it. Test this description without mentioning skrape{it} in the prompt.
 
 | Entry point | Proposed experience |
 | --- | --- |
-| Shell | A separate extraction [Agent Skill](https://agentskills.io/home) and `skrape capabilities --json` describe the installed version, inputs, providers and limits. Keep the existing [Kotlin skill](../../skills/skrapeit/SKILL.md) focused on library use. |
+| Shell | A separate extraction [Agent Skill](../../skills/skrape-cli/SKILL.md) and `skrape capabilities --json` describe the installed version, inputs, providers and limits. Keep the existing [Kotlin skill](../../skills/skrapeit/SKILL.md) focused on library use. |
 | Built-in browser | Run a known action sequence in one call or keep a [live session](browser.md) over standard input and output. Report DOM availability, supported actions and effective limits on this host. |
-| Connected agent | A local [MCP server](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) offers `inspect_page`, `extract_rows`, `run_job` and `explain_result` using the same evaluator. Use an approved handle to [run a reviewed job in one call](agent-workflow.md#one-call-on-the-second-visit). |
+| Connected agent | The local [MCP server](../../cli/mcp/README.md) exposes tools for approved documents or a job, depending on how the host launches it. Use the job ID to [run a reviewed job in one call](agent-workflow.md#one-call-on-the-second-visit). |
 | Existing browser | Document how to hand off a rendered page from [Lightpanda](https://lightpanda.io/docs/run-locally/commands), [Moli](https://github.com/lexmount/moli) or [Obscura](https://github.com/h4ckf0r0day/obscura/wiki/CLI-reference). Check the upstream process status and incomplete output. Test each engine before claiming support. |
 | Hosted client | Where local processes are unavailable, the existing [Cloud tools](https://docs.skrape.it/mcp) can serve supported remote tasks. The client must opt in and supply credentials. |
 
 ## Keep the core portable
 
 Build on the [standalone parser](../../html-parser/README.md) and its
-[scoped extraction rules](../2.0/extractors.md). A small optional Kotlin
-Multiplatform module can interpret declarative recipes on a decoded document.
+[scoped extraction rules](../2.0/extractors.md). The [Kotlin Multiplatform engine](../../cli/engine)
+interprets declarative recipes on a decoded document.
 Keep shell I/O, network access, browser processes and MCP outside that module.
 Kotlin users retain the full DSL for custom mappings. Portable recipes support
 a documented subset that can be inspected without running arbitrary code.
@@ -215,7 +197,7 @@ Linux ARM64 and Windows x64 separately. Publish real OS and library requirements
 The parser's [target list](../../html-parser/README.md#platforms) is broader
 than the [HTTP and browser matrix](../decisions/0001-kmp-first-release.md).
 The [native library plan](../decisions/0004-native-http-and-dom.md) extends
-HTTP and domBrowser for ordinary Kotlin consumers. The CLI will reuse those
+HTTP and domBrowser for ordinary Kotlin consumers. The experimental CLI builds reuse those
 implementations. Verify the native transport and system dependencies on each host.
 For interactive pages, package the [existing isolated DOM worker](../../browser/dom/README.md)
 with a native host in one download on qualified platforms. Start it only on
@@ -266,7 +248,7 @@ It checked state across commands and counted quote requests.
 
 ## Roadmap and success criteria
 
-The [delivery roadmap](roadmap.md) defines the first two PRs, the sequence
+The [delivery roadmap](roadmap.md) records current capabilities, the sequence
 of dependent work, release gates and decisions for each milestone. The
 [epic](https://github.com/skrapeit/skrape.it/issues/408) tracks execution.
 

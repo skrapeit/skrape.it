@@ -1,0 +1,120 @@
+name: CLI native probe
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/cli-native.yml"
+      - "cli/**"
+      - "dsl/**"
+      - "html-parser/**"
+      - "gradle/**"
+      - "buildSrc/**"
+      - "*.gradle.kts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            target: macosArm64
+            suffix: MacosArm64
+          - os: ubuntu-24.04
+            target: linuxX64
+            suffix: LinuxX64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      TARGET: ${{ matrix.target }}
+      SUFFIX: ${{ matrix.suffix }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-37.0"
+
+      - name: Keep the CLI out of library publication
+        if: runner.os == 'macOS'
+        run: |
+          ./gradlew --dry-run publishToMavenLocal > "$RUNNER_TEMP/publication.txt"
+          if grep -E '^:(cli|app|engine):' "$RUNNER_TEMP/publication.txt"; then
+            echo "Library publication unexpectedly schedules CLI tasks" >&2
+            exit 1
+          fi
+
+      - name: Check recipe and Kotlin fixture parity and link the native app
+        run: |
+          ./gradlew -p cli --max-workers=2 :engine:jvmTest ":engine:${TARGET}Test" \
+            ":app:linkReleaseExecutable$SUFFIX" ":app:linkProbeReleaseExecutable$SUFFIX" --stacktrace
+
+      - name: Collect the test binary and harness
+        run: |
+          mkdir -p cli/build/smoke
+          cp "cli/app/build/bin/$TARGET/releaseExecutable/skrape.kexe" cli/build/smoke/skrape
+          cp "cli/app/build/bin/$TARGET/probeReleaseExecutable/probe.kexe" cli/build/smoke/probe
+          cp -R "$(cat cli/app/build/konan.txt)/licenses" cli/build/smoke/kotlin-native-licenses
+          cp cli/CLI-NOTICES.txt cli/build/smoke/
+          cp LICENSE html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt cli/build/smoke/
+          cp cli/smoke/* cli/build/smoke/
+          {
+            echo "$GITHUB_SHA | $TARGET | linkReleaseExecutable$SUFFIX | checkout"
+            grep '^kotlin =' gradle/libs.versions.toml
+            grep '^distributionUrl=' gradle/wrapper/gradle-wrapper.properties
+            java -version 2>&1
+            if [[ "$RUNNER_OS" == macOS ]]; then xcodebuild -version; fi
+          } > cli/build/smoke/build.txt
+
+      - name: Check packaged CLI against v1 contracts
+        run: |
+          python3 -m venv cli/contracts/build/venv
+          cli/contracts/build/venv/bin/python -m pip install --only-binary=:all: -r cli/contracts/requirements.txt
+          SKRAPE=cli/build/smoke/skrape cli/contracts/build/venv/bin/python cli/contracts/test_command.py -v
+
+      - name: Compare four shops with the packaged executable
+        run: SKRAPE=cli/build/smoke/skrape cli/contracts/build/venv/bin/python cli/examples/four-shops/test_comparison.py -v
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: probe-${{ matrix.os }}
+          path: cli/build/smoke/
+          if-no-files-found: error
+          retention-days: 7
+
+  offline:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: probe-${{ matrix.os }}
+          path: ${{ runner.temp }}/probe
+
+      - name: Run downloaded executable without network, checkout or host language runtimes
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/probe"
+          {
+            echo '```'
+            cat build.txt
+            bash check.sh ./skrape ./probe
+            echo '```'
+          } 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

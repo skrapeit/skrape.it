@@ -13,7 +13,7 @@ The [standalone parser and DSL](../../html-parser/README.md#platforms) add 12 mo
 | Artifact in `it.skrape` | KMP targets | Use it for |
 | --- | --- | --- |
 | [`skrapeit`](fetch.md) | JVM, Android, iOS, JS | Parsing, HTTP, assertions and response extraction in one dependency |
-| [`skrapeit-html-parser`](parse.md) | All 17 | HTML and XML strings, CSS, typed extractors |
+| [`skrapeit-html-parser`](parse.md) | All 17 | HTML and XML strings, CSS, typed extractors and [link previews in development builds](extractors.md#read-a-link-preview) |
 | `skrapeit-dsl` | All 17 | Shared DSL markers and exception types, pulled in automatically |
 | [`skrapeit-fetcher-base`](custom.md) | JVM, Android, iOS, JS | Requests, responses and your own `Fetcher<T>` |
 | [`skrapeit-fetcher-async`](fetch.md) | JVM, Android, iOS, JS | Suspending HTTP through Ktor |

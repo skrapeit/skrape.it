@@ -1,0 +1,129 @@
+package it.skrape.cli
+
+import kotlinx.serialization.json.*
+import kotlin.uuid.Uuid
+
+internal fun sessionError(code: String): JsonObject = buildJsonObject {
+    put("code", code)
+    put("retryable", false)
+}
+
+internal class LivePage(private val options: SessionOptions, initial: Snapshot) {
+    private val handle = "s${Uuid.random()}"
+    private val used = mutableSetOf<Int>()
+    private var attempted: Int? = null
+    private var current = checkNotNull(initial.html)
+    private var evaluation = options.rule.evaluate(current, initial.base)
+    var closed = false
+        private set
+
+    fun opened() = state {}
+
+    fun prompt(line: String): JsonObject = buildJsonObject {
+        put("session", handle)
+        put("ifRevision", used.size)
+        put("op", line.substringBefore(' '))
+        if (' ' in line) put("step", line.substringAfter(' ').toIntOrNull() ?: -1)
+    }
+
+    suspend fun request(args: JsonObject, advance: suspend (Action) -> Snapshot): JsonObject {
+        if (closed || args.text("session") != handle) return sessionError("DENIED")
+        val revision = args.number("ifRevision") ?: return sessionError("INVALID_INPUT")
+        if (revision != used.size) return sessionError("STALE_REVISION")
+        val op = args.text("op")
+        val keys = setOf("op", "session", "ifRevision")
+        if (args.keys != (if (op == "act") keys + "step" else keys)) return sessionError("INVALID_INPUT")
+        return when (op) {
+            "inspect" -> inspect()
+            "extract" -> state {
+                put("complete", evaluation.complete && evaluation.diagnostics.isEmpty())
+                put("rows", JsonArray(evaluation.rows))
+                putEvidence("input", evaluation.evidence, null)
+                putJsonArray("diagnostics") { evaluation.diagnostics.forEach { add(it.code.name) } }
+            }
+            "act" -> act(args.number("step") ?: return sessionError("INVALID_INPUT"), advance)
+            "export" -> if (used.isEmpty()) sessionError("NO_STEPS") else state {
+                putJsonObject("bundle") {
+                    val reviewed = used.map { options.plan.steps[it] }
+                    put("plan", readDefinition(ActionPlan(reviewed, emptyMap()).definition))
+                    put("recipe", readDefinition(options.rule.definition))
+                }
+            }
+            "close" -> {
+                closed = true
+                state { put("closed", true) }
+            }
+            else -> sessionError("INVALID_INPUT")
+        }
+    }
+
+    private fun inspect() = state {
+        putJsonArray("actions") {
+            options.plan.steps.forEachIndexed { index, action ->
+                if (index !in used) addJsonObject {
+                    put("step", index + 1)
+                    put("action", action.definition())
+                    if (action.operation != Operation.ENTER) put("matched", targetCount(current, action.selector))
+                }
+            }
+        }
+    }
+
+    private fun JsonObject.number(name: String): Int? = try {
+        get(name).countAt("/$name").takeIf { it <= MAX_STEPS }?.toInt()
+    } catch (_: DefinitionException) {
+        null
+    }
+
+    fun failure(code: String, matched: Int? = null): JsonObject {
+        val step = attempted ?: return sessionError(code)
+        return buildJsonObject {
+            put("code", code)
+            put("retryable", false)
+            put("step", step)
+            put("revision", used.size)
+            matched?.let { put("matched", it) }
+            used.lastOrNull()?.let { index ->
+                put("lastObservation", checkpoint(index, options.plan.steps[index], current.digest()))
+            }
+        }
+    }
+
+    private suspend fun act(step: Int, advance: suspend (Action) -> Snapshot): JsonObject {
+        val actions = options.plan.steps
+        if (step !in 1..actions.size) return sessionError("INVALID_INPUT")
+        val index = step - 1
+        val action = actions[index]
+        if (index in used || action.operation == Operation.ENTER && used.lastOrNull() != index - 1) {
+            return sessionError("DENIED")
+        }
+        attempted = step
+        val page = advance(action)
+        if (page.html == null) {
+            closed = page.error != "ACTION_TARGET_COUNT" || action.operation == Operation.WAIT
+            return failure(page.error, page.matched).also { attempted = null }
+        }
+        attempted = null
+        val before = evaluation.rows.singleOrNull().orEmpty()
+        current = page.html
+        evaluation = options.rule.evaluate(current, page.base)
+        val after = evaluation.rows.singleOrNull().orEmpty()
+        used += index
+        return state {
+            putJsonArray("changed") {
+                (before.keys + after.keys).filter { before[it] != after[it] }.forEach { add(it) }
+            }
+        }
+    }
+
+    private fun state(body: JsonObjectBuilder.() -> Unit): JsonObject {
+        val json = buildJsonObject {
+            put("session", handle)
+            put("revision", used.size)
+            put("untrusted", true)
+            body()
+        }
+        return if (json.toString().encodeToByteArray().size <= MCP_RESULT_BYTES - 128) json
+        else sessionError("LIMIT_REACHED")
+    }
+}

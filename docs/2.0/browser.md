@@ -7,6 +7,12 @@ Chromium installation, driver, browser download at startup or remote service.
 
 [Try a JavaScript page offline](recipes/javascript.md) · [How browsers fit in](architecture.md) · [Share actions across mobile apps](recipes/mobile.md)
 
+For a Kotlin/Native application on macOS or Linux, the separate
+[desktop preview](../decisions/0007-native-dom-worker.md) runs offline sessions
+with a verified companion worker. Its [online factory](../decisions/0008-native-online.md)
+also accepts an HTTP transport and a required URL policy. Both paths use
+a local build outside the 2.0 release.
+
 For trusted offline fixtures, the [experimental portable renderer](../../browser/dom/portable/README.md)
 builds from source for all 17 QuickJS targets, including WasmWASI. It executes
 inline scripts and actions in process. Keep untrusted sites in the isolated worker.

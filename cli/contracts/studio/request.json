@@ -1,0 +1,8 @@
+{
+  "url": "https://shop.example/offers",
+  "selector": "article[data-sku][data-price]",
+  "fields": [
+    {"key": "sku", "css": "", "attr": "data-sku"},
+    {"key": "price", "css": "", "attr": "data-price"}
+  ]
+}

@@ -17,6 +17,7 @@ private val parserCases = setOf(
 )
 private val sharedCases = setOf(
     "PublishedDomTest.rendersWithAnInjectedTransportAndRenderer",
+    "PublishedDomTest.keepsCookiesAndResumesActionsAfterARedirect",
     "PublishedLibraryTest.usesTheFinalUrlForRelativeLinksAfterRedirects",
     "PublishedRemoteTest.rendersThroughThePublishedRemoteAdapter",
 )

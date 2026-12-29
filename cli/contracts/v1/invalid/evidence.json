@@ -1,0 +1,10 @@
+{
+  "evidenceVersion": 1,
+  "id": "D/1/price/2",
+  "rule": "/fields/1",
+  "locator": "main > span:nth-child(2)",
+  "matched": 2,
+  "conversion": "uint",
+  "raw": "51900",
+  "redacted": true
+}

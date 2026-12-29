@@ -1,0 +1,25 @@
+{
+  "planVersion": 1,
+  "steps": [
+    {
+      "type": "fill",
+      "selector": "#region",
+      "parameter": "region"
+    },
+    {
+      "type": "enter"
+    },
+    {
+      "type": "click",
+      "selector": "#black"
+    },
+    {
+      "type": "wait",
+      "selector": "#offer[data-ready=yes]"
+    },
+    {
+      "type": "assert",
+      "selector": "#offer[data-sku=BLACK-256-X1][data-region=DE]"
+    }
+  ]
+}

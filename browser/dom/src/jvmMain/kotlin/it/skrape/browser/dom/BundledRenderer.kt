@@ -52,7 +52,7 @@ public class BundledRenderer(
                 }
             }
             try {
-                val pipe = WorkerProtocol(process.inputStream, process.outputStream)
+                val pipe = jvmProtocol(process.inputStream, process.outputStream)
                 val result = pipe.exchange(url, html, steps, services, capture)
                 requireBrowser(process.waitFor() == 0, "Script renderer failed")
                 result
