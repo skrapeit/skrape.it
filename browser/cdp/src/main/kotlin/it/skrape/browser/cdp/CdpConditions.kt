@@ -1,7 +1,30 @@
 package it.skrape.browser.cdp
 
 import it.skrape.browser.BrowserCondition
+import it.skrape.browser.BrowserFailure
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonPrimitive
+
+internal fun CdpPage.awaitCondition(navigation: CdpNavigation, label: String, condition: BrowserCondition) {
+    val expression = condition.expression()
+    while (true) {
+        val loader = mainFrame().text("loaderId")
+        if (!navigation.loading && matches(expression, navigation, label)) {
+            if (loader == mainFrame().text("loaderId") && !navigation.loading) return
+        }
+        Thread.sleep(minOf(SELECTOR_POLL_MILLIS, deadline.remainingMillis()))
+    }
+}
+
+private fun CdpPage.matches(expression: String, navigation: CdpNavigation, label: String): Boolean =
+    try {
+        evaluate(expression).jsonPrimitive.boolean
+    } catch (_: BrowserFailure) {
+        // A navigation can destroy the old execution context between the frame and DOM reads.
+        if (!navigation.loading) throw BrowserFailure("CDP could not evaluate $label")
+        false
+    }
 
 // Evaluate in the page and return a boolean. Neither field contents nor DOM handles cross the pipe.
 internal fun BrowserCondition.expression(): String {
