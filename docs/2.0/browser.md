@@ -29,6 +29,17 @@ may need Chromium. Choose how you want to run it.
 You choose the backend explicitly. Keep the same extraction rules and check the
 result on a representative page. A different browser can change what the site returns.
 
+## Keep a screenshot or PDF alongside the HTML
+
+For an invoice, use [direct CDP capture](../../browser/cdp/README.md#capture-an-invoice-after-one-purchase)
+in the JVM development build after rc.3. Pick one viewport PNG or document PDF
+before the purchase. `browser.capture(plan, CaptureFormat.PDF)` returns
+`snapshot` and caller-owned `bytes` from the same render. No extra navigation
+or storage is required. Chromium and the separately tested Linux ARM64 Blood
+preview support these outputs. Check `supportedCaptureFormats` on your backend.
+An unsupported output stops the plan before the first click. A later failure
+returns no partial result. Verify the purchase before attempting it again.
+
 ## Where the page runs
 
 [Install a browser module](install.md) for your target. Each backend brings in the shared

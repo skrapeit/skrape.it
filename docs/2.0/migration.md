@@ -418,6 +418,12 @@ in the development build after rc.3, pass a verified local executable to
 `CdpBackend.blood(executable)` for that job. Do not rely on SOCKS5 in this mode.
 Return to the existing constructor with your Chromium path to switch back.
 
+For an optional file with the same HTML, import `it.skrape.browser.cdp.capture`
+and `it.skrape.browser.cdp.CaptureFormat` in the JVM development build after
+rc.3. Use [one capture call](../../browser/cdp/README.md#capture-an-invoice-after-one-purchase)
+in place of `render(plan)`. Existing `BrowserSnapshot` signatures, ordinary
+HTML responses and Remote protocols are unchanged.
+
 Existing JVM sessions need no source changes. The [desktop Native preview](../decisions/0007-native-dom-worker.md)
 adds an explicit worker argument on its own targets and keeps the release artifacts unchanged.
 Pass `HttpFetcher::fetch` and a destination predicate to the
