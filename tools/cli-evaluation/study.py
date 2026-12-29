@@ -153,12 +153,17 @@ def fraction(hits, total):
     return {"hits": hits, "total": total}
 
 
+def trial_key(record):
+    return tuple(record[name] for name in TRIAL_KEYS)
+
+
 def summarize(host, setup, phase, data):
     arm = setup["arm"]
     tasks = host["tasks"]
 
     def trial(task, selected=arm):
-        return data[(host["id"], task["promptSha256"], selected, phase)]
+        identity = {"host": host["id"], "promptSha256": task["promptSha256"], "arm": selected, "phase": phase}
+        return data[trial_key(identity)]
 
     eligible = [t for t in tasks if t["label"] != "control"]
     rows = [trial(t) for t in eligible]
@@ -206,7 +211,7 @@ def summarize(host, setup, phase, data):
 
 def score(spec, sheet):
     validate_sheet(plan(spec), sheet)
-    trials = {tuple(r[k] for k in TRIAL_KEYS): r for r in sheet["trials"]}
+    trials = {trial_key(row): row for row in sheet["trials"]}
     reports = []
     blocked = False
     for host in spec["hosts"]:
