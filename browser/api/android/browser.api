@@ -98,6 +98,63 @@ public final class it/skrape/browser/BrowserDslKt {
 	public static final fun skrape (Lit/skrape/browser/BrowserBackend;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class it/skrape/browser/BrowserEvaluation {
+	public static final field Companion Lit/skrape/browser/BrowserEvaluation$Companion;
+	public static final field MAX_BYTES I
+	public static final field MAX_DEPTH I
+	public fun <init> (Lit/skrape/browser/BrowserSnapshot;Ljava/lang/String;I)V
+	public final fun getJson ()Ljava/lang/String;
+	public final fun getSnapshot ()Lit/skrape/browser/BrowserSnapshot;
+	public final fun getStepIndex ()I
+}
+
+public final class it/skrape/browser/BrowserEvaluation$Companion {
+}
+
+public final class it/skrape/browser/BrowserEvaluationException : it/skrape/SkrapeException {
+	public fun <init> (Lit/skrape/browser/BrowserEvaluationException$Reason;I)V
+	public final fun getReason ()Lit/skrape/browser/BrowserEvaluationException$Reason;
+	public final fun getStepIndex ()I
+}
+
+public final class it/skrape/browser/BrowserEvaluationException$Reason : java/lang/Enum {
+	public static final field BYTE_LIMIT Lit/skrape/browser/BrowserEvaluationException$Reason;
+	public static final field CYCLE Lit/skrape/browser/BrowserEvaluationException$Reason;
+	public static final field DEPTH_LIMIT Lit/skrape/browser/BrowserEvaluationException$Reason;
+	public static final field INVALID_PREDICATE Lit/skrape/browser/BrowserEvaluationException$Reason;
+	public static final field NAVIGATION Lit/skrape/browser/BrowserEvaluationException$Reason;
+	public static final field NOT_JSON Lit/skrape/browser/BrowserEvaluationException$Reason;
+	public static final field SCRIPT Lit/skrape/browser/BrowserEvaluationException$Reason;
+	public static final field UNDEFINED Lit/skrape/browser/BrowserEvaluationException$Reason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/browser/BrowserEvaluationException$Reason;
+	public static fun values ()[Lit/skrape/browser/BrowserEvaluationException$Reason;
+}
+
+public final class it/skrape/browser/BrowserEvaluationKt {
+	public static final fun evaluate (Lit/skrape/browser/BrowserBackend;Lit/skrape/browser/BrowserPlan;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun evaluate$default (Lit/skrape/browser/BrowserBackend;Lit/skrape/browser/BrowserPlan;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public abstract interface class it/skrape/browser/BrowserEvaluator : it/skrape/browser/BrowserPlanExecutor {
+	public abstract fun evaluate (Lit/skrape/browser/BrowserPlan;Lit/skrape/browser/BrowserExpression;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getSupportedEvaluations ()Ljava/util/Set;
+}
+
+public final class it/skrape/browser/BrowserEvaluator$DefaultImpls {
+	public static fun capabilities (Lit/skrape/browser/BrowserEvaluator;Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
+}
+
+public final class it/skrape/browser/BrowserExpression {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getExpression ()Ljava/lang/String;
+	public final fun getWaitUntil ()Ljava/lang/String;
+	public final fun requireSupport (Lit/skrape/browser/BrowserBackend;)V
+	public final fun resultIndex (Lit/skrape/browser/BrowserPlan;)I
+	public final fun validateFor (Lit/skrape/browser/BrowserPlan;Lit/skrape/browser/BrowserBackend;)V
+}
+
 public final class it/skrape/browser/BrowserFailure : it/skrape/SkrapeException {
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

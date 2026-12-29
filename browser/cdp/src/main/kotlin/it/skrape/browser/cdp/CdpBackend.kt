@@ -4,7 +4,9 @@ import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserCondition
 import it.skrape.browser.BrowserOperation
 import it.skrape.browser.BrowserPlan
-import it.skrape.browser.BrowserPlanExecutor
+import it.skrape.browser.BrowserEvaluation
+import it.skrape.browser.BrowserEvaluator
+import it.skrape.browser.BrowserExpression
 import it.skrape.browser.UnsupportedBrowserOperation
 import it.skrape.browser.UnsupportedBrowserOption
 import it.skrape.browser.BrowserCapabilities
@@ -50,7 +52,7 @@ private enum class Engine(val label: String, val proxy: ProxyCapabilities) {
 public class CdpBackend private constructor(
     private val executable: Path,
     private val engine: Engine,
-) : BrowserPlanExecutor {
+) : BrowserEvaluator {
     /** Use Chromium Headless Shell on Linux or macOS. */
     public constructor(executable: Path) : this(executable, Engine.CHROMIUM)
 
@@ -90,6 +92,14 @@ public class CdpBackend private constructor(
     }
 
     internal val isChromium: Boolean get() = engine == Engine.CHROMIUM
+
+    override val supportedEvaluations: Set<String> get() =
+        if (isChromium) setOf("result.json@1", "condition.predicate@1") else emptySet()
+
+    override suspend fun evaluate(plan: BrowserPlan, source: BrowserExpression): BrowserEvaluation {
+        source.validateFor(plan, this)
+        return CdpEvaluation(plan, source).read(this)
+    }
 
     internal suspend fun renderWith(plan: BrowserPlan, extension: CdpExtension): BrowserSnapshot {
         if (!isChromium) throw UnsupportedBrowserOption(engine.label, "extended CDP operations")
@@ -191,6 +201,9 @@ public class CdpBackend private constructor(
 
 /** A single render owns this extension. Hooks run on the CDP command thread within its deadline. */
 internal interface CdpExtension {
+    /** A terminal evaluation can serialize the document in the same JavaScript turn as its value. */
+    val capturedSnapshot: JsonObject? get() = null
+
     fun beforeNavigation(page: CdpPage) = Unit
 
     /** Queue work for later. Sending a synchronous command while dispatching can lose a pending reply. */
@@ -241,7 +254,7 @@ internal class CdpPage(
         }
         val loader = mainFrame().text("loaderId")
         awaitDocument(navigation, loader)
-        val snapshot = evaluate(SNAPSHOT_SCRIPT).jsonObject
+        val snapshot = extension?.capturedSnapshot ?: evaluate(SNAPSHOT_SCRIPT).jsonObject
         val url = checkNotNull(snapshot.text("url"))
         val result = BrowserSnapshot(
             checkNotNull(snapshot.text("html")), url, navigation.snapshot(loader, url),

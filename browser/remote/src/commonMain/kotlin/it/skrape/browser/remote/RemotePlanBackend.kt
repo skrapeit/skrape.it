@@ -2,6 +2,8 @@ package it.skrape.browser.remote
 
 import it.skrape.SkrapeTimeoutException
 import it.skrape.browser.BrowserCapabilities
+import it.skrape.browser.BrowserEvaluation
+import it.skrape.browser.BrowserEvaluationException
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserPlan
 import it.skrape.browser.BrowserPlanExecutor
@@ -50,25 +52,43 @@ public class RemotePlanBackend(
 
     override suspend fun render(request: BrowserRequest): BrowserSnapshot = execute(request.plan {})
 
-    override suspend fun execute(plan: BrowserPlan): BrowserSnapshot {
+    override suspend fun execute(plan: BrowserPlan): BrowserSnapshot = submit(plan, readResult = false) { result, _ ->
+        if ("navigation" in result) result.only("version", "url", "html", "navigation")
+        else result.only("version", "url", "html")
+        result.decodeSnapshot(PLAN_VERSION)
+    }
+
+    /**
+     * Request the single result configured by the service operator. No expression or
+     * predicate is accepted from the client. A normal v3 endpoint rejects this at lookup.
+     */
+    public suspend fun readResult(plan: BrowserPlan): BrowserEvaluation =
+        submit(plan, readResult = true) { result, index -> result.decodeResult(requireNotNull(index)) }
+
+    private suspend fun <T : Any> submit(
+        plan: BrowserPlan,
+        readResult: Boolean,
+        decode: (JsonObject, Int?) -> T,
+    ): T {
         val budget = PlanBudget(plan.request.timeout)
         plan.validateFor(this)
         return withTimeoutOrNull(budget.remaining()) {
             val offer = exchange(budget)
-            val limit = checkedReply { plan.checkOffer(offer) }
-            val body = plan.encodePlan(budget.remaining(), limit)
-            val result = exchange(budget, body, plan)
-            val snapshot = checkedReply {
-                if ("navigation" in result) result.only("version", "url", "html", "navigation")
-                else result.only("version", "url", "html")
-                result.decodeSnapshot(PLAN_VERSION)
-            }
+            val limits = checkedReply { plan.checkOffer(offer, readResult) }
+            val body = plan.encodePlan(budget.remaining(), limits.maxBytes, readResult)
+            val result = exchange(budget, body, plan, limits.resultIndex)
+            val snapshot = checkedReply { decode(result, limits.resultIndex) }
             budget.remaining()
             snapshot
         } ?: throw BrowserTimeout(TIMEOUT_MESSAGE)
     }
 
-    private suspend fun exchange(budget: PlanBudget, body: String? = null, plan: BrowserPlan? = null): JsonObject {
+    private suspend fun exchange(
+        budget: PlanBudget,
+        body: String? = null,
+        plan: BrowserPlan? = null,
+        resultIndex: Int? = null,
+    ): JsonObject {
         val request = Request(
             url = endpoint,
             method = if (body == null) Method.GET else Method.POST,
@@ -81,7 +101,7 @@ public class RemotePlanBackend(
         return when (val status = response.status.code) {
             OK -> checkedReply { planEnvelope(response.body) }
             HTTP_UNSUPPORTED_ACTION -> checkedReply {
-                requireNotNull(plan).reject(planEnvelope(response.body))
+                requireNotNull(plan).reject(planEnvelope(response.body), resultIndex)
             }
             TIMEOUT -> throw BrowserTimeout(TIMEOUT_MESSAGE)
             else -> throw BrowserFailure("Remote plan renderer returned HTTP $status")
@@ -101,9 +121,14 @@ public class RemotePlanBackend(
     }
 }
 
-private fun BrowserPlan.reject(error: JsonObject): Nothing {
+private fun BrowserPlan.reject(error: JsonObject, resultIndex: Int?): Nothing {
     error.only("version", "index", "reason")
     val index = error.integer("index")
+    if (resultIndex != null && index in operations.size..resultIndex) {
+        val reason = BrowserEvaluationException.Reason.valueOf(error.string("reason"))
+        require(reason.validAt(index, resultIndex))
+        throw BrowserEvaluationException(reason, index)
+    }
     val operation = requireNotNull(operations.getOrNull(index))
     throw when (error.string("reason")) {
         "unsupported" -> UnsupportedBrowserOperation(index, operation)

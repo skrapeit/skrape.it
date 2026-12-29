@@ -1,6 +1,7 @@
 package it.skrape.browser.remote
 
 import it.skrape.browser.BrowserPlan
+import it.skrape.browser.BrowserExpression
 import it.skrape.browser.BrowserPlanExecutor
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.UnsupportedBrowserOperation
@@ -23,13 +24,18 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 internal const val PLAN_VERSION = 3
+internal const val RESULT = "result.json@1"
 internal const val MAX_REQUEST_BYTES = 64 * 1024
-private const val MAX_OPERATIONS = 64
+internal const val MAX_OPERATIONS = 64
 
-internal fun BrowserPlanExecutor.advertise(maxTimeout: Duration): String = buildJsonObject {
+internal fun BrowserPlanExecutor.advertise(
+    maxTimeout: Duration,
+    evaluation: BrowserExpression? = null,
+): String = buildJsonObject {
     put("version", PLAN_VERSION)
     put("maxTimeoutMillis", requestTimeoutMillis(maxTimeout))
-    put("maxOperations", MAX_OPERATIONS)
+    put("maxOperations", operationLimit(evaluation))
+    if (evaluation != null) put("resultSteps", MAX_OPERATIONS - operationLimit(evaluation))
     put("maxBytes", MAX_REQUEST_BYTES)
     val mode = capabilities()
     put("capabilities", buildJsonArray {
@@ -37,12 +43,20 @@ internal fun BrowserPlanExecutor.advertise(maxTimeout: Duration): String = build
             if (mode.actions?.contains(action) == true) add(JsonPrimitive(id))
         }
         planConditions.intersect(supportedConditions).forEach { add(JsonPrimitive(it)) }
+        if (evaluation != null) add(JsonPrimitive(RESULT))
     })
 }.toString()
 
-internal fun BrowserPlan.checkOffer(offer: JsonObject): Int {
-    offer.only("version", "maxTimeoutMillis", "maxOperations", "maxBytes", "capabilities")
+internal class PlanOffer(val maxBytes: Int, val resultIndex: Int?)
+
+internal fun BrowserPlan.checkOffer(offer: JsonObject, readResult: Boolean): PlanOffer {
+    if ("resultSteps" in offer) {
+        offer.only("version", "maxTimeoutMillis", "maxOperations", "maxBytes", "capabilities", "resultSteps")
+    } else {
+        offer.only("version", "maxTimeoutMillis", "maxOperations", "maxBytes", "capabilities")
+    }
     val offered = offer.required("capabilities").jsonArray.map { it.asString() }.toSet()
+    val index = offer.resultIndex(offered, operations.size, readResult)
     operations.forEachIndexed { index, operation ->
         if (operation.identifier(index) !in offered) throw UnsupportedBrowserOperation(index, operation)
     }
@@ -51,14 +65,15 @@ internal fun BrowserPlan.checkOffer(offer: JsonObject): Int {
     ) {
         throw UnsupportedBrowserOption("Remote renderer", "the requested plan size or timeout")
     }
-    return minOf(MAX_REQUEST_BYTES, offer.integer("maxBytes"))
+    return PlanOffer(minOf(MAX_REQUEST_BYTES, offer.integer("maxBytes")), index)
 }
 
-internal fun BrowserPlan.encodePlan(timeout: Duration, maxBytes: Int): String {
+internal fun BrowserPlan.encodePlan(timeout: Duration, maxBytes: Int, readResult: Boolean = false): String {
     val body = buildJsonObject {
         put("version", PLAN_VERSION)
         put("url", request.url)
         put("timeoutMillis", requestTimeoutMillis(timeout))
+        if (readResult) put("result", RESULT)
         put("operations", buildJsonArray {
             operations.forEachIndexed { index, operation -> add(operation.encodeOperation(index)) }
         })
@@ -67,13 +82,18 @@ internal fun BrowserPlan.encodePlan(timeout: Duration, maxBytes: Int): String {
     return body
 }
 
-internal fun decodePlan(body: String): BrowserPlan {
+internal fun decodePlan(body: String, evaluation: BrowserExpression? = null): BrowserPlan {
     val root = planEnvelope(body)
-    root.only("version", "url", "timeoutMillis", "operations")
+    if (evaluation == null) {
+        root.only("version", "url", "timeoutMillis", "operations")
+    } else {
+        root.only("version", "url", "timeoutMillis", "operations", "result")
+        require(root.string("result") == RESULT)
+    }
     val request = BrowserRequest(url = root.string("url"), timeout = root.integer("timeoutMillis").milliseconds)
     request.validate()
     val operations = root.required("operations").jsonArray
-    require(operations.size <= MAX_OPERATIONS)
+    require(operations.size <= operationLimit(evaluation))
     return BrowserPlan(request, operations.mapIndexed(::decodeOperation))
 }
 

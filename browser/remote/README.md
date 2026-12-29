@@ -182,6 +182,45 @@ Timeouts raise `BrowserTimeout` without exposing page values or remote error tex
 See the [compatibility decision](../../docs/decisions/0009-browser-plans.md)
 and [local protocol tests](src/jvmTest/kotlin/it/skrape/browser/remote/RemotePlanRendererTest.kt).
 
+## Read a server-configured value
+
+Use a dedicated v3 route for an application-owned expression on a trusted
+page. Only the server chooses the code. Require bearer authentication,
+protect the transport and limit outbound navigation, redirects and
+subresources independently. This example allows one exact URL and no actions.
+
+```kotlin
+import it.skrape.browser.BrowserEvaluator
+import it.skrape.browser.BrowserExpression
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.plan
+import it.skrape.browser.remote.RemotePlanBackend
+import it.skrape.browser.remote.RemotePlanRenderer
+
+private const val item = "https://shop.example/item"
+
+fun variantHandler(engine: BrowserEvaluator, token: String) = RemotePlanRenderer(
+    backend = engine,
+    evaluation = BrowserExpression("window.variant.sku", waitUntil = "window.ready === true"),
+    bearerToken = token,
+    allowPlan = { it.request.url == item && it.operations.isEmpty() },
+)
+
+suspend fun variantJson(endpoint: String, token: String): String {
+    val result = RemotePlanBackend(endpoint, token).readResult(BrowserRequest(item).plan {})
+    return result.json
+}
+```
+
+GET advertises `result.json@1` and `resultSteps`. A read reserves one
+operation, or two with a predicate. POST must request `"result":"result.json@1"`.
+It cannot supply either source. Both sides check the plan limits. The client
+verifies the returned index against the advertised steps and checks the JSON
+again. The [local evaluation limits](../../docs/2.0/browser.md#read-a-javascript-value-with-its-page)
+apply. Protect the snapshot and value together. An ordinary v3 renderer
+rejects result requests even when its engine can evaluate. Existing v1 and
+v2 clients keep their original routes.
+
 ## Local rendering options
 
 - **Browser JavaScript** can inspect the current document or load a same-origin page in an iframe

@@ -41,6 +41,7 @@ for the selected mode. One capability never implies another.
 | `condition.text@1` | Wait for a text condition on the live page within the request deadline. A CSS wait alone cannot satisfy it. |
 | `condition.attribute@1` | Compare a present attribute on the first match. |
 | `condition.count@1` | Compare the total match count, including zero. |
+| `condition.predicate@1` | Repeat a trusted boolean expression under the same deadline before the final read. |
 | `condition.visibility@1` | Check CSS visibility and a positive layout box, or wait for the element to disappear or fail that check. |
 | `result.json@1` | Evaluate a trusted expression once and return a bounded value. Executing a script alone gives no result capability. |
 | `output.png@1` | Return a bounded image alongside the snapshot. Output is optional until requested, then required. PDF needs its own capability. |
@@ -63,6 +64,12 @@ for the selected mode. One capability never implies another.
 
 ## Remote compatibility
 
+- [Evaluation](../2.0/browser.md#read-a-javascript-value-with-its-page) appends
+  an optional predicate and one indexed read. A `BrowserEvaluator` opts into
+  each separately. For a dedicated v3 result route the operator fixes the
+  sources. Advertise the read and its step count. Reject client expressions,
+  mismatched result indexes and invalid JSON. Ordinary endpoints never
+  enable evaluation implicitly.
 - Keep v1 for ordinary requests and v2 for named proxy profiles. Preserve
   integer `timeoutMillis`, action shapes and the matching response version.
   Some old decoders ignore additional fields on individual steps. Never

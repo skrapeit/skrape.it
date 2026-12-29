@@ -3,6 +3,7 @@ package it.skrape.browser.remote
 import it.skrape.browser.BrowserCondition
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.UnsupportedBrowserOperation
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -11,6 +12,26 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TestTimeSource
 
 class RemotePlanProtocolTest {
+    @Test
+    fun refusesUnboundedMalformedOrUnrelatedResults() {
+        val plan = decodePlan(envelope(""))
+        fun result(json: String, index: Int = 0) = planEnvelope(
+            """{"version":3,"url":"https://shop.test/","html":"",
+                "result":{"index":$index,"json":${JsonPrimitive(json)}}}""",
+        ).decodeResult(plan.operations.size)
+        assertEquals("null", result("null").json)
+        val spaced = """{ "note": "\u003a" }"""
+        assertEquals(spaced, result(spaced).json)
+        assertFailsWith<IllegalArgumentException> { result("null", index = 1) }
+        val nested = "[".repeat(16) + "0" + "]".repeat(16)
+        assertEquals(nested, result(nested).json)
+        assertFailsWith<IllegalArgumentException> { result("null", index = 2) }
+        assertFailsWith<IllegalArgumentException> { result("[$nested]") }
+        assertFailsWith<IllegalArgumentException> { result("""{"a":1,"a":2}""") }
+        assertFailsWith<IllegalArgumentException> { result("not-json") }
+        assertFailsWith<IllegalArgumentException> { result("\"" + "ü".repeat(32768) + "\"") }
+    }
+
     @Test
     fun sendsOnlyTheBudgetRemainingAfterLookup() {
         val clock = TestTimeSource()

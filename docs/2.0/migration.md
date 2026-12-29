@@ -406,6 +406,12 @@ Use `page.links.associate { it.text to it.url }` only when the last URL for each
 
 ## Browser rendering
 
+To [read one JavaScript result](browser.md#read-a-javascript-value-with-its-page)
+after rc.3, import `it.skrape.browser.evaluate` and pass a plan to direct Chromium
+CDP. The `javascript` action keeps discarding its result. Existing backends need
+no changes. Implement `BrowserEvaluator` only for explicit trusted evaluation
+support. Remote operators must configure a separate result handler.
+
 After rc.3, import `it.skrape.browser.plan` and `it.skrape.browser.render`
 to [wait for a value inside an existing element](browser.md#wait-for-a-new-price-in-an-existing-element).
 On the JVM, opt into `it.skrape.browser.dom.withConditions` for the bundled DOM
