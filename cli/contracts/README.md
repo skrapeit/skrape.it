@@ -74,6 +74,11 @@ with a JSON Pointer relative to the offending definition (empty for its root).
 The [invalid plan](v1/invalid/plan.json) produces this
 [preflight diagnostic](v1/examples/diagnostic.json). Emit no source records.
 
+Preflight errors may include a short `hint` with a recovery step. Display
+it as text. Branch on the stable `code` and `pointer`. For example, an
+existing save destination still returns `DENIED` and suggests a fresh
+directory. A hint never grants access or includes a path, URL or page value.
+
 ## Evaluating one recipe
 
 Start with the [Kotlin extractor semantics](../../docs/2.0/extractors.md)

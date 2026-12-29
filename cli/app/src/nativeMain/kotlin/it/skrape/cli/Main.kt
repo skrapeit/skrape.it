@@ -115,7 +115,10 @@ private fun sendBytes(fd: Int, text: String) {
 
 internal actual fun <T> directory(path: String, create: Boolean, block: (RunFiles) -> T): T {
     if (path.isBlank() || "://" in path) throw InputFailure(InputError.INVALID_INPUT)
-    if (create && newFolder(path) != 0) failOpen()
+    if (create && newFolder(path) != 0) {
+        if (errno == EEXIST) throw SaveConflict()
+        failOpen()
+    }
     val fd = open(path, fileFlags or O_DIRECTORY)
     if (fd < 0) failOpen()
     try {

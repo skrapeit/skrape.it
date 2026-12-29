@@ -50,6 +50,8 @@ internal fun execute(args: Array<String>): Int {
         preflight(error.code, error.pointer, error.source)
     } catch (error: DefinitionException) {
         preflight(error.code.name, error.pointer)
+    } catch (_: SaveConflict) {
+        preflight("DENIED", hint = "The save destination exists. Choose a new directory with --save.")
     } catch (error: InputFailure) {
         preflight(error.reason.name)
     }
@@ -171,7 +173,8 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
         val input = file
         val target = url
         if (engine == "dom") {
-            if ((target != null || network) && (!network || !networkEnabled)) return preflight("DENIED")
+            if (target != null && !network) return networkGrantRequired()
+            if (network && !networkEnabled) return preflight("DENIED")
             if (network && (target == null || input != null || baseUrl != null)) return preflight("INVALID_INPUT")
             if (input?.contains("://") == true) return preflight("DENIED")
             val actions = plan(savedPlan, steps, parameters)
@@ -198,7 +201,7 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
         if (target != null || network) {
             if (!networkEnabled) return preflight("CAPABILITY_UNAVAILABLE")
             if (input != null || baseUrl != null || target == null) return preflight("INVALID_INPUT")
-            if (!network) return preflight("DENIED")
+            if (!network) return networkGrantRequired()
             return output.process { report ->
                 val capture = acquire(target) ?: throw InputFailure(InputError.DENIED)
                 when (capture) {
@@ -232,6 +235,12 @@ private class Extract(root: Skrape) : LocalCommand("extract", root) {
         }
         return Recipe.parse(definition.toString())
     }
+}
+
+internal fun networkGrantRequired(): Int {
+    val hint = if (networkEnabled) "Only use --allow-network for an approved origin. Otherwise read a saved HTML file."
+    else "Use a saved HTML file or choose a build with HTTP for URLs."
+    return preflight("DENIED", hint = hint)
 }
 
 private class Run(root: Skrape) : LocalCommand("run", root) {
