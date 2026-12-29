@@ -152,3 +152,4 @@ jobs:
           chmod +x skrape-public skrape-fixture
           python3 online.py ./skrape-fixture ./skrape-public
           python3 -B jobs.py ./skrape-fixture
+          python3 -B live.py ./skrape-fixture

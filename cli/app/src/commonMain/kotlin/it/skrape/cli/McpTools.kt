@@ -115,7 +115,7 @@ private fun failure(code: String, pointer: String = ""): JsonObject = result("er
     put("pointer", pointer)
 })
 
-private fun result(name: String, payload: JsonObject): JsonObject {
+internal fun result(name: String, payload: JsonObject): JsonObject {
     val structured = buildJsonObject {
         put("untrusted", true)
         put(name, payload)

@@ -5,11 +5,19 @@ compilerOpts.linux = -D_GNU_SOURCE
 #include <fcntl.h>
 #include <limits.h>
 #include <signal.h>
+#include <unistd.h>
+#include <poll.h>
+#include <errno.h>
+
+static inline int live_ready(int fd, int milliseconds) {
+    struct pollfd event = {fd, fd == STDIN_FILENO ? POLLIN : POLLOUT, 0};
+    int n = poll(&event, 1, milliseconds);
+    return n == -1 && errno == EINTR ? 0 : n;
+}
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <unistd.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
 #endif

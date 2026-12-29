@@ -18,11 +18,11 @@ internal expect fun withJobFiles(path: String, run: (String, (String, Int) -> St
 
 internal fun execute(args: Array<String>): Int {
     // Clikt may report trailing arguments before reporting a missing subcommand.
-    if (args.firstOrNull() in reservedCommands) return preflight("CAPABILITY_UNAVAILABLE")
+    if (args.firstOrNull() in reservedCommands || (args.firstOrNull() == "session" && !domPackaged)) return preflight("CAPABILITY_UNAVAILABLE")
     val root = Skrape()
     val command = root.versionOption(CLI_VERSION).subcommands(
         Extract(root), Run(root), Replay(root), Explain(), Capabilities(),
-        Validate(root), TestJob(root), Diff(root), Inspect(root), Mcp(root),
+        Validate(root), TestJob(root), Diff(root), Inspect(root), Mcp(root), Session(root),
     )
     return try {
         command.parse(if (args.isEmpty()) arrayOf("--help") else args)
@@ -45,7 +45,7 @@ internal fun execute(args: Array<String>): Int {
     }
 }
 
-private val reservedCommands = setOf("session", "fetch", "compare")
+private val reservedCommands = setOf("fetch", "compare")
 private val unavailable = setOf("--engine", "--url", "--allow-origin", "--allow-network", "--plan", "--session")
 
 private fun CliktError.unavailableCapability(): Boolean = when (this) {

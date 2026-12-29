@@ -16,6 +16,9 @@ public class Recipe internal constructor(
     internal val expectRows: Long?,
     internal val fields: List<Field>,
 ) {
+    /** Whether the recipe checks that the result contains exactly one row. */
+    public val expectsSingleRow: Boolean get() = expectRows == 1L
+
     /** A scalar row key must be declared even for an empty listing. */
     public fun declaresScalar(key: String): Boolean = fields.any { it.key == key && it.expect != Expect.MANY }
 
