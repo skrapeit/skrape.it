@@ -1,5 +1,57 @@
 # Measure DOM work and check the extracted value
 
+## Linux ARM64 results
+
+On 29 December 2026, [revision f853f1a0](https://github.com/skrapeit/skrape.it/commit/f853f1a0c6a81803368e067b44a871f778ee4383)
+passed seven ordinary smoke checks, one first render, 22 warmups and
+**220 of 220 measured attempts**. These included ten expected selector
+misses. The [case table](dom-profile.csv) covers the 20 baseline cases,
+two offer variants and both negative controls. Blank percentile cells
+indicate no completed, correct profile.
+
+| Offer variant | Correct price | Requests | Response bytes | Render p50 / p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Load all assets | 10/10 | 5 | 65,964 | 205.436 / 250.465 |
+| Skip badge script and theme | 10/10 | 3 | 345 | 106.653 / 154.446 |
+| Skip price stylesheet | 0/2 | 4 | 65,942 | No correct result |
+| Skip price script | 0/2 | 4 | 65,846 | No correct result |
+
+Omitting the two decorative assets saved 65,619 response bytes every time.
+The price stayed at `499`. Rendering finished sooner in all ten pairs,
+but order mattered. With the full page first, median render times were
+200.661 ms for all assets and 151.447 ms for the smaller load. With the
+smaller load first, those medians were 242.436 ms and 99.801 ms respectively.
+At ten observations, the nearest-rank p95 is the maximum. These figures
+describe one padded local fixture on one host.
+
+All four negative controls returned `pending` with zero reported script
+errors. The separate control command failed as intended. Elapsed render
+times for the wrong answers were 311.943 and 218.403 ms without the price
+stylesheet, and 186.869 and 200.882 ms without the price script. They
+are excluded from the percentiles.
+
+Across 130 TodoMVC attempts the median render took 210.262 ms. The
+median transport time was 178.675 ms, compared with 1.985 ms for launch
+and 30.124 ms for scripting. On the static page, launch took a median
+2.878 ms out of a median 9.108 ms render. These stage medians are
+independent. They suggest measuring startup separately on small pages
+before deciding whether to keep idle workers.
+
+The Linux sampler reported a worker high water mark for 209 of 220
+measured attempts. It caught the static worker only once in ten attempts.
+48 of 4,894 process samples were incomplete. Memory observations therefore
+cannot establish a memory saving. Neither the task limit nor the cgroup
+memory limit was hit.
+
+## Run the experiment
+
+The measured host used Linux ARM64, Temurin 21.0.13.1+2-LTS, four CPUs,
+3 GiB RAM and 512 tasks in a container with init, a read-only root, a
+768 MiB executable temporary filesystem and loopback networking only.
+The TodoMVC revision was `ff43b02e59dfa604386bb382034b2cd07c2bcd8a`.
+The DOM JVM JAR including all three workers had SHA-256
+`3ef2eeeda14355629f1f90c23ab40c8666ce0d68293dd1cccc1e83ef01e3fe4a`.
+
 Use the [offline preparation steps](benchmark.md#prepare-once), including
 `SKRAPE_REVISION`. The following commands use the bundled JVM renderer,
 its standard QuickJS limits and the browser resource policy. No CDP engine
