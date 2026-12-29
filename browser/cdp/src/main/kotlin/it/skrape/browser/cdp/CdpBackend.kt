@@ -99,7 +99,9 @@ public class CdpBackend private constructor(
     internal val isChromium: Boolean get() = engine == Engine.CHROMIUM
 
     internal suspend fun renderWith(plan: BrowserPlan, extension: CdpExtension): BrowserSnapshot {
-        if (!isChromium) throw UnsupportedBrowserOption(engine.label, "extended CDP operations")
+        if (!isChromium && !extension.supportsBlood) {
+            throw UnsupportedBrowserOption(engine.label, "extended CDP operations")
+        }
         plan.validateFor(this)
         return run(plan.actionRequest(), plan.operations, extension)
     }
@@ -198,6 +200,7 @@ public class CdpBackend private constructor(
 
 /** A single render owns this extension. Hooks run on the CDP command thread within its deadline. */
 internal interface CdpExtension {
+    val supportsBlood: Boolean get() = false
     fun beforeNavigation(page: CdpPage) = Unit
 
     /** Queue work for later. Sending a synchronous command while dispatching can lose a pending reply. */

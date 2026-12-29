@@ -542,6 +542,12 @@ For shared code, the [Remote example](../../examples/published-kmp/src/commonTes
 to a local fixture. Check [backend capabilities](browser.md#choose-a-browser-before-rendering)
 before relying on individual actions or navigation metadata.
 
+For an optional file with the same HTML, import `it.skrape.browser.cdp.capture`
+and `it.skrape.browser.cdp.CaptureFormat` in the JVM development build after
+rc.3. Use [one capture call](../../browser/cdp/README.md#capture-an-invoice-after-one-purchase)
+in place of `render(plan)`. Existing `BrowserSnapshot` signatures, ordinary
+HTML responses and Remote protocols are unchanged.
+
 ## Earlier snapshot imports
 
 | Earlier snapshot | 2.0 Kotlin API |
