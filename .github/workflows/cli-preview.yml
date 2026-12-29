@@ -4,7 +4,6 @@ on:
     paths:
       - ".github/workflows/cli-preview.yml"
       - ".github/workflows/release.yml"
-      - ".github/workflows/build.yml"
       - ".github/scripts/library-base.sh"
       - "cli/release/**"
       - "skills/skrape-cli/**"

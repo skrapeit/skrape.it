@@ -130,6 +130,21 @@ publication and checks JVM, Android host tests, iOS and Kotlin/JS.
 
 ### Publication checks in CI
 
+On pull requests to master, the Ubuntu `scope` job compares the merge commit with
+its first parent. A change confined to guide Markdown, the listed READMEs or the
+two browser comparison tables gets an offline link and report check. The tables
+are checked for completeness, expected outcomes and consistent statistics.
+Reproducing the measurements still requires the raw reports. To run the checks
+locally, use `python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'`.
+
+Other changes, including packaged Markdown, fixtures and mixed diffs, take the
+full path. Manual rehearsals always take that path. Windows builds on both JDKs
+and a JDK 25 parser and browser test run on Ubuntu start independently of the Mac.
+The full Ubuntu builds still wait for the staged workers and measure coverage.
+Changes to the library build workflow exercise `cli/release/test-history.sh`
+on Ubuntu. The CLI preview still tests the archive on both hosts when packaging
+inputs change.
+
 `staged_publications` builds the complete Maven repository on macOS, verifies its
 contents and uploads `staged-maven-repository`. All consumer jobs download this artifact
 from the same workflow run. They can start as soon as the upload finishes.
@@ -140,6 +155,12 @@ from the same workflow run. They can start as soon as the upload finishes.
 - `published_consumer (portable)` runs JVM, Android host, Node.js and Chrome tests on Linux.
 - `maven_consumer`, `android` and `playwright_container` check the Java 17 POM, the two
   emulator versions and the isolated container independently.
+
+If GitHub explicitly reports that a hosted Mac never picked up a job, the
+[retry workflow](.github/workflows/retry-macos.yml) can retry that job and its
+dependants once on a current, same-repository PR. It checks for required
+artifacts first. It leaves test failures, cancellations by users, superseded
+runs and release workflows alone.
 
 For a transient consumer failure, re-run the failed job in the original Actions run
 while its artifact is available. If staging failed or the artifact expired, re-run
