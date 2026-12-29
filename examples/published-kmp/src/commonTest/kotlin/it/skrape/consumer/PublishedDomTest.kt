@@ -1,6 +1,7 @@
 package it.skrape.consumer
 
 import it.skrape.browser.BrowserRequest
+import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserStep
 import it.skrape.browser.dom.DomBackend
 import it.skrape.browser.dom.DomOmission
@@ -15,6 +16,7 @@ import it.skrape.fetcher.SkrapeResponse
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -38,6 +40,16 @@ class PublishedDomTest {
         assertTrue(recording.complete)
         assertEquals(1, recording.version)
         assertEquals("abc", recording.entries.single().body?.decodeToString())
+
+        val offline = DomBackend(
+            renderer = { url, html, _, _ -> RenderedDocument(html, url) },
+            fetch = { error("Live request during replay") },
+            allowUrl = { it == page },
+        )
+        val result = offline.replay(request = request, recording = recording)
+        assertEquals("abc", result.html)
+        assertEquals(200, result.navigation?.status)
+        assertFailsWith<BrowserFailure> { offline.replay(request.copy(url = page + "/other"), recording) }
     }
 
     @Test

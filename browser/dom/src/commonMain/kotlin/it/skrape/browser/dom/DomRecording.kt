@@ -3,6 +3,7 @@ package it.skrape.browser.dom
 import io.ktor.http.HttpStatusCode
 import io.ktor.util.sha256
 import it.skrape.browser.protocol.Destination
+import it.skrape.browser.protocol.ResourceRequest
 import it.skrape.fetcher.Method
 import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
@@ -18,15 +19,16 @@ import kotlin.time.Clock
  * [truncated] indicates a recording limit. [complete] means every observed hop was retained.
  * It does not imply that running the captured code is safe.
  */
-public class DomRecording internal constructor(
+public class DomRecording @Suppress("LongParameterList") internal constructor(
     public val source: String,
     public val capturedAt: String,
     public val policy: ResourcePolicy,
     public val entries: List<DomRecordedHop>,
     public val truncated: Boolean,
-) {
+    internal val passive: Boolean,
     /** Schema version for DOM recordings, independent of the CLI saved-run format. */
-    public val version: Int = 1
+    public val version: Int = 1,
+) {
     public val complete: Boolean = !truncated && entries.all { it.omission == null }
 }
 
@@ -55,6 +57,7 @@ public class DomRecordedHop internal constructor(
     public val status: Int?,
     public val omission: DomOmission?,
     private val content: RecordedContent? = null,
+    internal val slot: RecordedSlot? = null,
 ) {
     public val url: String? get() = content?.url
     public val contentType: String? get() = content?.contentType
@@ -93,8 +96,8 @@ internal class FixtureRecorder(
         require(maxBytes in 0..MAX_SESSION_BYTES) { "Invalid recording byte budget" }
     }
 
-    fun finish(policy: ResourcePolicy): DomRecording =
-        DomRecording(source, started, policy, buildList { addAll(entries) }, truncated)
+    fun finish(policy: ResourcePolicy, passive: Boolean): DomRecording =
+        DomRecording(source, started, policy, buildList { addAll(entries) }, truncated, passive)
 
     fun omit(reason: DomOmission, method: Method? = null, status: Int? = null) {
         if (entries.size < MAX_SESSION_REQUESTS) {
@@ -105,17 +108,23 @@ internal class FixtureRecorder(
     }
 
     // Reserve the slot and inspect the mutable request before handing it to the transport.
-    fun begin(request: Request, document: Boolean, access: ResourceLoad?): Pending? {
+    fun begin(request: Request, resource: ResourceRequest?, access: ResourceLoad?): Pending? {
         if (entries.size == MAX_SESSION_REQUESTS) {
             truncated = true
             return null
         }
         val slot = entries.size
-        entries += DomRecordedHop(request.method, document, null, DomOmission.INCOMPLETE_RESPONSE)
-        return Pending(slot, request, access)
+        entries += DomRecordedHop(request.method, resource == null, null, DomOmission.INCOMPLETE_RESPONSE)
+        return Pending(slot, request, access, resource)
     }
 
-    inner class Pending(private val slot: Int, request: Request, access: ResourceLoad?) {
+    inner class Pending(
+        private val slot: Int,
+        request: Request,
+        access: ResourceLoad?,
+        resource: ResourceRequest?,
+    ) {
+        private val identity = recordedSlot(slot, resource)
         private val url = request.url
         private val excluded = request.exclusion(access)
 
@@ -149,7 +158,7 @@ internal class FixtureRecorder(
 
         private fun retain(status: Int, content: RecordedContent) {
             val hop = entries[slot]
-            val entry = DomRecordedHop(hop.method, hop.isDocument, status, null, content)
+            val entry = DomRecordedHop(hop.method, hop.isDocument, status, null, content, identity)
             if (approve(entry)) {
                 remaining -= content.bytes.size
                 entries[slot] = entry
@@ -162,7 +171,7 @@ internal class FixtureRecorder(
 
 private val defaultUserAgent = Request().userAgent
 
-private fun Request.exclusion(access: ResourceLoad?): DomOmission? = when {
+internal fun Request.exclusion(access: ResourceLoad?): DomOmission? = when {
     access?.opaque == true -> DomOmission.DENIED
     // The worker verifies integrity only after the transport has returned.
     !access?.request?.integrity.isNullOrEmpty() -> DomOmission.UNSUPPORTED_REQUEST
@@ -180,7 +189,7 @@ private fun SkrapeResponse.missingFetchHeaders(
 
 private val httpStatus = 200..599
 
-private fun SkrapeResponse.exclusion(): DomOmission? = when {
+internal fun SkrapeResponse.exclusion(): DomOmission? = when {
     hasSensitiveMetadata() -> DomOmission.SENSITIVE
     status.code !in httpStatus || status.code == HttpStatusCode.PartialContent.value ||
         header("Content-Range") != null -> DomOmission.INCOMPLETE_RESPONSE
@@ -206,7 +215,7 @@ private fun SkrapeResponse.supportsText(headers: Map<String, List<String>>, byte
     } && body == bytes.decodeToString()
 }
 
-private fun String.sensitiveAddress(): Boolean = any { it in "?#;@" || it.isISOControl() }
+internal fun String.sensitiveAddress(): Boolean = any { it in "?#;@" || it.isISOControl() }
 
 private val fixtureFields = setOf(
     "location", "content-type", "content-language", "cache-control", "x-content-type-options",
@@ -217,7 +226,7 @@ private const val MAX_HEADER_CHARS = 16 * 1024
 private const val MAX_HEADER_VALUES = 64
 
 @Suppress("ReturnCount") // Stop at the first limit, without producing a partial header list.
-private fun SkrapeResponse.fixtureHeaders(): Map<String, List<String>>? {
+internal fun SkrapeResponse.fixtureHeaders(): Map<String, List<String>>? {
     var remaining = MAX_HEADER_CHARS - contentType.orEmpty().length
     if (remaining < 0) return null
     var count = 0

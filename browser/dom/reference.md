@@ -530,6 +530,87 @@ copies when done. Garbage collection does not guarantee immediate erasure.
 If you export a fixture, review all retained data, restrict access, set an expiry
 and delete all copies, including logs and backups, under your retention policy.
 
+## Replay a trusted fixture
+
+Use the in-memory result of [record](#record-a-public-fixture) to rerun an approved
+page after the source server has stopped. **This executes JavaScript.** Treat
+every retained page and module as code. Use a disposable test environment with
+outbound traffic disabled, a trusted renderer and pure URL predicates.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.dom.DomRecording
+import it.skrape.browser.dom.domBrowser
+import it.skrape.browser.htmlDocument
+
+suspend fun checkOffer(recording: DomRecording, origin: String) {
+    val paths = listOf("/start", "/offer", "/offer.js", "/price")
+    val allowed = paths.map { origin + it }
+    val backend = domBrowser(allowUrl = { it in allowed })
+    val request = BrowserRequest(origin + "/start").apply { actions { waitFor("#ready") } }
+    val page = backend.replay(request, recording)
+    val offer = page.htmlDocument { findSingle("main[data-offer]") }
+    check(offer.attribute("data-offer") == "NX1-256-BK")
+    check(offer.findSingle(".now").attribute("data-eur-cents") == "49900")
+}
+```
+
+### What must match
+
+- Replay supports version 1 recordings in memory, created with the same library
+  and `SAME_ORIGIN` or `BROWSER` policy. There is no import from a file, DOM
+  trace, CLI archive or browser profile. Use the same worker build and resource
+  profile. A missing or incompatible bundled executable fails the render.
+- Both calls need a public start URL without a fragment. CSS waits are optional.
+  Headers, proxies, other actions, write-enabled mode and cookie assignments
+  are unsupported. The host ignores the live navigation template and has no
+  live fetcher during replay. URL restrictions still apply at every hop,
+  including external grants and redirects. A custom renderer or URL callback
+  runs in the caller's process and must enforce its own isolation.
+- The host checks omissions, truncation, bounds, order, body hashes and
+  ambiguous Location or Content-Type headers before starting scripts. Only
+  recorded response headers are available. The HTTP reason phrase is empty.
+  Keep the original approved object. A body hash cannot authenticate a fixture.
+- One ordered cursor matches GETs by network URL, document or resource kind,
+  request mode and credential mode. Two reads of the same URL consume two
+  responses. An unexpected, denied or unconsumed request fails with
+  `BrowserFailure`. A mismatch reports a one-based hop without the URL or body.
+  Fix or review the recording before retrying. There is no live fallback.
+
+The bundled renderer launches a fresh worker per document and discards it on
+completion, timeout or cancellation. The session starts with an empty cookie
+jar. Page storage and pending timers do not survive worker exit. The ordinary
+bounded virtual timers and request deadline apply. Replay does not reproduce
+network latency, wall time, randomness, service workers or an existing login.
+Release the recording and body copies when done. The bundled JVM executable
+uses the usual private temporary directory, removed at normal JVM exit.
+
+### CI regression with the CLI offer rule
+
+The [worker test](src/jvmTest/kotlin/it/skrape/browser/dom/DomReplayWorkerTest.kt)
+uses the [offer recipe](../../cli/contracts/v1/examples/offer.json) from
+[#429](https://github.com/skrapeit/skrape.it/issues/429). Warm the dependencies,
+bundled worker and test assets once. On a runner with only loopback networking,
+run the following from the repository root. Gradle's offline flag controls
+dependency resolution. Enforce network isolation separately.
+
+```sh
+./gradlew --offline -PdomTests=true :browser:dom:jvmTest --tests '*DomReplay*'
+```
+
+The test captures a redirect, an HTML page, a module and two reads of
+`/price`. It shuts down the shop before both replays. Each uses exactly five
+requests. A timer updates the selected offer from 48,900 to 49,900 cents.
+Denying the module must stop at hop 3. Treat this as a failed acquisition.
+Never infer a deleted product or rewrite the baseline from that failure.
+
+To test a rule change separately, use the [CLI quickstart](../../cli/release/QUICKSTART.md)
+with its saved public HTML. Run `./skrape test job.json --against baseline --key variant`
+against the fixed input. Use `./skrape diff baseline candidate --key variant`
+for two saved runs with the same rule. CLI replay reads the saved input without
+executing any of its scripts. If both input and rule changed, run both controls
+before drawing a conclusion.
+
 ## Network and isolation
 
 Use trusted starting URLs. The parent performs HTTP requests, checks `allowUrl` on

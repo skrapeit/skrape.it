@@ -143,6 +143,12 @@ diagnostics with the final snapshot. For a public regression fixture, use
 approve only known responses. Each call performs a render. Check `complete` and
 the individual omissions before relying on the recorded sequence.
 
+To run the scripts again after stopping the server, call
+[`backend.replay(request, recording)`](../../browser/dom/reference.md#replay-a-trusted-fixture).
+Use a trusted fixture and a renderer with network access disabled. The host checks
+every approved GET in order, including repeated URLs. Use the CLI saved-run
+workflow when you only need to compare extraction rules on inert HTML.
+
 ## Extract from a rendered page
 
 Import `it.skrape.browser.extract` and pass the same mapping used
