@@ -11,7 +11,8 @@ internal class CdpNavigation(private val session: String, private val frame: Str
     private var requestedLoader: String? = null
     private var readyLoader: String? = null
     private var response: JsonObject? = null
-    private val rawHeaders = mutableMapOf<Int, JsonObject>()
+    private var pendingResponseHeaders = mutableMapOf<Int, JsonObject>()
+    private var responseHeaders = mutableMapOf<Int, JsonObject>()
 
     fun receive(event: JsonObject) {
         if (event.text("sessionId") != session) return
@@ -22,9 +23,7 @@ internal class CdpNavigation(private val session: String, private val frame: Str
             "Network.loadingFailed" -> if (data.text("requestId") == request && data.text("canceled") == "true") {
                 requestedLoader = readyLoader
             }
-            "Network.responseReceivedExtraInfo" -> if (request == data.text("requestId")) {
-                rawHeaders[data.getValue("statusCode").jsonPrimitive.int] = data.getValue("headers").jsonObject
-            }
+            "Network.responseReceivedExtraInfo" -> receiveHeaders(data)
             "Page.lifecycleEvent" -> if (data.text("frameId") == frame && data.text("name") == "DOMContentLoaded") {
                 readyLoader = data.text("loaderId")
             }
@@ -32,9 +31,19 @@ internal class CdpNavigation(private val session: String, private val frame: Str
     }
 
     private fun beginRequest(data: JsonObject) {
-        if (request != data.text("requestId")) rawHeaders.clear()
+        if (request != data.text("requestId")) pendingResponseHeaders = mutableMapOf()
         request = data.text("requestId")
         requestedLoader = data.text("loaderId")
+    }
+
+    private fun receiveHeaders(data: JsonObject) {
+        val id = data.text("requestId") ?: return
+        val target = when (id) {
+            request -> pendingResponseHeaders
+            response?.text("requestId") -> responseHeaders
+            else -> return
+        }
+        target[data.getValue("statusCode").jsonPrimitive.int] = data.getValue("headers").jsonObject
     }
 
     private fun receiveResponse(data: JsonObject) {
@@ -45,6 +54,9 @@ internal class CdpNavigation(private val session: String, private val frame: Str
             if (data.text("requestId") == request) requestedLoader = readyLoader
         } else {
             response = data
+            // ExtraInfo may arrive on either side of the response. A provisional request
+            // gets a fresh map so it cannot discard headers for a still-active document.
+            responseHeaders = if (data.text("requestId") == request) pendingResponseHeaders else mutableMapOf()
         }
     }
 
@@ -59,8 +71,7 @@ internal class CdpNavigation(private val session: String, private val frame: Str
         val responseUrl = document.text("url")?.takeIf { it.substringBefore('#') == url.substringBefore('#') }
         return responseUrl?.let {
             val status = document.getValue("status").jsonPrimitive.int
-            val headers = rawHeaders[status]?.takeIf { event.text("requestId") == request }
-                ?: document.getValue("headers").jsonObject
+            val headers = responseHeaders[status] ?: document.getValue("headers").jsonObject
             Navigation(
                 status,
                 document.text("statusText").orEmpty(),
