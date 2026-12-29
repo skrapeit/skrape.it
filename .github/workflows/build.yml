@@ -301,7 +301,7 @@ jobs:
           export SKRAPE_CHROMIUM
           SKRAPE_CHROMIUM=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
           test -x "$SKRAPE_CHROMIUM"
-          ./gradlew :integrationtests:test --tests NativeBrowserBackendTest --rerun koverVerify \
+          ./gradlew :integrationtests:test --tests 'NativeBrowser*Test' --rerun koverVerify \
             -PnativeBrowserTests=true -PtestJavaVersion=17 \
             '-Pkover.classes.includes=it.skrape.browser.cdp.*,it.skrape.browser.lightpanda.*' --stacktrace
 
