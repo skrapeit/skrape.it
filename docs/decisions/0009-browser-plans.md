@@ -105,5 +105,8 @@ legacy requests. A digest check alone does not establish feature support.
 - Run [ABI and staged consumer checks](../../CONTRIBUTE.md#reviewing-public-api-changes).
   The [consumer](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedBrowserContractTest.kt)
   compiles named calls and exhaustive expressions against staged artifacts.
-  For JVM binary compatibility, compile that consumer against the previous
-  artifacts, then run the same classes against the candidate without recompiling.
+  For JVM binary compatibility, keep the consumer source from the baseline.
+  Compile its legacy calls against the previous artifacts and run the same
+  classes against the candidate without recompiling. Compile the current
+  consumer separately against the candidate. It can use newer APIs.
+  Follow the [upgrade and rollback checks](../2.0/migration.md#rehearse-a-browser-upgrade).

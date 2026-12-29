@@ -149,6 +149,13 @@ Use a trusted fixture and a renderer with network access disabled. The host chec
 every approved GET in order, including repeated URLs. Use the CLI saved-run
 workflow when you only need to compare extraction rules on inert HTML.
 
+The [staged offer example](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedOfferWorkflowTest.kt)
+reads a saved price and clicks a variant once. The click updates the URL through
+the History API without loading that URL. The example then records a separate
+passive request for the public variant page and its script. Replay checks the
+SKU and price offline. If the selection has no independent public URL, keep
+the rendered HTML and parse that snapshot instead of repeating the click.
+
 ## Extract from a rendered page
 
 Import `it.skrape.browser.extract` and pass the same mapping used

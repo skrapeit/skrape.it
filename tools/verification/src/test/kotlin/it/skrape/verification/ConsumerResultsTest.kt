@@ -54,25 +54,33 @@ internal class ConsumerResultsTest {
             directory.resolve("TEST-other.xml").writeText(
                 """<testsuite tests="1"><testcase classname="Other" name="unrelated"/></testsuite>""",
             )
-            expectThrows<IllegalStateException> { verifyConsumer(directory, 1) }.message.isNotNull()
+            val missing = expectThrows<IllegalStateException> { verifyConsumer(directory, 1) }.message.isNotNull()
+            missing
                 .contains("it.skrape.consumer.PublishedDomTest.rendersWithAnInjectedTransportAndRenderer")
                 .contains("it.skrape.consumer.$contract")
+            if (task == "jvmTest") {
+                missing.contains(
+                    "it.skrape.consumer.PublishedOfferWorkflowTest.selectsAVariantOnceAndRechecksItsPublicPageOffline",
+                )
+            }
         }
     }
 
     @Test
-    fun `a third unrelated case cannot replace a standalone parser contract`(@TempDir reports: File) {
+    fun `unrelated cases cannot replace standalone parser contracts`(@TempDir reports: File) {
         reports.resolve("TEST-parser.xml").writeText(
             """
-            <testsuite tests="3">
+            <testsuite tests="4">
                 <testcase classname="it.skrape.consumer.ParserTest" name="parsesWithoutTheHttpOrBrowserModules"/>
                 <testcase classname="it.skrape.consumer.ParserTest" name="selectsRowsAfterRecoveringAnIncompleteTable"/>
                 <testcase classname="it.skrape.consumer.ParserTest" name="unrelated"/>
+                <testcase classname="it.skrape.consumer.ParserTest" name="another"/>
             </testsuite>
             """.trimIndent(),
         )
         expectThrows<IllegalStateException> { verifyParser(reports) }.message.isNotNull()
             .contains("it.skrape.consumer.ParserTest.distinguishesRawDomTextFromExplicitBreaks")
+            .contains("it.skrape.consumer.PublishedTimetableTest.readsASavedStationBoardWithAnUnannouncedPlatform")
     }
 
     @Test

@@ -51,6 +51,16 @@ compares the selected SKU's visible price with structured offers, keeps rejected
 and reports conflicting prices. Only the example adds `kotlinx-serialization-json`.
 The standalone parser test reads the same kind of script without a JSON dependency.
 
+The [timetable](parser/src/commonTest/kotlin/it/skrape/consumer/PublishedTimetableTest.kt)
+uses only the standalone parser. A line spans two departures within one row group.
+The next group starts a new line. A missing platform stays unknown.
+
+The [JVM offer workflow](src/jvmTest/kotlin/it/skrape/consumer/PublishedOfferWorkflowTest.kt)
+reads a saved offer, clicks once with the bundled renderer and checks the new SKU
+and price. It records the variant's public page and script with an in-memory
+transport. Offline replay checks the same values with live requests disabled.
+The test checks every GET and renderer invocation.
+
 The [import test](src/commonTest/kotlin/it/skrape/consumer/PublishedImportsTest.kt) compiles the
 default and explicit fetcher overloads with both wildcard imports. CI also runs
 [ParseTitle.java](maven/ParseTitle.java) twice on Java 17, once with `skrapeit-jvm` and once with
