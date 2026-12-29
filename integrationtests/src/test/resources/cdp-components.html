@@ -56,7 +56,7 @@
         button.id = 'moving';
         nested.append(button);
         const motion = button.animate([{transform: 'translateX(0)'}, {transform: 'translateX(240px)'}],
-            {duration: 350, fill: 'forwards'});
+            {delay: Number(start.dataset.delay || 0), duration: 350, fill: 'forwards'});
         button.onclick = () => record(motion.playState === 'finished' ? 'settled' : 'early');
     };
 </script>
