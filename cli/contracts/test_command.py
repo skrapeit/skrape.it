@@ -863,6 +863,30 @@ class Command(unittest.TestCase):
         self.assertEqual([], response["results"][0]["rows"])
         self.assertTrue(response["summary"]["incomplete"])
 
+    def test_getting_started_guides_return_the_same_offer_in_cli_and_mcp(self):
+        import re
+
+        root = Path(__file__).resolve().parents[2]
+        guide = (root / "docs/cli/local-mcp.md").read_text()
+        config, arguments = [decode(block) for block in re.findall(r"```json\n(.*?)\n```", guide, re.S)]
+        server = config["mcpServers"]["skrape"]
+        self.assertEqual(["mcp", "--document", "shop=/absolute/path/to/a.html"], server["args"])
+        self.assertEqual(read(self.files / "offer.json"), arguments["recipe"])
+        clients = (root / "docs/2.0/clients.md").read_text()
+        html = re.search(r"```html\n(.*?)\n```", clients, re.S).group(1).encode()
+        row = [{"variant": "NX1-256-BK", "price": 49900}]
+        cli = self.invoke("extract", "-", "--source", "shop", "--recipe", self.files / "offer.json", data=html)
+        local = self.response(cli, ("shop",))[0]
+        self.assertEqual(row, local["rows"])
+        process, _, _, call = self.start_mcp("--document", f"shop={self.files / 'a.html'}")
+        report = call("extract_rows", **arguments)["report"]
+        self.assertEqual(row, report["results"][0]["rows"])
+        self.assertEqual(local["evidence"], report["results"][0]["evidence"])
+        evidence = call("explain_result", run=report["summary"]["run"])["explanation"]
+        self.assertEqual(report["results"][0]["evidence"], evidence["evidence"])
+        process.stdin.close()
+        self.assertEqual(0, process.wait(timeout=10))
+
     def test_mcp_offline_lifecycle_and_cli_parity(self):
         from jsonschema import Draft202012Validator
 
