@@ -7,7 +7,8 @@ trap 'rm -rf "$scratch"' EXIT
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$scratch/key.pem" 2>"$scratch/key.log"
 layouts=(single)
 if [[ ${1:-} != --single ]]; then layouts=(single companion embedded); fi
-tag=cli-v${CLI_CANDIDATE:-0.2.0-dev}
+read -r built < cli/app/build/generated/buildInfo/identity.txt
+tag=cli-v${CLI_CANDIDATE:-$built}
 source_id=local
 if [[ -n ${CLI_CANDIDATE:-} ]]; then source_id=$(git rev-parse HEAD); fi
 for target in macosArm64 linuxX64; do

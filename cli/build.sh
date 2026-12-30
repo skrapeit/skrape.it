@@ -18,5 +18,6 @@ source cli/dom/link.sh
 link_public_cli
 bash cli/dom/package.sh --single
 (cd build/tests/macosArm64/dom-cli && python3 -B check.py macosArm64 --single)
+read -r built < cli/app/build/generated/buildInfo/identity.txt
 printf 'Verified macOS executable: %s\nArchives: %s\n' \
-    "$PWD/cli/build/linked/macosArm64/skrape-embedded-public.kexe" "$PWD/cli/build/packages/cli-v0.2.0-dev"
+    "$PWD/cli/build/linked/macosArm64/skrape-embedded-public.kexe" "$PWD/cli/build/packages/cli-v$built"

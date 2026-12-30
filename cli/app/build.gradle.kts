@@ -32,7 +32,7 @@ val buildInfo = tasks.register("buildInfo") {
     val identityFile = generated.map { it.file("identity.txt") }
     // A private staging coordinate is reused across revisions. Fingerprint its actual sources.
     val archives = if (version == "0.0.0-native-contracts") {
-        val group = file(providers.gradleProperty("skrapeitRepository").get()).resolve("it/skrape")
+        val group = rootProject.file(providers.gradleProperty("skrapeitRepository").get()).resolve("it/skrape")
         listOf("dsl", "html-parser").associateWith { module ->
             val name = "skrapeit-$module"
             group.resolve("$name/$version/$name-$version-sources.jar")

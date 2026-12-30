@@ -10,7 +10,7 @@ link_cli() {
         if [[ -n "${CLI_CANDIDATE:-}" ]]; then set -- "$@" "-PcliRelease=$CLI_CANDIDATE"; fi
     fi
     ./gradlew --max-workers=3 -p cli "-PskrapeitVersion=$version" \
-        "-PskrapeitRepository=$PWD/build/native-contracts" "$@" \
+        -PskrapeitRepository=../build/native-contracts "$@" \
         :app:linkReleaseExecutableMacosArm64 :app:linkReleaseExecutableLinuxX64
     # A cache hit replaces the entire releaseExecutable directory on the next link.
     for target in macosArm64 linuxX64; do

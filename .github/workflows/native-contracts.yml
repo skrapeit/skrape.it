@@ -80,6 +80,8 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-37.0"
+      - name: Check host and worker cleanup assertions
+        run: python3 -B cli/dom/test_qualification.py
       - name: Verify the desktop artifacts, ABI and macOS tests
         run: bash tools/verification/check-native-contracts.sh
       - name: Collect cross-compiled Linux tests
@@ -131,7 +133,7 @@ jobs:
       matrix:
         include:
           - target: linuxX64
-            os: ubuntu-latest
+            os: ubuntu-24.04
           - target: linuxArm64
             os: ubuntu-24.04-arm
     runs-on: ${{ matrix.os }}

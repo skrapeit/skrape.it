@@ -20,8 +20,11 @@ The native contracts workflow runs the archives on the matching hosts.
 For a longer offline check, run `python3 -B cli/dom/qualify.py /path/to/verified/skrape`
 from this checkout with Python 3 and `pgrep` available. This opens 1,000
 pages in 125 owners. It checks stale calls, interrupts, worker cleanup,
-the eight-open budget and a 256 MiB child peak RSS threshold.
-The archive test runs a 16-cycle subset. The report includes the binary
+the eight-open budget and a 256 MiB child peak RSS threshold. It also
+expires a session and kills a test worker. Run it on a dedicated host so
+another worker cannot interfere with the temporary directory check.
+Local builds run a 16-cycle subset. CI also checks the host against the
+manifest before running 1,000 cycles. The report includes the binary
 digest and host. It cannot certify a different host or build.
 For a trusted local build, from that directory on macOS, try
 

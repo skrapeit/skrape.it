@@ -62,14 +62,23 @@ def inventory(target, version, commit, worker):
     })
 
 
+def shop_examples(directory):
+    files = {}
+    for name in ("job.json", "a.html", "a.json", "b-raw.html", "b-rendered.html", "b.json",
+                 "c.html", "c.json", "d.html", "d-corrected.html", "d.json"):
+        path = directory / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"expected regular shop fixture {name}")
+        files["shops/" + name] = path.read_bytes()
+    return files
+
+
 def combined_files(target, contents):
     dom = Path("cli/dom")
     worker = Path("cli/build/dom/payload") / target
     for name in ("shop-b.html", "shop-b.json", "shop-b-recipe.json", "two_sessions.py"):
         contents[name] = (dom / name).read_bytes()
-    for path in Path("cli/examples/four-shops/fixtures").iterdir():
-        if path.suffix in (".html", ".json"):
-            contents["shops/" + path.name] = path.read_bytes()
+    contents.update(shop_examples(Path("cli/examples/four-shops/fixtures")))
     for name in ("NATIVE-NOTICES.txt", "THIRD-PARTY-NOTICES.txt", "POLYWASM-LICENSE", "QUICKJS-LICENSE"):
         contents["notices/" + name] = (worker / name).read_bytes()
     support = Path("build/native-contracts/support")
@@ -148,10 +157,10 @@ def main():
     parser.add_argument("--combined", action="store_true", help="Package the embedded public HTTP and DOM build")
     parser.add_argument("--verify", type=Path, help="verify then unpack to a new directory")
     args = parser.parse_args()
-    development = args.combined and args.tag == "cli-v0.2.0-dev" and args.commit == "local"
-    if not development and (
-        not re.fullmatch(r"cli-v(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", args.tag)
-        or len(args.tag) > 69 or not re.fullmatch("[0-9a-f]{40}", args.commit)):
+    development = args.combined and args.commit == "local"
+    pattern = r"cli-v(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}" + ("-dev" if development else "")
+    if (len(args.tag) > 69 or not re.fullmatch(pattern, args.tag)
+            or not development and not re.fullmatch("[0-9a-f]{40}", args.commit)):
         parser.error("expected cli-vX.Y.Z and full source commit")
     version = args.tag.removeprefix("cli-v")
     platform, minimum = HOSTS[args.target]

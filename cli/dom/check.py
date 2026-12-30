@@ -228,8 +228,10 @@ def check_single(binary, directory):
         live.mcp(standalone)
         live.mcp(standalone, named=True)
         live.shell_prompt(standalone)
-        subprocess.run([sys.executable, "-B", "qualify.py", standalone, "--cycles", str(cycles)],
-                       timeout=90 + cycles, check=True)
+        qualification = [sys.executable, "-B", "qualify.py", standalone, "--cycles", str(cycles)]
+        if "--qualify" in sys.argv:
+            qualification.extend(["--expected-host", manifest["qualificationHost"]])
+        subprocess.run(qualification, timeout=90 + cycles, check=True)
         assert list(standalone.parent.iterdir()) == [standalone]
 
     result = subprocess.run(

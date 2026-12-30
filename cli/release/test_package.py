@@ -44,6 +44,28 @@ class PackageTest(unittest.TestCase):
             self.invoke()
         self.assertFalse(self.assets.exists())
 
+    def test_examples_ignore_extra_files_and_reject_links(self):
+        examples = package.shop_examples(Path("cli/examples/four-shops/fixtures"))
+        for name, content in examples.items():
+            (self.root / Path(name).name).write_bytes(content)
+        private = self.root / "private.json"
+        private.write_text("not for distribution")
+        self.assertEqual(package.shop_examples(self.root), examples)
+        (self.root / "a.html").unlink()
+        (self.root / "a.html").symlink_to(private)
+        with self.assertRaisesRegex(ValueError, "regular shop fixture"):
+            package.shop_examples(self.root)
+
+    def test_local_build_requires_development_version_and_has_no_download(self):
+        self.args[3] = "local"
+        with patch("sys.stderr"), self.assertRaises(SystemExit):
+            self.invoke()
+        self.args[2] = "cli-v0.3.0-dev"
+        (self.root / "generated/buildInfo/identity.txt").write_text("0.3.0-dev\n" + "1" * 64 + "\n")
+        self.invoke()
+        manifest = self.assets / "skrape-cli-v0.3.0-dev-linux-x64.json"
+        self.assertIsNone(json.loads(manifest.read_text())["download"])
+
     def test_refuse_changed_downloads_before_unpacking(self):
         self.invoke()
         for suffix in (".tar.gz", ".cdx.json", ".sha256", ".json"):
