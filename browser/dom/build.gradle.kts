@@ -137,6 +137,14 @@ tasks.named<Test>("jvmTest") {
     }
 }
 
+// Standalone, test-only JVM harness. Its process tree must not include the Gradle daemon.
+tasks.register<Sync>("bundleWorkerTrial") {
+    dependsOn("jvmTestClasses")
+    from(tasks.named<Test>("jvmTest").get().classpath)
+    exclude("playwright-*.jar", "driver-*.jar")
+    into(layout.buildDirectory.dir("worker-trial"))
+}
+
 // Release builds cross-compile the three workers on Apple Silicon before publishing.
 val verifyWorkers = tasks.register("verifyWorkers") {
     val directory = layout.projectDirectory.dir("worker/build/bundle/it/skrape/dom")
