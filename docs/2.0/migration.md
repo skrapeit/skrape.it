@@ -11,6 +11,27 @@ The 1.x snippets follow the [1.2.1 API](https://github.com/skrapeit/skrape.it/tr
 Run the replacements in the [independent consumer](../../examples/published-kmp/README.md).
 It resolves the published coordinates and serves its HTTP pages locally.
 
+## Rehearse a browser upgrade
+
+1. Keep the existing application and its full dependency set. Stage the
+   candidate in a separate repository. Record the artifact checksums,
+   host and engine version so a reused snapshot version cannot hide a change.
+2. Run the existing JVM classes with the old artifacts, then with the candidate
+   in a fresh JVM. Rebuild the [consumer](../../examples/published-kmp/README.md)
+   separately against the candidate to check named calls and exhaustive
+   `when` expressions. Compare extracted values and count requests.
+3. Keep the complete JVM DOM artifact with its bundled workers. For the
+   [desktop preview](../decisions/0007-native-dom-worker.md), switch the
+   companion executable and its verified digest together with the library.
+   Check a saved page before allowing network access.
+4. For [Remote](../../browser/remote/README.md), test old clients against the
+   new renderer first. Check both ordinary requests and named proxy profiles
+   if you use them. Keep the old endpoint available until clients have moved.
+5. To roll back, stop new work and check the outcome of any pending submission.
+   Restore clients and their pinned dependencies before retiring the new
+   renderer. Repeat the original read-only checks in a fresh process. Never
+   resend a submission automatically after a timeout.
+
 ## HTML recovery and XML character conversion
 
 The development build adds [`pageMetadata`](extractors.md#read-a-link-preview) to the standalone
