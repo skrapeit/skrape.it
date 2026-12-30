@@ -18,6 +18,7 @@ From the repository root, set `binary` to the [single executable](SINGLE.md) or 
 The foreground prompt opens one page. Enter these commands one at a time.
 
 ```text
+status
 inspect
 extract
 act 1
@@ -29,6 +30,10 @@ extract
 export
 close
 ```
+
+The prompt shows the last confirmed revision, unused steps and total time
+left when printed. Use `status` to refresh it. The prompt and recovery hints
+go to stderr. Each stdout line remains JSON.
 
 The first extraction sees 39900 cents, the wrong SKU and a missing region.
 The next steps fill the public region, press Enter, choose the variant, wait
@@ -64,6 +69,11 @@ tool. Start a fresh process per connection. The [SDK example](session_client.py)
 runs the complete fixture using Python with `mcp==1.30.0`.
 No CLI command or tool attaches to a previous process.
 
+* `status` returns the session handle and revision, `engine`, `network`,
+  `remainingSteps`, `remainingSeconds` until the absolute deadline (rounded down)
+  and the configured `idleSeconds`. The shorter deadline wins. This read starts
+  a fresh idle period without touching the page. Unused steps may still need
+  a matching target or a preceding fill. Use `inspect` to check them.
 * `inspect` shows remaining plan steps and current match counts. A null count
   means the target cannot be checked within limits. Step numbers are stable
   indices into the host plan. Each observation expires on the next action.

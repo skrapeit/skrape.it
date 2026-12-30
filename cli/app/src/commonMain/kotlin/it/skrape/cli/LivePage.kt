@@ -17,6 +17,10 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
     var closed = false
         private set
 
+    val revision get() = used.size
+    val remainingSeconds get() = options.budget.remaining.inWholeSeconds.coerceAtLeast(0)
+    val remainingSteps get() = options.plan.steps.size - revision
+
     fun opened() = state {}
 
     fun prompt(line: String): JsonObject = buildJsonObject {
@@ -34,6 +38,13 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
         val keys = setOf("op", "session", "ifRevision")
         if (args.keys != (if (op == "act") keys + "step" else keys)) return sessionError("INVALID_INPUT")
         return when (op) {
+            "status" -> state {
+                put("engine", "dom")
+                put("network", options.url != null)
+                put("remainingSteps", remainingSteps)
+                put("remainingSeconds", remainingSeconds)
+                put("idleSeconds", options.budget.idleSeconds)
+            }
             "inspect" -> inspect()
             "extract" -> state {
                 put("complete", evaluation.complete && evaluation.diagnostics.isEmpty())
