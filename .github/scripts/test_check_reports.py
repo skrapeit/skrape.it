@@ -47,7 +47,7 @@ class ReportTests(unittest.TestCase):
             writer.writerows(rows)
 
     def write_cases(self, series):
-        reports.CASES_CSV.parent.mkdir(parents=True)
+        reports.CASES_CSV.parent.mkdir(parents=True, exist_ok=True)
         self.fields = reports.case_fields(series)
         self.cases = []
         size = len(series)
@@ -82,15 +82,18 @@ class ReportTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     reports.check([reports.CASES_CSV])
 
-    def test_extended_tables(self):
-        series = ["ready", "repeatA", "repeatB", "repeatC", "repeatD"]
+    def write_tables(self, series):
         self.write_cases(series)
         rows = []
         for (i, run), engine in product(enumerate(series), reports.ENGINES):
             timeouts = 0 if engine == "dom" else 30
             rows.append([run, engine, 1, 2, "pass", 20, 0, 600, 0, timeouts, 30 - timeouts, 0, 0,
-                         390, 390, 1, 2, 12, 4, f"2026-12-29T12:00:0{i}Z", str(i) * 64])
+                         390, 390, 1, 2, 12, 4, f"2026-12-29T12:00:{i:02d}Z", f"{i:064x}"])
         self.write(reports.RUNS_CSV, reports.RUN_FIELDS, rows)
+        return rows
+
+    def test_extended_tables(self):
+        rows = self.write_tables(["ready", "repeatA", "repeatB", "repeatC", "repeatD"])
         reports.check([reports.RUNS_CSV])
         for invalid, error in [(rows[1:], "missing rows"), (rows * 2, "duplicate")]:
             self.write(reports.RUNS_CSV, reports.RUN_FIELDS, invalid)
@@ -105,6 +108,43 @@ class ReportTests(unittest.TestCase):
         self.write(reports.RUNS_CSV, reports.RUN_FIELDS, rows)
         with self.assertRaisesRegex(ValueError, "identity"):
             reports.check([reports.RUNS_CSV])
+
+    def test_additional_repeats_must_match_both_tables(self):
+        rows = self.write_tables(["ready", "repeatA", "repeatB", "repeatC", "repeatD", "repeatE", "repeatF"])
+        reports.check([reports.CASES_CSV, reports.RUNS_CSV])
+        self.write(reports.RUNS_CSV, reports.RUN_FIELDS, rows[:-3])
+        with self.assertRaisesRegex(ValueError, "missing rows"):
+            reports.check([reports.RUNS_CSV])
+        for row in rows[-3:]:
+            row[-1] = rows[0][-1]
+        self.write(reports.RUNS_CSV, reports.RUN_FIELDS, rows)
+        with self.assertRaisesRegex(ValueError, "reused report"):
+            reports.check([reports.RUNS_CSV])
+
+    def test_newest_repeat_is_checked_for_failures(self):
+        self.write_tables(["ready", "repeatA", "repeatB", "repeatC", "repeatD", "repeatE"])
+        self.cases[0][self.fields.index("repeatEPassed")] = 29
+        self.write(reports.CASES_CSV, self.fields, self.cases)
+        with self.assertRaisesRegex(ValueError, "unexpected outcome in repeatE"):
+            reports.check([reports.CASES_CSV])
+
+    def test_missing_repeat_is_invalid_even_when_both_tables_agree(self):
+        self.write_tables(["ready", "repeatA", "repeatB", "repeatC", "repeatD", "repeatF"])
+        with self.assertRaisesRegex(ValueError, "unknown or duplicate row"):
+            reports.check([reports.RUNS_CSV])
+
+    def test_run_table_requires_at_least_the_first_five_series(self):
+        self.write_tables(["ready", "repeatA", "repeatB", "repeatC"])
+        with self.assertRaisesRegex(ValueError, "unexpected series count"):
+            reports.check([reports.CASES_CSV])
+
+    def test_single_letter_repeat_names_end_at_z(self):
+        series = ["ready"] + ["repeat" + letter for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"]
+        self.write_tables(series)
+        reports.check([reports.CASES_CSV])
+        self.write_tables(series + ["repeatAA"])
+        with self.assertRaisesRegex(ValueError, "unexpected series count"):
+            reports.check([reports.CASES_CSV])
 
 
 if __name__ == "__main__":
