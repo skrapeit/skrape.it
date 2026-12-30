@@ -133,6 +133,12 @@ def others(host, root, origin):
     assert first.call("act", step=2)["changed"] == ["cents"]
     assert first.call("extract")["rows"] == [{"cents": 49900}]
     assert second.call("extract")["rows"][0]["sku"] == "C128"
+    # Skipping Enter after its one-shot fill permanently removes that permission.
+    assert second.call("act", step=1)["revision"] == 1
+    assert second.call("act", step=3)["revision"] == 2
+    assert second.call("act", step=2)["code"] == "DENIED"
+    assert second.call("status")["remainingSteps"] == 2
+    assert [action["step"] for action in second.call("inspect")["actions"]] == [4, 5]
     assert REQUESTS == [(RULES, None), ("/move", None), ("/cart/order", "cart=42")]
     REQUESTS.clear()
     first.finish()
@@ -296,7 +302,7 @@ def limits(host, root):
     assert b"skrape [rev 1, 4 steps left" in prompt.stderr and b"Use inspect" in prompt.stderr
     replies = [json.loads(line) for line in prompt.stdout.splitlines()]
     assert replies[1]["remainingSteps"] == 5 and replies[4]["code"] == "DENIED"
-    export = json.loads(prompt.stdout.splitlines()[-2])["bundle"]
+    export = replies[-2]["bundle"]
     assert export["plan"]["steps"] == [json.loads(PLAN[1].read_text())["steps"][0]]
     assert b'"DE"' not in encode(export) and b'"session"' not in encode(export)
 

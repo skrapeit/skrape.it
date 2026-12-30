@@ -19,21 +19,28 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
 
     val revision get() = used.size
     val remainingSeconds get() = options.budget.remaining.inWholeSeconds.coerceAtLeast(0)
-    val remainingSteps get() = options.plan.steps.size - revision
+    val remainingSteps get() = options.plan.steps.indices.count(::remaining)
+
+    private fun remaining(index: Int): Boolean {
+        if (index in used) return false
+        // Enter remains possible until its fill is followed by a different action.
+        return options.plan.steps[index].operation != Operation.ENTER ||
+            index - 1 !in used || used.lastOrNull() == index - 1
+    }
 
     fun opened() = state {}
 
     fun prompt(line: String): JsonObject = buildJsonObject {
         put("session", handle)
-        put("ifRevision", used.size)
+        put("ifRevision", revision)
         put("op", line.substringBefore(' '))
         if (' ' in line) put("step", line.substringAfter(' ').toIntOrNull() ?: -1)
     }
 
     suspend fun request(args: JsonObject, advance: suspend (Action) -> Snapshot): JsonObject {
         if (closed || args.text("session") != handle) return sessionError("DENIED")
-        val revision = args.number("ifRevision") ?: return sessionError("INVALID_INPUT")
-        if (revision != used.size) return sessionError("STALE_REVISION")
+        val expectedRevision = args.number("ifRevision") ?: return sessionError("INVALID_INPUT")
+        if (expectedRevision != revision) return sessionError("STALE_REVISION")
         val op = args.text("op")
         val keys = setOf("op", "session", "ifRevision")
         if (args.keys != (if (op == "act") keys + "step" else keys)) return sessionError("INVALID_INPUT")
@@ -71,7 +78,7 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
     private fun inspect() = state {
         putJsonArray("actions") {
             options.plan.steps.forEachIndexed { index, action ->
-                if (index !in used) addJsonObject {
+                if (remaining(index)) addJsonObject {
                     put("step", index + 1)
                     put("action", action.definition())
                     if (action.operation != Operation.ENTER) put("matched", targetCount(current, action.selector))
@@ -92,7 +99,7 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
             put("code", code)
             put("retryable", false)
             put("step", step)
-            put("revision", used.size)
+            put("revision", revision)
             matched?.let { put("matched", it) }
             used.lastOrNull()?.let { index ->
                 put("lastObservation", checkpoint(index, options.plan.steps[index], current.digest()))
@@ -130,7 +137,7 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
     private fun state(body: JsonObjectBuilder.() -> Unit): JsonObject {
         val json = buildJsonObject {
             put("session", handle)
-            put("revision", used.size)
+            put("revision", revision)
             put("untrusted", true)
             body()
         }
