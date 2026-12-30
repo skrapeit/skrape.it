@@ -58,6 +58,11 @@ Use `skrape explain baseline --source shop` to cite field evidence and
 sensitive even if raw evidence is redacted. Report the source, observed
 values, missing evidence and limits with any conclusion.
 
+If `capabilities.compactChecks` includes `--require-one`, use
+`skrape run job.json --compact --require-one D/prices` when source D
+retains a list of price candidates. Verify `summary.requirements` and
+coverage. A passing count says nothing about currency, SKU or freshness.
+
 For a repeat run use `skrape test job.json --against baseline --key variant`
 with a genuine unique key. Compare two saved snapshots with
 `skrape diff baseline current --key variant`. Check a changed rule on the

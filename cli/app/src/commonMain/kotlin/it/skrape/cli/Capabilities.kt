@@ -73,6 +73,7 @@ private fun capabilities(): JsonObject = buildJsonObject {
         put("workerSha256", provider.identity)
         put("network", provider.visit != null)
     }
+    put("compactChecks", strings("--require-field", "--require-one"))
     put("evidence", true)
     put("replay", true)
     put("savedRunVersion", 1)

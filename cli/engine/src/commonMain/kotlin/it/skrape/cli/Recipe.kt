@@ -25,6 +25,9 @@ public class Recipe internal constructor(
     /** A scalar row key must be declared even for an empty listing. */
     public fun declaresScalar(key: String): Boolean = fields.any { it.key == key && it.expect != Expect.MANY }
 
+    /** Whether the recipe retains all candidates in an array for this field. */
+    public fun declaresList(key: String): Boolean = fields.any { it.key == key && it.expect == Expect.MANY }
+
     /** Whether the field requires exactly one string and can accept an equality check. */
     public fun requiresString(key: String): Boolean =
         fields.any { it.key == key && it.expect == Expect.ONE && it.type == Conversion.STRING }
