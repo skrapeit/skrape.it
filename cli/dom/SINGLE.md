@@ -32,6 +32,13 @@ The worker runs in an isolated child process.
 It needs private, executable temporary space and the OS sandbox. If
 `dom.reason` differs from `READY`, use a saved capture for static extraction.
 
+## Drive two sessions from one terminal
+
+Run `python3 two_sessions.py` from the unpacked folder. Only the example
+needs Python. Both processes read the same local page. The first selects a
+phone for 48900 cents while the second still sees 39900. After the first
+closes, the second makes its own selection. No network access is required.
+
 ## Read a public URL
 
 Only grant a public origin you are authorized to read. Set `page` to that URL.

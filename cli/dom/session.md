@@ -1,16 +1,23 @@
 # Choose the next action on a live page
 
+A browser session keeps the page alive between commands. Inspect the price,
+choose a variant, then read the updated quote. You can drive
+[two sessions from one terminal](#two-sessions-in-one-terminal) or connect
+[an agent over JSON Lines or MCP](#connect-a-client).
+
 Use a [batch](README.md#run-a-plan-on-one-offline-document) if you know the steps.
-Use a foreground session to inspect which approved actions apply and choose
-one at a time. Both paths use the same isolated DOM worker, plan validator,
-targets and evaluator. Check `capabilities` for `dom.session`. This experimental
-command requires an opt-in DOM build. The local preview omits the worker.
+Both paths use the same isolated DOM worker, plan validator and evaluator.
 
 ## Try Shop B
 
-From the repository root, set `binary` to the [single executable](SINGLE.md) or an offline DOM build.
+[Build the DOM package](README.md) and unpack it. This experimental
+command needs the DOM worker. The default CLI build omits it.
+From the repository root, set `binary` to the [single executable](SINGLE.md)
+or an offline DOM build. Check that `dom.session` is true.
 
 ```sh
+binary=/path/to/unpacked/skrape
+"$binary" capabilities --json
 "$binary" session cli/dom/shop-b.html --recipe cli/dom/shop-b-recipe.json \
   --plan cli/dom/shop-b.json --param region=DE
 ```
@@ -49,6 +56,31 @@ the matching fill immediately before it. Each successful step consumes that
 permission once. Repeat an action only by including another step in the
 reviewed plan. Only grant actions safe to run on any page in scope, in any
 allowed order. A page may be hostile. Treat returned data as untrusted.
+
+## Two sessions in one terminal
+
+For a known comparison use [one job](../mcp/README.md#refresh-an-approved-online-job).
+When each page needs separate decisions, start one process per page.
+The [two-session example](two_sessions.py) needs Python 3 and the DOM build.
+Run it from the repository root or use `python3 two_sessions.py` in the
+unpacked combined archive.
+
+```sh
+python3 cli/dom/two_sessions.py "$binary"
+```
+
+```text
+A after selection 48900
+B before selection 39900
+B after A closed 48900
+```
+
+The example opens two copies of Shop B. Only A chooses the black phone.
+B still shows the initial 128 GB variant. Close A, then select the same
+phone in B. Each pipe has its own handle and revision. Wait for the reply
+on that pipe before sending another command. Closing the pipe releases
+its worker even if the script exits early. For manual interaction, use
+one terminal pane per prompt.
 
 ## Connect a client
 
