@@ -29,9 +29,7 @@ def exercise(host, names, page, exiting):
     bindings = [arg for name in names for arg in ("--page", f"{name}={page}")]
     client = Client(host, *bindings, command="shell", seconds=30)
 
-    def call(op, **args):
-        client.send({"op": op, **args})
-        return client.reply()
+    call = client.exchange
 
     with client.process as process:
         pids = set()

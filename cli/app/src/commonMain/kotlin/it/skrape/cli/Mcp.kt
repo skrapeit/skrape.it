@@ -13,6 +13,8 @@ internal expect fun readFrames(consume: (String?) -> Unit)
 internal class Mcp(private val root: Skrape) : CoreCliktCommand("mcp") {
     private val grants by value("--sources", help = "Host-owned online bindings for every --job source")
     private val network by option("--allow-network", help = "Grant exactly the approved job origins").flag()
+    private val localPlan by value("--plan", help = "Reviewed DOM plan for one local job source")
+    private val parameters by option("--param", help = "Bind a public plan parameter as key=value").transformAll { it }
     private val approvedJob by value("--job", help = "Approve one v1 job and its named local files")
     private val bindings by option("--document", help = "Bind HANDLE=FILE at startup (repeat up to eight times)")
         .transformAll { it }
@@ -20,10 +22,13 @@ internal class Mcp(private val root: Skrape) : CoreCliktCommand("mcp") {
     override fun help(context: Context) = "Serve MCP tools over stdio for one client. Offline unless the host grants job origins."
 
     override fun run() {
+        if (localPlan != null || parameters.isNotEmpty()) {
+            if (approvedJob == null || grants != null || network) throw InputFailure(InputError.DENIED)
+        }
         approvedJob?.let { file ->
             if (bindings.isNotEmpty()) throw InputFailure(InputError.INVALID_INPUT)
             root.exit = withPreparedJob(file) { job ->
-                serve(McpTools(emptyMap(), Refresh(job, grants, network)))
+                serve(McpTools(emptyMap(), Refresh(job, grants, network, job.bindPlan(localPlan, parameters))))
                 0
             }
             return

@@ -71,6 +71,14 @@ caller checks, one writer, crash cleanup and automatic exit. Measure the value
 of attachment before proposing it for release. No global session or service
 installation. This experiment is outside the 1.0 commitment.
 
+**Current decision — defer attachment.** One local Codex terminal kept the
+foreground owner alive across three separate inputs. A moved from revision
+zero to five, returned the verified 48900-cent quote and closed. B remained
+at revision zero. The same fixture runs as a one-call job, over JSON Lines
+and via MCP. None required a listener. Revisit when a real client cannot
+keep an owner and needs live state across calls. This trial measures
+continuity only. It does not measure unprompted adoption.
+
 ## What works from source
 
 The [development build](../../cli/README.md) is the runnable reference.

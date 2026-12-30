@@ -48,7 +48,7 @@ internal class TestJob(root: Skrape) : Comparison("test", root) {
         if (planned != null || before.pages.any { it.proof != null }) {
             val original = before.pages.singleOrNull()
             if (planned == null || original?.proof?.plan != planned.actions.definition ||
-                original.id != prepared.sources.single().id
+                original.base != null || original.capture != null || original.id != prepared.sources.single().id
             ) return@withPreparedJob preflight("DENIED")
         }
         val problems = mutableMapOf<String, String>()
@@ -64,7 +64,7 @@ internal class TestJob(root: Skrape) : Comparison("test", root) {
             val rule = prepared.recipe(source)
             if (planned == null || html == null) Document(source.id, rule, html, base)
             else {
-                val snapshot = checkNotNull(planned.provider.render)(html, base, planned.actions)
+                val snapshot = planned.render(html)
                 if (snapshot.html == null) problems[source.id] = snapshot.error
                 Document(source.id, rule, snapshot.html, snapshot.base)
             }

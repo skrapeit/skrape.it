@@ -42,9 +42,12 @@ class Client:
         self.received += len(line)
         return json.loads(line)
 
+    def exchange(self, op, **args):
+        self.send({"op": op, **args})
+        return self.reply()
+
     def call(self, op, **args):
-        self.send({"op": op, **self.handle, **args})
-        answer = self.reply()
+        answer = self.exchange(op, **{**self.handle, **args})
         if "code" not in answer:
             self.handle = {"session": answer["session"], "ifRevision": answer["revision"]}
         return answer
@@ -421,9 +424,7 @@ def shell(host, root, origin):
         assert invoke(host, "shell", *bindings, *RECIPE, *PLAN, status=2) == code
 
     client = Client(host, *names, command="shell")
-    def call(op, **args):
-        client.send({"op": op, **args})
-        return client.reply()
+    call = client.exchange
 
     assert call("sessions") == {"available": ["local", "shop"], "sessions": {}}
     assert call("open", name="private-marker")["code"] == "DENIED"
@@ -476,6 +477,7 @@ def shell(host, root, origin):
     # Each idle deadline advances separately, even while the owner waits for stdin.
     client = Client(host, "--page", f"A={PAGE}", "--page", f"B={PAGE}",
                     "--idle-seconds", "3", command="shell")
+    call = client.exchange
     call("open", name="A")
     pid = worker_pid(client)
     b = call("open", name="B")
@@ -506,10 +508,28 @@ def exported_job(host, root, plan):
     compare = ["--against", baseline, "--key", "sku"]
     assert invoke(host, "test", *args, *compare)["changes"] == 0
     assert invoke(host, "test", job, *compare, status=2) == "DENIED"
+    foreign = root / "foreign"
+    invoke(host, "extract", page, "--source", "shop", "--engine", "dom", "--base-url", "https://shop.example/start",
+           "--plan", plan, "--param", "region=DE", *RECIPE, "--save", foreign, "--save-inputs")
+    assert invoke(host, "test", *args, "--against", foreign, "--key", "sku", status=2) == "DENIED"
     compact = ["run", *args, "--compact", "--require-field"]
     ok = invoke(host, *compact, "shop/region=DE")
     assert ok["summary"]["freshness"] == "unknown" and ok["summary"]["requirements"] == "met"
     assert ok["results"][0]["evidence"] and ok["summary"]["requests"] == 0
+    rpc = [{"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"clientInfo": {"name": "fixture", "version": "1"}, "capabilities": {},
+                       "protocolVersion": "2025-11-25"}},
+           {"jsonrpc": "2.0", "method": "notifications/initialized"}]
+    tool = {"job": "phone", "jobVersion": 1, "require": {"source": "shop", "field": "region", "value": "DE"}}
+    for number, payload in enumerate([tool, dict(tool, plan="other")], 2):
+        rpc.append({"jsonrpc": "2.0", "method": "tools/call", "id": number,
+                    "params": {"name": "run_job", "arguments": payload}})
+    result = subprocess.run([host, "mcp", "--job", *args], input=b"".join(map(encode, rpc)),
+                            capture_output=True, timeout=15, check=True)
+    _, approved, denied = [json.loads(line)["result"] for line in result.stdout.splitlines()]
+    repeated = approved["structuredContent"]["refresh"]
+    assert repeated["results"][0]["rows"] == [EXPECTED] and repeated["summary"]["requirements"] == "met"
+    assert denied["isError"] and not result.stderr
     assert invoke(host, *compact, "shop/region=XX", status=3)["summary"]["requirements"] == "unmet"
     assert invoke(host, "run", *args, "--allow-network", status=2) == "DENIED"
     page.write_text(PAGE.read_text().replace("48900", "49900"))

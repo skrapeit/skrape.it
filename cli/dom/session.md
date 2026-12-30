@@ -222,7 +222,11 @@ A local file has unknown freshness. Inspect the capture date separately.
 Replay reads the retained snapshot. The test executes the reviewed plan
 again and exits 3 on a changed price or unresolved result. It rejects a
 missing or different plan. Use a fresh baseline after changing the plan.
-The local plan cannot be combined with a network grant or a base URL.
+Use a local baseline without an explicit base URL, navigation or network
+capture. The local plan cannot be combined with a network grant or a base
+URL. For an agent, launch `mcp --job phone/job.json --plan phone/plan.json
+--param region=DE` and call `run_job` with the job name and version.
+The host fixes the plan and public inputs for up to eight runs.
 
 ## Bound the session
 

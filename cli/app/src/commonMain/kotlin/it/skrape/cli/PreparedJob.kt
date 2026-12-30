@@ -21,7 +21,10 @@ internal class PreparedJob(
     fun read(source: Job.Source) = load(source.file, DOCUMENT_BYTES)
 }
 
-internal class PlannedJob(val provider: BrowserProvider, val actions: ActionPlan)
+internal class PlannedJob(val provider: BrowserProvider, val actions: ActionPlan) {
+    private val render = checkNotNull(provider.render)
+    fun render(html: String): Snapshot = render(html, null, actions)
+}
 
 internal fun withPreparedJob(
     path: String,

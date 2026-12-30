@@ -68,6 +68,7 @@ internal class Refresh(
 ) {
     val id = job.id
     val sources = job.sources.map { it.id }
+    private var localRenders = 0
     private var lastRun: String? = null
     private var lastChecks = emptyList<Requirement>()
     private var latest = emptyMap<String, Observation>()
@@ -91,6 +92,7 @@ internal class Refresh(
         if (latest.any { (id, observation) ->
                 (retry == null || retry == id) && observation.action != null
             }) throw InputFailure(InputError.DENIED)
+        if (planned != null && ++localRenders > MAX_GRANT_CALLS) throw ReplayFailure("LIMIT_REACHED")
         grant?.reserve()
         val run = "r${Uuid.random()}"
         val next = job.sources.associate { source ->
@@ -179,7 +181,7 @@ internal class Refresh(
         val page = try {
             when {
                 grant != null -> grant.read(source.id)
-                planned != null -> checkNotNull(planned.provider.render)(job.read(source), null, planned.actions)
+                planned != null -> planned.render(job.read(source))
                 else -> Snapshot(job.read(source), null)
             }
         } catch (failure: InputFailure) {
