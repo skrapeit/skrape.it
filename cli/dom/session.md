@@ -59,15 +59,54 @@ allowed order. A page may be hostile. Treat returned data as untrusted.
 
 ## Two sessions in one terminal
 
-For a known comparison use [one job](../mcp/README.md#refresh-an-approved-online-job).
-When each page needs separate decisions, start one process per page.
-The [two-session example](two_sessions.py) needs Python 3 and the DOM build.
-Run it from the repository root or use `python3 two_sessions.py` in the
-unpacked combined archive.
+Use one [job](../mcp/README.md#refresh-an-approved-online-job) when you know
+the steps. To decide between steps on several pages, keep one `shell` open.
+Try it with two independent copies of the fixture.
 
 ```sh
-python3 cli/dom/two_sessions.py "$binary"
+"$binary" shell --page A=cli/dom/shop-b.html --page B=cli/dom/shop-b.html \
+  --recipe cli/dom/shop-b-recipe.json --plan cli/dom/shop-b.json --param region=DE
 ```
+
+```text
+open A
+open B
+sessions
+use A
+act 1
+act 2
+act 3
+act 4
+act 5
+extract
+@B extract
+close A
+use B
+status
+quit
+```
+
+A now shows 48900 cents. B still shows 39900. `@B` targets one command
+without switching away from A. Closing the selected page clears the
+selection. Choose the next page explicitly. `close` closes the selected
+page and `quit` releases all workers.
+
+Grant up to four names at launch. They share a reviewed recipe, plan and
+public inputs. Each open gets a separate worker, cookie jar, revision,
+idle deadline and request budget. For different rules use separate
+processes. With HTTP support, bind a reviewed address using
+`--url A=URL --allow-network`. A tool can only open an approved name.
+The owner accepts eight opens including failed attempts on approved pages,
+512 frames, five idle minutes and at most 30 minutes total. Use
+`--seconds` to shorten the total and `--idle-seconds` to shorten each
+page’s idle period. A late open inherits the remaining total. Commands
+are serialized. A slow action can delay the next command.
+
+For separate owners, run `python3 cli/dom/two_sessions.py "$binary"`
+from the repository root or `python3 two_sessions.py` from the unpacked
+combined archive. The [example](two_sessions.py) needs only Python 3 and
+the DOM build. It opens two pipes, selects the phone in A, then closes
+A before changing B. Both paths work offline.
 
 ```text
 A after selection 48900
@@ -75,16 +114,13 @@ B before selection 39900
 B after A closed 48900
 ```
 
-The example opens two copies of Shop B. Only A chooses the black phone.
-B still shows the initial 128 GB variant. Close A, then select the same
-phone in B. Each pipe has its own handle and revision. Wait for the reply
-on that pipe before sending another command. Closing the pipe releases
-its worker even if the script exits early. For manual interaction, use
-one terminal pane per prompt.
-
 ## Connect a client
 
-Add `--jsonl` for one command per UTF-8 line. Start with `{"op":"open"}`.
+Add `--jsonl` for one command per UTF-8 line. With `session` start with
+`{"op":"open"}`. With `shell` send `{"op":"sessions"}` to see the approved
+names and active handles. Then send `{"op":"open","name":"A"}`.
+The same distinction applies to MCP. Only the interactive prompt has
+`use` and an implicit selection. Reopening a name issues a new handle.
 Use the returned opaque handle and latest revision on **every** later call.
 For example, after replacing `HANDLE` with that value, send these lines in
 order, waiting for each reply.
@@ -109,10 +145,17 @@ No CLI command or tool attaches to a previous process.
   its Enter step drops out of both the count and `inspect`.
 * `inspect` shows remaining plan steps and current match counts. A null count
   means the target cannot be checked within limits. Step numbers are stable
-  indices into the host plan. Each observation expires on the next action.
+  indices into the host plan. When exactly one element matches, use
+  `inspect REF` or pass `ref` with `op: "inspect"` to read that single
+  observation. References expire on the next successful action. They only
+  identify an observation in a particular session and revision. A click
+  still requires a reviewed step number.
 * `act` reports the new revision and changed field names. Every result
   belongs to the current revision. On `STALE_REVISION` coordinate with the
   other writer before deciding whether further interaction is appropriate.
+* `changes` returns the names of fields changed by the most recent
+  successful step. It omits values. A later wait can produce an empty
+  list even if a previous click updated the price.
 * `extract` reads the cached row, field evidence and diagnostic codes. An
   inspect, read or export does not execute scripts or request a new quote.
 * `export` uses the reviewed recipe and a v1 plan of successful steps
@@ -156,6 +199,31 @@ with the actual export. Keep real form state out of shared fixtures.
 "$binary" extract --engine dom cli/dom/shop-b.html --plan phone/plan.json --recipe phone/recipe.json --param region=XX
 ```
 
+## Repeat a verified job
+
+To check tomorrow’s page against today’s result, bind **one local file**
+to the exported recipe. Use only a public fixture or an approved capture
+that can safely be retained in full. From the repository root run
+
+```sh
+cp cli/dom/shop-b.html phone/page.html
+printf '%s\n' '{"jobVersion":1,"id":"phone","sources":[{"id":"shop","file":"page.html","recipe":"recipe.json"}]}' > phone/job.json
+"$binary" run phone/job.json --plan phone/plan.json --param region=DE \
+  --compact --require-field shop/region=DE
+"$binary" run phone/job.json --plan phone/plan.json --param region=DE \
+  --save baseline --save-inputs
+"$binary" replay baseline --offline
+"$binary" test phone/job.json --plan phone/plan.json --param region=DE \
+  --against baseline --key sku
+```
+
+The compact run checks the region and reports coverage and field evidence.
+A local file has unknown freshness. Inspect the capture date separately.
+Replay reads the retained snapshot. The test executes the reviewed plan
+again and exits 3 on a changed price or unresolved result. It rejects a
+missing or different plan. Use a fresh baseline after changing the plan.
+The local plan cannot be combined with a network grant or a base URL.
+
 ## Bound the session
 
 In a combined HTTP and DOM build the host can replace the file with
@@ -178,7 +246,7 @@ up to ten seconds or fifteen for an explicit wait. The total deadline,
 worker limits and shorter network timeouts still apply. The session can
 stay open while you read a result without extending a pending request.
 
-Sessions accept at most 128 frames, 128 KiB per
+Each page accepts at most 128 frames, 128 KiB per
 frame, 32 steps and under 16 KiB per observation before protocol wrapping.
 Use one writer per pipe or serialize whole frames in the host.
 
@@ -195,7 +263,7 @@ lifetime and privileges. There is no session listener or shared profile.
 Run `python3 cli/dom/session_cost.py PATH_TO_SKRAPE_FIXTURE` on the combined
 test build with `tiktoken==0.14.0` and the public `o200k_base` tokenizer
 cached locally. The script runs only against the synthetic loopback shop.
-In five macOS ARM64 pairs each path made one robots request, one navigation
+In an earlier build without observation references, five macOS ARM64 pairs per path each made one robots request, one navigation
 and one quote request. The batch consumed zero stdin bytes and returned
 1,117 bytes. Nine JSON Lines commands consumed 693 bytes and returned 1,794.
 Median tokens in the replies were 396 and 642 respectively. Random handles

@@ -60,7 +60,7 @@ internal class TestJob(root: Skrape) : Comparison("test", root) {
                 problems[source.id] = if (error.reason == InputError.INPUT_MISSING) "INPUT_MISSING" else error.acquisitionCode
                 null
             }
-            val base = bases[source.id]
+            val base = if (planned == null) bases[source.id] else null
             val rule = prepared.recipe(source)
             if (planned == null || html == null) Document(source.id, rule, html, base)
             else {

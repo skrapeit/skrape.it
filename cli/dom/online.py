@@ -102,7 +102,7 @@ class Shop(BaseHTTPRequestHandler):
                               other.focus();
                             }, 350)"""
             body += f"<script>{script}</script>"
-        elif self.path == "/shop":
+        elif self.path in ("/shop", "/shop-b"):
             body = OFFER
         elif self.path == "/redirect":
             self.send_response(302)
@@ -137,6 +137,8 @@ class Shop(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html; charset=utf-8")
         if self.path in ("/move", "/shop", "/catalog"):
             self.send_header("Set-Cookie", "cart=42; HttpOnly; Path=/cart")
+        if self.path == "/shop-b":
+            self.send_header("Set-Cookie", "cart=73; HttpOnly; Path=/cart")
         self.end_headers()
         self.wfile.write(data)
 

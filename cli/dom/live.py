@@ -362,6 +362,54 @@ def shell_prompt(host):
     assert b"skrape [A]" in prompt.stderr and b"skrape [B]" in prompt.stderr
 
 
+def two_online_shops(host, origin):
+    client = Client(host, "--url", f"A={origin}/shop", "--url", f"B={origin}/shop-b",
+                    "--allow-network", command="shell")
+    handles = []
+    for name in "AB":
+        client.send({"op": "open", "name": name})
+        handles.append({"session": client.reply()["session"], "ifRevision": 0})
+    for handle in handles:
+        action = {"op": "act", "step": 1, **handle}
+        client.send(action)
+        client.send(action)
+        assert client.reply()["revision"] == 1
+        assert client.reply()["code"] == "STALE_REVISION"
+        for step in range(2, 6):
+            handle["ifRevision"] = step - 1
+            client.send({"op": "act", "step": step, **handle})
+            assert client.reply()["revision"] == step
+    assert REQUESTS == [(RULES, None), ("/shop", None), (RULES, None), ("/shop-b", None),
+                        ("/cart/quote", "cart=42"), ("/cart/quote", "cart=73")]
+    REQUESTS.clear()
+    client.finish()
+
+
+def shell_deadline(host, root, origin):
+    plan = root / "slow.json"
+    plan.write_text(json.dumps({"planVersion": 1, "steps": [{"type": "click", "selector": "#next"}]}))
+    BLOCKED.clear()
+    DONE.clear()
+    client = Client(host, "--url", f"slow={origin}/slow", "--allow-network", steps=["--plan", plan],
+                    command="shell", seconds=4)
+    client.send({"op": "sessions"})
+    assert client.reply()["available"] == ["slow"]
+    time.sleep(1.1)
+    client.send({"op": "open", "name": "slow"})
+    handle = {"session": client.reply()["session"], "ifRevision": 0}
+    client.send({"op": "status", **handle})
+    assert client.reply()["remainingSeconds"] <= 2
+    client.send({"op": "act", "step": 1, **handle})
+    try:
+        assert BLOCKED.wait(6)
+        assert client.reply()["code"] == "ACTION_UNCERTAIN"
+        client.finish(4)
+    finally:
+        DONE.set()
+    assert REQUESTS == [(RULES, None), ("/slow", None), ("/stall", None)]
+    REQUESTS.clear()
+
+
 def shell(host, root, origin):
     shell_prompt(host)
     names = ["--page", f"local={PAGE}", "--url", f"shop={origin}/shop", "--allow-network"]
@@ -389,12 +437,15 @@ def shell(host, root, origin):
     targets = call("inspect", **a)["actions"]
     fill = targets[0]["ref"]
     assert "ref" not in targets[1] and "ref" not in targets[4]
-    assert call("act", **b, ref=fill)["code"] == "DENIED"
+    assert call("inspect", **b, ref=fill)["code"] == "DENIED"
     assert call("act", **a, ref=fill, step=1)["code"] == "INVALID_INPUT"
-    assert call("act", **a, ref=fill)["revision"] == 1
-    assert call("act", **a, ref=fill)["code"] == "STALE_REVISION"
+    assert call("inspect", **a, ref=fill)["actions"] == targets[:1]
+    # References can never invoke live page handlers, even when the target is unique.
+    assert call("act", **a, ref=targets[2]["ref"])["code"] == "INVALID_INPUT"
+    assert call("act", **a, step=1)["revision"] == 1
+    assert call("inspect", **a, ref=fill)["code"] == "STALE_REVISION"
     a["ifRevision"] = 1
-    assert call("act", **a, ref=targets[2]["ref"])["code"] == "DENIED"
+    assert call("inspect", **a, ref=targets[2]["ref"])["code"] == "DENIED"
     assert call("changes", **a)["changed"] == []
     assert call("close", **a)["closed"]
     reopened = call("open", name="local")
@@ -455,7 +506,12 @@ def exported_job(host, root, plan):
     compare = ["--against", baseline, "--key", "sku"]
     assert invoke(host, "test", *args, *compare)["changes"] == 0
     assert invoke(host, "test", job, *compare, status=2) == "DENIED"
-    assert invoke(host, "run", *args, "--compact", status=2) == "INVALID_INPUT"
+    compact = ["run", *args, "--compact", "--require-field"]
+    ok = invoke(host, *compact, "shop/region=DE")
+    assert ok["summary"]["freshness"] == "unknown" and ok["summary"]["requirements"] == "met"
+    assert ok["results"][0]["evidence"] and ok["summary"]["requests"] == 0
+    assert invoke(host, *compact, "shop/region=XX", status=3)["summary"]["requirements"] == "unmet"
+    assert invoke(host, "run", *args, "--allow-network", status=2) == "DENIED"
     page.write_text(PAGE.read_text().replace("48900", "49900"))
     assert invoke(host, "test", *args, *compare, status=3)["changes"] == 1
     page.write_text(PAGE.read_text().replace('id="black"', 'id="other"'))
@@ -509,12 +565,14 @@ def exercise(host, root, origin):
     mcp(host)
     mcp(host, named=True)
     shell(host, root, origin)
+    two_online_shops(host, origin)
+    shell_deadline(host, root, origin)
     compare(host, root, [PAGE])
     compare(host, root, ["--url", origin + "/shop", "--allow-network"])
 
 
 if __name__ == "__main__":
-    signal.alarm(120)
+    signal.alarm(165)
     os.environ.update(NO_PROXY="*", no_proxy="*")
     with TemporaryDirectory() as work, ThreadingHTTPServer(("127.0.0.1", 0), Shop) as service:
         thread = Thread(target=service.serve_forever, daemon=True)

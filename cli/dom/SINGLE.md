@@ -34,7 +34,18 @@ It needs private, executable temporary space and the OS sandbox. If
 
 ## Drive two sessions from one terminal
 
-Run `python3 two_sessions.py` from the unpacked folder. Only the example
+From the unpacked folder run
+
+```sh
+./skrape shell --page A=shop-b.html --page B=shop-b.html \
+  --recipe shop-b-recipe.json --plan shop-b.json --param region=DE
+```
+
+Try `open A`, `open B`, `sessions`, `use A`, `act 1`, `@B status`, `close A`
+and `quit`. With `--jsonl` or `--mcp`, open by name and supply the handle
+and revision on every page command.
+
+For separate processes, run `python3 two_sessions.py` from the unpacked folder. Only the example
 needs Python. Both processes read the same local page. The first selects a
 phone for 48900 cents while the second still sees 39900. After the first
 closes, the second makes its own selection. No network access is required.

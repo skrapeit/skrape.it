@@ -22,6 +22,18 @@ class SessionBudgetTest {
     }
 
     @Test
+    fun aLatePageCannotOutliveTheOwner() {
+        val clock = TestTimeSource()
+        val owner = SessionBudget(30, 20, clock)
+        clock += 17.seconds
+        owner.activity()
+        val page = SessionBudget(30, 20, clock, owner)
+        assertEquals(13.seconds, page.remaining)
+        clock += 13.seconds
+        assertEquals("SESSION_EXPIRED", page.expiry())
+    }
+
+    @Test
     fun idleTimeExpiresBeforeTheAbsoluteDeadline() {
         val clock = TestTimeSource()
         val budget = SessionBudget(30, 10, clock)

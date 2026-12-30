@@ -36,7 +36,7 @@ internal fun DomWorker.shell(options: ShellOptions): Int = supervised {
     coroutineScope {
         val owner = SessionOwner(this, this@shell, options)
         try {
-            withTimeoutOrNull(options.budget.remaining) { owner.run() } ?: 4
+            owner.run()
         } catch (_: SessionEnd) {
             4
         } finally {
@@ -64,7 +64,7 @@ private class SessionOwner(
     private val options: ShellOptions,
 ) {
     private val prompt = ShellPrompt()
-    private val stream = SessionStream(options.mode, options.budget, options.network, options.pages.keys)
+    private val stream = SessionStream(scope.coroutineContext, options.mode, options.budget, options.network, options.pages.keys)
     private val live = mutableMapOf<String, ManagedPage>()
     private var opens = 0
 

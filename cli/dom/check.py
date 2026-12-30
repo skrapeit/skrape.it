@@ -205,6 +205,8 @@ def check_single(binary, directory):
         live.mcp(standalone)
         live.mcp(standalone, named=True)
         live.shell_prompt(standalone)
+        subprocess.run([sys.executable, "-B", "qualify.py", standalone, "--cycles", "16"],
+                       timeout=90, check=True)
         assert list(standalone.parent.iterdir()) == [standalone]
 
     result = subprocess.run(

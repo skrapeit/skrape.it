@@ -60,7 +60,12 @@ internal class RefreshResult(val json: JsonObject, val verified: VerifiedRun) {
 }
 
 /** One host-approved manifest per connection. Never resolve a recipe or a path from tool arguments. */
-internal class Refresh(private val job: PreparedJob, grants: String?, network: Boolean) {
+internal class Refresh(
+    private val job: PreparedJob,
+    grants: String?,
+    network: Boolean,
+    private val planned: PlannedJob? = null,
+) {
     val id = job.id
     val sources = job.sources.map { it.id }
     private var lastRun: String? = null
@@ -172,7 +177,11 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
         val report = Report(null, run = run) { records += it }
         val started = TimeSource.Monotonic.markNow()
         val page = try {
-            grant?.read(source.id) ?: Snapshot(job.read(source), null)
+            when {
+                grant != null -> grant.read(source.id)
+                planned != null -> checkNotNull(planned.provider.render)(job.read(source), null, planned.actions)
+                else -> Snapshot(job.read(source), null)
+            }
         } catch (failure: InputFailure) {
             Snapshot(error = failure.acquisitionCode)
         }

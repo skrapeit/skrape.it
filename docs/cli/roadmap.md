@@ -49,15 +49,15 @@ For the CLI 0.3.0 beta, share a [Kotlin owner](https://github.com/skrapeit/skrap
 between the [interactive shell and MCP](https://github.com/skrapeit/skrape.it/issues/531).
 Start with four live DOM sessions per owner. Separate grants, cookies and
 deadlines. Reject stale handles after a name is reused. Reap workers on exit.
-The shell may offer `open`, `sessions`, `use`, `status`, explicit targets
-and scoped `close`. MCP calls always name a session and revision. Keep the
+The [source build](../../cli/dom/session.md#two-sessions-in-one-terminal)
+offers `open`, `sessions`, `use`, `status`, explicit targets and scoped `close`. MCP calls always name a session and revision. Keep the
 current selection local to the prompt.
 
 ### 3. Turn exploration into a repeatable job
 
 Evaluate [short-lived element references and compact changes](https://github.com/skrapeit/skrape.it/issues/532)
 and [export to a tested job](https://github.com/skrapeit/skrape.it/issues/533)
-during the beta. Measure accuracy, wrong-target actions, tokens, requests and
+during the beta. The [local workflow](../../cli/dom/session.md#repeat-a-verified-job) binds an exported plan to a single reviewed fixture. References identify observations only. Measure accuracy, wrong-target actions, tokens, requests and
 elapsed time with [#420](https://github.com/skrapeit/skrape.it/issues/420).
 Repeat with a changed page and require evidence for unresolved fields.
 

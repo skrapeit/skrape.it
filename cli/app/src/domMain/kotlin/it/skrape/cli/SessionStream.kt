@@ -5,11 +5,14 @@ package it.skrape.cli
 import it.skrape.cli.image.live_ready
 import kotlinx.cinterop.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.CoroutineContext
 import kotlinx.serialization.json.*
 import platform.posix.*
 
 /** One bounded stdio connection. Discovery and malformed input never extend a deadline. */
 internal class SessionStream(
+    private val context: CoroutineContext,
     private val mode: ChannelMode,
     private val budget: SessionBudget,
     private val network: Boolean,
@@ -18,7 +21,7 @@ internal class SessionStream(
     private val reader = FrameReader()
     private val connection = Connection()
     private var id: JsonPrimitive? = null
-    private var remaining = if (names.isEmpty()) 128 else MAX_SESSIONS * 128
+    private var remaining = if (names.isEmpty()) SESSION_FRAMES else MAX_SESSIONS * SESSION_FRAMES
 
     fun next(prompt: () -> String, parse: (String) -> JsonObject): JsonObject? {
         while (true) {
@@ -70,6 +73,7 @@ internal class SessionStream(
 
     private fun ready(fd: Int) {
         while (true) {
+            context.ensureActive()
             if (fd == STDIN_FILENO) checkTime()
             if (it.skrape.cli.image.stop_signal() != 0) throw CancellationException()
             when (live_ready(fd, 50)) {

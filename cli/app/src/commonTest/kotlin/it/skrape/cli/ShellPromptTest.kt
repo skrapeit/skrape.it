@@ -28,6 +28,6 @@ class ShellPromptTest {
         prompt.select("A")
         assertNull(prompt.command("act 1", handles - "A").text("session"))
         assertNull(prompt.command("@unknown close", handles).text("session"))
-        assertEquals("r12", prompt.command("act r12", handles).text("ref"))
+        assertEquals("r12", prompt.command("inspect r12", handles).text("ref"))
     }
 }

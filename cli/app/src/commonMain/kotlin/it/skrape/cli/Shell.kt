@@ -29,20 +29,13 @@ internal class Shell(private val root: Skrape) : CoreCliktCommand("shell") {
         "Open up to four independent pages. Try open NAME, sessions, use NAME, @NAME status, close or quit."
 
     override fun run() {
-        val mode = when {
-            mcp && jsonl -> invalid()
-            mcp -> ChannelMode.MCP
-            jsonl -> ChannelMode.JSONL
-            else -> ChannelMode.PROMPT
-        }
+        val mode = channelMode(mcp, jsonl)
         if (files.size + urls.size !in 1..MAX_SESSIONS) throw InputFailure(InputError.INVALID_LIMIT)
         if (network != urls.isNotEmpty() || network && !networkEnabled) throw InputFailure(InputError.DENIED)
         val lifetime = seconds.budget(SESSION_SECONDS)
         val idleLimit = idle.budget(IDLE_SECONDS)
         val budget = SessionBudget(lifetime, IDLE_SECONDS)
-        val plan = plan(actions ?: invalid(), emptyList(), parameters) ?: invalid()
-        val rule = Recipe.parse(readFile(recipe ?: invalid(), DEFINITION_BYTES))
-        if (!rule.expectsSingleRow) invalid()
+        val (plan, rule) = sessionRules(actions, recipe, parameters)
         val pages = mutableMapOf<String, () -> SessionOptions>()
         fun approve(binding: String, online: Boolean) {
             val name = binding.substringBefore('=')
@@ -52,7 +45,7 @@ internal class Shell(private val root: Skrape) : CoreCliktCommand("shell") {
             val url = if (online) jobTarget(path) ?: throw InputFailure(InputError.DENIED) else null
             val html = if (online) null else readFile(path, DOCUMENT_BYTES)
             pages[name] = {
-                SessionOptions(html, url, plan, rule, ChannelMode.JSONL, SessionBudget(lifetime, idleLimit), null)
+                SessionOptions(html, url, plan, rule, ChannelMode.JSONL, SessionBudget(lifetime, idleLimit, owner = budget), null)
             }
         }
         files.forEach { approve(it, false) }

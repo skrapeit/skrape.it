@@ -21,7 +21,8 @@ internal fun DomWorker.foreground(options: SessionOptions): Int = supervised {
 }
 
 internal suspend fun DomWorker.interact(options: SessionOptions, mailbox: SessionMailbox?): Int {
-    val client = SessionClient(options, mailbox)
+    val stream = if (mailbox == null) SessionStream(currentCoroutineContext(), options.mode, options.budget, options.url != null) else null
+    val client = SessionClient(options, mailbox, stream)
     return try {
         withTimeoutOrNull(options.budget.remaining) {
             if (!client.awaitOpen()) return@withTimeoutOrNull 0
@@ -58,8 +59,11 @@ internal fun sessionHint(response: JsonObject): String? = when (response.text("c
 }
 
 // One owner reads one complete request, commits at most one action, then flushes one reply.
-internal class SessionClient(private val options: SessionOptions, private val mailbox: SessionMailbox?) {
-    private val stream = if (mailbox == null) SessionStream(options.mode, options.budget, options.url != null) else null
+internal class SessionClient(
+    private val options: SessionOptions,
+    private val mailbox: SessionMailbox?,
+    private val stream: SessionStream?,
+) {
     val lifetime = options.budget.lifetime
     private var frames = 0
     private var mutating = false
@@ -118,7 +122,7 @@ internal class SessionClient(private val options: SessionOptions, private val ma
     }
 
     private suspend fun next(page: LivePage?): JsonObject? {
-        if (++frames > 128) throw SessionEnd("LIMIT_REACHED")
+        if (++frames > SESSION_FRAMES) throw SessionEnd("LIMIT_REACHED")
         val request = when {
             mailbox != null -> mailbox.receive(options.budget)
             page == null && options.mode == ChannelMode.PROMPT -> buildJsonObject { put("op", "open") }

@@ -42,6 +42,7 @@ Only save complete inputs with permission. Keep the matching executable.
 | --- | --- |
 | A file or an existing browser session | [Read a capture](../../cli/handoff/README.md) |
 | The initial HTTP response | [Extract a public URL](../../cli/http/README.md) with an explicit network grant |
+| Several pages that need separate decisions | [Open named pages in one terminal](../../cli/dom/session.md#two-sessions-in-one-terminal) |
 | A quote after selecting an option | [Run a DOM plan](../../cli/dom/README.md#run-a-plan-on-one-offline-document) or [keep a session open](../../cli/dom/session.md) |
 | Several known layouts | [Run one job over four shops](../../cli/examples/four-shops/README.md) |
 

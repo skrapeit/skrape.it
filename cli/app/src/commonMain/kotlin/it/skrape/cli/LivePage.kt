@@ -52,16 +52,13 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
         if (expectedRevision != revision) return sessionError("STALE_REVISION")
         val op = args.text("op")
         val keys = setOf("op", "session", "ifRevision")
-        if (op == "act") {
-            val step = when (args.keys) {
-                keys + "step" -> args.number("step") ?: return sessionError("INVALID_INPUT")
-                keys + "ref" -> references.entries.singleOrNull { it.value == args.text("ref") }?.key?.plus(1)
-                    ?: return sessionError("DENIED")
-                else -> return sessionError("INVALID_INPUT")
-            }
-            return act(step, advance)
+        // A reference identifies a unique observation in the frozen snapshot, never a live node.
+        if (op == "inspect" && args.keys == keys + "ref") {
+            val index = references.entries.singleOrNull { it.value == args.text("ref") }?.key
+                ?: return sessionError("DENIED")
+            return inspect(index)
         }
-        if (args.keys != keys) return sessionError("INVALID_INPUT")
+        if (args.keys != (if (op == "act") keys + "step" else keys)) return sessionError("INVALID_INPUT")
         return when (op) {
             "status" -> state {
                 put("engine", "dom")
@@ -77,6 +74,7 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
                 putEvidence("input", evaluation.evidence, null)
                 putJsonArray("diagnostics") { evaluation.diagnostics.forEach { add(it.code.name) } }
             }
+            "act" -> act(args.number("step") ?: return sessionError("INVALID_INPUT"), advance)
             "changes" -> changes()
             "export" -> export()
             "close" -> {
@@ -113,10 +111,10 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
         }
     }
 
-    private fun inspect() = state {
+    private fun inspect(only: Int? = null) = state {
         putJsonArray("actions") {
             options.plan.steps.forEachIndexed { index, action ->
-                if (remaining(index)) addJsonObject {
+                if ((only == null || index == only) && remaining(index)) addJsonObject {
                     put("step", index + 1)
                     put("action", action.definition())
                     if (action.operation != Operation.ENTER) {
