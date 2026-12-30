@@ -1,5 +1,6 @@
 """Regression checks for the qualification harness without a native executable."""
 from pathlib import Path
+import runpy
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -8,6 +9,17 @@ import qualify
 
 
 class QualificationTest(unittest.TestCase):
+    def test_manifest_matches_supported_hosts(self):
+        hosts = runpy.run_path(str(Path(__file__).resolve().parents[1] / "release/package.py"))["HOSTS"]
+        release = {"NAME": "Ubuntu", "VERSION_ID": "24.04"}
+        with patch("sys.platform", "linux"), patch("platform.machine", return_value="x86_64"), \
+                patch("platform.freedesktop_os_release", return_value=release), \
+                patch("platform.libc_ver", return_value=("glibc", "2.39")):
+            self.assertEqual(qualify.host_name(), hosts["linuxX64"][1])
+        with patch("sys.platform", "darwin"), patch("platform.machine", return_value="arm64"), \
+                patch("platform.mac_ver", return_value=("26.1", (), "arm64")):
+            self.assertEqual(qualify.host_name(), hosts["macosArm64"][1])
+
     def test_wrong_host_fails_before_launch(self):
         with patch.object(qualify, "host_name", return_value="other host"):
             with self.assertRaisesRegex(RuntimeError, "expected Ubuntu"):

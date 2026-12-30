@@ -11,7 +11,7 @@ import tarfile
 
 HOSTS = {
     "macosArm64": ("macos-arm64", "macOS 26 on Apple Silicon"),
-    "linuxX64": ("linux-x64", "Ubuntu 24.04 x86-64 glibc"),
+    "linuxX64": ("linux-x64", "Ubuntu 24.04 x86_64 glibc"),
 }
 REPO = "https://github.com/skrapeit/skrape.it"
 APP = Path("cli/app/build")
