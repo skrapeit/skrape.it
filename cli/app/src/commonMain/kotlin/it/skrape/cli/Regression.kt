@@ -42,14 +42,13 @@ internal class TestJob(root: Skrape) : Comparison("test", root) {
     private val inputs by value("--inputs", help = "Approve originals for the baseline")
     override fun help(context: Context) = "Check local fixtures against a verified baseline. Changes fail the test."
 
-    override fun compare(identity: String): Int = withPreparedJob(job) { prepared ->
-        val before = restore(against ?: return@withPreparedJob preflight("MISSING_PARAMETER"), inputs)
-        val planned = prepared.bindPlan(localPlan, parameters)
+    override fun compare(identity: String): Int = withJobPlan(job, localPlan, parameters) { prepared, planned ->
+        val before = restore(against ?: return@withJobPlan preflight("MISSING_PARAMETER"), inputs)
         if (planned != null || before.pages.any { it.proof != null }) {
             val original = before.pages.singleOrNull()
             if (planned == null || original?.proof?.plan != planned.actions.definition ||
                 original.base != null || original.capture != null || original.id != prepared.sources.single().id
-            ) return@withPreparedJob preflight("DENIED")
+            ) return@withJobPlan preflight("DENIED")
         }
         val problems = mutableMapOf<String, String>()
         val bases = before.pages.associate { it.id to it.base }

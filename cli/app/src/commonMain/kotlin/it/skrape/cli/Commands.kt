@@ -256,22 +256,26 @@ private class Run(root: Skrape) : LocalCommand("run", root) {
 
     override fun help(context: Context): String = "Run a job in source order. Resolve files beside JOB."
 
-    override fun process(output: DestinationFiles, baseUrl: String?): Int = withPreparedJob(file) { job ->
-        if (localPlan != null && (grants != null || network || baseUrl != null)) return@withPreparedJob preflight("DENIED")
-        val planned = job.bindPlan(localPlan, parameters)
-        if (compact) {
-            if (baseUrl != null || output.path != null || output.format == Format.TABLE) {
-                return@withPreparedJob preflight("INVALID_INPUT")
+    override fun process(output: DestinationFiles, baseUrl: String?): Int {
+        if (localPlan != null && (grants != null || network || baseUrl != null)) return preflight("DENIED")
+        return withJobPlan(file, localPlan, parameters) { job, planned ->
+            if (compact) {
+                if (baseUrl != null || output.path != null || output.format == Format.TABLE) {
+                    return@withJobPlan preflight("INVALID_INPUT")
+                }
+                val checks = requirements(expected?.let(::parseRequirement), singles)
+                val refresh = Refresh(job, grants, network, planned).execute(checks)
+                return@withJobPlan refresh.emit(output.format)
             }
-            val refresh = Refresh(job, grants, network, planned).execute(requirements(expected?.let(::parseRequirement), singles))
-            return@withPreparedJob refresh.emit(output.format)
-        }
-        if (expected != null || singles.isNotEmpty() || grants != null || network) return@withPreparedJob preflight("INVALID_INPUT")
-        output.process(job.manifest) { report ->
-            for (source in job.sources) {
-                report.local(source.id, job.recipe(source), baseUrl, planned?.provider, planned?.actions) { job.read(source) }
+            if (expected != null || singles.isNotEmpty() || grants != null || network) {
+                return@withJobPlan preflight("INVALID_INPUT")
             }
-            report.finish()
+            output.process(job.manifest) { report ->
+                for (source in job.sources) {
+                    report.local(source.id, job.recipe(source), baseUrl, planned?.provider, planned?.actions) { job.read(source) }
+                }
+                report.finish()
+            }
         }
     }
 }

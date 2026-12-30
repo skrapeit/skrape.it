@@ -27,8 +27,8 @@ internal class Mcp(private val root: Skrape) : CoreCliktCommand("mcp") {
         }
         approvedJob?.let { file ->
             if (bindings.isNotEmpty()) throw InputFailure(InputError.INVALID_INPUT)
-            root.exit = withPreparedJob(file) { job ->
-                serve(McpTools(emptyMap(), Refresh(job, grants, network, job.bindPlan(localPlan, parameters))))
+            root.exit = withJobPlan(file, localPlan, parameters) { job, planned ->
+                serve(McpTools(emptyMap(), Refresh(job, grants, network, planned)))
                 0
             }
             return

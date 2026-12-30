@@ -26,6 +26,17 @@ internal class PlannedJob(val provider: BrowserProvider, val actions: ActionPlan
     fun render(html: String): Snapshot = render(html, null, actions)
 }
 
+internal fun withJobPlan(
+    path: String,
+    localPlan: String?,
+    parameters: List<String>,
+    run: (PreparedJob, PlannedJob?) -> Int,
+): Int {
+    // A build without DOM support must reject the request before opening any job files.
+    if (!domPackaged && (localPlan != null || parameters.isNotEmpty())) return preflight("CAPABILITY_UNAVAILABLE")
+    return withPreparedJob(path) { job -> run(job, job.bindPlan(localPlan, parameters)) }
+}
+
 internal fun withPreparedJob(
     path: String,
     run: (PreparedJob) -> Int,
