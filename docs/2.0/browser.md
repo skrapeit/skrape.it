@@ -5,7 +5,7 @@ script or a click reveals it, try [skrape{it} Browser](../../browser/dom/README.
 The JVM package contains its own headless browser. It runs locally without a
 Chromium installation, driver, browser download at startup or remote service.
 
-[Try a JavaScript page offline](recipes/javascript.md) · [How browsers fit in](architecture.md) · [Share actions across mobile apps](recipes/mobile.md)
+[Browser and extraction support matrix](browser-support.md) · [Try a JavaScript page offline](recipes/javascript.md) · [How browsers fit in](architecture.md) · [Share actions across mobile apps](recipes/mobile.md)
 
 For a Kotlin/Native application on macOS or Linux, the separate
 [desktop preview](../decisions/0007-native-dom-worker.md) runs offline sessions
