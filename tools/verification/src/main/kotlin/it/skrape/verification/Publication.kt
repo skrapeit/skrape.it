@@ -57,6 +57,8 @@ internal fun verifyPublications(path: String, version: String, nativeContracts: 
     if (manifest != null) repository.writeReleaseManifest(manifest)
 }
 
+private fun ByteArray.sha256() = MessageDigest.getInstance("SHA-256").digest(this).toHexString()
+
 private class Repository(private val group: File, private val version: String) {
     private val notice = File("html-parser/src/commonMain/resources", NOTICE).readBytes()
     private val publications = mutableListOf<File>()
@@ -70,7 +72,7 @@ private class Repository(private val group: File, private val version: String) {
                 for (entry in listOf(file, File("$file.asc"))) {
                     check(entry.isFile && entry.length() > 0) { "Missing or empty file $entry" }
                     val path = "it/skrape/" + entry.relativeTo(group).invariantSeparatorsPath
-                    put(path, MessageDigest.getInstance("SHA-256").digest(entry.readBytes()).toHexString())
+                    put(path, entry.readBytes().sha256())
                 }
             }
         }
@@ -129,7 +131,7 @@ private class Repository(private val group: File, private val version: String) {
             val name = file.string("url")
             check(File(name).name == name) { "Invalid artifact name in $directory: $name" }
             val artifact = directory.resolve(name)
-            val digest = MessageDigest.getInstance("SHA-256").digest(artifact.readBytes()).toHexString()
+            val digest = artifact.readBytes().sha256()
             check(digest == file.string("sha256")) { "Incorrect SHA-256 for $artifact" }
             payload += artifact
         }
@@ -193,7 +195,7 @@ private class Repository(private val group: File, private val version: String) {
 
             val manifest = resource("SHA256SUMS").decodeToString().lines()
             for (target in listOf("linuxX64", "linuxArm64", "macosArm64")) {
-                val digest = MessageDigest.getInstance("SHA-256").digest(resource(target)).toHexString()
+                val digest = resource(target).sha256()
                 check("$digest  $target" in manifest) { "Incorrect renderer digest for $target" }
             }
             check(resource("native.sb").isNotEmpty())

@@ -74,6 +74,13 @@ class CentralBundleTest(unittest.TestCase):
                 self.pack()
             file.unlink()
 
+    def test_even_manifest_entries_must_be_visible_to_the_signature_check(self):
+        for path in (self.payload, self.signature):
+            hidden = path.rename(path.with_name("." + path.name))
+            self.manifest[hidden.relative_to(self.repo).as_posix()] = self.manifest.pop(path.relative_to(self.repo).as_posix())
+        with self.assertRaisesRegex(ValueError, "Unexpected staging entry"):
+            self.pack()
+
     def test_manifest_cannot_omit_a_signature_or_use_another_version(self):
         with self.assertRaises(ValueError):
             central.pack(self.repo, "2.0.0", self.manifest)

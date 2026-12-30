@@ -29,9 +29,9 @@ def inventory(repository, version, manifest):
             raise ValueError(f"Unexpected symlink {name}")
         if path.is_dir():
             continue
-        if re.fullmatch(r"it/skrape/[\w.-]+/maven-metadata-local\.xml", name):
+        if re.fullmatch(r"it/skrape/skrapeit[\w.-]*/maven-metadata-local\.xml", name):
             continue
-        if not path.is_file() or not re.fullmatch(r"it/skrape/[\w.-]+/" + re.escape(version) + r"/[\w.-]+", name):
+        if not path.is_file() or not re.fullmatch(r"it/skrape/skrapeit[\w.-]*/" + re.escape(version) + r"/[\w-][\w.-]*", name):
             raise ValueError(f"Unexpected staging entry {name}")
         found.add(name)
     if found != manifest.keys():

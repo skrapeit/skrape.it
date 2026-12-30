@@ -288,8 +288,9 @@ After locally staging all targets, run `./gradlew :verification:verifyPublicatio
 The checks default to `build/maven-smoke-test` and `VERSION_NAME`. Set `-PskrapeitRepository`
 and `-PskrapeitVersion` to verify a different repository or version.
 
-Publishing keeps using the existing GitHub repository secrets. The workflows map them to the
-property names expected by the Maven Central publishing plugin:
+Snapshot publishing uses the Gradle plugin. The release workflow uses the same
+signing properties during staging, then maps the two Sonatype token secrets to
+`CENTRAL_USERNAME` and `CENTRAL_PASSWORD` only for the verified ZIP upload.
 
 | Existing repository secret | Gradle environment variable |
 | --- | --- |

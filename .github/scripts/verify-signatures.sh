@@ -17,10 +17,12 @@ fi
 gpg --batch --quiet --import "$key"
 
 count=0
+shopt -s dotglob
 for file in "$repo"/it/skrape/*/"$RELEASE_VERSION"/*; do
   case "$file" in *.asc) continue ;; esac
   if ! gpg --batch --quiet --assert-signer "$SIGNER" --verify "$file.asc" "$file" 2>"$GNUPGHOME/result"; then
     echo "Cannot verify $file with the published signing key." >&2
+    echo "Check the primary fingerprint and that the selected key has signing capability." >&2
     cat "$GNUPGHOME/result" >&2
     exit 1
   fi
