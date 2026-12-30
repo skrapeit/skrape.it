@@ -42,12 +42,14 @@ internal class SessionOptions(
     val rule: Recipe,
     val mode: ChannelMode,
     val budget: SessionBudget,
+    val exportDirectory: String?,
 )
 
 internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
     private val file by argument("FILE").optional()
     private val url by value("--url", help = "One host-approved starting URL")
     private val network by option("--allow-network", help = "Grant the starting origin to this session").flag()
+    private val exportDirectory by value("--export-dir", help = "On export, save plan.json and recipe.json in a new local directory")
     private val actions by value("--plan", help = "Required v1 plan of permitted actions")
     private val recipe by value("--recipe", help = "Required v1 recipe for the observed row")
     private val parameters by option("--param", help = "Bind a public fill parameter as key=value").transformAll { it }
@@ -67,6 +69,7 @@ internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
             else -> ChannelMode.PROMPT
         }
         val budget = SessionBudget(seconds.budget(SESSION_SECONDS), idle.budget(IDLE_SECONDS))
+        exportDirectory?.let { if (it.isBlank() || "://" in it) invalid() }
         val local = file
         if ((local == null) == (url == null) || local == "-" || local?.contains("://") == true) invalid()
         if (url != null && (!network || !networkEnabled)) {
@@ -79,7 +82,7 @@ internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
         val rule = Recipe.parse(readFile(recipe ?: invalid(), DEFINITION_BYTES))
         if (!rule.expectsSingleRow) invalid()
         val html = local?.let { readFile(it, DOCUMENT_BYTES) }
-        root.exit = start(SessionOptions(html, url, plan, rule, mode, budget))
+        root.exit = start(SessionOptions(html, url, plan, rule, mode, budget, exportDirectory))
     }
 
     private fun String?.budget(max: Int): Int =

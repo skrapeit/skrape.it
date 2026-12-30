@@ -72,8 +72,9 @@ No CLI command or tool attaches to a previous process.
   other writer before deciding whether further interaction is appropriate.
 * `extract` reads the cached row, field evidence and diagnostic codes. An
   inspect, read or export does not execute scripts or request a new quote.
-* `export` returns the reviewed recipe and a v1 plan of successful steps
-  in execution order. Save `bundle.plan` and `bundle.recipe` separately.
+* `export` uses the reviewed recipe and a v1 plan of successful steps
+  in execution order. Without a directory, read `bundle.plan` and `bundle.recipe`
+  from the reply.
   Bind parameters again at execution. It exports no live handle, page
   content, cookies, observations or form bindings. Use public selectors
   and public inputs only. A page can reflect entered data into fields.
@@ -84,14 +85,32 @@ No CLI command or tool attaches to a previous process.
   with 128 plus its number. An idle timeout reports `SESSION_IDLE_TIMEOUT` on stderr.
   The absolute deadline reports `SESSION_EXPIRED`.
 
+## Save the steps as files
+
+Pass `--export-dir` at launch to grant one fresh directory in a trusted
+parent. Run from the repository root with the DOM executable in `binary`.
+
+```sh
+printf '%s\n' 'act 1' 'act 2' 'act 3' 'act 4' 'act 5' export close |
+  "$binary" session cli/dom/shop-b.html --recipe cli/dom/shop-b-recipe.json \
+    --plan cli/dom/shop-b.json --param region=DE --export-dir phone
+```
+
+Only `export` writes files. Look for `"saved":true` in the reply before
+using `phone/plan.json` and `phone/recipe.json`. Tools cannot supply a path.
+The same grant works for JSON Lines and MCP. With no completed steps the
+reply is `NO_STEPS`. An existing destination gives `EXPORT_EXISTS`. Choose
+a fresh name for each export. A write error gives `EXPORT_FAILED`. Discard
+any partial files after a failed or interrupted write.
+
 For a regression pair, use the public [page](shop-b.html) with the exported
 rules. The same fixture must pass with DE and fail with XX. The rejected
 region cannot obtain a ready quote. [The test](live.py) exercises both paths
 with the actual export. Keep real form state out of shared fixtures.
 
 ```sh
-"$binary" extract --engine dom cli/dom/shop-b.html --plan plan.json --recipe recipe.json --param region=DE
-"$binary" extract --engine dom cli/dom/shop-b.html --plan plan.json --recipe recipe.json --param region=XX
+"$binary" extract --engine dom cli/dom/shop-b.html --plan phone/plan.json --recipe phone/recipe.json --param region=DE
+"$binary" extract --engine dom cli/dom/shop-b.html --plan phone/plan.json --recipe phone/recipe.json --param region=XX
 ```
 
 ## Bound the session
