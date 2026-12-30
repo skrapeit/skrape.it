@@ -516,26 +516,58 @@ def exported_job(host, root, plan):
     ok = invoke(host, *compact, "shop/region=DE")
     assert ok["summary"]["freshness"] == "unknown" and ok["summary"]["requirements"] == "met"
     assert ok["results"][0]["evidence"] and ok["summary"]["requests"] == 0
-    rpc = [{"jsonrpc": "2.0", "id": 1, "method": "initialize",
-            "params": {"clientInfo": {"name": "fixture", "version": "1"}, "capabilities": {},
-                       "protocolVersion": "2025-11-25"}},
-           {"jsonrpc": "2.0", "method": "notifications/initialized"}]
-    tool = {"job": "phone", "jobVersion": 1, "require": {"source": "shop", "field": "region", "value": "DE"}}
-    for number, payload in enumerate([tool, dict(tool, plan="other")], 2):
-        rpc.append({"jsonrpc": "2.0", "method": "tools/call", "id": number,
-                    "params": {"name": "run_job", "arguments": payload}})
-    result = subprocess.run([host, "mcp", "--job", *args], input=b"".join(map(encode, rpc)),
-                            capture_output=True, timeout=15, check=True)
-    _, approved, denied = [json.loads(line)["result"] for line in result.stdout.splitlines()]
-    repeated = approved["structuredContent"]["refresh"]
-    assert repeated["results"][0]["rows"] == [EXPECTED] and repeated["summary"]["requirements"] == "met"
-    assert denied["isError"] and not result.stderr
+    mcp_job(host, args, success=True)
+    mcp_job(host, [*args[:-1], "region=XX"], success=False)
     assert invoke(host, *compact, "shop/region=XX", status=3)["summary"]["requirements"] == "unmet"
     assert invoke(host, "run", *args, "--allow-network", status=2) == "DENIED"
     page.write_text(PAGE.read_text().replace("48900", "49900"))
     assert invoke(host, "test", *args, *compare, status=3)["changes"] == 1
     page.write_text(PAGE.read_text().replace('id="black"', 'id="other"'))
     assert invoke(host, "test", *args, *compare, status=3)["unresolved"] == 1
+
+
+def mcp_job(host, args, success):
+    with subprocess.Popen([host, "mcp", "--job", *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE) as process:
+        def request(method, params, notify=False):
+            frame = {"jsonrpc": "2.0", "method": method, "params": params}
+            if not notify:
+                frame["id"] = 1
+            process.stdin.write(encode(frame))
+            process.stdin.flush()
+            if not notify:
+                return json.loads(process.stdout.readline())["result"]
+
+        def call(name, payload):
+            return request("tools/call", {"name": name, "arguments": payload})["structuredContent"]
+
+        request("initialize", {"clientInfo": {"name": "fixture", "version": "1"}, "capabilities": {},
+                               "protocolVersion": "2025-11-25"})
+        request("notifications/initialized", {}, notify=True)
+        tool = request("tools/list", {})["tools"][0]
+        assert tool["name"] == "run_job" and not tool["annotations"]["openWorldHint"]
+        schema = tool["outputSchema"]["oneOf"][0]["properties"]["refresh"]["properties"]["results"]["items"]
+        assert "actionFailure" in schema["properties"] and "reason" not in schema["properties"]
+        grant = {"job": "phone", "jobVersion": 1, "require": {"source": "shop", "field": "region", "value": "DE"}}
+        assert call("run_job", dict(grant, plan="other"))["error"]["code"] == "INVALID_INPUT"
+        for _ in range(8 if success else 1):
+            response = call("run_job", grant)
+            if os.environ.get("SKRAPE_VALIDATE_MCP") == "1":
+                from jsonschema import validate
+                validate(response, tool["outputSchema"])
+            refresh = response["refresh"]
+            record = refresh["results"][0]
+            assert set(schema["required"]) <= record.keys() <= schema["properties"].keys()
+            if success:
+                assert record["rows"] == [EXPECTED] and refresh["summary"]["requirements"] == "met"
+            else:
+                failure = record["actionFailure"]
+                assert failure["step"] == 4 and failure["lastObservation"]["step"] == 3
+                explanation = call("explain_result", {"source": "shop", "run": refresh["summary"]["run"]})
+                assert explanation["explanation"]["diagnostics"][0] == failure
+        assert call("run_job", grant)["error"]["code"] == ("LIMIT_REACHED" if success else "DENIED")
+        out, err = process.communicate(timeout=6)
+        assert not out and not err and process.returncode == 0
 
 
 def mcp(host, named=False):

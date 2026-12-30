@@ -82,6 +82,7 @@ internal class Refresh(
 
     private val grant = RefreshGrant.load(job, grants, network)
     val online: Boolean get() = grant != null
+    val localPlan: Boolean get() = planned != null
 
     fun execute(required: List<Requirement>, retry: String? = null, previous: String? = null): RefreshResult {
         if ((retry == null) != (previous == null)) throw InputFailure(InputError.INVALID_INPUT)
@@ -153,7 +154,7 @@ internal class Refresh(
     fun explainFailure(run: String, source: String): JsonObject? {
         if (run != lastRun) return null
         val observation = latest[source] ?: return null
-        if (observation.document != null || !online) return null
+        if (observation.document != null || (!online && !localPlan)) return null
         return buildJsonObject {
             put("run", run)
             put("source", source)

@@ -18,8 +18,13 @@ def check(ok):
         raise RuntimeError("distribution rehearsal failed")
 
 
+def environment(work):
+    return {"PATH": os.environ["PATH"], "HOME": str(work), "npm_config_offline": "true",
+            "LANG": "en_US.UTF-8", "TMPDIR": tempfile.gettempdir()}
+
+
 def run(*args, cwd, stdin=b"", status=0):
-    child = subprocess.run(args, cwd=cwd, input=stdin, env=dict(os.environ, npm_config_offline="true"),
+    child = subprocess.run(args, cwd=cwd, input=stdin, env=environment(cwd),
                            capture_output=True, timeout=60)
     if child.returncode != status:
         raise RuntimeError(f"{Path(args[0]).name} exited with {child.returncode} instead of {status}")
@@ -73,6 +78,10 @@ def npm_packages(root, target, work, manager):
         archive = run("npm", "pack", "--offline", "--ignore-scripts", "--silent", root / folder, cwd=work)
         metadata = json.loads((root / folder / "package.json").read_text())
         packages[metadata["name"]] = "file:" + archive.decode().strip()
+    launcher = json.loads((root / "launcher/package.json").read_text())
+    check(launcher["optionalDependencies"] == {f"@skrapeit/pilot-{os_name}-{arch}": VERSION
+                                               for os_name, arch in TARGETS.values()})
+    check(set(packages) == {"@skrapeit/pilot", *launcher["optionalDependencies"]})
     app = {"name": "pilot-check", "private": True,
            "dependencies": {"@skrapeit/pilot": packages.pop("@skrapeit/pilot")},
            "optionalDependencies": packages}
@@ -82,6 +91,9 @@ def npm_packages(root, target, work, manager):
         args = ["--offline", "--ignore-scripts", "--no-audit", "--no-fund", "--cache", work / "cache"]
         run("npm", "install", *args, cwd=work)
         exercise(runner, work)
+        locked = json.loads((work / "package-lock.json").read_text())["packages"]
+        for name in packages:
+            check(locked["node_modules/" + name]["version"] == VERSION)
         run("npm", "ci", *args, cwd=work)
     else:
         run("pnpm", "install", "--offline", "--ignore-scripts", "--store-dir", work / "store", cwd=work)
@@ -93,7 +105,7 @@ def npm_packages(root, target, work, manager):
     with subprocess.Popen([runner, "session", payload / "shop-b.html", "--plan", payload / "shop-b.json",
                            "--recipe", payload / "shop-b-recipe.json", "--param", "region=DE", "--jsonl",
                            "--seconds", "8"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, cwd=work) as process:
+                          stderr=subprocess.PIPE, cwd=work, env=environment(work)) as process:
         process.stdin.write(b'{"op":"open"}\n')
         process.stdin.flush()
         check(json.loads(process.stdout.readline())["revision"] == 0)

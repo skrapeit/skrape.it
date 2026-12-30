@@ -27,7 +27,7 @@ internal class McpTools(
 ) {
     private var latest: VerifiedRun? = null
 
-    fun list(): JsonObject = job?.let { jobSchemas(it.id, it.sources, it.online) } ?: toolSchemas(documents.keys)
+    fun list(): JsonObject = job?.let { jobSchemas(it.id, it.sources, it.online, it.localPlan) } ?: toolSchemas(documents.keys)
 
     fun call(name: String, arguments: JsonObject): JsonObject? = try {
         if (job != null) jobCall(job, name, arguments) else when (name) {
