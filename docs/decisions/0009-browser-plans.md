@@ -46,6 +46,7 @@ for the selected mode. One capability never implies another.
 | `condition.text@1` | Wait for a text condition on the live page within the request deadline. A CSS wait alone cannot satisfy it. |
 | `condition.attribute@1` | Compare a present attribute on the first match. |
 | `condition.count@1` | Compare the total match count, including zero. |
+| `condition.predicate@1` | Repeat a trusted boolean expression under the same deadline before the final read. |
 | `condition.visibility@1` | Check CSS visibility and a positive layout box, or wait for the element to disappear or fail that check. |
 | `control.select@1` | Select a unique enabled option by value. |
 | `control.check@1`, `control.uncheck@1` | Check or uncheck an enabled checkbox. Each direction requires its own declaration. |
@@ -82,6 +83,12 @@ No file operation is part of the Remote wire format or ordinary requests.
 
 ## Remote compatibility
 
+- [Evaluation](../2.0/browser.md#read-a-javascript-value-with-its-page) appends
+  an optional predicate and one indexed read. A `BrowserEvaluator` opts into
+  each separately. For a dedicated v3 result route the operator fixes the
+  sources. Advertise the read and its step count. Reject client expressions,
+  mismatched result indexes and invalid JSON. Ordinary endpoints never
+  enable evaluation implicitly.
 - Keep v1 for ordinary requests and v2 for named proxy profiles. Preserve
   integer `timeoutMillis`, action shapes and the matching response version.
   Some old decoders ignore additional fields on individual steps. Never

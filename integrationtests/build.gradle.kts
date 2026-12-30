@@ -11,6 +11,7 @@ dependencies {
     testImplementation(projects.browser.htmlunit)
     testImplementation(projects.browser.lightpanda)
     testImplementation(projects.browser.moli)
+    testImplementation(projects.browser.remote)
     testImplementation(libs.kotlinx.coroutines.core)
 }
 

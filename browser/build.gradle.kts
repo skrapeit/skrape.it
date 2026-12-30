@@ -27,6 +27,7 @@ kotlin {
             implementation(projects.dsl)
             implementation(libs.ktor.http)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)

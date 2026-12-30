@@ -21,5 +21,6 @@ final class it.skrape.browser.remote/RemotePlanBackend : it.skrape.browser/Brows
 
     final fun capabilities(kotlin.collections/List<it.skrape.browser/BrowserStep>): it.skrape.browser/BrowserCapabilities // it.skrape.browser.remote/RemotePlanBackend.capabilities|capabilities(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
     final suspend fun execute(it.skrape.browser/BrowserPlan): it.skrape.browser/BrowserSnapshot // it.skrape.browser.remote/RemotePlanBackend.execute|execute(it.skrape.browser.BrowserPlan){}[0]
+    final suspend fun readResult(it.skrape.browser/BrowserPlan): it.skrape.browser/BrowserEvaluation // it.skrape.browser.remote/RemotePlanBackend.readResult|readResult(it.skrape.browser.BrowserPlan){}[0]
     final suspend fun render(it.skrape.browser/BrowserRequest): it.skrape.browser/BrowserSnapshot // it.skrape.browser.remote/RemotePlanBackend.render|render(it.skrape.browser.BrowserRequest){}[0]
 }

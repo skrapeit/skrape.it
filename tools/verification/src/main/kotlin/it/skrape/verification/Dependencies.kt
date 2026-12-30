@@ -9,7 +9,7 @@ private val shared = setOf(KTOR to "ktor-http", KOTLINX to "kotlinx-coroutines-c
 private val contracts = mapOf(
     BASE to shared + setOf(GROUP to DSL, KOTLINX to "kotlinx-serialization-json"),
     ASYNC to setOf(GROUP to BASE, KTOR to "ktor-client-core", KTOR to "ktor-client-engine-defaults"),
-    BROWSER to shared + setOf(GROUP to BASE, GROUP to PARSER, GROUP to DSL),
+    BROWSER to shared + setOf(GROUP to BASE, GROUP to PARSER, GROUP to DSL, KOTLINX to "kotlinx-serialization-json"),
     "$BROWSER-dom" to shared + (GROUP to BROWSER),
 )
 private val independent = setOf("$BROWSER-cdp", "$BROWSER-lightpanda", "$BROWSER-moli", "$BROWSER-dom", BLOOD)

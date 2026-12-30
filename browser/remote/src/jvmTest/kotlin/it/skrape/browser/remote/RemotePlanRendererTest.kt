@@ -6,6 +6,11 @@ import com.sun.net.httpserver.HttpServer
 import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserCapabilities
 import it.skrape.browser.BrowserCondition
+import it.skrape.browser.BrowserEvaluation
+import it.skrape.browser.BrowserEvaluationException
+import it.skrape.browser.BrowserEvaluator
+import it.skrape.browser.BrowserExpression
+import it.skrape.browser.evaluate
 import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserOperation
 import it.skrape.browser.BrowserPlan
@@ -92,6 +97,65 @@ class RemotePlanRendererTest {
     }
 
     @Test
+    suspend fun executesOnlyTheServerConfiguredExpressionAfterApproval() {
+        val source = BrowserExpression("privateSource()", "privatePredicate()")
+        val backend = Evaluator(source)
+        val handler = RemotePlanRenderer(backend, source, TOKEN, { it.request.url == TARGET })
+        withEndpoint(handler) { endpoint ->
+            val client = RemotePlanBackend(endpoint, TOKEN)
+            expectThrows<BrowserFailure> { client.readResult(BrowserRequest(OTHER).plan {}) }
+                .message.isNotNull().contains("403")
+            expectThrows<BrowserFailure> { RemotePlanBackend(endpoint, "wrong").readResult(changePrice()) }
+                .message.isNotNull().contains("401")
+            expectThrows<UnsupportedBrowserOption> { client.evaluate(changePrice(), "private") }
+            expectThrows<UnsupportedBrowserOperation> { client.readResult(request.plan { javascript("private") }) }
+            expectThrows<UnsupportedBrowserOption> { client.render(changePrice()) }
+            val result = client.readResult(changePrice())
+            expectThat(result.snapshot).isEqualTo(PAGE)
+            expectThat(result.stepIndex).isEqualTo(3)
+            repeat(2) { expectThat(result.json).isEqualTo("""{"price":499}""") }
+        }
+        expectThat(backend.calls.get()).isEqualTo(1)
+    }
+
+    @Test
+    fun refusesResultRequestsOnAnOrdinaryRendererEvenWhenTheBackendCanEvaluate() {
+        val engine = Evaluator(BrowserExpression("null"))
+        withEndpoint(RemotePlanRenderer(engine, TOKEN, { true })) { endpoint ->
+            expectThrows<UnsupportedBrowserOption> { RemotePlanBackend(endpoint, TOKEN).readResult(changePrice()) }
+        }
+        expectThat(engine.calls.get()).isEqualTo(0)
+    }
+
+    @Test
+    fun rejectsInjectedSourceBeforeExecutingEvenOneClick() {
+        val source = BrowserExpression("privateSource()")
+        val engine = Evaluator(source)
+        withEndpoint(RemotePlanRenderer(engine, source, TOKEN, { true })) { endpoint ->
+            val click = """{"type":"action.click@1","selector":"#go"}"""
+            val plan = """{"version":3,"url":"$TARGET","timeoutMillis":5000,"operations":[$click]"""
+            for (extra in listOf(""" "result":"result.json@1","expression":"private" """, """ "result":"private" """)) {
+                val post = HttpRequest.newBuilder(URI(endpoint)).header("Authorization", "Bearer $TOKEN")
+                    .POST(HttpRequest.BodyPublishers.ofString("$plan,$extra}")).build()
+                val response = HttpClient.newHttpClient().send(post, HttpResponse.BodyHandlers.ofString())
+                expectThat(response.statusCode()).isEqualTo(400)
+            }
+        }
+        expectThat(engine.calls.get()).isEqualTo(0)
+    }
+
+    @Test
+    fun preservesTheBoundedEvaluationFailureWithoutExposingTheSource() {
+        val source = BrowserExpression("secret")
+        val engine = Evaluator(source, fail = true)
+        withEndpoint(RemotePlanRenderer(engine, source, TOKEN, { true })) { endpoint ->
+            expectThrows<BrowserEvaluationException> { RemotePlanBackend(endpoint, TOKEN).readResult(changePrice()) }
+                .message.isEqualTo("Browser evaluation failed at step 3 (CYCLE)")
+        }
+        expectThat(engine.calls.get()).isEqualTo(1)
+    }
+
+    @Test
     fun rejectsScriptsAndOriginOptionsBeforeLookingUpCapabilities() {
         val requests = AtomicInteger()
         withEndpoint({ requests.incrementAndGet(); it.close() }) { endpoint ->
@@ -161,6 +225,27 @@ class RemotePlanRendererTest {
         }
         expectThat(checks.get()).isEqualTo(2)
         expectThat(engine.plans.size).isEqualTo(0)
+    }
+
+    @Test
+    fun rejectsResultsAndFailuresAtStepsOutsideTheAdvertisedRead() {
+        fun invalid(steps: Int, status: Int, body: String) {
+            val fields = """"resultSteps":$steps,"capabilities":["result.json@1","""
+            val offer = OFFER.replace(""""capabilities":[""", fields)
+                .replace("64,", "${64 - steps},")
+            withEndpoint({ exchange ->
+                if (exchange.requestMethod == "GET") exchange.sendJson(200, offer) else exchange.sendJson(status, body)
+            }) { endpoint ->
+                expectThrows<BrowserFailure> { RemotePlanBackend(endpoint, TOKEN).readResult(request.plan {}) }
+                    .message.isEqualTo("Remote renderer returned an invalid v3 response")
+            }
+        }
+        fun reply(index: Int) = """{"version":3,"url":"$TARGET","html":"","result":{"index":$index,"json":"1"}}"""
+        invalid(1, 200, reply(1))
+        invalid(2, 200, reply(0))
+        invalid(1, 422, """{"version":3,"index":1,"reason":"SCRIPT"}""")
+        invalid(2, 422, """{"version":3,"index":0,"reason":"CYCLE"}""")
+        invalid(1, 422, """{"version":3,"index":0,"reason":"INVALID_PREDICATE"}""")
     }
 
     @Test
@@ -242,6 +327,22 @@ class RemotePlanRendererTest {
     private fun changePrice() = request.plan {
         click("#submit")
         waitForText("#secret", "private")
+    }
+
+    private class Evaluator(
+        private val trusted: BrowserExpression,
+        private val fail: Boolean = false,
+    ) : BrowserEvaluator, BrowserPlanExecutor by PlanEngine() {
+        val calls = AtomicInteger()
+        override val supportedEvaluations = setOf("result.json@1", "condition.predicate@1")
+
+        override suspend fun evaluate(plan: BrowserPlan, source: BrowserExpression): BrowserEvaluation {
+            calls.incrementAndGet()
+            check(source === trusted)
+            val index = source.resultIndex(plan)
+            if (fail) throw BrowserEvaluationException(BrowserEvaluationException.Reason.CYCLE, index)
+            return BrowserEvaluation(PAGE, """{"price":499}""", index)
+        }
     }
 
     private class PlanEngine(

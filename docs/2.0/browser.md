@@ -310,6 +310,66 @@ before starting a known HTML-only mode. Conditional and unknown modes can execut
 before that exception if the response is absent or belongs to a different URL. After a URL
 change, the adapter requires a matching `responseUrl`. A fragment change alone keeps the same document. Avoid retrying actions automatically.
 
+## Read a JavaScript value with its page
+
+The development build after rc.3 lets a trusted Kotlin application read
+hydration data from the same Chromium page as its actions. The existing
+`javascript` action still discards its return value. Use `evaluate` for one
+final expression and its matching snapshot.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.cdp.CdpBackend
+import it.skrape.browser.evaluate
+import it.skrape.browser.plan
+import java.nio.file.Path
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.serialization.json.Json
+
+suspend fun largeVariant(shell: Path, url: String): Pair<String, String> {
+    val plan = BrowserRequest(url, timeout = 10.seconds).plan { click("#large") }
+    val result = CdpBackend(shell).evaluate(
+        plan,
+        waitUntil = "window.variant?.sku === 'large'",
+        expression = "({sku: window.variant.sku, price: String(window.variant.price)})",
+    )
+    val variant = Json.decodeFromString<Map<String, String>>(result.json)
+    return result.snapshot.url to variant.getValue("price")
+}
+```
+
+Add `kotlinx-serialization-json` for the optional [typed decoding example](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedEvaluationTest.kt).
+`result.json` holds the JSON text. Reading or decoding it again runs no code
+on the page. A predicate must be safe to repeat and must return a boolean.
+The adapter awaits promises from both expressions. Once ready, it reads the
+value once and collects the URL and light DOM in the same JavaScript turn.
+An expression can read an open shadow root directly.
+
+If a click starts navigation, wait for a marker on the destination page
+with `waitForText` or another condition in the plan. A future navigation
+may start after the read. A document change detected during evaluation
+fails with `NAVIGATION`. Loading, actions, predicate and read share one
+deadline. A timeout raises `BrowserTimeout`. Cancellation propagates.
+Neither case triggers a retry or reverses a completed action.
+
+Each source is limited to 16 KiB of UTF-8. The predicate and read each count
+toward the 64 operations. `stepIndex` counts from zero. JSON `null` succeeds.
+`BrowserEvaluationException.reason` distinguishes the other outcomes.
+
+| Reason | Example |
+| --- | --- |
+| `UNDEFINED` | The final expression returned `undefined`. |
+| `SCRIPT`, `INVALID_PREDICATE` | An expression threw, a promise rejected or a predicate returned a non-boolean value. |
+| `NOT_JSON`, `CYCLE` | A BigInt, non-finite number, nested undefined, accessor, sparse array or cyclic reference cannot be returned. Use primitives, plain data objects and dense arrays. |
+| `DEPTH_LIMIT`, `BYTE_LIMIT` | The value exceeds 16 nested objects or arrays, counting the outer container, or 64 KiB of serialized UTF-8. |
+
+Use only application-owned expressions on trusted pages. Never interpolate
+page data into code. Treat the result and snapshot as sensitive. Direct
+Chromium CDP supports this API. Blood, domBrowser and other backends without
+the required capabilities fail before the first action. [Remote v3](../../browser/remote/README.md#read-a-server-configured-value)
+can expose a server-configured read to an authenticated client. Declarative
+CLI and MCP jobs accept no expressions.
+
 ## Collect an attachment after one click
 
 In the development build after rc.3, the [local Chromium file API](../../browser/cdp/README.md#upload-files-and-collect-one-receipt)
