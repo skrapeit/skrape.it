@@ -6,6 +6,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.IOException
+import kotlin.time.TimeSource
 
 /** Fixed limits for the bundled JVM renderer. The host chooses once, before the page is read. */
 public enum class DomResourceProfile {
@@ -46,10 +47,12 @@ public class BundledRenderer(
     @Suppress("InjectDispatcher")
     internal suspend fun withWorker(
         session: Boolean,
+        timings: WorkerTimings? = null,
         render: suspend (WorkerProtocol) -> RenderedDocument,
     ): RenderedDocument = permits.withPermit {
         withContext(Dispatchers.IO) {
-            val process = BundledWorker.start(profile)
+            val start = timings?.let { TimeSource.Monotonic.markNow() }
+            val process = BundledWorker.start(profile, measure = timings != null)
             // Closing a pipe on the blocked reader is insufficient. Kill the writer on cancellation.
             val guard = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
                 try {
@@ -59,7 +62,8 @@ public class BundledRenderer(
                 }
             }
             try {
-                val pipe = jvmProtocol(process.inputStream, process.outputStream, session = session)
+                val pipe = jvmProtocol(process.inputStream, process.outputStream, session = session, timings = timings)
+                if (timings != null) timings.launch += checkNotNull(start).elapsedNow()
                 val result = render(pipe)
                 if (!session) requireBrowser(process.waitFor() == 0, "Script renderer failed")
                 result

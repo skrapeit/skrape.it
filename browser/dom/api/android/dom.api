@@ -16,6 +16,7 @@ public final class it/skrape/browser/dom/DomBackend : it/skrape/browser/BrowserB
 	public final fun renderWithTrace (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun replay (Lit/skrape/browser/BrowserRequest;Lit/skrape/browser/dom/DomRecording;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun withResourcePolicy (Lit/skrape/browser/dom/ResourcePolicy;)Lit/skrape/browser/dom/DomBackend;
+	public final fun withSkippedResources (Ljava/util/Set;)Lit/skrape/browser/dom/DomBackend;
 }
 
 public final class it/skrape/browser/dom/DomOmission : java/lang/Enum {

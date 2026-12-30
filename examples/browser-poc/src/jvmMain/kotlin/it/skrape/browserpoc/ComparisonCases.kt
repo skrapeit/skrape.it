@@ -8,6 +8,8 @@ import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserTimeout
 import it.skrape.browser.Key
 import it.skrape.browser.dom.DomBackend
+import it.skrape.browser.dom.DomRenderProfile
+import it.skrape.browser.dom.renderWithProfile
 import it.skrape.browser.htmlDocument
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicInteger
@@ -17,12 +19,21 @@ internal class ComparisonCase(
     val name: String,
     val request: BrowserRequest,
     private val checkpoint: (() -> Int)? = null,
+    private val skip: Set<String> = emptySet(),
     val verify: (BrowserSnapshot) -> Unit,
 ) {
-    suspend fun run(backend: BrowserBackend): String {
+    suspend fun run(backend: BrowserBackend, report: ((DomRenderProfile) -> Unit)? = null): String {
+        require(skip.isEmpty() || report != null)
         val before = checkpoint?.invoke()
         val page = try {
-            if (backend is DomBackend) {
+            if (report != null) {
+                require(backend is DomBackend)
+                val selected = if (skip.isEmpty()) backend else backend.withSkippedResources(skip)
+                val profile = selected.renderWithProfile(request.snapshot())
+                report(profile)
+                check(profile.scriptErrors == 0) { "Script error during profile" }
+                profile.snapshot
+            } else if (backend is DomBackend) {
                 val trace = backend.renderWithTrace(request.snapshot())
                 check(trace.scriptErrors.isEmpty()) { "Script error: ${trace.scriptErrors.first()}" }
                 trace.snapshot

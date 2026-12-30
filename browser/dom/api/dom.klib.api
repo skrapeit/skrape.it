@@ -49,6 +49,7 @@ final class it.skrape.browser.dom/DomBackend : it.skrape.browser/BrowserBackend 
 
     final fun capabilities(kotlin.collections/List<it.skrape.browser/BrowserStep>): it.skrape.browser/BrowserCapabilities // it.skrape.browser.dom/DomBackend.capabilities|capabilities(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
     final fun withResourcePolicy(it.skrape.browser.dom/ResourcePolicy): it.skrape.browser.dom/DomBackend // it.skrape.browser.dom/DomBackend.withResourcePolicy|withResourcePolicy(it.skrape.browser.dom.ResourcePolicy){}[0]
+    final fun withSkippedResources(kotlin.collections/Set<kotlin/String>): it.skrape.browser.dom/DomBackend // it.skrape.browser.dom/DomBackend.withSkippedResources|withSkippedResources(kotlin.collections.Set<kotlin.String>){}[0]
     final suspend fun record(it.skrape.browser/BrowserRequest, kotlin/String, kotlin/Int = ..., kotlin/Function1<it.skrape.browser.dom/DomRecordedHop, kotlin/Boolean> = ...): it.skrape.browser.dom/DomRecording // it.skrape.browser.dom/DomBackend.record|record(it.skrape.browser.BrowserRequest;kotlin.String;kotlin.Int;kotlin.Function1<it.skrape.browser.dom.DomRecordedHop,kotlin.Boolean>){}[0]
     final suspend fun render(it.skrape.browser/BrowserRequest): it.skrape.browser/BrowserSnapshot // it.skrape.browser.dom/DomBackend.render|render(it.skrape.browser.BrowserRequest){}[0]
     final suspend fun renderHtml(kotlin/String, kotlin.time/Duration = ...): kotlin/String // it.skrape.browser.dom/DomBackend.renderHtml|renderHtml(kotlin.String;kotlin.time.Duration){}[0]

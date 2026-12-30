@@ -42,7 +42,7 @@ internal interface ResourceServices : DocumentServices {
     override suspend fun resource(url: String): String? = loadResource(url)?.response?.body
 }
 
-/** A render can trace, record or replay, never more than one. */
+/** A render can trace, record, replay or measure, never more than one. */
 internal sealed interface RenderCapture
 
 private fun RenderCapture?.deniedResource(): DocumentResponse? {
@@ -53,14 +53,34 @@ private fun RenderCapture?.deniedResource(): DocumentResponse? {
 
 private class ResourceContext(val owner: Url, val request: ResourceRequest, val access: ResourceLoad?)
 
+/** A skipped hop still consumes the session's request budget, just like a dispatched hop. */
+internal class SessionRequests(
+    val capture: RenderCapture? = null,
+    private val skippedResources: ResourceSkips = ResourceSkips.NONE,
+) {
+    private var remaining = MAX_SESSION_REQUESTS
+
+    fun count() {
+        requireBrowser(--remaining >= 0, "Request limit exceeded")
+    }
+
+    fun skip(request: Request, resource: ResourceRequest?): Boolean {
+        if (!skippedResources.matches(request, resource)) return false
+        capture.deniedResource()
+        count()
+        return true
+    }
+}
+
 internal class NavigationSession(
     private val initial: Request,
     private val fetch: (suspend (Request) -> SkrapeResponse)?,
     private val allowExternalResource: (String) -> Boolean = { false },
-    private val capture: RenderCapture? = null,
+    private val requests: SessionRequests = SessionRequests(),
     private val policy: ResourcePolicy = ResourcePolicy.SAME_ORIGIN,
     private val allowUrl: (String) -> Boolean,
 ) {
+    private val capture = requests.capture
     val trace = capture as? TraceRecorder
     val replay = capture as? FixtureReplay
     private val recording = capture as? FixtureRecorder
@@ -68,7 +88,6 @@ internal class NavigationSession(
     private val started = TimeSource.Monotonic.markNow()
     private val jar = SessionCookies()
     private val preflights = Preflights()
-    private var remainingRequests = MAX_SESSION_REQUESTS
     private var remainingBytes = MAX_SESSION_BYTES
 
     fun services(document: Url, headers: List<String> = emptyList()): ResourceServices = object : ResourceServices {
@@ -130,11 +149,11 @@ internal class NavigationSession(
         var body = initialBody
         val access = resource?.access
         val resourceOwner = resource?.owner
-        val trustedOwner = resourceOwner == null || origin.sameOrigin(resourceOwner)
         repeat(MAX_HOPS) { index ->
             url.requireDistinctOrigin(initial.proxyConfig)
             if (access != null && !preflightAllowed(url, access, method)) return capture.deniedResource()
-            val request = hop(url, method, body, trustedOwner, access)
+            val request = hop(url, method, body, resourceOwner, access)
+            if (requests.skip(request, resource?.request)) return null
             val pending = recording?.begin(request, resource?.request, access)
             val response = dispatch(request, resource)
             val binary = response.binaryBody
@@ -179,8 +198,9 @@ internal class NavigationSession(
     private suspend fun dispatch(request: Request, resource: ResourceContext? = null): SkrapeResponse {
         // The prevalidated replay cursor enforces the same limit and remembers every extra attempt.
         if (replay != null) return replay.next(request, resource?.request, resource?.access)
-        requireBrowser(--remainingRequests >= 0, "Request limit exceeded")
-        return checkNotNull(fetch)(request)
+        requests.count()
+        val transport = checkNotNull(fetch)
+        return if (capture is TransportMetrics) capture.measure(request, transport) else transport(request)
     }
 
     private suspend fun preflightAllowed(url: Url, access: ResourceLoad, method: Method): Boolean =
@@ -214,16 +234,18 @@ internal class NavigationSession(
         }
         remainingBytes -= bytes
         requireBrowser(bytes <= WorkerWire.DOCUMENT_BYTES && remainingBytes >= 0, "Response size limit exceeded")
+        if (capture is TransportMetrics) capture.responseBytes += bytes
     }
 
     private fun hop(
         url: Url,
         method: Method,
         body: String?,
-        trustedOwner: Boolean,
+        resourceOwner: Url?,
         access: ResourceLoad?,
     ): Request {
         val credentials = access?.sendCredentials != false
+        val trustedOwner = resourceOwner == null || origin.sameOrigin(resourceOwner)
         val trusted = access?.useInitialCredentials != false && trustedOwner && origin.sameOrigin(url)
         val template = if (trusted) initial else Request(proxyConfig = initial.proxyConfig)
         val headers = buildMap {

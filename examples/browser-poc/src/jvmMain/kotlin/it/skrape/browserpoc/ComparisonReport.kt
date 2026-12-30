@@ -42,6 +42,23 @@ internal fun summarize(rows: List<JsonObject>): JsonArray = buildJsonArray {
             put("medianCpuMs", numbers("cpuMs").percentile(50))
             put("peakRssKiB", numbers("peakRssKiB").maxOrNull()?.toLong())
             put("peakThreads", numbers("peakThreads").maxOrNull()?.toLong())
+            if (group.any { "childHwmKiB" in it }) {
+                put("childHwmSamples", numbers("childHwmKiB").size)
+                put("childHwmKiB", numbers("childHwmKiB").maxOrNull()?.toLong())
+            }
+            if (group.any { "profile" in it || "childHwmKiB" in it }) {
+                val profiles = passed.mapNotNull { it["profile"]?.jsonObject }
+                put("profileSamples", profiles.size)
+                putJsonObject("profile") {
+                    for (field in profiles.flatMap { it.keys }.distinct()) {
+                        val values = profiles.map { it.getValue(field).jsonPrimitive.double }
+                        putJsonObject(field) {
+                            put("p50", values.percentile(50))
+                            put("p95", values.percentile(95))
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -61,6 +78,7 @@ internal fun environment(engines: List<String>, mode: String) = buildJsonObject 
     }
     val runtime = Runtime.getRuntime()
     put("started", Instant.now().toString())
+    if (mode.isProfile()) put("mode", mode)
     put("revision", label("SKRAPE_REVISION"))
     put("os", "${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}")
     put("jvm", "${System.getProperty("java.vendor")} ${System.getProperty("java.runtime.version")}")
@@ -101,7 +119,10 @@ internal fun environment(engines: List<String>, mode: String) = buildJsonObject 
     }
     putJsonArray("omissions") {
         if (!full) add("Smoke mode skips TodoMVC, warm-up and repeated measurements.")
-        if (mode == "blood") {
+        if (mode.isProfile()) {
+            add("DOM profiling only. Failed renders, including the expected selector miss, have no completed profile.")
+            if (mode == "profile-loss") add("Intentional accuracy losses only. No warm-up or baseline fixtures.")
+        } else if (mode == "blood") {
             add("Blood qualification skips other engines, warm-up and repeated measurements.")
         } else {
             for (engine in listOf("chromium", "blood") - engines.toSet()) add("$engine executable not supplied.")

@@ -4,6 +4,10 @@ Use `smoke` to check a change before timing it. Use `measure` to collect repeate
 a controlled host. The optional `blood` mode runs the same checks once against a supplied Blood
 Browser executable through its private CDP pipe.
 
+Use [`profile`](dom-profile.md) to measure separate DOM stages, body sizes and
+worker memory on the same fixtures. Its resource controls also check whether
+the extracted value survives skipping an individual asset.
+
 ## Prepare once
 
 Build the [bundled workers](../../CONTRIBUTE.md#install-project-into-local-maven-repository) on

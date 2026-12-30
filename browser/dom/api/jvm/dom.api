@@ -39,6 +39,7 @@ public final class it/skrape/browser/dom/DomBackend : it/skrape/browser/BrowserB
 	public final fun renderWithTrace (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun replay (Lit/skrape/browser/BrowserRequest;Lit/skrape/browser/dom/DomRecording;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun withResourcePolicy (Lit/skrape/browser/dom/ResourcePolicy;)Lit/skrape/browser/dom/DomBackend;
+	public final fun withSkippedResources (Ljava/util/Set;)Lit/skrape/browser/dom/DomBackend;
 }
 
 public final class it/skrape/browser/dom/DomBox {
@@ -128,6 +129,28 @@ public final class it/skrape/browser/dom/DomRecording {
 	public final fun getSource ()Ljava/lang/String;
 	public final fun getTruncated ()Z
 	public final fun getVersion ()I
+}
+
+public final class it/skrape/browser/dom/DomRenderProfile {
+	public final fun getDocuments ()I
+	public final fun getElapsed-UwyO8pc ()J
+	public final fun getInitialization-UwyO8pc ()J
+	public final fun getLaunch-UwyO8pc ()J
+	public final fun getParentWait-UwyO8pc ()J
+	public final fun getParsing-UwyO8pc ()J
+	public final fun getRequestBodyBytes ()J
+	public final fun getRequests ()I
+	public final fun getResponseBodyBytes ()J
+	public final fun getScriptErrors ()I
+	public final fun getScripting-UwyO8pc ()J
+	public final fun getSerialization-UwyO8pc ()J
+	public final fun getSnapshot ()Lit/skrape/browser/BrowserSnapshot;
+	public final fun getSnapshotBytes ()I
+	public final fun getTransport-UwyO8pc ()J
+}
+
+public final class it/skrape/browser/dom/DomRenderProfileKt {
+	public static final fun renderWithProfile (Lit/skrape/browser/dom/DomBackend;Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class it/skrape/browser/dom/DomResourceProfile : java/lang/Enum {

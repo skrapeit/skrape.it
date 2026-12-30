@@ -13,8 +13,8 @@ import kotlinx.serialization.json.put
 
 internal const val SAMPLE_MS = 10L
 
-internal fun startWorker(name: String, origin: String): Result<EngineProcess> = try {
-    Result.success(EngineProcess(name, origin))
+internal fun startWorker(name: String, origin: String, offers: String? = null): Result<EngineProcess> = try {
+    Result.success(EngineProcess(name, origin, offers))
 } catch (e: InterruptedException) {
     throw e
 } catch (e: Exception) {
@@ -26,12 +26,12 @@ internal fun failure(reason: String, status: String = "failure") = buildJsonObje
     put("reason", reason)
 }
 
-internal class EngineProcess(name: String, origin: String) : AutoCloseable {
+internal class EngineProcess(name: String, origin: String, private val offers: String? = null) : AutoCloseable {
     private val start = TimeSource.Monotonic.markNow()
     private val process = ProcessBuilder(
         File(System.getProperty("java.home"), "bin/java").path,
         "-cp", System.getProperty("java.class.path"),
-        "it.skrape.browserpoc.BenchmarkWorkerKt", name, origin,
+        "it.skrape.browserpoc.BenchmarkWorkerKt", name, origin, offers.orEmpty(),
     ).redirectError(ProcessBuilder.Redirect.INHERIT).start()
     private val reader = process.inputReader()
     private val commands = process.outputWriter()
@@ -50,7 +50,7 @@ internal class EngineProcess(name: String, origin: String) : AutoCloseable {
 
     fun run(case: ComparisonCase): JsonObject {
         if (!process.isAlive) return failure("Worker unavailable after earlier failure", "unavailable")
-        val metrics = ProcessTreeSample(process.toHandle())
+        val metrics = ProcessTreeSample(process.toHandle(), profile = offers != null)
         metrics.sample()
         val limit = case.request.timeout.inWholeMilliseconds + 5_000
         val start = TimeSource.Monotonic.markNow()
