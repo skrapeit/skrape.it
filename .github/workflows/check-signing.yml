@@ -8,12 +8,11 @@ permissions: {}
 
 jobs:
   verify:
-    if: github.repository == 'skrapeit/skrape.it' && github.actor == 'christian-draeger' && github.event.created
+    if: github.repository == 'skrapeit/skrape.it' && github.actor == 'christian-draeger' && github.event.before == '8d49c9bfc601cb41ff9b77b39201bc92086c586c'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
       SIGNER: ${{ vars.SIGNING_KEY_FINGERPRINT || 'FFD161FE197E526DBA8701A52B56C3778A9834C7' }}
-      GRADLE: ${{ runner.temp }}/gradle-9.9.4/bin/gradle
     steps:
       - name: Fetch the pinned Gradle distribution and public verification key
         run: |
@@ -69,7 +68,7 @@ jobs:
             cp settings.gradle build.gradle "$label/"
             printf 'skrape.it signing test only\nRun %s, attempt %s, commit %s\n' \
               "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" > "$label/challenge.txt"
-            "$GRADLE" -p "$label" --offline --no-daemon --no-build-cache --no-configuration-cache \
+            "$RUNNER_TEMP/gradle-9.9.4/bin/gradle" -p "$label" --offline --no-daemon --no-build-cache --no-configuration-cache \
               signChallenge >/dev/null 2>&1 || return 1
             test -s "$label/challenge.txt.asc"
           }
