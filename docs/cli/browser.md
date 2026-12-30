@@ -43,7 +43,8 @@ requires the combined HTTP and DOM build and explicit network approval.
 
 Use the [prompt, JSON Lines or MCP](../../cli/dom/session.md) to choose
 one reviewed step at a time. At the prompt enter the following lines
-within 20 seconds, including idle time.
+one at a time. The defaults allow five minutes between commands and thirty
+minutes in total. See [session limits](../../cli/dom/session.md#bound-the-session).
 
 ```text
 inspect

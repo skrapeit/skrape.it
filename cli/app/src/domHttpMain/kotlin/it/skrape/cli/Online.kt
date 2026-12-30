@@ -9,6 +9,7 @@ import it.skrape.fetcher.Request
 import it.skrape.fetcher.SkrapeResponse
 import kotlinx.coroutines.*
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 internal fun DomWorker.online(): ((String, ActionPlan?) -> Snapshot?)? = { raw, plan ->
     destination(raw)?.let { target ->
@@ -22,6 +23,8 @@ internal suspend fun DomWorker.connected(url: String, client: SessionClient) {
 }
 
 private class OnlineCapture(private val initial: Destination, private val client: SessionClient? = null) {
+    private val lifetime = client?.lifetime ?: HTTP_SECONDS.seconds
+    private val openingDeadline = TimeSource.Monotonic.markNow() + HTTP_SECONDS.seconds
     private var requests = 0
     private var status: Int? = null
     private var reason: String? = null
@@ -30,9 +33,10 @@ private class OnlineCapture(private val initial: Destination, private val client
 
     suspend fun visit(worker: DomWorker, plan: ActionPlan?): Snapshot? {
         val result = try {
-            withTimeout(HTTP_SECONDS.seconds) {
-                val address = withContext(Dispatchers.IO) { resolveGrantedHost(initial.url) }
-                    ?: return@withTimeout null
+            withTimeout(lifetime) {
+                val address = withTimeout(-openingDeadline.elapsedNow()) {
+                    withContext(Dispatchers.IO) { resolveGrantedHost(initial.url) }
+                } ?: return@withTimeout null
                 ensureActive()
                 withConnectionGrant(initial.url, address, { status = it }) { transport ->
                     run(worker, plan, transport)
@@ -43,7 +47,8 @@ private class OnlineCapture(private val initial: Destination, private val client
         } catch (failure: SessionEnd) {
             throw failure
         } catch (expired: TimeoutCancellationException) {
-            if (client != null) throw SessionEnd("SESSION_EXPIRED")
+            currentCoroutineContext().ensureActive()
+            if (client != null) throw SessionEnd("TIMEOUT")
             failed("TIMEOUT")
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -65,8 +70,9 @@ private class OnlineCapture(private val initial: Destination, private val client
         plan: ActionPlan?,
         transport: suspend (Request) -> SkrapeResponse,
     ): Snapshot {
-        val robots = request(transport, grantedRequest(initial.origin + "/robots.txt")).robots()
-            ?: return failed("ROBOTS")
+        val robots = withTimeout(-openingDeadline.elapsedNow()) {
+            request(transport, grantedRequest(initial.origin + "/robots.txt")).robots()
+        } ?: return failed("ROBOTS")
         status = null
         fun allowed(url: String): Boolean {
             val next = destination(url)
@@ -84,9 +90,9 @@ private class OnlineCapture(private val initial: Destination, private val client
             if (type?.parameter("charset")?.uppercase() !in setOf(null, "UTF-8", "UTF8")) deny("CONTENT_TYPE")
             return response
         }
-        return DomOnlineSession(worker, initial.requestUrl, ::fetch, ::allowed, HTTP_SECONDS.seconds).use { page ->
+        return DomOnlineSession(worker, initial.requestUrl, ::fetch, ::allowed, lifetime).use { page ->
             if (client != null) {
-                client.serve(initial.redacted, page::snapshot)
+                client.serve(initial.redacted, page::snapshot, -openingDeadline.elapsedNow())
                 return@use Snapshot()
             }
             perform(initial.redacted, plan, { steps ->

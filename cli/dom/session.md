@@ -15,8 +15,7 @@ From the repository root, set `binary` to the [single executable](SINGLE.md) or 
   --plan cli/dom/shop-b.json --param region=DE
 ```
 
-The foreground prompt opens one page. Paste these commands within the
-20-second budget.
+The foreground prompt opens one page. Enter these commands one at a time.
 
 ```text
 inspect
@@ -82,7 +81,8 @@ No CLI command or tool attaches to a previous process.
   connection or interruption during an action leaves completion unknown.
   Never retry a mutation automatically. For a terminal action error, expect
   a final diagnostic such as `ACTION_UNCERTAIN` and exit 4. A signal exits
-  with 128 plus its number. An idle expiry gives `SESSION_EXPIRED` on stderr.
+  with 128 plus its number. An idle timeout reports `SESSION_IDLE_TIMEOUT` on stderr.
+  The absolute deadline reports `SESSION_EXPIRED`.
 
 For a regression pair, use the public [page](shop-b.html) with the exported
 rules. The same fixture must pass with DE and fail with XX. The rejected
@@ -102,8 +102,21 @@ In a combined HTTP and DOM build the host can replace the file with
 robots checks, one origin, GET only and five requests total. Full navigation
 replaces the worker while retaining the scoped jar. A tool cannot choose
 a URL, selector, file, form value, script or new limit. Discovery makes no
-requests. The host may shorten the 20-second lifetime with `--seconds 1..20`.
-This includes idle time. Sessions accept at most 128 frames, 128 KiB per
+requests.
+
+Use `--idle-seconds 1..300` to limit the time to the next command and
+`--seconds 1..1800` to limit the entire session. Both default to their
+maximum. For example, `--idle-seconds 30 --seconds 120` allows 30 seconds
+between commands and at most two minutes in total, including startup and
+discovery. A successful session command starts a new idle period. Partial
+lines, errors, MCP discovery and page scripts do not extend it.
+
+Opening the page has a separate 20-second limit. Each action can take
+up to ten seconds or fifteen for an explicit wait. The total deadline,
+worker limits and shorter network timeouts still apply. The session can
+stay open while you read a result without extending a pending request.
+
+Sessions accept at most 128 frames, 128 KiB per
 frame, 32 steps and under 16 KiB per observation before protocol wrapping.
 Use one writer per pipe or serialize whole frames in the host.
 

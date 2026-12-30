@@ -5,6 +5,7 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import time
 from tempfile import TemporaryDirectory
 from threading import Thread
 from http.server import ThreadingHTTPServer
@@ -184,6 +185,34 @@ def assert_reaped(pid):
     raise AssertionError("live worker left after session shutdown")
 
 
+def deadlines(host, origin):
+    for option, invalid in [("--seconds", "1801"), ("--idle-seconds", "0"), ("--idle-seconds", "301")]:
+        assert invoke(host, "session", PAGE, *RECIPE, *PLAN, option, invalid, status=2) == "INVALID_LIMIT"
+
+    idle = Client(host, PAGE, "--idle-seconds", "2")
+    idle.call("open")
+    pid = worker_pid(idle)
+    # A partial command cannot keep a worker alive.
+    idle.process.stdin.write(b'{"op":')
+    idle.process.stdin.flush()
+    assert idle.process.wait(timeout=6) == 4
+    assert idle.process.stderr.read().strip() == b"SESSION_IDLE_TIMEOUT"
+    assert_reaped(pid)
+
+    # Cover the original host AND native online page lifetime. A cached read
+    # would not detect a page whose next snapshot was still capped at 20s.
+    online = Client(host, "--url", origin + "/shop", "--allow-network", seconds=60)
+    online.call("open")
+    time.sleep(21)
+    for step in range(1, 6):
+        assert online.call("act", step=step)["revision"] == step
+    assert online.call("extract")["rows"] == [EXPECTED]
+    online.call("close")
+    online.finish()
+    assert REQUESTS == [(RULES, None), ("/shop", None), ("/cart/quote", "cart=42")]
+    REQUESTS.clear()
+
+
 def limits(host, root):
     bad = Client(host, PAGE)
     bad.call("open")
@@ -266,6 +295,7 @@ def mcp(host):
 
 def exercise(host, root, origin):
     others(host, root, origin)
+    deadlines(host, origin)
     limits(host, root)
     mcp(host)
     compare(host, root, [PAGE])
@@ -273,7 +303,7 @@ def exercise(host, root, origin):
 
 
 if __name__ == "__main__":
-    signal.alarm(90)
+    signal.alarm(120)
     os.environ.update(NO_PROXY="*", no_proxy="*")
     with TemporaryDirectory() as work, ThreadingHTTPServer(("127.0.0.1", 0), Shop) as service:
         thread = Thread(target=service.serve_forever, daemon=True)

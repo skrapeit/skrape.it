@@ -27,7 +27,8 @@ printf '%s\n' 'act 1' 'act 2' 'act 3' 'act 4' 'act 5' extract close |
 
 Omit the pipe for the interactive prompt. Use `inspect` to see the available
 steps. Use `--jsonl` or `--mcp` for an agent. The session ends on close,
-EOF or timeout (20 seconds). The worker runs in an isolated child process.
+EOF or timeout (five minutes idle, thirty minutes total by default).
+The worker runs in an isolated child process.
 It needs private, executable temporary space and the OS sandbox. If
 `dom.reason` differs from `READY`, use a saved capture for static extraction.
 
