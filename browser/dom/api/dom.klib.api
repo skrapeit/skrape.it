@@ -53,6 +53,7 @@ final class it.skrape.browser.dom/DomBackend : it.skrape.browser/BrowserBackend 
     final suspend fun render(it.skrape.browser/BrowserRequest): it.skrape.browser/BrowserSnapshot // it.skrape.browser.dom/DomBackend.render|render(it.skrape.browser.BrowserRequest){}[0]
     final suspend fun renderHtml(kotlin/String, kotlin.time/Duration = ...): kotlin/String // it.skrape.browser.dom/DomBackend.renderHtml|renderHtml(kotlin.String;kotlin.time.Duration){}[0]
     final suspend fun renderWithTrace(it.skrape.browser/BrowserRequest): it.skrape.browser.dom/DomTrace // it.skrape.browser.dom/DomBackend.renderWithTrace|renderWithTrace(it.skrape.browser.BrowserRequest){}[0]
+    final suspend fun replay(it.skrape.browser/BrowserRequest, it.skrape.browser.dom/DomRecording): it.skrape.browser/BrowserSnapshot // it.skrape.browser.dom/DomBackend.replay|replay(it.skrape.browser.BrowserRequest;it.skrape.browser.dom.DomRecording){}[0]
 }
 
 final class it.skrape.browser.dom/DomRecordedHop { // it.skrape.browser.dom/DomRecordedHop|null[0]

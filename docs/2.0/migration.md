@@ -539,6 +539,11 @@ performs a separate render and returns an in-memory manifest. By default it
 omits all URLs, headers and bodies. Use a public source ID and explicitly
 approve each response you intend to retain.
 
+Development builds after rc.3 add [`DomBackend.replay(request, recording)`](../../browser/dom/reference.md#replay-a-trusted-fixture).
+This opt-in path runs recorded scripts in a new session. Keep the original URL
+and resource policy, use only CSS waits and pass a complete public recording.
+Ordinary renders, traces and CLI snapshot replay keep their existing behavior.
+
 Replace `skrape(BrowserFetcher) { … }` with the [JVM HtmlUnit example](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserTest.kt).
 The browser DSL has its own `it.skrape.browser.skrapeBlocking` and `it.skrape.browser.htmlDocument` imports.
 

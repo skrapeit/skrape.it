@@ -56,12 +56,12 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         requestHeaders = true,
     )
 
-    override suspend fun render(request: BrowserRequest): BrowserSnapshot = render(request, null)
+    override suspend fun render(request: BrowserRequest): BrowserSnapshot = render(request.snapshot(), null)
 
     /** Capture the bounded responses of this call in memory. Regular [render] does not retain them. */
     public suspend fun renderWithTrace(request: BrowserRequest): DomTrace {
         val trace = TraceRecorder()
-        val snapshot = render(request, trace)
+        val snapshot = render(request.snapshot(), trace)
         return DomTrace(snapshot, trace.responses.toList(), trace.errors.toList())
     }
 
@@ -85,12 +85,39 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
         approve: (DomRecordedHop) -> Boolean = { false },
     ): DomRecording {
         val recorder = FixtureRecorder(source, maxBytes, approve)
-        render(request, recorder)
-        return recorder.finish(policy)
+        val input = request.snapshot()
+        val passive = input.passive()
+        val initial = initialRequest(input)
+        render(input, recorder, initial)
+        return recorder.finish(policy, passive, initial.followRedirects)
     }
 
-    private suspend fun render(request: BrowserRequest, capture: RenderCapture?): BrowserSnapshot {
+    /**
+     * Execute an approved, complete [recording] with this renderer and its URL restrictions.
+     * Only trusted fixtures and renderers are suitable. Scripts run again in a fresh session.
+     * The recorded redirect setting applies. The live transport and navigation template
+     * are never called. Supply the original URL and optionally CSS waits. Proxies, headers,
+     * other actions and write-enabled policies are incompatible. The recording can be
+     * used again, starting at its first hop.
+     *
+     * @throws BrowserFailure if the fixture is incompatible or requests differ in kind, order or count.
+     * @throws BrowserTimeout if the request deadline expires.
+     */
+    public suspend fun replay(request: BrowserRequest, recording: DomRecording): BrowserSnapshot {
         val input = request.snapshot()
+        input.validate()
+        require(input.steps.size <= WorkerWire.ACTIONS) { "Too many browser actions" }
+        return withBrowserDeadline(input.timeout) {
+            val replay = FixtureReplay.open(recording, policy, input)
+            val initial = Request(url = input.url, timeout = input.timeout, followRedirects = recording.followRedirects)
+            val session = NavigationSession(initial, null, allowExternalResource, replay, policy, allowUrl)
+            val result = session.browse(input.steps)
+            replay.finish()
+            result
+        }
+    }
+
+    private fun initialRequest(input: BrowserRequest): Request {
         input.validate()
         val mode = capabilities(input.steps)
         mode.validate(input)
@@ -102,14 +129,19 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
             input.headers.forEach { [name, value] -> name to value }
         }
         mode.validate(input.copy(headers = headers))
-        val initial = options.copy(
+        return options.copy(
             url = input.url, timeout = input.timeout, proxyConfig = input.proxyConfig,
             cookies = options.cookies.toMap(), headers = headers,
         )
-        return withBrowserDeadline(input.timeout) {
-            val session = NavigationSession(initial, fetch, allowExternalResource, capture, policy, allowUrl)
-            session.browse(input.steps)
-        }
+    }
+
+    private suspend fun render(
+        input: BrowserRequest,
+        capture: RenderCapture?,
+        initial: Request = initialRequest(input),
+    ): BrowserSnapshot = withBrowserDeadline(input.timeout) {
+        val session = NavigationSession(initial, fetch, allowExternalResource, capture, policy, allowUrl)
+        session.browse(input.steps)
     }
 
     /** Render supplied HTML offline. [timeout] must be a positive whole number of milliseconds. */
@@ -136,6 +168,7 @@ public class DomBackend @Suppress("LongParameterList") private constructor(
             }
             val headers = response.headerValues("Content-Security-Policy")
             val result = renderer.render(location, response.body, pending, services(url, headers))
+            if (result.scriptErrors.isNotEmpty()) replay?.rejectResponse("script failed")
             trace?.errors?.addAll(result.scriptErrors)
             val finalUrl = address(result.url)
             requireBrowser(url.sameOrigin(finalUrl), "Invalid history origin")
