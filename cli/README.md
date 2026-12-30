@@ -68,7 +68,9 @@ It validates all recipes before reading a page. An invalid rule rejects the
 entire job. An unreadable page fails just its source. Input limits are
 1,048,576 bytes per page, 131,072 per job or recipe and 64 sources per run.
 Use `capabilities` to inspect versions, operations and other budgets. A
-parser version of `checkout` means the local composite build.
+composite build reports the SHA-256 of the parser and DSL Kotlin sources
+as `parserVersion`. Staged builds report the resolved library version.
+Keep old binaries for runs saved with the previous `checkout` identifier.
 
 Choose `--format json` (default), `--format jsonl` or `--format table`.
 The flags `--json`, `--jsonl` and `--table` are equivalent shortcuts.
@@ -329,6 +331,8 @@ bash cli/smoke/check.sh "$binary" "$probe"
 
 To check the packaged CLI as a subprocess, set up the [test environment](contracts/README.md#check-the-examples)
 and run `SKRAPE="$binary" cli/contracts/build/venv/bin/python cli/contracts/test_command.py -v`.
+For an offline staged build, also set `SKRAPE_STAGED_VERSION` to the
+library version passed to Gradle so the harness checks that exact coordinate.
 Only the test harness needs Python.
 
 ### Repeat the measurements
