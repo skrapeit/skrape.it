@@ -208,6 +208,54 @@ repository for all [consumer jobs](#publication-checks-in-ci). Review the test r
 the staging summary and [migration guide](docs/2.0/migration.md). An earlier
 [rc.1 report](https://github.com/skrapeit/skrape.it/issues/315) illustrates the review.
 
+### Verify the signed Central upload offline
+
+The [release workflow](.github/workflows/release.yml) signs one fresh Maven repository.
+`verifyReleasePublication` checks the same publication model as `verifyPublication` and
+records the SHA-256 of every expected file and detached signature. The
+[bundle check](.github/scripts/central_bundle.py) omits artifact-level
+`maven-metadata-local.xml`, rejects other extra, missing or changed files, and generates
+MD5, SHA-1, SHA-256 and SHA-512 sidecars for payloads. GnuPG checks the files read
+back from the ZIP against the expected primary fingerprint. The upload step has no
+signing key. It checks the ZIP digest again and sends those exact bytes once.
+Only a matching `PUBLISHED` deployment allows tagging. After an interrupted upload,
+check the deployment in Central before retrying.
+
+Run the failure cases without credentials or network access.
+
+```sh
+python3 -B -m unittest discover -s .github/scripts -p 'test_central_bundle.py'
+```
+
+For a full rehearsal on macOS, use the same worker build as above, JDK 25 and
+GnuPG with `--assert-signer`. Run the following in a subshell with a disposable
+key. The temporary directory contains the test key and can be discarded after review.
+Only the release workflow uploads a bundle.
+
+```sh
+(
+  set -eu
+  export RUNNER_TEMP="$(mktemp -d)" RELEASE_VERSION=2.0.0-rc.3
+  export GNUPGHOME="$RUNNER_TEMP/keys" GITHUB_STEP_SUMMARY="$RUNNER_TEMP/summary"
+  mkdir -m 700 "$GNUPGHOME"
+  gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key \
+    'Local rehearsal <test@example.invalid>' rsa2048 sign 1d
+  gpg --armor --export > "$RUNNER_TEMP/test.asc"
+  export SIGNER="$(gpg --with-colons --list-keys | awk -F: '$1=="fpr"{print $10;exit}')"
+  repo="$RUNNER_TEMP/repository"
+  ORG_GRADLE_PROJECT_signingInMemoryKey="$(gpg --batch --armor --export-secret-keys)" \
+  ORG_GRADLE_PROJECT_signingInMemoryKeyPassword='' \
+    ./gradlew --no-daemon publishToMavenLocal "-PVERSION_NAME=$RELEASE_VERSION" \
+      "-Dmaven.repo.local=$repo" -PsignAllPublications=true --no-configuration-cache
+  ./gradlew :verification:verifyReleasePublication "-PskrapeitRepository=$repo" \
+    "-PskrapeitVersion=$RELEASE_VERSION"
+  python3 -B .github/scripts/central_bundle.py prepare "$repo" build/verified-release.json \
+    "$RUNNER_TEMP/central.zip" --public-key "$RUNNER_TEMP/test.asc"
+  cat "$GITHUB_STEP_SUMMARY"
+  echo "$RUNNER_TEMP"
+)
+```
+
 ### Publish a candidate or final release
 
 1. Confirm the [Central usage](https://central.sonatype.com/publishing/usage?org=skrape)

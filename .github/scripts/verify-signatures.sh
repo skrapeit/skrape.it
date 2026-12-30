@@ -7,8 +7,13 @@ repo=${1:?Pass the staged Maven repository}
 export GNUPGHOME
 GNUPGHOME=$(mktemp -d "$RUNNER_TEMP/verify.XXXXXXXX")
 key="$GNUPGHOME/public.asc"
-curl -fsS --max-time 30 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$SIGNER" -o "$key" ||
-  curl -fsS --max-time 30 "https://keys.openpgp.org/vks/v1/by-fingerprint/$SIGNER" -o "$key"
+if [[ $# == 2 ]]; then
+  # Offline rehearsal with a disposable public key. The fingerprint check still applies.
+  key=$2
+else
+  curl -fsS --max-time 30 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$SIGNER" -o "$key" ||
+    curl -fsS --max-time 30 "https://keys.openpgp.org/vks/v1/by-fingerprint/$SIGNER" -o "$key"
+fi
 gpg --batch --quiet --import "$key"
 
 count=0

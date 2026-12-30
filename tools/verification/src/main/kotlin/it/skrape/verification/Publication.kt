@@ -31,10 +31,12 @@ private val standaloneTargets = standard + desktop + setOf(
 
 internal fun main(args: Array<String>) {
     val (path, version) = args
-    verifyPublications(path, version, nativeContracts = args.getOrNull(2) == "--native-contracts")
+    val mode = args.getOrNull(2)
+    val manifest = if (mode == "--release-manifest") File(args[3]) else null
+    verifyPublications(path, version, nativeContracts = mode == "--native-contracts", manifest = manifest)
 }
 
-internal fun verifyPublications(path: String, version: String, nativeContracts: Boolean) {
+internal fun verifyPublications(path: String, version: String, nativeContracts: Boolean, manifest: File? = null) {
     val repository = Repository(File(path, "it/skrape"), version)
     val expanded = setOf(BASE, ASYNC, BROWSER, "$BROWSER-dom")
     for (module in multiplatform) {
@@ -52,11 +54,29 @@ internal fun verifyPublications(path: String, version: String, nativeContracts: 
     jvm.forEach { repository.verify(it) }
     println("Verified ${jvm.size} JVM backends and extensions")
     repository.reportSize()
+    if (manifest != null) repository.writeReleaseManifest(manifest)
 }
 
 private class Repository(private val group: File, private val version: String) {
     private val notice = File("html-parser/src/commonMain/resources", NOTICE).readBytes()
     private val publications = mutableListOf<File>()
+    private val payload = mutableSetOf<File>()
+
+    // Enumerate only artifacts confirmed by the publication model, never arbitrary staging directory contents.
+    fun writeReleaseManifest(destination: File) {
+        require(!version.endsWith("-SNAPSHOT"))
+        val files = buildJsonObject {
+            for (file in payload.sortedBy { it.path }) {
+                for (entry in listOf(file, File("$file.asc"))) {
+                    check(entry.isFile && entry.length() > 0) { "Missing or empty file $entry" }
+                    val path = "it/skrape/" + entry.relativeTo(group).invariantSeparatorsPath
+                    put(path, MessageDigest.getInstance("SHA-256").digest(entry.readBytes()).toHexString())
+                }
+            }
+        }
+        destination.parentFile.mkdirs()
+        destination.writeText(files.toString())
+    }
 
     fun reportSize() {
         val files = publications.flatMap { directory ->
@@ -75,6 +95,11 @@ private class Repository(private val group: File, private val version: String) {
         val directory = group.resolve("$artifact/$version")
         fun published(suffix: String): File = directory.resolve("$artifact-$version$suffix").also {
             check(it.isFile && it.length() > 0) { "Missing or empty file $it" }
+            payload += it
+        }
+        // The publishing convention shares the root tooling metadata for standard target sets.
+        if (targets.isNotEmpty() && (module == "skrapeit" || targets != standard)) {
+            payload += directory.resolve("$artifact-$version-kotlin-tooling-metadata.json")
         }
         val binary = published(extension(target))
         if (target == "android") verifyAndroidManifest(binary)
@@ -106,6 +131,7 @@ private class Repository(private val group: File, private val version: String) {
             val artifact = directory.resolve(name)
             val digest = MessageDigest.getInstance("SHA-256").digest(artifact.readBytes()).toHexString()
             check(digest == file.string("sha256")) { "Incorrect SHA-256 for $artifact" }
+            payload += artifact
         }
     }
 
