@@ -67,13 +67,12 @@ jobs:
       - name: Check recipe and Kotlin fixture parity and link the native app
         run: |
           ./gradlew -p cli --max-workers=2 :engine:jvmTest ":engine:${TARGET}Test" ":app:${TARGET}Test" \
-            ":app:linkReleaseExecutable$SUFFIX" ":app:linkProbeReleaseExecutable$SUFFIX" --stacktrace
+            ":app:linkReleaseExecutable$SUFFIX" --stacktrace
 
       - name: Collect the test binary and harness
         run: |
           mkdir -p cli/build/smoke
           cp "cli/app/build/bin/$TARGET/releaseExecutable/skrape.kexe" cli/build/smoke/skrape
-          cp "cli/app/build/bin/$TARGET/probeReleaseExecutable/probe.kexe" cli/build/smoke/probe
           cp -R "$(cat cli/app/build/konan.txt)/licenses" cli/build/smoke/kotlin-native-licenses
           cp cli/CLI-NOTICES.txt cli/build/smoke/
           cp LICENSE html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt cli/build/smoke/
@@ -123,6 +122,6 @@ jobs:
           {
             echo '```'
             cat build.txt
-            bash check.sh ./skrape ./probe
+            bash check.sh ./skrape
             echo '```'
           } 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

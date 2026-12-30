@@ -2,6 +2,13 @@ name: Native contracts
 
 on:
   workflow_dispatch:
+    inputs:
+      cli_version:
+        description: "Optional combined CLI rehearsal, e.g. 0.2.0. No release or tag."
+        type: string
+      source:
+        description: "Full master SHA required for a versioned rehearsal"
+        type: string
   pull_request:
     paths:
       - ".github/workflows/native-contracts.yml"
@@ -20,6 +27,11 @@ on:
       - "browser/dom/worker/**"
       - "browser/dom/protocol/**"
       - "browser/dom/src/**"
+      - "skills/skrape-cli/**"
+      - "cli/build.sh"
+      - "cli/release/**"
+      - "cli/contracts/v1/**"
+      - "cli/examples/four-shops/**"
       - "cli/app/**"
       - "cli/dom/**"
       - "cli/CLI-NOTICES.txt"
@@ -47,9 +59,19 @@ concurrency:
 jobs:
   contracts:
     runs-on: macos-26
-    timeout-minutes: 80
+    timeout-minutes: 95
+    outputs:
+      package_digest: ${{ steps.inventory.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
+      - name: Require a reviewed master revision for a versioned CLI
+        if: inputs.cli_version != '' || inputs.source != ''
+        env:
+          VERSION: ${{ inputs.cli_version }}
+          SOURCE: ${{ inputs.source }}
+        run: |
+          [[ $GITHUB_REF == refs/heads/master && $SOURCE == "$GITHUB_SHA" ]] || exit 1
+          [[ ${#VERSION} -le 64 && $VERSION =~ ^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]] || exit 1
       - uses: actions/setup-java@v6
         with:
           java-version: "25"
@@ -58,6 +80,8 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-37.0"
+      - name: Check host and worker cleanup assertions
+        run: python3 -B cli/dom/test_qualification.py
       - name: Verify the desktop artifacts, ABI and macOS tests
         run: bash tools/verification/check-native-contracts.sh
       - name: Collect cross-compiled Linux tests
@@ -76,8 +100,25 @@ jobs:
         run: bash tools/verification/check-native-online.sh 0.0.0-native-contracts
       - name: Check CLI grants and the HTTP provider against the staged library
         run: bash tools/verification/check-cli-http.sh 0.0.0-native-contracts
-      - name: Package and test the two isolated DOM CLI layouts
+      - name: Verify the public CLI and worker layouts over 1000 sessions
+        env:
+          CLI_QUALIFY: "true"
+          CLI_CANDIDATE: ${{ inputs.cli_version }}
         run: bash tools/verification/check-cli-dom.sh 0.0.0-native-contracts
+      - name: Check both archives and record the complete payload
+        id: inventory
+        working-directory: cli/build/packages
+        run: |
+          files=(cli-v*/*)
+          [[ ${#files[@]} == 8 ]] || exit 1
+          export LC_ALL=C
+          echo "digest=$(shasum -a 256 "${files[@]}" | sort | shasum -a 256 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: combined-cli
+          path: cli/build/packages/
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-contract-tests
@@ -92,11 +133,11 @@ jobs:
       matrix:
         include:
           - target: linuxX64
-            os: ubuntu-latest
+            os: ubuntu-24.04
           - target: linuxArm64
             os: ubuntu-24.04-arm
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -152,7 +193,7 @@ jobs:
       - name: Verify the signed rehearsal archives, offline rendering and cleanup
         if: matrix.target == 'linuxX64'
         working-directory: linuxX64/dom-cli
-        run: python3 check.py linuxX64
+        run: python3 -B check.py linuxX64 --qualify
       - name: Exercise one granted shop with the isolated CLI worker
         if: matrix.target == 'linuxX64'
         working-directory: linuxX64/dom-online
@@ -161,3 +202,51 @@ jobs:
           python3 online.py ./skrape-fixture ./skrape-public
           python3 -B jobs.py ./skrape-fixture
           python3 -B live.py ./skrape-fixture
+
+  attest_cli:
+    needs: [contracts, linux]
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.cli_version != '' &&
+      github.repository == 'skrapeit/skrape.it' && github.ref == 'refs/heads/master' &&
+      inputs.source == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: combined-cli
+          path: verified
+      - name: Require both platform archives and check provenance inputs
+        env:
+          VERSION: ${{ inputs.cli_version }}
+          EXPECTED: ${{ needs.contracts.outputs.package_digest }}
+        working-directory: verified
+        run: |
+          export LC_ALL=C
+          test "$(sha256sum cli-v*/* | sort | sha256sum | cut -d' ' -f1)" = "$EXPECTED"
+          cd "cli-v$VERSION"
+          for target in macos-arm64 linux-x64; do
+            name="skrape-cli-v$VERSION-$target"
+            jq -e --arg sha "$GITHUB_SHA" --arg version "$VERSION" --arg target "$target" \
+              '.source == $sha and .version == $version and .platform == $target and .engines == ["html","http","dom"]' "$name.json"
+            sha256sum --strict -c "$name.sha256"
+            test "$(sha256sum "$name.tar.gz" | cut -d' ' -f1)" = "$(jq -r .sha256 "$name.json")"
+            test "$(sha256sum "$name.cdx.json" | cut -d' ' -f1)" = "$(jq -r .sbomSha256 "$name.json")"
+          done
+          test "$(find .. -type f | wc -l)" = 8
+      - uses: actions/attest@v4
+        with:
+          subject-path: 'verified/cli-v*/*'
+      - name: Verify attestations against the approved workflow and revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in verified/cli-v*/*; do
+            gh attestation verify "$file" --repo skrapeit/skrape.it --source-digest "$GITHUB_SHA" \
+              --source-ref refs/heads/master --signer-workflow skrapeit/skrape.it/.github/workflows/native-contracts.yml
+          done

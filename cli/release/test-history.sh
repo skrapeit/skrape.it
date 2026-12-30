@@ -77,6 +77,15 @@ expect_selection v2.0.1 false HEAD^
 subjects=$(bash "$selector" --subjects)
 if grep -q 'score the study' <<< "$subjects"; then exit 1; fi
 mkdir -p .github/scripts .github/workflows
+echo "native" > .github/workflows/native-contracts.yml
+echo "stage" > tools/verification/check-native-contracts.sh
+echo "guide" > README.md
+mkdir -p docs/2.0
+echo "guide" > docs/2.0/architecture.md
+git add .github README.md docs tools/verification/check-native-contracts.sh
+git commit -qm 'Review the combined CLI package'
+expect_selection v2.0.1 false
+expect_selection v2.0.1 false HEAD^
 echo "filters" > .github/scripts/library-base.sh
 git add .github
 git commit -qm 'Keep the CLI out of snapshot selection'

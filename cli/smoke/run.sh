@@ -2,7 +2,7 @@
 # Runs inside the Linux container or with the macOS sandbox command as arguments.
 set -euo pipefail
 
-# Test the shipped command inside the same isolation boundary as the fixed probe.
+# All checks use the shipped executable inside the same isolation boundary.
 result=$(env -i HOME="$PWD/empty" XDG_CACHE_HOME="$PWD/empty" PATH=/nonexistent "$@" \
     ./skrape extract - --css 'main .now' --attr data-eur-cents --type uint --key price < offer.html)
 [[ $result == *'"rows":[{"price":49900}]'* && $result == *'"exit":0}'* ]] || exit 1
@@ -32,21 +32,19 @@ run_cli run empty/job.json --save empty/second --save-inputs > /dev/null
 delta=$(run_cli diff empty/first empty/second --key id)
 [[ $delta == *'"kind":"changed"'* && $delta == *'"changes":1'* ]] || exit 1
 
-probe() {
+measure_offer() {
     env -i HOME="$PWD/empty" XDG_CACHE_HOME="$PWD/empty" PATH=/nonexistent "$@" ./measure
 }
 
 for sample in {1..21}; do
-    cat offer.html | probe "$@"
+    measure_offer "$@" < offer.html
 done
 
-# This fixed probe exits 1 with no output on invalid input.
+# Reject malformed UTF-8 and oversized input before exposing any row.
 reject() {
-    local bytes status=0
-    bytes=$(probe "$@" | wc -c) || status=$?
-    [[ $status == 1 && $bytes -eq 0 ]] || exit 1
+    local output status=0
+    output=$(run_cli extract - --css h1 2>/dev/null) || status=$?
+    [[ $status == 4 && $output == *'"rows":[]'* && $output == *"\"code\":\"$1\""* ]] || exit 1
 }
-
-reject "$@" < /dev/null
-{ printf '\377'; cat offer.html; } | reject "$@"
-{ cat offer.html; head -c 65536 /dev/zero; } | reject "$@"
+printf '\377' | reject ACQUISITION_FAILED
+head -c 1048577 /dev/zero | reject LIMIT_REACHED

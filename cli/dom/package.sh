@@ -5,39 +5,47 @@ cd "$(dirname "$0")/../.."
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$scratch/key.pem" 2>"$scratch/key.log"
+layouts=(single)
+if [[ ${1:-} != --single ]]; then layouts=(single companion embedded); fi
+read -r built < cli/app/build/generated/buildInfo/identity.txt
+tag=cli-v${CLI_CANDIDATE:-$built}
+source_id=local
+if [[ -n ${CLI_CANDIDATE:-} ]]; then source_id=$(git rev-parse HEAD); fi
 for target in macosArm64 linuxX64; do
     out="build/tests/$target/dom-cli"
     mkdir -p "$out"
     openssl pkey -in "$scratch/key.pem" -pubout -out "$out/rehearsal.pub"
     cp cli/dom/{check.py,live.py,online.py,qualify.py,shop-b.html,shop-b.json,shop-b-recipe.json} "$out/"
-    for kind in companion embedded single; do
+    for kind in "${layouts[@]}"; do
         stage="$scratch/$target-$kind"
-        mkdir -p "$stage/notices"
-        variant=$kind
+        archive="$out/skrape-$kind-$target.tar.gz"
         if [[ $kind == single ]]; then
-            variant=embedded-public
-            cp cli/dom/{shop-b.html,shop-b.json,shop-b-recipe.json,two_sessions.py} "$stage/"
-            cp cli/dom/SINGLE.md "$stage/README.md"
-            cp skills/skrape-cli/SKILL.md "$stage/"
-        fi
-        cp "cli/build/linked/$target/skrape-$variant.kexe" "$stage/skrape"
-        chmod 755 "$stage/skrape"
-        cp LICENSE cli/CLI-NOTICES.txt "$stage/"
-        printf '\nkotlinx.coroutines by JetBrains\nhttps://github.com/Kotlin/kotlinx.coroutines\nKtor HTTP by JetBrains\nhttps://github.com/ktorio/ktor\n' >> "$stage/CLI-NOTICES.txt"
-        cp -R "$(cat cli/app/build/konan.txt)/licenses" "$stage/kotlin-native-licenses"
-        cp "cli/build/dom/payload/$target/"{*LICENSE,*NOTICES.txt} "$stage/notices/"
-        cp html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt "$stage/THIRD-PARTY-NOTICES.txt"
-        cp browser/dom/src/jvmMain/resources/it/skrape/dom/native.sb browser/dom/worker/c/lockdown.c "$stage/"
-        if [[ $kind == companion ]]; then
-            cp "cli/build/dom/payload/$target/skrape-worker" "$stage/"
-            chmod 555 "$stage/skrape-worker"
+            assets="$scratch/$target"
+            package=(python3 -B cli/release/package.py "$target" "$tag" "$source_id" "$assets" --combined)
+            "${package[@]}"
+            "${package[@]}" --verify "$stage"
+            cp "$assets"/*.tar.gz "$archive"
+            platform=macos-arm64
+            if [[ $target == linuxX64 ]]; then platform=linux-x64; fi
+            cp "$assets/skrape-$tag-$platform.json" "$out/manifest.json"
+            mkdir -p "cli/build/packages/$tag"
+            cp "$assets"/* "cli/build/packages/$tag/"
+        else
+            mkdir -p "$stage"
+            shared="$scratch/$target-single"
+            cp -R "$shared"/{notices,kotlin-native-licenses,LICENSE,CLI-NOTICES.txt,THIRD-PARTY-NOTICES.txt,native.sb,lockdown.c} "$stage/"
+            cp "cli/build/linked/$target/skrape-$kind.kexe" "$stage/skrape"
+            chmod 755 "$stage/skrape"
+            if [[ $kind == companion ]]; then
+                cp "cli/build/dom/payload/$target/skrape-worker" "$stage/"
+                chmod 555 "$stage/skrape-worker"
+            fi
+            COPYFILE_DISABLE=1 tar -czf "$archive" -C "$stage" .
         fi
         if [[ $target == macosArm64 ]]; then
             codesign --verify --strict "$stage/skrape"
             codesign --verify --strict "cli/build/dom/payload/$target/skrape-worker"
         fi
-        archive="$out/skrape-$kind-$target.tar.gz"
-        COPYFILE_DISABLE=1 tar -czf "$archive" -C "$stage" .
         openssl dgst -sha256 -sign "$scratch/key.pem" -out "$archive.sig" "$archive"
         openssl dgst -sha256 -verify "$out/rehearsal.pub" -signature "$archive.sig" "$archive"
         (cd "$out" && shasum -a 256 "skrape-$kind-$target.tar.gz" > "skrape-$kind-$target.sha256")

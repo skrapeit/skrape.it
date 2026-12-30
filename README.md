@@ -1,27 +1,24 @@
-<img width="108" align="right" src="skrape.png" alt="skrape{it}"/>
+<img width="96" align="right" src="skrape.png" alt="skrape{it}"/>
 
 # skrape{it}
 
-**Extract data from HTML in Kotlin, in a shell or through an AI agent.**
-Start with a saved page or an HTTP response. If the price appears only after
-you select a variant, run the interaction in the bundled **domBrowser**.
-Keep the page and your extraction rule to reproduce the result offline.
+Extract structured data from HTML in Kotlin, a shell or an AI agent.
+Start with a saved page or an HTTP response. When a price depends on a
+click, use **domBrowser** to select the variant and wait for its quote.
 
-| I want to… | Start here |
+| Use | Start here |
 | --- | --- |
-| Return typed values in a Kotlin application or test | [Kotlin Multiplatform](docs/2.0/README.md) · [Install](docs/2.0/install.md) |
-| Extract JSON from a file, pipe or website | [Native CLI](docs/cli/first-job.md) |
-| Give an agent a local tool with access to specific pages | [MCP over stdio](docs/cli/local-mcp.md) · [Agent Skill](skills/skrape-cli/SKILL.md) |
-| Run JavaScript, click and wait for a result | [domBrowser](docs/2.0/browser.md) · [Offline cinema example](docs/2.0/recipes/javascript.md) |
+| Kotlin Multiplatform | [Install](docs/2.0/install.md) · [Typed extractors](docs/2.0/extractors.md) · [Test an HTML response](docs/2.0/recipes/webtests.md) |
+| Native CLI | [Build and compare four shops](docs/cli/first-job.md) · [Command reference](cli/README.md) |
+| Local MCP server | [Connect an agent](docs/cli/local-mcp.md) · [Extraction skill](skills/skrape-cli/SKILL.md) |
+| Interactive pages | [Run a DOM plan](docs/cli/browser.md) · [Keep several pages open](cli/dom/session.md) |
 
-The Kotlin guides target [2.0.0-rc.3](docs/releases/2.0.0.md).
-CLI and MCP are source previews for Apple Silicon and Linux x64.
-Public CLI downloads are pending. All three run locally without an account.
+The [Kotlin 2.0 guides](docs/2.0/README.md) target the upcoming RC.3.
+CLI and MCP are source previews for Apple Silicon and glibc Linux x64.
+The [combined executable](cli/README.md#build-and-try-it) runs without
+a JVM, an installed browser or an account.
 
-## Which price belongs to the phone?
-
-The phone costs €499. Its case costs €9.99. Both use the class `.now`.
-Scope the price to the product you want.
+## Pick the phone price, skip the accessory
 
 ```sh
 printf '%s' '<aside class="now">9.99</aside><main data-offer="phone"><b class="now">499.00</b></main>' |
@@ -29,9 +26,9 @@ printf '%s' '<aside class="now">9.99</aside><main data-offer="phone"><b class="n
 ```
 
 The result contains `{"value":"499.00"}`. If two prices match, the command
-reports the conflict. [Follow one offer through Kotlin, CLI and MCP](docs/2.0/clients.md).
+reports the conflict. [Compare Kotlin, CLI and MCP on one offer](docs/2.0/clients.md).
 
-In Kotlin, keep the extraction rule separate from the request.
+In Kotlin the same rule works on a saved document and a fetched page.
 
 ```kotlin
 import it.skrape.core.extract
@@ -45,14 +42,12 @@ fun fromFile(html: String) = htmlDocument(html).extract(phonePrice)
 suspend fun fromWebsite(url: String) = skrape(url, phonePrice)
 ```
 
-[Run the JVM project](docs/2.0/README.md#run-the-jvm-quickstart) ·
-[Share an extractor on Android and iOS](docs/2.0/recipes/mobile.md) ·
-[Test an HTML response](docs/2.0/recipes/webtests.md)
+## When does a browser help?
 
-## When the page changes after a click
-
-A cinema page already lists times when it opens. After clicking Tomorrow,
-wait for the **day** to change. Waiting for any showtime could return today’s list.
+The [standalone parser](html-parser/README.md) reads HTML and XML.
+[domBrowser](browser/dom/README.md) executes supported JavaScript in an
+isolated worker. It can click, fill and wait for a specific change. A cinema
+page might already show screenings, so check the selected day too.
 
 ```kotlin
 val tomorrow = page.snapshot {
@@ -61,19 +56,9 @@ val tomorrow = page.snapshot {
 }
 ```
 
-[domBrowser](browser/dom/README.md) runs supported scripts and actions in
-an isolated local process without a separate browser download. For precise
-layout, graphics or browser APIs outside its coverage, use
-[Playwright or direct CDP](docs/2.0/browser.md#when-to-use-chromium).
-An agent with an existing browser can [hand over the rendered HTML](cli/handoff/README.md).
+[Run the cinema example](docs/2.0/recipes/javascript.md). When a page
+depends on layout, graphics or broader browser APIs, use
+[Chromium](docs/2.0/browser.md#when-to-use-chromium).
+Already have a rendered tab? [Pass a capture](cli/handoff/README.md).
 
-## Packages and targets
-
-See the [Gradle and Maven instructions](docs/2.0/install.md) for your target or
-[build the CLI](cli/README.md#build-and-try-it). Keep the Kotlin modules on one
-version. The CLI has its [own release schedule](docs/cli/roadmap.md).
-
-[Standalone parser](html-parser/README.md) · [Browser backends](docs/2.0/browser.md) ·
-[Target matrix](docs/2.0/install.md#packages-and-targets) · [Architecture](docs/2.0/architecture.md)
-
-[Docs](https://docs.skrape.it/) · [Recipes](docs/2.0/recipes.md) · [Migration](docs/2.0/migration.md) · [1.x archive](https://github.com/skrapeit/skrapeit-docs) · [Examples](examples/README.md) · [Kotlin skill](skills/skrapeit/SKILL.md) · [Roadmap](docs/roadmap/README.md) · [Contribute](CONTRIBUTE.md) · [MIT](LICENSE) · [Discussions](https://github.com/skrapeit/skrape.it/discussions) · [Slack](https://kotlinlang.slack.com/archives/CSPDWD4R4) · [Sponsor](https://www.paypal.me/skrapeit)
+[Docs](https://docs.skrape.it/) · [Examples](examples/README.md) · [Architecture](docs/2.0/architecture.md) · [Migration and 1.x archive](docs/2.0/migration.md) · [Contribute](CONTRIBUTE.md) · [MIT](LICENSE) · [Discussions](https://github.com/skrapeit/skrape.it/discussions) · [Sponsor](https://www.paypal.me/skrapeit)

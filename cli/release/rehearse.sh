@@ -47,7 +47,7 @@ case "$(uname -sm)/$target" in
     "Darwin arm64/macosArm64")
         codesign --verify --strict skrape
         sandbox=(/usr/bin/sandbox-exec -D "BINARY=$PWD/skrape" -D "METER=$PWD/skrape"
-            -D "PROBE=$PWD/skrape" -D "RUNS=$PWD/empty" -f offline.sb)
+            -D "RUNS=$PWD/empty" -f offline.sb)
         if bash check.sh wrong-version "${sandbox[@]}" 2>"$temp/wrong-version.log"; then
             echo "Package harness accepted an incorrect CLI version" >&2
             exit 1

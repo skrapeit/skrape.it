@@ -1,10 +1,28 @@
-# Local CLI preview release
+# CLI release rehearsals
 
 **Candidate rehearsal only.** The tag for a CLI release has the form
 `cli-vX.Y.Z`. Library versions and Maven Central are independent. There is
 no public preview download in this change. The
 [CLI preview workflow](../../.github/workflows/cli-preview.yml) never
 creates a tag or GitHub Release. Pull requests get no signing identity.
+
+## Combined HTTP and DOM candidate
+
+Use [Native contracts](../../.github/workflows/native-contracts.yml) with
+`cli_version=0.2.0` and `source` set to the full reviewed master SHA.
+Leave both empty for a development run. The two hosts test the same
+archives as the local [combined build](../build.sh). Each runs the packaged
+shop, replay, local MCP, named sessions and 1,000 worker cycles. Check the
+log for peak child RSS, isolation, rejected stale revisions and cleanup.
+
+For a versioned master run, only after both hosts pass, the workflow
+compares all eight files with the original build digest and attests their
+origin. Download the `combined-cli` artifact into a fresh directory and
+enter its `cli-v0.2.0` subdirectory. Use the verification loop below
+with `tag=cli-v0.2.0` and `workflow=native-contracts.yml`. Confirm the
+manifest’s parser digest and worker SHA-256 against `skrape capabilities`.
+A disposable test signature or GitHub provenance cannot replace Apple
+signing and notarization. This workflow has no release or Maven permissions.
 
 ## Release notes for the 0.1.0 candidate
 
@@ -46,13 +64,14 @@ layouts are separate experiments. The local package needs neither of them.
 
 ```sh
 tag=cli-v0.1.0
+workflow=cli-preview.yml
 : "${approved_sha:?set the reviewed full master SHA}"
 for host in macos-arm64 linux-x64; do
   name=skrape-$tag-$host
   for suffix in tar.gz json cdx.json sha256; do
     gh attestation verify "$name.$suffix" --repo skrapeit/skrape.it \
       --source-digest "$approved_sha" --source-ref refs/heads/master \
-      --signer-workflow skrapeit/skrape.it/.github/workflows/cli-preview.yml || exit 1
+      --signer-workflow "skrapeit/skrape.it/.github/workflows/$workflow" || exit 1
   done
   shasum -a 256 -c "$name.sha256" || exit 1
 done

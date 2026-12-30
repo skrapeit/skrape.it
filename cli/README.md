@@ -1,33 +1,40 @@
-# skrape{it} CLI development
+# Native CLI reference
 
-The [single executable](dom/README.md) combines public HTTP, domBrowser, sessions and MCP.
-The default build works offline. For an explicitly granted URL input, see the
-[HTTP preview](http/README.md) and its destination and response limits.
-To render scripted local HTML with the optional isolated worker, see the
-[DOM package rehearsal](dom/README.md). Keep a page alive between commands
-with a [foreground DOM session](dom/session.md) over a prompt, JSON Lines or MCP.
+[First job](../docs/cli/first-job.md) · [Local MCP](../docs/cli/local-mcp.md) · [Browser sessions](dom/session.md) · [Distribution](../docs/cli/distribution.md)
 
-[First job](../docs/cli/first-job.md) · [Local MCP](../docs/cli/local-mcp.md) · [Choose a client](../docs/2.0/clients.md)
+## Build and try it
 
-For packaged builds see the [offline quickstart](release/QUICKSTART.md),
-[preview rehearsal](release/README.md) and [agent skill](../skills/skrape-cli/SKILL.md).
+Use the [repository prerequisites](../CONTRIBUTE.md) and run from its root.
+The complete build requires Apple Silicon and Xcode. It produces macOS
+ARM64 and Linux x64 executables with HTTP, domBrowser, sessions and MCP.
 
-For a bounded local multi-source refresh, use
-[`run --compact` or MCP `run_job`](mcp/README.md#refresh-a-reviewed-local-job).
-The host can replace a failed capture and request only that source again.
-For a [controlled online refresh](mcp/README.md#refresh-an-approved-online-job),
-approve the sources and a call budget separately.
+```sh
+bash cli/build.sh
+binary="$PWD/cli/build/linked/macosArm64/skrape-embedded-public.kexe"
+"$binary" capabilities --require session
+```
 
-For a bounded multi-page vacancy comparison, try the experimental
-[`listing` command](http/listings.md) with local captures or an approved HTTP origin.
+The [archives](../docs/cli/distribution.md) contain examples and component
+inventories. To rebuild with an existing [private library repository](dom/README.md#build-against-a-pinned-library),
+use `bash cli/build.sh --staged`. Rerun the full build after library changes.
+
+For static extraction and offline MCP, choose the host and build only the local CLI.
+
+```sh
+# On Apple Silicon
+./gradlew -p cli :app:linkReleaseExecutableMacosArm64
+binary="$PWD/cli/app/build/bin/macosArm64/releaseExecutable/skrape.kexe"
+
+# On glibc Linux x64
+./gradlew -p cli :app:linkReleaseExecutableLinuxX64
+binary="$PWD/cli/app/build/bin/linuxX64/releaseExecutable/skrape.kexe"
+```
+
+`capabilities --require html|http|dom|session` checks one feature. An
+unavailable feature exits 2 with a diagnostic on stderr. HTTP availability
+describes the build. The probe makes no web request and grants no access.
 
 ## Run the local CLI
-
-The [#412](https://github.com/skrapeit/skrape.it/issues/412) development
-build reads UTF-8 files or stdin on macOS ARM64 and glibc Linux x64. Follow
-the [build instructions](#build-and-try-it) below and keep the resulting
-`binary` variable. The executable runs without an installed JVM, browser
-or account. From the repository root try these examples.
 
 ```sh
 "$binary" --help
@@ -68,8 +75,8 @@ It validates all recipes before reading a page. An invalid rule rejects the
 entire job. An unreadable page fails just its source. Input limits are
 1,048,576 bytes per page, 131,072 per job or recipe and 64 sources per run.
 Use `capabilities` to inspect versions, operations and other budgets. A
-composite build reports the SHA-256 of the parser and DSL Kotlin sources
-as `parserVersion`. Staged builds report the resolved library version.
+checkout and its private Native build report the same source digest as
+`parserVersion`. A versioned Maven build reports the resolved version.
 Keep old binaries for runs saved with the previous `checkout` identifier.
 
 Choose `--format json` (default), `--format jsonl` or `--format table`.
@@ -81,7 +88,7 @@ requiring review. A complete success exits 0. Preflight exits 2 with a
 single diagnostic on stderr and empty stdout. All sources failing or a
 broken output pipe gives exit 4. Always check the summary and process exit.
 
-This local build reports `CAPABILITY_UNAVAILABLE` for bound inputs, URL
+The offline build reports `CAPABILITY_UNAVAILABLE` for bound inputs, URL
 acquisition and browser actions. Select only the fields you need.
 
 The [four-shop example](examples/four-shops/README.md) shows how a host can
@@ -280,94 +287,16 @@ the commands below. Gradle embeds the checked-in contract examples in
 the test binaries so the native targets and JVM compare the same inputs
 with both the Kotlin API and the expected v1 rows and diagnostics.
 
-## Native parser probe
-
-[Issue #410](https://github.com/skrapeit/skrape.it/issues/410) tests one
-question. Can a single executable read a saved offer in an empty environment
-without a network connection or another runtime?
-
-The probe reads up to 64 KiB of UTF-8 HTML from stdin. In the
-[synthetic fixture](smoke/offer.html), the first price belongs to an accessory.
-The [shared extractor](engine/src/commonMain/kotlin/it/skrape/cli/Offer.kt)
-selects exactly one `main[data-offer='Schwarz – 256 GB']`, then exactly one
-`.now` inside it. The en dash in the selector makes decoding observable.
-It prints the ASCII digits in `data-eur-cents` followed by a newline.
-Invalid UTF-8, oversized input and unresolved offers exit 1 with empty stdout.
-Use synthetic inputs only. The rule and exit behavior are specific to this
-experiment. The probe executable still runs only this fixed rule.
-
-### Build and try it
-
-Use the repository [build prerequisites](../CONTRIBUTE.md) and run from its
-root. The build uses Gradle 9.9.4, Kotlin 2.5.0, JDK 25 and the default
-Kotlin/Native release linker settings. Downloading build dependencies can
-require network access. On macOS select the full Xcode installation.
-
-On Apple Silicon run
+## Test an executable
 
 ```sh
-./gradlew -p cli --max-workers=2 :engine:jvmTest :engine:macosArm64Test \
-  :app:linkReleaseExecutableMacosArm64 :app:linkProbeReleaseExecutableMacosArm64
-target=macosArm64
-binary=cli/app/build/bin/$target/releaseExecutable/skrape.kexe
+bash cli/smoke/check.sh "$binary"
 ```
 
-On Linux x64 run
-
-```sh
-./gradlew -p cli --max-workers=2 :engine:jvmTest :engine:linuxX64Test \
-  :app:linkReleaseExecutableLinuxX64 :app:linkProbeReleaseExecutableLinuxX64
-target=linuxX64
-binary=cli/app/build/bin/$target/releaseExecutable/skrape.kexe
-```
-
-Check the output and run the offline test on the corresponding host.
-
-```sh
-probe=cli/app/build/bin/$target/probeReleaseExecutable/probe.kexe
-"$probe" < cli/smoke/offer.html  # 49900
-bash cli/smoke/check.sh "$binary" "$probe"
-```
-
-To check the packaged CLI as a subprocess, set up the [test environment](contracts/README.md#check-the-examples)
-and run `SKRAPE="$binary" cli/contracts/build/venv/bin/python cli/contracts/test_command.py -v`.
-For an offline staged build, also set `SKRAPE_STAGED_VERSION` to the
-library version passed to Gradle so the harness checks that exact coordinate.
-Only the test harness needs Python.
-
-### Repeat the measurements
-
-The [probe workflow](../.github/workflows/cli-native.yml) downloads the
-binary and test files to fresh runners without a repository checkout. The
-test copies the executable outside the build tree. Its environment contains
-an empty home and cache directory and an unusable `PATH`. No global install,
-JVM, Node, Python or browser is needed by the executable.
-
-- **macOS ARM64** uses [a sandbox profile](smoke/offline.sb) that denies
-  network access and file writes. Only the CLI, meter and probe may execute.
-  The harness uses Xcode and `sandbox-exec`.
-- **Linux x64** runs unprivileged in a read-only Ubuntu 24.04 container
-  pinned by digest with `--network=none` and all capabilities dropped.
-  The harness uses a C compiler, binutils and Docker on Ubuntu 24.04.
-  Pull the image in [check.sh](smoke/check.sh) before disconnecting the host.
-
-Each job summary includes the build revision and tool versions, file sizes,
-SHA-256 hashes, dynamic libraries and OS metadata. For each of 21 processes,
-the same 194-byte fixture must yield exactly `49900`. The test-only
-[meter](smoke/measure.c) measures from spawning the executable until it exits,
-inside the sandbox or container, including parsing and output. It records
-peak resident memory via `wait4`. The first launch has an empty application
-cache. OS caches may already be warm. The next 20 launches give nearest-rank
-p50 and p95. Three more launches reject empty, malformed and oversized input.
-
-Local release builds against parser revision `7a1c1334` reported the
-following dependencies. These binary requirements do not establish the
-oldest supported OS. Use the job summaries for measurements on native hardware.
-
-| Target | Observed requirements |
-| --- | --- |
-| macOS ARM64 | Mach-O minimum macOS 12.0. System libraries libSystem, libc++, libobjc, libresolv, Foundation and CoreFoundation. |
-| Linux x64 | ELF loader `/lib64/ld-linux-x86-64.so.2`, glibc symbols through 2.14, libc, libm, libpthread, libdl, libresolv, libutil, librt, libcrypt.so.1 and libgcc_s.so.1. Tested container uses glibc 2.39. |
+This offline check measures the real `extract` command with a UTF-8 product
+selector and records startup and peak RSS. The [contract tests](contracts/README.md#check-the-examples)
+also cover invalid inputs, streaming, MCP, saved runs and regression checks.
+See the [checkout workflow](../.github/workflows/cli-native.yml) for both hosts.
 
 ## Reuse a browser capture
 
@@ -393,8 +322,9 @@ add both flags to the build command. Only that repository can supply
 ./gradlew -p cli -PskrapeitRepository="$PWD/build/maven-smoke-test" -PskrapeitVersion=2.0.0-rc.3 :engine:jvmTest
 ```
 
-The probe workflow checks the root publication task graph with
+The native workflow checks the root publication task graph with
 `./gradlew --dry-run publishToMavenLocal`. Existing library CI stages and
 [verifies the publication inventory](../tools/verification/src/main/kotlin/it/skrape/verification/Publication.kt)
-independently. The CLI workflow has read-only repository permissions, creates
-short-lived test artifacts and never creates tags or publishes a release.
+independently. The [combined workflow](../.github/workflows/native-contracts.yml)
+can attest candidate files on an explicit master dispatch. Neither workflow
+creates tags or publishes a release.
