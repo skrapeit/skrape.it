@@ -74,8 +74,9 @@ A pair can have both a lower minimum and a higher maximum. Only Blood on
 rose from a previous high of 137.1 ms to 137.7 ms in E and 138.9 ms in F.
 
 All seven runs used the same code on one host over three days. These changes
-alone cannot establish a regression. Performance budgets remain open.
-CI checks correctness only.
+alone cannot establish a regression. The [timing budgets](benchmark.md#check-the-linux-arm64-timing-budgets)
+use all seven runs as a fixed reference for this host. They require two
+consecutive increases above the same limit. CI checks correctness only.
 
 ## Repeat this comparison
 

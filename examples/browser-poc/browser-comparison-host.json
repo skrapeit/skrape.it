@@ -1,0 +1,36 @@
+{
+  "os": "Linux 7.2.12-orbstack-00394-gbecdd6130068 aarch64",
+  "jvm": "Eclipse Adoptium 21.0.13.1+2-LTS",
+  "coordinatorProcessors": 4,
+  "coordinatorMaxHeapBytes": 805306368,
+  "cgroupV2": {
+    "cpu.max": "400000 100000",
+    "memory.max": "3221225472",
+    "pids.max": "512"
+  },
+  "fixtures": "browser-fixtures-0.2.0.jar",
+  "artifactSha256": {
+    "browser-fixtures-0.2.0.jar": "4571bdad1d9b21600832f67f653208c91124554bdc7d080d5fb1036fae3d368a",
+    "browser-poc-jvm.jar": "46ac194929643f43f68682630c836cae6cb476cb751ae25fea844e1f61cfc2ff"
+  },
+  "todoMvc": "ff43b02e59dfa604386bb382034b2cd07c2bcd8a",
+  "resourcePolicy": "Loopback fixtures, same-origin GETs, domBrowser BROWSER, CDP browser defaults",
+  "sampleIntervalMs": 10,
+  "engines": {
+    "dom": {
+      "version": "dom-jvm-2.0.0-SNAPSHOT.jar"
+    },
+    "chromium": {
+      "version": "Chrome Headless Shell 160.0.8195.19 (container sandbox only)",
+      "sha256": "639e4e8b9caf22d6adae975366f6474b3115514277d3a840a6bd5e5091e6667c"
+    },
+    "blood": {
+      "version": "0.1.12",
+      "sha256": "c9cc5b4592619fdae0e86c491b42a54c2c709225437895a748654344f5b60020"
+    }
+  },
+  "omissions": [
+    "CPU and peaks are sampled. Brief children may be missed and RSS may count shared pages more than once.",
+    "Each render launches a fresh browser or worker. Warm runs reuse only the adapter JVM."
+  ]
+}

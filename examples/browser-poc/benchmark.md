@@ -130,6 +130,52 @@ timings. Keep raw reports for review. Compare the spread of each case's p50 and 
 independent runs. Collect enough observations for the tail before proposing a time budget.
 A short run with three or six samples reports the maximum as p95.
 
-Agree on a budget per host, engine and case with the maintainers after reviewing the variance.
-Rebaseline after changes to the dispatcher, runner or engine. CI checks correctness only.
-A new failed case always warrants investigation, even if the remaining cases run faster.
+## Check the Linux ARM64 timing budgets
+
+The [seven runs](browser-comparison.md) from 28–30 December 2026 define the
+reference for this host. Compare two consecutive, complete runs of the **same
+candidate**. Run the [checker](../../.github/scripts/browser_budgets.py) from
+the repository root after collecting both JSON files.
+
+```sh
+python3 -B .github/scripts/browser_budgets.py build/first.json build/second.json
+```
+
+1. Follow the [pinned comparison setup](browser-comparison.md#repeat-this-comparison)
+   on the same isolated machine. Use the original runner, fixtures and browser
+   binaries. Run all three engines for 30 rounds. Label the candidate with
+   `SKRAPE_REVISION`. Keep its DOM, CDP and async JARs identical between runs.
+2. Use a fresh container for each run. Keep both reports and the browser exit
+   codes, even on failure. Never skip an intervening run. After an interruption,
+   investigate it and start a new pair.
+3. Check the image, underlying Chromium binary, CPU and network isolation
+   independently. The [recorded host fields](browser-comparison-host.json)
+   include the launcher hash. They cannot establish machine identity, the
+   shell binary behind the launcher or whether you omitted a run.
+
+The checker validates the raw outcomes and recomputes percentiles before
+comparing times. It rejects invalid, incomplete or incompatible reports.
+For each of 57 engine and case pairs, take the median of the seven p50
+values and separately of the seven p95 values in the [case table](browser-comparison.csv).
+Use only the reference and repeats A through F, even if later runs are added.
+
+| Metric | Required increase in each run | Result |
+| --- | --- | --- |
+| p50 | More than 10% **and** more than 5 ms | Warning |
+| p95 | More than 20% **and** more than 10 ms | Diagnostic |
+
+Both runs must exceed the limit for the same engine, case and percentile.
+For example, domBrowser's static p50 reference is 4.296 ms. Its limit is
+9.296 ms because the 5 ms minimum exceeds 10% of the reference. Exactly
+9.296 ms does not count. A single spike produces no warning. At 30 samples,
+p95 is the second slowest observation, so inspect its raw timings before
+drawing conclusions.
+
+Timing signals exit successfully. First renders, warmups and the missing
+selector control count toward correctness only. Unexpected results, timeouts
+or unavailable workers still fail the run. CPU, memory and thread readings
+remain descriptive. CI runs the offline correctness check and tests the
+rules on synthetic inputs. It does not time shared runners against this host.
+
+Collect a new baseline before changing the host, runner, external engine,
+dispatcher or resource policy. Keep other hosts separate.

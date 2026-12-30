@@ -82,11 +82,15 @@ def case_fields(series):
     return fields
 
 
+def expected_status(engine, case):
+    if case == "missing-selector":
+        return "expected-missing" if engine == "dom" else "expected-timeout"
+    return "pass"
+
+
 def check_cases(series):
     for where, row in table(CASES_CSV, case_fields(series), product(ENGINES, CASES)):
-        expected = "pass"
-        if row["case"] == "missing-selector":
-            expected = "expected-missing" if row["engine"] == "dom" else "expected-timeout"
+        expected = expected_status(row["engine"], row["case"])
         require(row["expected"] == expected and int(row["trialsPerSeries"]) == ROUNDS,
                 f"{where}: wrong control or rounds")
         for run in series:
