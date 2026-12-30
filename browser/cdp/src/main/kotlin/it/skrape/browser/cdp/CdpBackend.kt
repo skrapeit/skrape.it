@@ -2,9 +2,10 @@ package it.skrape.browser.cdp
 
 import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserCondition
+import it.skrape.browser.BrowserControl
+import it.skrape.browser.BrowserControlExecutor
 import it.skrape.browser.BrowserOperation
 import it.skrape.browser.BrowserPlan
-import it.skrape.browser.BrowserPlanExecutor
 import it.skrape.browser.UnsupportedBrowserOperation
 import it.skrape.browser.UnsupportedBrowserOption
 import it.skrape.browser.BrowserCapabilities
@@ -35,7 +36,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -50,7 +50,7 @@ private enum class Engine(val label: String, val proxy: ProxyCapabilities) {
 public class CdpBackend private constructor(
     private val executable: Path,
     private val engine: Engine,
-) : BrowserPlanExecutor {
+) : BrowserControlExecutor {
     /** Use Chromium Headless Shell on Linux or macOS. */
     public constructor(executable: Path) : this(executable, Engine.CHROMIUM)
 
@@ -82,6 +82,13 @@ public class CdpBackend private constructor(
         add("condition.count@1")
         add("condition.attribute@1")
         if (engine == Engine.CHROMIUM) add("condition.visibility@1")
+    }
+
+    override val supportedControls: Set<String> get() = when (engine) {
+        Engine.CHROMIUM -> setOf(
+            "control.select@1", "control.check@1", "control.uncheck@1", "control.scrollTo@1", "control.hover@1",
+        )
+        Engine.BLOOD -> emptySet()
     }
 
     override suspend fun execute(plan: BrowserPlan): BrowserSnapshot {
@@ -133,7 +140,7 @@ public class CdpBackend private constructor(
     ): BrowserSnapshot {
         val deadline = Deadline(requestTimeoutMillis(request.timeout), engine.label)
         val profile = Files.createTempDirectory("skrape-cdp-")
-        val sensitive = extension != null || operations.any { it is BrowserCondition }
+        val sensitive = extension != null || operations.any { it !is BrowserOperation.Action }
         val log = if (!sensitive && request.proxyConfig?.username == null && request.headers.isEmpty()) {
             profile.resolve("browser.log")
         } else null
@@ -207,6 +214,8 @@ internal class CdpPage(
     private val session: String,
     val deadline: Deadline,
 ) {
+    private val controls = CdpControls(::awaitElement, ::command)
+
     fun render(
         request: BrowserRequest,
         operations: List<BrowserOperation>,
@@ -234,7 +243,12 @@ internal class CdpPage(
         operations.forEachIndexed { index, operation ->
             when (operation) {
                 is BrowserOperation.Action -> perform(operation.step)
-                is BrowserCondition -> awaitCondition(navigation, index, operation)
+                is BrowserCondition -> withinDeadline(index, operation.capability) { label ->
+                    awaitCondition(navigation, label, operation)
+                }
+                is BrowserControl -> withinDeadline(index, operation.capability) { label ->
+                    controls.perform(label, operation)
+                }
                 else -> throw UnsupportedBrowserOperation(index)
             }
         }
@@ -286,18 +300,7 @@ internal class CdpPage(
                     command("Input.insertText", buildJsonObject { put("text", step.value) })
                 }
             }
-            is BrowserStep.Click -> {
-                val point = awaitElement(step.selector, CLICK_POINT).jsonObject
-                for (type in listOf("mousePressed", "mouseReleased")) {
-                    command("Input.dispatchMouseEvent", buildJsonObject {
-                        put("type", type)
-                        put("x", point.getValue("x").jsonPrimitive.double)
-                        put("y", point.getValue("y").jsonPrimitive.double)
-                        put("button", "left")
-                        put("clickCount", 1)
-                    })
-                }
-            }
+            is BrowserStep.Click -> controls.click(step.selector)
         }
     }
 
@@ -374,38 +377,16 @@ internal class Deadline(
     }
 }
 
-// Wait for two matching frames before sending a single pair of trusted mouse events.
-private const val CLICK_POINT = """
-    return (async () => {
-        // A transform can report the same bounds twice while it is starting or delayed.
-        function hasFiniteMotion() {
-            if (typeof element.getAnimations !== 'function') return false;
-            return element.getAnimations().some(animation => {
-                const effect = animation.effect;
-                if (animation.playState !== 'running' || animation.playbackRate === 0 ||
-                        !Number.isFinite(effect?.getComputedTiming?.().endTime)) return false;
-                return effect.getKeyframes?.().some(frame =>
-                    'transform' in frame || 'translate' in frame || 'rotate' in frame || 'scale' in frame);
-            });
-        }
-        element.scrollIntoView({ block: 'center', inline: 'center' });
-        await new Promise(requestAnimationFrame);
-        if (hasFiniteMotion()) return null;
-        const before = element.getBoundingClientRect();
-        await new Promise(requestAnimationFrame);
-        const rect = element.getBoundingClientRect();
-        if (before.x !== rect.x || before.y !== rect.y ||
-                before.width !== rect.width || before.height !== rect.height || hasFiniteMotion()) return null;
-        if (firstMatch() !== element) return null;
-        const x = rect.x + rect.width / 2;
-        const y = rect.y + rect.height / 2;
-        const root = element.getRootNode();
-        if (!element.contains(root.elementFromPoint(x, y))) {
-            throw new Error('Element center is outside its clickable area');
-        }
-        return { x, y };
-    })();
-"""
+private inline fun withinDeadline(index: Int, capability: String, run: (String) -> Unit) {
+    val label = "step ${index + 1} ($capability)"
+    try {
+        run(label)
+    } catch (_: BrowserTimeout) {
+        throw BrowserTimeout("CDP timed out at $label")
+    } catch (_: TimeoutException) {
+        throw BrowserTimeout("CDP timed out at $label")
+    }
+}
 
 internal const val SNAPSHOT_SCRIPT = """
     (() => {

@@ -163,6 +163,59 @@ The [repeatable price and counter examples](../../examples/browser-poc/README.md
 include action counts for the [CLI interaction cases](https://github.com/skrapeit/skrape.it/issues/427).
 These calls belong to the Kotlin API.
 
+### Select a size and open a delivery menu
+
+In development builds after rc.3, the [direct Chromium CDP adapter](../../browser/cdp/README.md)
+can operate a form, scroll a lazy list into view and move a real browser pointer.
+Use one plan and wait for the page's response to each action.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.cdp.CdpBackend
+import it.skrape.browser.plan
+import it.skrape.browser.render
+import java.nio.file.Path
+import kotlin.time.Duration.Companion.seconds
+
+suspend fun deliveryOptions(shell: Path, url: String): String {
+    val plan = BrowserRequest(url, timeout = 10.seconds).plan {
+        select("#size", value = "XL")
+        check("#delivery")
+        uncheck("#pickup")
+        scrollTo("#more")
+        waitForCount(".item", 3)
+        hover("#menu")
+        waitForVisible("#details")
+    }
+    return CdpBackend(shell).render(plan).html
+}
+```
+
+| Control | Behavior on Chromium |
+| --- | --- |
+| `select` | Choose one enabled option by its exact, case-sensitive DOM value. Empty values work. A multiple select, missing value, duplicate value or disabled option fails. A change sets the selection and dispatches synthetic bubbling `input` then `change` events. |
+| `check`, `uncheck` | Set an enabled checkbox's `checked` state through one DOM `click()`. The normal sequence is `click`, `input`, `change`. Radios and other input types fail. Cancelling the click and restoring the old state fails the action. |
+| `scrollTo` | Call `scrollIntoView` with instant scrolling and center alignment where possible. The target needs a layout box. A scroll can trigger an intersection observer. The adapter sends no wheel input. |
+| `hover` | Wait for a stable, reachable center as for `click`, then send one CDP mouse move without pressing a button. This can activate CSS `:hover` and trusted pointer handlers. |
+
+An enabled control already in the requested state emits no events. Form actions
+use the DOM and can work on hidden controls. They do not operate the native
+option popup or issue trusted mouse clicks. The checkbox comparison uses
+`checked` alone, regardless of `indeterminate`. If a synchronous event handler
+replaces the control or the selected option, the plan fails without retrying.
+Use a wait to observe a page update. Serializing HTML may omit live property changes.
+
+Controls follow the same [selector search](../../browser/cdp/README.md#css-actions-and-shadow-roots)
+and deadline as `click`. The first match wins. A missing target waits, but a
+wrong element, disabled fieldset or missing option on a present select fails
+at that step with `BrowserFailure`. Wait for dynamically populated options
+before calling `select`. An earlier action can already have taken effect.
+
+Only direct Chromium CDP currently declares these controls. A plan with a
+control rejects Blood, domBrowser, Remote v3 and other unsupported backends
+before navigation or an earlier click. The [staged consumer](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserControlsTest.kt)
+uses `plan.validateFor(backend)` to check support without starting a browser.
+
 ## Choose a browser before rendering
 
 Call `capabilities(steps)` with the exact action list. This does not start the browser or

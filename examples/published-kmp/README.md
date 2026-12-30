@@ -32,6 +32,11 @@ applies one mapping to a local document with `page.extract(readArticle)`, to a G
 `skrape(url, readArticle)` and to a configured request with `extract(readArticle)`. It also checks
 relative links after redirects. See the [extractor guide](../../docs/2.0/extractors.md) for the same API with nested models.
 
+The [JVM control example](src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserControlsTest.kt)
+uses named arguments for select, check, uncheck, scroll and hover. It verifies
+support for the entire plan on direct Chromium CDP and early rejection on
+Blood, the bundled DOM renderer and Remote v3.
+
 The [browser example](src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTest.kt)
 reuses one render for `response` and `extract`. The same extractor works without HTTP metadata.
 It combines `withClass("page", "title")` and two `withAttribute` filters.

@@ -51,9 +51,9 @@ public sealed class BrowserCondition(
         BrowserCondition(selector, "condition.visibility@1")
 }
 
-private const val MAX_SELECTOR = 1024
+internal const val MAX_SELECTOR = 1024
 private const val MAX_NAME = 128
-private const val MAX_VALUE = 1024
+internal const val MAX_VALUE = 1024
 private const val MAX_OPERATIONS = 64
 
 private fun validateValue(value: String, partial: Boolean) {
@@ -96,10 +96,12 @@ public class BrowserPlan(request: BrowserRequest, operations: List<BrowserOperat
             throw UnsupportedBrowserOperation(index, operations[index])
         }
         val supported = (backend as? BrowserPlanExecutor)?.supportedConditions.orEmpty()
+        val controls = (backend as? BrowserControlExecutor)?.supportedControls.orEmpty()
         operations.forEachIndexed { index, operation ->
             val allowed = when (operation) {
                 is BrowserOperation.Action -> backend !is BrowserPlanExecutor || mode.actions != null
                 is BrowserCondition -> operation.capability in supported
+                is BrowserControl -> operation.capability in controls
                 else -> false
             }
             if (!allowed) throw UnsupportedBrowserOperation(index, operation)
@@ -126,6 +128,7 @@ public class UnsupportedBrowserOperation(public val stepIndex: Int, operation: B
 private fun BrowserOperation?.label(): String = when (this) {
     is BrowserOperation.Action -> step.action.name
     is BrowserCondition -> capability
+    is BrowserControl -> capability
     else -> "unknown"
 }
 
@@ -145,6 +148,7 @@ public fun BrowserRequest.plan(init: BrowserPlanBuilder.() -> Unit): BrowserPlan
 
 /** Interleave existing actions with conditions on the same live document. */
 @SkrapeItDsl
+@Suppress("TooManyFunctions") // Keep all typed operations on one DSL receiver.
 public class BrowserPlanBuilder internal constructor() {
     internal val operations = mutableListOf<BrowserOperation>()
 
@@ -157,6 +161,31 @@ public class BrowserPlanBuilder internal constructor() {
     public fun press(key: Key): Unit = action(BrowserStep.Press(key))
     public fun javascript(source: String): Unit = action(BrowserStep.JavaScript(source))
     public fun waitFor(selector: String): Unit = action(BrowserStep.WaitFor(selector))
+
+    /** Choose by exact option value. A missing, disabled or duplicate value fails the render. */
+    public fun select(selector: String, value: String) {
+        operations.add(BrowserControl.Select(selector, value))
+    }
+
+    /** Set an enabled checkbox's checked state to true. A matching state emits no events. */
+    public fun check(selector: String) {
+        operations.add(BrowserControl.Check(selector))
+    }
+
+    /** Set an enabled checkbox's checked state to false. A matching state emits no events. */
+    public fun uncheck(selector: String) {
+        operations.add(BrowserControl.Uncheck(selector))
+    }
+
+    /** Scroll the target into view. Follow with a condition for asynchronous changes. */
+    public fun scrollTo(selector: String) {
+        operations.add(BrowserControl.ScrollTo(selector))
+    }
+
+    /** Move the browser pointer to the target's center without a click. */
+    public fun hover(selector: String) {
+        operations.add(BrowserControl.Hover(selector))
+    }
 
     /** Match exact text, or a nonempty substring if [partial] is true. */
     public fun waitForText(selector: String, value: String, partial: Boolean = false) {

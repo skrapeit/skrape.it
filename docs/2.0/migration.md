@@ -412,6 +412,12 @@ On the JVM, opt into `it.skrape.browser.dom.withConditions` for the bundled DOM
 worker. The original `actions` builder, CSS waits, sealed step types and
 Remote v1/v2 requests still work unchanged.
 
+For [form controls, scrolling and hover](browser.md#select-a-size-and-open-a-delivery-menu),
+use a plan with direct Chromium CDP. Existing `BrowserPlanExecutor` implementations
+need no changes. Implement `BrowserControlExecutor` and declare the exact identifiers
+in `supportedControls` only when your engine implements their semantics. A backend
+that supports clicks or JavaScript gains no control capabilities automatically.
+
 The JVM constructor `CdpBackend(executable)` still selects Chromium. To try the
 [Blood Browser preview](../../browser/cdp/README.md#try-a-supplied-blood-browser-executable)
 in the development build after rc.3, pass a verified local executable to
