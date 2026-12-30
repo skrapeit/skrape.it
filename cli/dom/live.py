@@ -22,9 +22,9 @@ def encode(frame):
 
 
 class Client:
-    def __init__(self, host, *source, steps=PLAN, mode="--jsonl", seconds=20):
+    def __init__(self, host, *source, steps=PLAN, mode="--jsonl", seconds=20, command="session"):
         self.process = subprocess.Popen(
-            [host, "session", *source, *RECIPE, *steps, mode, "--seconds", str(seconds)],
+            [host, command, *source, *RECIPE, *steps, mode, "--seconds", str(seconds)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
         self.handle = {}
@@ -141,6 +141,7 @@ def file_export(host, root):
     assert json.loads(plan.read_text()) == json.loads(PLAN[1].read_text())
     assert json.loads(recipe.read_text()) == json.loads(RECIPE[1].read_text())
     assert_replay(host, plan, recipe)
+    exported_job(host, root, plan)
 
     alias = root / "alias"
     alias.symlink_to(destination, target_is_directory=True)
@@ -346,8 +347,124 @@ def limits(host, root):
     assert b'"DE"' not in encode(export) and b'"session"' not in encode(export)
 
 
-def mcp(host):
-    client = Client(host, PAGE, mode="--mcp")
+def shell_prompt(host):
+    pages = ["--page", f"A={PAGE}", "--page", f"B={PAGE}"]
+    command = [host, "shell", *pages, *RECIPE, *PLAN]
+    prompt = subprocess.run(command, input=(
+        b"open A\nopen B\nuse A\nact 1\nact 2\nact 3\nact 4\nact 5\nextract\n"
+        b"@B extract\nsessions\nclose A\nsessions\nstatus\nuse B\nstatus\nquit\n"
+    ), capture_output=True, timeout=15, check=True)
+    data = [json.loads(line) for line in prompt.stdout.splitlines()]
+    assert data[8]["rows"] == [EXPECTED] and data[9]["rows"][0]["cents"] == 39900
+    assert data[10]["selected"] == "A" and data[10]["sessions"]["B"]["revision"] == 0
+    assert "selected" not in data[12] and list(data[12]["sessions"]) == ["B"]
+    assert data[13]["code"] == "DENIED" and data[15]["remainingSteps"] == 5
+    assert b"skrape [A]" in prompt.stderr and b"skrape [B]" in prompt.stderr
+
+
+def shell(host, root, origin):
+    shell_prompt(host)
+    names = ["--page", f"local={PAGE}", "--url", f"shop={origin}/shop", "--allow-network"]
+    for bindings, code in [
+        (["--page", f"A={PAGE}"] * 5, "INVALID_LIMIT"),
+        (["--page", f"A={PAGE}"] * 2, "INVALID_INPUT"),
+        (["--url", f"A={origin}/shop"], "DENIED"),
+    ]:
+        assert invoke(host, "shell", *bindings, *RECIPE, *PLAN, status=2) == code
+
+    client = Client(host, *names, command="shell")
+    def call(op, **args):
+        client.send({"op": op, **args})
+        return client.reply()
+
+    assert call("sessions") == {"available": ["local", "shop"], "sessions": {}}
+    assert call("open", name="private-marker")["code"] == "DENIED"
+    assert call("open", name="shop", url="private-marker")["code"] == "INVALID_INPUT"
+    assert not REQUESTS
+    a = {"session": call("open", name="local")["session"], "ifRevision": 0}
+    assert call("open", name="local")["code"] == "ALREADY_OPEN"
+    b = {"session": call("open", name="shop")["session"], "ifRevision": 0}
+    assert call("use", name="shop")["code"] == "DENIED"
+    assert call("status", **b)["network"] and not call("status", **a)["network"]
+    targets = call("inspect", **a)["actions"]
+    fill = targets[0]["ref"]
+    assert "ref" not in targets[1] and "ref" not in targets[4]
+    assert call("act", **b, ref=fill)["code"] == "DENIED"
+    assert call("act", **a, ref=fill, step=1)["code"] == "INVALID_INPUT"
+    assert call("act", **a, ref=fill)["revision"] == 1
+    assert call("act", **a, ref=fill)["code"] == "STALE_REVISION"
+    a["ifRevision"] = 1
+    assert call("act", **a, ref=targets[2]["ref"])["code"] == "DENIED"
+    assert call("changes", **a)["changed"] == []
+    assert call("close", **a)["closed"]
+    reopened = call("open", name="local")
+    assert reopened["session"] != a["session"]
+    assert call("extract", **a)["code"] == "DENIED"
+    for step in range(1, 6):
+        result = call("act", **b, step=step)
+        b["ifRevision"] = step
+        assert call("changes", **b) == result
+    assert call("extract", **b)["rows"] == [EXPECTED]
+    assert call("close", **b)["closed"]
+    assert REQUESTS == [(RULES, None), ("/shop", None), ("/cart/quote", "cart=42")]
+    REQUESTS.clear()
+    local = worker_pid(client)
+    client.finish()
+    assert_reaped(local)
+
+    # A hostile document cannot turn one reviewed ID into two valid references.
+    duplicate = root / "duplicate.html"
+    duplicate.write_text(PAGE.read_text() + '<input id="region">')
+    invalid = Client(host, duplicate)
+    invalid.call("open")
+    target = invalid.call("inspect")["actions"][0]
+    assert target["matched"] == 2 and "ref" not in target
+    assert invalid.call("act", step=1)["code"] == "ACTION_TARGET_COUNT"
+    invalid.finish()
+
+    # Each idle deadline advances separately, even while the owner waits for stdin.
+    client = Client(host, "--page", f"A={PAGE}", "--page", f"B={PAGE}",
+                    "--idle-seconds", "3", command="shell")
+    call("open", name="A")
+    pid = worker_pid(client)
+    b = call("open", name="B")
+    for _ in range(4):
+        time.sleep(1)
+        assert call("status", session=b["session"], ifRevision=0)["revision"] == 0
+    assert list(call("sessions")["sessions"]) == ["B"]
+    assert_reaped(pid)
+    pid = worker_pid(client)
+    client.process.send_signal(signal.SIGINT)
+    client.finish(130)
+    assert_reaped(pid)
+
+
+def exported_job(host, root, plan):
+    # The host brings a reviewed source. The export contains no page or parameter binding.
+    job = plan.parent / "job.json"
+    job.write_text(json.dumps({"jobVersion": 1, "id": "phone", "sources": [
+        {"id": "shop", "file": "page.html", "recipe": "recipe.json"},
+    ]}))
+    page = plan.parent / "page.html"
+    page.write_text(PAGE.read_text())
+    baseline = root / "baseline"
+    args = [job, "--plan", plan, "--param", "region=DE"]
+    first = invoke(host, "run", *args, "--save", baseline, "--save-inputs")
+    assert first["results"][0]["rows"] == [EXPECTED]
+    assert invoke(host, "replay", baseline, "--offline")["results"][0]["rows"] == [EXPECTED]
+    compare = ["--against", baseline, "--key", "sku"]
+    assert invoke(host, "test", *args, *compare)["changes"] == 0
+    assert invoke(host, "test", job, *compare, status=2) == "DENIED"
+    assert invoke(host, "run", *args, "--compact", status=2) == "INVALID_INPUT"
+    page.write_text(PAGE.read_text().replace("48900", "49900"))
+    assert invoke(host, "test", *args, *compare, status=3)["changes"] == 1
+    page.write_text(PAGE.read_text().replace('id="black"', 'id="other"'))
+    assert invoke(host, "test", *args, *compare, status=3)["unresolved"] == 1
+
+
+def mcp(host, named=False):
+    client = (Client(host, "--page", f"A={PAGE}", "--page", f"B={PAGE}", mode="--mcp", command="shell")
+              if named else Client(host, PAGE, mode="--mcp"))
 
     def rpc(method, args, request=1):
         client.send({"jsonrpc": "2.0", "id": request, "method": method, "params": args})
@@ -366,7 +483,12 @@ def mcp(host):
         data = {"name": "browser_session", "arguments": {"op": op, **args}}
         return rpc("tools/call", data, request)["structuredContent"]
 
-    opened = call(3, "open")["observation"]
+    if named:
+        assert call(10, "sessions")["observation"]["available"] == ["A", "B"]
+        assert call(11, "use", name="A")["error"]["code"] == "DENIED"
+        assert call(12, "open", name="B")["observation"]["revision"] == 0
+        assert call(13, "extract")["error"]["code"] == "DENIED"
+    opened = call(3, "open", **({"name": "A"} if named else {}))["observation"]
     handle = {"session": opened["session"], "ifRevision": 0}
     assert call(4, "act", step=1.5, **handle)["error"]["code"] == "INVALID_INPUT"
     assert call(5, "act", step=1.0, session=opened["session"], ifRevision=0.0)["observation"]["revision"] == 1
@@ -385,6 +507,8 @@ def exercise(host, root, origin):
     limits(host, root)
     file_export(host, root)
     mcp(host)
+    mcp(host, named=True)
+    shell(host, root, origin)
     compare(host, root, [PAGE])
     compare(host, root, ["--url", origin + "/shop", "--allow-network"])
 

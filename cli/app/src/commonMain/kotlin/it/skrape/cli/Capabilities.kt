@@ -24,7 +24,7 @@ private fun capabilities(): JsonObject = buildJsonObject {
     put("resultVersion", 1)
     put("diagnosticVersion", 1)
     val commands = strings("extract", "run", "capabilities", "replay", "explain", "validate", "test", "diff", "inspect", "mcp", "listing")
-    put("commands", if (domPackaged) JsonArray(commands + JsonPrimitive("session")) else commands)
+    put("commands", if (domPackaged) JsonArray(commands + strings("session", "shell")) else commands)
     putJsonObject("listing") {
         put("experimental", true)
         put("listingVersion", 1)
@@ -69,6 +69,7 @@ private fun capabilities(): JsonObject = buildJsonObject {
         put("layout", provider.layout)
         put("plans", provider.render != null)
         put("session", provider.session != null)
+        if (provider.shell != null) put("maxSessions", MAX_SESSIONS)
         put("maxSteps", MAX_STEPS)
         put("workerSha256", provider.identity)
         put("network", provider.visit != null)

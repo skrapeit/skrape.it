@@ -36,12 +36,21 @@ internal abstract class Comparison(name: String, private val root: Skrape) : Cor
 
 internal class TestJob(root: Skrape) : Comparison("test", root) {
     private val job by argument("JOB")
+    private val localPlan by value("--plan", help = "Repeat the approved local DOM plan from the baseline")
+    private val parameters by option("--param", help = "Bind a public plan parameter as key=value").transformAll { it }
     private val against by value("--against", help = "Saved run to check against")
     private val inputs by value("--inputs", help = "Approve originals for the baseline")
     override fun help(context: Context) = "Check local fixtures against a verified baseline. Changes fail the test."
 
     override fun compare(identity: String): Int = withPreparedJob(job) { prepared ->
         val before = restore(against ?: return@withPreparedJob preflight("MISSING_PARAMETER"), inputs)
+        val planned = prepared.bindPlan(localPlan, parameters)
+        if (planned != null || before.pages.any { it.proof != null }) {
+            val original = before.pages.singleOrNull()
+            if (planned == null || original?.proof?.plan != planned.actions.definition ||
+                original.id != prepared.sources.single().id
+            ) return@withPreparedJob preflight("DENIED")
+        }
         val problems = mutableMapOf<String, String>()
         val bases = before.pages.associate { it.id to it.base }
         val current = prepared.sources.map { source ->
@@ -51,7 +60,14 @@ internal class TestJob(root: Skrape) : Comparison("test", root) {
                 problems[source.id] = if (error.reason == InputError.INPUT_MISSING) "INPUT_MISSING" else error.acquisitionCode
                 null
             }
-            Document(source.id, prepared.recipe(source), html, bases[source.id])
+            val base = bases[source.id]
+            val rule = prepared.recipe(source)
+            if (planned == null || html == null) Document(source.id, rule, html, base)
+            else {
+                val snapshot = checkNotNull(planned.provider.render)(html, base, planned.actions)
+                if (snapshot.html == null) problems[source.id] = snapshot.error
+                Document(source.id, rule, snapshot.html, snapshot.base)
+            }
         }
         differences(identity, before.pages, current, failChanges = true, problems = problems)
     }

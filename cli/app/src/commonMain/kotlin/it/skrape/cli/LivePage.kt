@@ -8,10 +8,20 @@ internal fun sessionError(code: String): JsonObject = buildJsonObject {
     put("retryable", false)
 }
 
+internal fun JsonObjectBuilder.promptOperation(line: String) {
+    put("op", line.substringBefore(' '))
+    if (' ' in line) {
+        val target = line.substringAfter(' ')
+        if (target.startsWith("r")) put("ref", target) else put("step", target.toIntOrNull() ?: -1)
+    }
+}
+
 internal class LivePage(private val options: SessionOptions, initial: Snapshot) {
     private val handle = "s${Uuid.random()}"
     private val used = mutableSetOf<Int>()
     private var attempted: Int? = null
+    private val references = mutableMapOf<Int, String>()
+    private var changed = emptyList<String>()
     private var current = checkNotNull(initial.html)
     private var evaluation = options.rule.evaluate(current, initial.base)
     var closed = false
@@ -33,8 +43,7 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
     fun prompt(line: String): JsonObject = buildJsonObject {
         put("session", handle)
         put("ifRevision", revision)
-        put("op", line.substringBefore(' '))
-        if (' ' in line) put("step", line.substringAfter(' ').toIntOrNull() ?: -1)
+        promptOperation(line)
     }
 
     suspend fun request(args: JsonObject, advance: suspend (Action) -> Snapshot): JsonObject {
@@ -43,7 +52,16 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
         if (expectedRevision != revision) return sessionError("STALE_REVISION")
         val op = args.text("op")
         val keys = setOf("op", "session", "ifRevision")
-        if (args.keys != (if (op == "act") keys + "step" else keys)) return sessionError("INVALID_INPUT")
+        if (op == "act") {
+            val step = when (args.keys) {
+                keys + "step" -> args.number("step") ?: return sessionError("INVALID_INPUT")
+                keys + "ref" -> references.entries.singleOrNull { it.value == args.text("ref") }?.key?.plus(1)
+                    ?: return sessionError("DENIED")
+                else -> return sessionError("INVALID_INPUT")
+            }
+            return act(step, advance)
+        }
+        if (args.keys != keys) return sessionError("INVALID_INPUT")
         return when (op) {
             "status" -> state {
                 put("engine", "dom")
@@ -59,7 +77,7 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
                 putEvidence("input", evaluation.evidence, null)
                 putJsonArray("diagnostics") { evaluation.diagnostics.forEach { add(it.code.name) } }
             }
-            "act" -> act(args.number("step") ?: return sessionError("INVALID_INPUT"), advance)
+            "changes" -> changes()
             "export" -> export()
             "close" -> {
                 closed = true
@@ -101,7 +119,13 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
                 if (remaining(index)) addJsonObject {
                     put("step", index + 1)
                     put("action", action.definition())
-                    if (action.operation != Operation.ENTER) put("matched", targetCount(current, action.selector))
+                    if (action.operation != Operation.ENTER) {
+                        val count = targetCount(current, action.selector)
+                        put("matched", count)
+                        if (count == 1) put("ref", references.getOrPut(index) {
+                            "r" + Uuid.random().toString().replace("-", "").take(16)
+                        })
+                    }
                 }
             }
         }
@@ -147,11 +171,13 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
         evaluation = options.rule.evaluate(current, page.base)
         val after = evaluation.rows.singleOrNull().orEmpty()
         used += index
-        return state {
-            putJsonArray("changed") {
-                (before.keys + after.keys).filter { before[it] != after[it] }.forEach { add(it) }
-            }
-        }
+        references.clear()
+        changed = (before.keys + after.keys).filter { before[it] != after[it] }
+        return changes()
+    }
+
+    private fun changes() = state {
+        putJsonArray("changed") { changed.forEach { add(it) } }
     }
 
     private fun state(body: JsonObjectBuilder.() -> Unit): JsonObject {

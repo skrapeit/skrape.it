@@ -203,6 +203,8 @@ def check_single(binary, directory):
             assert invoke(standalone, *url, "--allow-network", status=2) == "DENIED"
         live.compare(standalone, directory, [live.PAGE])
         live.mcp(standalone)
+        live.mcp(standalone, named=True)
+        live.shell_prompt(standalone)
         assert list(standalone.parent.iterdir()) == [standalone]
 
     result = subprocess.run(

@@ -7,9 +7,21 @@ internal class PreparedJob(
     private val recipes: Map<String, Recipe>,
     private val load: (String, Int) -> String,
 ) {
+    fun bindPlan(path: String?, parameters: List<String>): PlannedJob? {
+        if (path == null && parameters.isEmpty()) return null
+        // Never fan out a plan to a second source or infer a network grant.
+        if (path == null || sources.size != 1) throw InputFailure(InputError.INVALID_INPUT)
+        val actions = checkNotNull(plan(path, emptyList(), parameters))
+        val provider = browser()
+        if (provider.render == null) throw ReplayFailure("CAPABILITY_UNAVAILABLE")
+        return PlannedJob(provider, actions)
+    }
+
     fun recipe(source: Job.Source) = recipes.getValue(source.recipe)
     fun read(source: Job.Source) = load(source.file, DOCUMENT_BYTES)
 }
+
+internal class PlannedJob(val provider: BrowserProvider, val actions: ActionPlan)
 
 internal fun withPreparedJob(
     path: String,
