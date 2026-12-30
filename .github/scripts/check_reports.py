@@ -6,6 +6,7 @@ import re
 import subprocess
 from itertools import product
 from pathlib import Path
+from string import ascii_uppercase
 from urllib.parse import unquote
 
 CASES_CSV = Path("examples/browser-poc/browser-comparison.csv")
@@ -125,16 +126,26 @@ def check_runs(series):
     require(len({sha for _, sha in reports.values()}) == len(series), f"{RUNS_CSV}: reused report")
 
 
+def report_series():
+    # The original three-series report predates the separate run table.
+    if not RUNS_CSV.exists():
+        return ["ready", "repeatA", "repeatB"]
+    # Only infer the count. Both tables must match the full consecutive series.
+    with local(CASES_CSV).open(encoding="utf-8", newline="") as source:
+        fields = next(csv.reader(source, strict=True), [])
+    count = sum(field.endswith("Passed") for field in fields)
+    require(5 <= count <= len(ascii_uppercase) + 1, f"{CASES_CSV}: unexpected series count {count}")
+    return ["ready", *("repeat" + letter for letter in ascii_uppercase[:count - 1])]
+
+
 def check(paths):
     paths = {Path(path) for path in paths}
     for path in paths:
         if path.suffix == ".md" and local(path).exists():
             check_links(path)
     if {CASES_CSV, RUNS_CSV}.intersection(paths) and (CASES_CSV.exists() or RUNS_CSV.exists()):
-        # The first three-series report predates the separate run table.
-        series = ["ready", "repeatA", "repeatB"]
+        series = report_series()
         if RUNS_CSV.exists():
-            series.extend(["repeatC", "repeatD"])
             check_runs(series)
         check_cases(series)
 
