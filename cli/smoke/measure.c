@@ -14,7 +14,8 @@ static double now_ms(void) {
 }
 
 int main(void) {
-    char *args[] = {"./probe", NULL};
+    char *args[] = {"./skrape", "extract", "-", "--css", "main[data-offer='Schwarz – 256 GB'] .now",
+                    "--attr", "data-eur-cents", "--type", "uint", "--key", "price", NULL};
     pid_t child;
     int status;
     struct rusage usage;

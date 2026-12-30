@@ -6,7 +6,6 @@ import com.github.ajalt.clikt.parameters.arguments.optional
 import com.github.ajalt.clikt.parameters.options.*
 import kotlinx.serialization.json.*
 
-internal val CLI_VERSION get() = if (networkEnabled || domPackaged) "0.2.0-dev" else previewVersion
 internal const val DEFINITION_BYTES = 128 * 1024
 
 internal enum class InputError { INVALID_INPUT, INVALID_LIMIT, INPUT_MISSING, DENIED }
@@ -30,9 +29,10 @@ internal fun execute(args: Array<String>): Int {
     if (args.firstOrNull() in reservedCommands || (args.firstOrNull() in setOf("session", "shell") && !domPackaged)) return preflight("CAPABILITY_UNAVAILABLE")
     val root = Skrape()
     val command = root.versionOption(CLI_VERSION).subcommands(
-        Extract(root), Run(root), Replay(root), Explain(), Capabilities(),
-        Validate(root), TestJob(root), Diff(root), Inspect(root), Mcp(root), Session(root), Shell(root), Listing(root),
+        Extract(root), Run(root), Replay(root), Explain(), Capabilities(root),
+        Validate(root), TestJob(root), Diff(root), Inspect(root), Mcp(root), Listing(root),
     )
+    if (domPackaged) command.subcommands(Session(root), Shell(root))
     return try {
         command.parse(if (args.isEmpty()) arrayOf("--help") else args)
         root.exit
@@ -68,10 +68,10 @@ private fun CliktError.unavailableCapability(): Boolean = when (this) {
 internal class Skrape : CoreNoOpCliktCommand("skrape") {
     var exit = 0
 
-    override fun help(context: Context): String = if (networkEnabled) {
-        "Read saved HTML or opt into one HTTP origin with extract --url URL --allow-network."
-    } else {
-        "Read saved UTF-8 HTML without a network connection or browser."
+    override fun help(context: Context): String = buildString {
+        append("Extract data from HTML files or stdin. Output is JSON by default.")
+        if (networkEnabled) append(" Use extract --url URL --allow-network for an approved origin.")
+        if (domPackaged) append(" Use --engine dom for scripts, session for one page or shell for several.")
     }
     override fun helpEpilog(context: Context): String = """
         printf '<h1>Offer</h1>' | skrape extract - --css h1 --one

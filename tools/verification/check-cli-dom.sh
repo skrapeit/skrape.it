@@ -4,26 +4,20 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 version=${1:?Pass the staged Native rehearsal version}
 [[ "$version" = 0.0.0-native-contracts ]] || { echo "Expected the local Native rehearsal version" >&2; exit 1; }
-artifact=skrapeit-browser-dom-jvm
-python3 cli/dom/images.py "build/native-contracts/it/skrape/$artifact/$version/$artifact-$version.jar"
-link_cli() {
-    local variant=$1 target
-    shift
-    ./gradlew --max-workers=3 -p cli "-PskrapeitVersion=$version" \
-        "-PskrapeitRepository=$PWD/build/native-contracts" "$@" \
-        :app:linkReleaseExecutableMacosArm64 :app:linkReleaseExecutableLinuxX64
-    # A cache hit replaces the entire releaseExecutable directory on the next link.
-    for target in macosArm64 linuxX64; do
-        mkdir -p "cli/build/linked/$target"
-        cp "cli/app/build/bin/$target/releaseExecutable/skrape-$variant.kexe" "cli/build/linked/$target/"
-    done
-}
+source cli/dom/link.sh
 link_cli companion -PcliDom=companion
 link_cli embedded -PcliDom=embedded
 # Only the public resolver can enter the combined distribution. Keep its exact release link for CI.
-link_cli embedded-public -PcliDom=embedded -PcliHttp=public
+link_public_cli
 bash cli/dom/package.sh
-(cd build/tests/macosArm64/dom-cli && python3 check.py macosArm64)
+(
+    cd build/tests/macosArm64/dom-cli
+    if [[ ${CLI_QUALIFY:-} == true ]]; then
+        python3 -B check.py macosArm64 --qualify
+    else
+        python3 -B check.py macosArm64
+    fi
+)
 
 # The loopback resolver is confined to this unarchived test executable.
 link_cli embedded-fixture -PcliDom=embedded -PcliHttp=fixture

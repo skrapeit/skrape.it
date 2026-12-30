@@ -18,6 +18,19 @@ The static price is 39900 cents for the wrong variant. The plan enters
 a region, submits it, selects the black phone, waits for the quote and
 checks the variant and region. Expect `BLACK-256-X1`, `DE` and 48900 cents.
 
+## Compare four saved offers
+
+```sh
+./skrape capabilities --require session
+./skrape run shops/job.json --save offers --save-inputs
+./skrape explain offers --source D
+./skrape replay offers --offline
+```
+
+Shop A has a confirmed total of €499. Shop B costs €501.90 with delivery.
+Exclude C because the model differs. D has two possible prices. Check both
+before claiming an overall winner. Use a new directory for each run.
+
 ## Keep the same page open
 
 ```sh

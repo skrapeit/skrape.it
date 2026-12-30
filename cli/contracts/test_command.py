@@ -91,6 +91,15 @@ class Command(unittest.TestCase):
         self.assertEqual(PAGE_BYTES, capabilities["limits"]["documentBytes"])
         self.assertEqual(64, capabilities["limits"]["sources"])
 
+    def test_preflight_names_only_available_commands_and_never_echoes_a_bad_requirement(self):
+        help_text = self.invoke("--help").stdout
+        self.assertNotIn(b"  session ", help_text)
+        self.assertNotIn(b"  shell ", help_text)
+        self.assertEqual(self.invoke("capabilities").stdout, self.invoke("capabilities", "--require", "html").stdout)
+        for feature in ("http", "dom", "session"):
+            self.reject("CAPABILITY_UNAVAILABLE", "capabilities", "--require", feature)
+        self.reject("INVALID_INPUT", "capabilities", "--require", "private-marker")
+
     def test_parser_identity_is_portable_and_pinned_for_replay(self):
         root = Path(__file__).resolve().parents[2]
         paths = sorted(p.relative_to(root).as_posix() for module in ("dsl", "html-parser")

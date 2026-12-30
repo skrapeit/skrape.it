@@ -10,7 +10,7 @@ import sys
 import tempfile
 import zipfile
 
-from stage import TARGETS, VERSION, digest
+from stage import TARGETS, digest
 
 
 def check(ok):
@@ -31,8 +31,8 @@ def run(*args, cwd, stdin=b"", status=0):
     return child.stdout
 
 
-def exercise(binary, cwd):
-    check(run(binary, "--version", cwd=cwd).strip() == f"skrape version {VERSION}".encode())
+def exercise(binary, cwd, version):
+    check(run(binary, "--version", cwd=cwd).strip() == f"skrape version {version}".encode())
     page = cwd / "path with spaces $.html"
     page.write_text("<h1>fixture</h1>")
     result = run(binary, "extract", page, "--css", "h1", "--one", cwd=cwd)
@@ -40,11 +40,12 @@ def exercise(binary, cwd):
     run(binary, "extract", "-", "--css", "h1", cwd=cwd, stdin=b"<p>none</p>", status=3)
 
 
-def mcpb(root, platform_name, work):
+def mcpb(root, platform_name, work, version):
     bundle = root / f"{platform_name}.mcpb"
     check(json.loads((root / "checksums.json").read_text())[bundle.name] == digest(bundle))
     with zipfile.ZipFile(bundle) as archive:
         manifest = json.loads(archive.read("manifest.json"))
+        check(manifest["version"] == version)
         check(manifest["compatibility"]["platforms"] == [platform_name.split("-")[0]])
         command = manifest["server"]["mcp_config"]
         info = archive.getinfo(manifest["server"]["entry_point"])
@@ -59,7 +60,7 @@ def mcpb(root, platform_name, work):
         check(argv[0] == str(executable) and "--allow-network" not in argv)
         frames = [
             {"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25",
-                "clientInfo": {"name": "local-pilot", "version": VERSION}, "capabilities": {}}},
+                "clientInfo": {"name": "local-pilot", "version": version}, "capabilities": {}}},
             {"method": "notifications/initialized"},
             {"id": 2, "method": "tools/list"},
             {"id": 3, "method": "tools/call", "params": {"name": "browser_session", "arguments": {"op": "open"}}},
@@ -70,7 +71,7 @@ def mcpb(root, platform_name, work):
         check(reply["structuredContent"]["observation"]["revision"] == 0)
 
 
-def npm_packages(root, target, work, manager):
+def npm_packages(root, target, work, manager, version):
     work.mkdir()
     # Resolve both optional packages from tarballs so a cold lockfile covers both hosts.
     packages = {}
@@ -79,7 +80,7 @@ def npm_packages(root, target, work, manager):
         metadata = json.loads((root / folder / "package.json").read_text())
         packages[metadata["name"]] = "file:" + archive.decode().strip()
     launcher = json.loads((root / "launcher/package.json").read_text())
-    check(launcher["optionalDependencies"] == {f"@skrapeit/pilot-{os_name}-{arch}": VERSION
+    check(launcher["optionalDependencies"] == {f"@skrapeit/pilot-{os_name}-{arch}": version
                                                for os_name, arch in TARGETS.values()})
     check(set(packages) == {"@skrapeit/pilot", *launcher["optionalDependencies"]})
     app = {"name": "pilot-check", "private": True,
@@ -90,14 +91,14 @@ def npm_packages(root, target, work, manager):
     if manager == "npm":
         args = ["--offline", "--ignore-scripts", "--no-audit", "--no-fund", "--cache", work / "cache"]
         run("npm", "install", *args, cwd=work)
-        exercise(runner, work)
+        exercise(runner, work, version)
         locked = json.loads((work / "package-lock.json").read_text())["packages"]
         for name in packages:
-            check(locked["node_modules/" + name]["version"] == VERSION)
+            check(locked["node_modules/" + name]["version"] == version)
         run("npm", "ci", *args, cwd=work)
     else:
         run("pnpm", "install", "--offline", "--ignore-scripts", "--store-dir", work / "store", cwd=work)
-    exercise(runner, work)
+    exercise(runner, work, version)
     if manager != "npm":
         return
     # Passing arguments untouched and forwarding termination matter for stdio hosts.
@@ -122,15 +123,16 @@ def npm_packages(root, target, work, manager):
 
 
 def main(root):
+    version = json.loads((root / "launcher/package.json").read_bytes())["version"]
     host = f"{sys.platform}-" + {"arm64": "arm64", "x86_64": "x64"}[platform.machine()]
     with tempfile.TemporaryDirectory(prefix="skrape pilot ") as temp:
         work = Path(temp)
         for os_name, arch in TARGETS.values():
             name = f"{os_name}-{arch}"
-            mcpb(root, name, work if host == name else None)
+            mcpb(root, name, work if host == name else None, version)
         print("MCPB executable hashes, mode and local stdio passed")
         for manager in ("npm", "pnpm"):
-            npm_packages(root, host, work / manager, manager)
+            npm_packages(root, host, work / manager, manager, version)
             print(manager, "package passed")
         run("ruby", "-c", root / "skrape-pilot.rb", cwd=work)
         print("Formula syntax passed")

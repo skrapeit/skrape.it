@@ -189,12 +189,35 @@ def check_single(binary, directory):
     ]
     assert not example.stderr
 
+    manifest = json.loads(Path("manifest.json").read_bytes())
+    sbom = (directory / "sbom.cdx.json").read_bytes()
+    assert manifest["sbomSha256"] == hashlib.sha256(sbom).hexdigest()
+    assert manifest["executableSha256"] == hashlib.sha256(binary.read_bytes()).hexdigest()
+    assert manifest["engines"] == ["html", "http", "dom"]
+    assert json.loads(sbom)["metadata"]["component"]["version"] == manifest["version"]
+    demo = directory / "shops/job.json"
+    baseline = directory / "verified shops"
+    offers = invoke(binary, "run", demo, "--save", baseline, "--save-inputs")
+    assert [r["source"] for r in offers["results"]] == ["A", "B", "C", "D"]
+    assert offers["results"][3]["rows"][0]["prices"] == ["469.00", "519.00"]
+    assert invoke(binary, "replay", baseline, "--offline") == offers
+    assert invoke(binary, "explain", baseline, "--source", "D")
+    invoke(binary, "extract", "-", "--css", "h1", "--one", data=b"<p>none</p>", status=3)
+    path = directory / "Käse & Café.html"
+    path.write_bytes("<h1>Café</h1>\r\n".encode())
+    assert invoke(binary, "extract", path, "--css", "h1")["results"][0]["rows"] == [{"value": "Café"}]
+
     # Move just the executable to a clean directory. No sidecar or first-run installer.
     with tempfile.TemporaryDirectory(prefix="one file ") as temp:
         standalone = Path(temp).resolve() / "shop tool"
         standalone.write_bytes(binary.read_bytes())
         standalone.chmod(0o555)
         info = invoke(standalone, "capabilities", "--json")
+        assert info["cliVersion"] == manifest["version"]
+        assert info["parserVersion"] == manifest["parserSha256"]
+        assert info["dom"]["workerSha256"] == manifest["workerSha256"]
+        for feature in ("html", "http", "dom", "session"):
+            assert invoke(standalone, "capabilities", "--require", feature) == info
         assert info["dom"]["network"] and info["dom"]["session"] and info["dom"]["plans"]
         assert info["mcp"]["network"] and "session" in info["commands"]
         for args in (ARGS, DOM):
@@ -205,8 +228,8 @@ def check_single(binary, directory):
         live.mcp(standalone)
         live.mcp(standalone, named=True)
         live.shell_prompt(standalone)
-        subprocess.run([sys.executable, "-B", "qualify.py", standalone, "--cycles", "16"],
-                       timeout=90, check=True)
+        subprocess.run([sys.executable, "-B", "qualify.py", standalone, "--cycles", str(cycles)],
+                       timeout=90 + cycles, check=True)
         assert list(standalone.parent.iterdir()) == [standalone]
 
     result = subprocess.run(
@@ -300,12 +323,19 @@ if __name__ == "__main__":
     if sys.argv[1] == "--measure":
         measure(sys.argv[2])
         sys.exit(0)
+    if not __debug__:
+        raise RuntimeError("Run with Python assertions enabled")
+    cycles = 1000 if "--qualify" in sys.argv else 16
     identities = set()
-    for kind in ("companion", "embedded", "single"):
+    layouts = ("single",) if "--single" in sys.argv else ("companion", "embedded", "single")
+    for kind in layouts:
         archive = Path(f"skrape-{kind}-{sys.argv[1]}.tar.gz")
         with tempfile.TemporaryDirectory(prefix="skrape cli ") as temp:
             path = Path(temp).resolve()
             verify(archive, path)
+            if kind == "single":
+                manifest = json.loads(Path("manifest.json").read_bytes())
+                assert hashlib.sha256(archive.read_bytes()).hexdigest() == manifest["sha256"]
             elapsed, identity = check(path, kind)
             identities.add(identity)
             print(kind, "archive bytes", archive.stat().st_size, "first extraction ms", round(elapsed * 1000))

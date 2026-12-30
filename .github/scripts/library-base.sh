@@ -16,6 +16,8 @@ fi
 previous=$(git describe --tags --first-parent --abbrev=0 "${matches[@]}" HEAD)
 echo "tag=$previous"
 library=(. ':(exclude)cli/**' ':(exclude)skills/skrape-cli/**' ':(exclude)tools/verification/check-cli-*.sh'
+         ':(exclude)tools/verification/check-native-contracts.sh' ':(exclude).github/workflows/native-contracts.yml'
+         ':(exclude)README.md' ':(exclude)docs/2.0/*.md'
          ':(exclude).github/workflows/cli-*.yml' ':(exclude)docs/cli/**' ':(exclude)tools/cli-evaluation/**')
 # Snapshots care about this push. A release cares about the entire range since the tag.
 base=${PUSH_BEFORE:-$previous}

@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -9,7 +10,6 @@ import tarfile
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-VERSION = "0.2.0-dev"
 TARGETS = {"macosArm64": ("darwin", "arm64"), "linuxX64": ("linux", "x64")}
 
 
@@ -43,10 +43,10 @@ def unpack(archive, directory):
     return digest(binary)
 
 
-def bundle(folder, os_name, arch, path):
+def bundle(folder, os_name, arch, path, version):
     # A fixture-only MCP server. No user paths, network or background service.
     manifest = {
-        "manifest_version": "0.3", "name": f"skrape-demo-{os_name}-{arch}", "version": VERSION,
+        "manifest_version": "0.3", "name": f"skrape-demo-{os_name}-{arch}", "version": version,
         "description": "Inspect the bundled demonstration shop over local stdio.",
         "author": {"name": "skrape{it}"}, "compatibility": {"platforms": [os_name]},
         "server": {"type": "binary", "entry_point": "server/skrape", "mcp_config": {
@@ -57,14 +57,14 @@ def bundle(folder, os_name, arch, path):
             ],
         }},
     }
-    with zipfile.ZipFile(path, "x", zipfile.ZIP_DEFLATED) as output:
+    with zipfile.ZipFile(path, "x", zipfile.ZIP_DEFLATED, strict_timestamps=False) as output:
         output.writestr("manifest.json", json.dumps(manifest))
         for file in sorted(folder.rglob("*")):
             if file.is_file():
                 output.write(file, "server/" + file.relative_to(folder).as_posix())
 
 
-def formula(archives):
+def formula(archives, version):
     blocks = []
     for target, (os_name, arch) in TARGETS.items():
         path = archives[target]
@@ -79,7 +79,7 @@ def formula(archives):
     return f'''class SkrapePilot < Formula
   desc "Local extraction CLI protocol pilot"
   homepage "https://skrape.it/"
-  version "{VERSION}"
+  version "{version}"
 
 {chr(10).join(blocks)}
   def install
@@ -101,29 +101,34 @@ def stage(root, output, key, checksums):
         verify(path, checksums[target], key)
     output.mkdir()
     packages = {}
+    version = None
     for target, (os_name, arch) in TARGETS.items():
         platform = f"{os_name}-{arch}"
         package = output / platform
         package.mkdir()
         payload = package / "payload"
         sha = unpack(archives[target], payload)
+        built = json.loads((payload / "sbom.cdx.json").read_bytes())["metadata"]["component"]["version"]
+        if not re.fullmatch(r"\d+\.\d+\.\d+(?:-dev)?", built) or version not in (None, built):
+            raise ValueError("inconsistent CLI versions")
+        version = built
         name = f"@skrapeit/pilot-{platform}"
         packages[platform] = {"name": name, "sha256": sha}
-        metadata = {"name": name, "version": VERSION, "private": True, "os": [os_name], "cpu": [arch]}
+        metadata = {"name": name, "version": version, "private": True, "os": [os_name], "cpu": [arch]}
         if os_name == "linux":
             metadata["libc"] = ["glibc"]
         write_json(package / "package.json", metadata)
-        bundle(payload, os_name, arch, output / f"{platform}.mcpb")
+        bundle(payload, os_name, arch, output / f"{platform}.mcpb", version)
     launcher = output / "launcher"
     launcher.mkdir()
     write_json(launcher / "package.json", {
-        "name": "@skrapeit/pilot", "private": True, "version": VERSION, "bin": {"skrape": "skrape.cjs"},
-        "optionalDependencies": {item["name"]: VERSION for item in packages.values()},
+        "name": "@skrapeit/pilot", "private": True, "version": version, "bin": {"skrape": "skrape.cjs"},
+        "optionalDependencies": {item["name"]: version for item in packages.values()},
     })
     write_json(launcher / "targets.json", packages)
     shutil.copyfile(HERE / "skrape.cjs", launcher / "skrape.cjs")
     (launcher / "skrape.cjs").chmod(0o755)
-    (output / "skrape-pilot.rb").write_text(formula(archives))
+    (output / "skrape-pilot.rb").write_text(formula(archives, version))
     shutil.copyfile(HERE / "Dockerfile", output / "linux-x64/Dockerfile")
     write_json(output / "checksums.json", {p.name: digest(p) for p in sorted(output.glob("*.mcpb"))})
 

@@ -1,5 +1,6 @@
 import java.security.MessageDigest
 import java.util.HexFormat
+import java.util.zip.ZipFile
 
 plugins { alias(libs.plugins.kotlinMultiplatform) }
 
@@ -10,11 +11,14 @@ require(http == null || http in listOf("public", "fixture"))
 val staged = providers.gradleProperty("skrapeitVersion")
 require(dom == null || staged.isPresent) { "Use explicit staged coordinates for the DOM build." }
 require(http == null || staged.isPresent) { "HTTP requires explicit staged Native coordinates." }
-val localVersion = providers.gradleProperty("cliRelease").orNull
-if (localVersion != null) {
-    require(localVersion.length <= 64)
-    require(http == null && dom == null && !staged.isPresent) { "A local preview must be built offline from source." }
-    require(Regex("""(?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*)""").matches(localVersion))
+val cliRelease = providers.gradleProperty("cliRelease").orNull
+if (cliRelease != null) {
+    require(cliRelease.length <= 64)
+    require((http == null && dom == null && !staged.isPresent) ||
+        (http == "public" && dom == "embedded" && staged.isPresent)) {
+        "Only the local app and the embedded public app can be release candidates."
+    }
+    require(Regex("""(?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*)[.](?:0|[1-9][0-9]*)""").matches(cliRelease))
 }
 
 // Keep staged parser versions distinguishable from a local composite build.
@@ -25,30 +29,55 @@ val buildInfo = tasks.register("buildInfo") {
         include("html-parser/src/commonMain/**/*.kt", "dsl/src/commonMain/**/*.kt")
     }
     val generated = layout.buildDirectory.dir("generated/buildInfo")
-    if (version == null) inputs.files(sources).withPathSensitivity(PathSensitivity.RELATIVE)
-    else inputs.property("parserVersion", version)
-    val preview = localVersion ?: "0.1.0-dev"
+    val identityFile = generated.map { it.file("identity.txt") }
+    // A private staging coordinate is reused across revisions. Fingerprint its actual sources.
+    val archives = if (version == "0.0.0-native-contracts") {
+        val group = file(providers.gradleProperty("skrapeitRepository").get()).resolve("it/skrape")
+        listOf("dsl", "html-parser").associateWith { module ->
+            val name = "skrapeit-$module"
+            group.resolve("$name/$version/$name-$version-sources.jar")
+        }
+    } else emptyMap()
+    when {
+        archives.isNotEmpty() -> inputs.files(archives.values).withPathSensitivity(PathSensitivity.NAME_ONLY)
+        version == null -> inputs.files(sources).withPathSensitivity(PathSensitivity.RELATIVE)
+        else -> inputs.property("parserVersion", version)
+    }
+    val preview = cliRelease ?: if (http != null || dom != null) "0.2.0-dev" else "0.1.0-dev"
     inputs.property("previewVersion", preview)
     outputs.dir(generated)
     doLast {
         val source = generated.get().file("BuildInfo.kt").asFile
         source.parentFile.mkdirs()
-        val identity = version ?: run {
-            // Same parser on both hosts, including uncommitted edits and source distributions without Git.
+        val identity = if (archives.isEmpty() && version != null) version else {
             val digest = MessageDigest.getInstance("SHA-256")
-            val paths = sources.files.map { it.relativeTo(root).invariantSeparatorsPath }.sorted()
-            check(paths.isNotEmpty())
-            for (path in paths) {
-                val data = root.resolve(path).readBytes()
+            fun include(path: String, data: ByteArray) {
                 digest.update("$path\u0000${data.size}\u0000".toByteArray())
                 digest.update(data)
             }
+            if (archives.isEmpty()) {
+                val paths = sources.files.map { it.relativeTo(root).invariantSeparatorsPath }.sorted()
+                check(paths.isNotEmpty())
+                for (path in paths) include(path, root.resolve(path).readBytes())
+            } else {
+                for ((module, archive) in archives) ZipFile(archive).use { zip ->
+                    val files = zip.entries().asSequence().filter {
+                        it.name.startsWith("commonMain/") && it.name.endsWith(".kt")
+                    }.sortedBy { it.name }.toList()
+                    check(files.isNotEmpty()) { "Missing common sources in $archive" }
+                    for (entry in files) {
+                        val file = entry.name.removePrefix("commonMain/")
+                        include("$module/src/commonMain/kotlin/$file", zip.getInputStream(entry).use { it.readBytes() })
+                    }
+                }
+            }
             HexFormat.of().formatHex(digest.digest())
         }
+        identityFile.get().asFile.writeText("$preview\n$identity\n")
         val bytes = identity.toByteArray().joinToString()
         source.writeText(
             "package it.skrape.cli\ninternal val parserVersion = byteArrayOf($bytes).decodeToString()\n" +
-                "internal const val previewVersion = \"$preview\"\n"
+                "internal const val CLI_VERSION = \"$preview\"\n"
         )
     }
 }
@@ -112,10 +141,6 @@ kotlin {
                 else -> "skrape"
             }
             entryPoint = "it.skrape.cli.main"
-        }
-        platform.binaries.executable("probe") {
-            baseName = "probe"
-            entryPoint = "it.skrape.cli.probe"
         }
     }
     sourceSets {

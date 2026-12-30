@@ -20,16 +20,6 @@ fun main(args: Array<String>) {
     exitProcess(status)
 }
 
-// Keep the fixed #410 experiment separate from the CLI contract.
-fun probe() {
-    val html = try {
-        readUtf8(STDIN_FILENO, 64 * 1024)
-    } catch (_: InputFailure) {
-        exitProcess(1)
-    }
-    println(offerPrice(html) ?: exitProcess(1))
-}
-
 internal actual fun readStdin(): String = readUtf8(STDIN_FILENO, DOCUMENT_BYTES)
 
 internal actual fun readFile(path: String, limit: Int): String =

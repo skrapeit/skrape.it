@@ -6,17 +6,33 @@ import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import kotlinx.serialization.json.*
 
-internal class Capabilities : CoreCliktCommand("capabilities") {
+internal class Capabilities(private val root: Skrape) : CoreCliktCommand("capabilities") {
     private val json by option("--json", help = "Print JSON (the default)").flag()
+
+    private val required by value("--require", help = "Fail if html, http, dom or session is unavailable")
 
     override fun help(context: Context): String = "Show supported inputs, operations, versions and limits in JSON."
 
     override fun run() {
-        writeText("${capabilities()}\n")
+        val provider = browser()
+        val available = when (required) {
+            null, "html" -> true
+            "http" -> networkEnabled
+            "dom" -> provider.render != null
+            "session" -> provider.session != null
+            else -> throw InputFailure(InputError.INVALID_INPUT)
+        }
+        if (available) {
+            writeText("${capabilities(provider)}\n")
+        } else {
+            val hint = if (required == "http") "Use the HTTP build or pass a saved HTML file."
+            else "DOM: ${provider.reason}. Use a saved page or check the worker and host isolation."
+            root.exit = preflight("CAPABILITY_UNAVAILABLE", hint = hint)
+        }
     }
 }
 
-private fun capabilities(): JsonObject = buildJsonObject {
+private fun capabilities(provider: BrowserProvider): JsonObject = buildJsonObject {
     put("cliVersion", CLI_VERSION)
     put("parserVersion", parserVersion)
     put("jobVersion", 1)
@@ -62,7 +78,6 @@ private fun capabilities(): JsonObject = buildJsonObject {
         put("timeoutSeconds", HTTP_SECONDS)
         put("transportBytes", RESPONSE_BYTES)
     }
-    val provider = browser()
     put("browser", provider.render != null)
     putJsonObject("dom") {
         put("reason", provider.reason)

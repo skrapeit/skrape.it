@@ -58,14 +58,15 @@ source and linked into the CLI. They are outside the 2.0.0 Central matrix.
 1. In a clean checkout of the reviewed library commit, run
    `bash tools/verification/check-native-contracts.sh` on Apple Silicon.
    Keep the verified `build/native-contracts` repository private. It includes
-   the matching worker, launcher interop, metadata and notices.
+   the matching worker, launcher interop and metadata. Its `support/` folder holds
+   the matching policy sources and parser attribution.
 2. In a separate CLI checkout, copy that repository to an empty
    `build/native-contracts` directory. Keep the matching Gradle catalog,
-   native Ktor version, worker policies and license notices. Use a fresh
+   native Ktor version, Gradle wrapper, `skills/skrape-cli` and `LICENSE`. Use a fresh
    directory per revision. The local version string alone cannot identify
    a build. Record the library and CLI commit IDs and archive digests together.
-3. Run `bash tools/verification/check-cli-http.sh 0.0.0-native-contracts`
-   and `bash tools/verification/check-cli-dom.sh 0.0.0-native-contracts`.
+3. Run `bash cli/build.sh --staged`. No library source checkout is required.
+   The full repository adds the network fixture and provider tests above.
    The [CLI settings](../settings.gradle.kts) resolve all `it.skrape` modules
    exclusively from that repository. Test the Linux artifacts on Linux too.
 

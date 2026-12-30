@@ -41,3 +41,8 @@ mac="$consumer/bin/macosArm64/debugExecutable/http.kexe"
 otool -L "$mac" examples/published-kmp/parser/build/bin/macosArm64/debugTest/test.kexe
 python3 tools/verification/http-fixture.py java -cp "$consumer/jvm/*" it.skrape.consumer.MainKt
 python3 tools/verification/http-fixture.py "$mac"
+
+# Ship the matching policy sources and parser attribution with the private repository.
+mkdir -p "$repo/support"
+cp browser/dom/worker/c/lockdown.c browser/dom/src/jvmMain/resources/it/skrape/dom/native.sb \
+    html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt "$repo/support/"
