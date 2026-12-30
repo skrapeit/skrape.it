@@ -96,10 +96,13 @@ def compare(host, root, source):
         # Export carries rules only. The caller supplies public fixtures and parameters separately.
         path = root / "export.json"
         path.write_text(json.dumps(record["plan"]))
-        base = ["extract", "--engine", "dom", PAGE, *RECIPE, "--plan", path, "--param"]
-        assert invoke(host, *base, "region=DE")["results"][0]["rows"] == [EXPECTED]
-        assert invoke(host, *base, "region=XX", status=4)["results"][0]["status"] == "failed"
+        assert_replay(host, path, RECIPE[1])
 
+
+def assert_replay(host, plan, recipe):
+    command = ["extract", "--engine", "dom", PAGE, "--plan", plan, "--recipe", recipe, "--param"]
+    assert invoke(host, *command, "region=DE")["results"][0]["rows"] == [EXPECTED]
+    assert invoke(host, *command, "region=XX", status=4)["results"][0]["status"] == "failed"
 
 
 def file_export(host, root):
@@ -126,9 +129,7 @@ def file_export(host, root):
         assert path.stat().st_mode & 0o077 == 0
     assert json.loads(plan.read_text()) == json.loads(PLAN[1].read_text())
     assert json.loads(recipe.read_text()) == json.loads(RECIPE[1].read_text())
-    command = ["extract", "--engine", "dom", PAGE, "--plan", plan, "--recipe", recipe, "--param"]
-    assert invoke(host, *command, "region=DE")["results"][0]["rows"] == [EXPECTED]
-    assert invoke(host, *command, "region=XX", status=4)["results"][0]["status"] == "failed"
+    assert_replay(host, plan, recipe)
 
     alias = root / "alias"
     alias.symlink_to(destination, target_is_directory=True)
