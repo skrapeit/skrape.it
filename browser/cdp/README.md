@@ -278,3 +278,92 @@ for event order, disabled controls and a menu that requires a trusted pointer.
 
 See the [website comparison](../../examples/browser-poc/README.md#live-website-comparison)
 for observations from earlier builds.
+
+## Upload files and collect one receipt
+
+The development build after rc.3 adds an opt-in JVM API for local Chromium
+Headless Shell. A trusted order form can accept a CSV and return a PDF in
+one multipart POST. The receiver chooses the input bytes and the name and
+size limit for the in-memory result.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.cdp.BrowserFile
+import it.skrape.browser.cdp.BrowserUpload
+import it.skrape.browser.cdp.CdpBackend
+import it.skrape.browser.cdp.DownloadTarget
+import it.skrape.browser.cdp.download
+import it.skrape.browser.plan
+import kotlin.time.Duration.Companion.seconds
+
+suspend fun receipt(browser: CdpBackend, csv: ByteArray): BrowserFile {
+    val plan = BrowserRequest("https://shop.test/form", timeout = 15.seconds).plan {
+        waitForVisible("#send")
+    }
+    val result = browser.download(
+        plan = plan,
+        click = "#send",
+        target = DownloadTarget("https://shop.test/receipt", "order.pdf", maxBytes = 512 * 1024),
+        upload = BrowserUpload("#orders", listOf(BrowserFile("order.csv", csv))),
+    )
+    return result.file
+}
+```
+
+Omit `upload` to click a top-level link whose GET response is an attachment.
+Use an ordinary `href` without a `download` attribute. Both links and forms
+must stay in the current tab, including any inherited `<base target>`.
+The result includes the original document's snapshot after the click.
+The adapter gives Chromium an empty 204 response after collecting the body.
+The snapshot does not contain the attachment's HTTP metadata.
+
+### Scope and limits
+
+- Only `CdpBackend(pathToShell)` advertises `input.files@1` and
+  `output.attachment@1` through `supportedFileOperations`. Blood, domBrowser,
+  Playwright, Remote and all other backends are unsupported. Ordinary renders,
+  the CLI, hosted services and agents gain no file operations.
+- Use absolute HTTP(S) URLs without fragments or user information. Use the same
+  scheme, host and port for the page and receipt. Supply the receipt URL
+  exactly as Chromium sends it. The request must come from the click in the
+  main frame. Redirects during collection fail. The adapter checks the plan
+  before launch. Only waits and fills can precede the click. Custom headers
+  and proxies are unavailable. The 64-operation cap includes the click and,
+  when present, the upload. One request deadline covers the render and file
+  transfer, up to 60 seconds.
+- Use a named, enabled file input and a submit control in the same top-level
+  form. Set `method="post"`, `enctype="multipart/form-data"` and the target
+  URL as the action. Use the current browsing context and no submitter
+  overrides. Upload one to four files totaling at most 4 MiB. The input
+  needs `multiple` for several files. The adapter assigns memory-backed
+  files, dispatches input and change events, then checks the controls and
+  assigned files again before clicking once. A guard in an isolated browser
+  context checks the original controls at click and submission time before
+  releasing the paused request.
+- File names start with an ASCII letter or digit and use at most 96 ASCII
+  letters, digits, dots, underscores or hyphens. Paths, trailing dots, device
+  names and duplicate upload names ignoring case are invalid.
+- Require HTTP 200, `Content-Disposition: attachment`, one positive
+  `Content-Length` and no transfer encoding, content encoding or range.
+  The default limit is 1 MiB and the maximum is 4 MiB. Stream reads are
+  bounded independently. An interrupted or invalid transfer returns no
+  partial receipt. A failure, timeout or cancellation can occur after the
+  server accepted the order. The adapter never retries. Reconcile the order
+  with the service before deciding whether to submit again.
+
+### Permissions and retention
+
+Use a trusted executable and trusted pages with restricted network access.
+Every script on the page can read the selected bytes and send its own
+requests. The limits apply to the assigned files. For example, a page can
+change the outgoing form data in a `formdata` handler after the submit event.
+The destination check controls which response the adapter collects. Verify
+the upload on the receiving service if its exact contents matter.
+
+The adapter opens no input or output paths and never uses a server-supplied
+filename. Chromium's normal downloads and file picker are disabled for this
+call. The browser still uses its private temporary profile. Treat snapshots
+and receipts as sensitive, untrusted data. A file name does not verify its
+type or contents. The application owns the supplied bytes, the result and
+any copies it persists. Each `file.bytes` read returns a copy. Release all
+copies when done. Garbage collection does not guarantee immediate erasure.

@@ -71,6 +71,15 @@ for the selected mode. One capability never implies another.
    follow a successful click. Never retry a prefix, downgrade or silently
    switch engines.
 
+## File transfers on direct Chromium
+
+The [local file API](../../browser/cdp/README.md#upload-files-and-collect-one-receipt)
+pairs a validated prefix with a terminal attachment click. The optional
+`input.files@1` step supplies caller-owned bytes before the `output.attachment@1`
+click. Both contribute to the operation limit. The CDP adapter checks the whole
+combination before navigation and uses one browser session and deadline.
+No file operation is part of the Remote wire format or ordinary requests.
+
 ## Remote compatibility
 
 - Keep v1 for ordinary requests and v2 for named proxy profiles. Preserve

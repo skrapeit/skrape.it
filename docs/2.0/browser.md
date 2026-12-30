@@ -280,6 +280,15 @@ before starting a known HTML-only mode. Conditional and unknown modes can execut
 before that exception if the response is absent or belongs to a different URL. After a URL
 change, the adapter requires a matching `responseUrl`. A fragment change alone keeps the same document. Avoid retrying actions automatically.
 
+## Collect an attachment after one click
+
+In the development build after rc.3, the [local Chromium file API](../../browser/cdp/README.md#upload-files-and-collect-one-receipt)
+can supply approved bytes to a trusted multipart form and collect one
+same-origin receipt. For an attachment link, omit the upload. Choose the
+result name and byte limit in the application. Only local direct Chromium
+supports this operation. Existing action plans, hosted services and agent
+interfaces have no access to local files.
+
 ## Inspect requests from a DOM render
 
 Use [`renderWithTrace`](../../browser/dom/reference.md#inspect-a-render) for private

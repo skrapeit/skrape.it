@@ -10,6 +10,29 @@ public final class it/skrape/browser/cdp/BrowserCaptureKt {
 	public static final fun getSupportedCaptureFormats (Lit/skrape/browser/BrowserBackend;)Ljava/util/Set;
 }
 
+public final class it/skrape/browser/cdp/BrowserFile {
+	public fun <init> (Ljava/lang/String;[B)V
+	public final fun getBytes ()[B
+	public final fun getName ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/cdp/BrowserFilesKt {
+	public static final fun download (Lit/skrape/browser/BrowserBackend;Lit/skrape/browser/BrowserPlan;Ljava/lang/String;Lit/skrape/browser/cdp/DownloadTarget;Lit/skrape/browser/cdp/BrowserUpload;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun download$default (Lit/skrape/browser/BrowserBackend;Lit/skrape/browser/BrowserPlan;Ljava/lang/String;Lit/skrape/browser/cdp/DownloadTarget;Lit/skrape/browser/cdp/BrowserUpload;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun getSupportedFileOperations (Lit/skrape/browser/BrowserBackend;)Ljava/util/Set;
+}
+
+public final class it/skrape/browser/cdp/BrowserReceipt {
+	public final fun getFile ()Lit/skrape/browser/cdp/BrowserFile;
+	public final fun getSnapshot ()Lit/skrape/browser/BrowserSnapshot;
+}
+
+public final class it/skrape/browser/cdp/BrowserUpload {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun getFiles ()Ljava/util/List;
+	public final fun getSelector ()Ljava/lang/String;
+}
+
 public final class it/skrape/browser/cdp/CaptureFormat : java/lang/Enum {
 	public static final field PDF Lit/skrape/browser/cdp/CaptureFormat;
 	public static final field PNG Lit/skrape/browser/cdp/CaptureFormat;
@@ -31,5 +54,13 @@ public final class it/skrape/browser/cdp/CdpBackend : it/skrape/browser/BrowserC
 
 public final class it/skrape/browser/cdp/CdpBackend$Companion {
 	public final fun blood (Ljava/nio/file/Path;)Lit/skrape/browser/cdp/CdpBackend;
+}
+
+public final class it/skrape/browser/cdp/DownloadTarget {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;I)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getMaxBytes ()I
+	public final fun getName ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
 }
 

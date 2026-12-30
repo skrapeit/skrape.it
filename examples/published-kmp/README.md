@@ -23,6 +23,10 @@ The JVM also renders through HtmlUnit and reads the title with `extract { titleT
 rejects a request proxy. Every target tests both ordinary remote jobs and jobs with a
 server-side [proxy profile](../../browser/remote/README.md#proxy-profiles).
 
+The [file transfer example](src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserFilesTest.kt)
+compiles named upload and receipt arguments against the staged JVM CDP adapter.
+It checks that unsupported engines reject the operation before launch.
+
 The [article example](src/commonMain/kotlin/it/skrape/consumer/PublishedLibrary.kt) returns an
 immutable value from `extract(readArticle)`. The test requests `/article` with an author, `/anonymous`
 without an author and `/page` without a required heading. Each extraction makes one HTTP call.
