@@ -175,22 +175,57 @@ def check_plan(host, directory):
     return baseline, saved
 
 
-def check(directory, layout):
+def check_single(binary, directory):
+    import live
+
+    for name in ("README.md", "SKILL.md", "shop-b.html", "shop-b.json", "shop-b-recipe.json"):
+        assert (directory / name).is_file()
+    # Move just the executable to a clean directory. No sidecar or first-run installer.
+    with tempfile.TemporaryDirectory(prefix="one file ") as temp:
+        standalone = Path(temp).resolve() / "shop tool"
+        standalone.write_bytes(binary.read_bytes())
+        standalone.chmod(0o555)
+        info = invoke(standalone, "capabilities", "--json")
+        assert info["dom"]["network"] and info["dom"]["session"] and info["dom"]["plans"]
+        assert info["mcp"]["network"] and "session" in info["commands"]
+        for args in (ARGS, DOM):
+            url = [*args, "--url", "http://offer.invalid:8080/shop"]
+            assert invoke(standalone, *url, status=2) == "DENIED"
+            assert invoke(standalone, *url, "--allow-network", status=2) == "DENIED"
+        live.compare(standalone, directory, [live.PAGE])
+        live.mcp(standalone)
+        assert list(standalone.parent.iterdir()) == [standalone]
+
+    result = subprocess.run(
+        [binary, "session", "shop-b.html", "--recipe", "shop-b-recipe.json",
+         "--plan", "shop-b.json", "--param", "region=DE"],
+        input=b"act 1\nact 2\nact 3\nact 4\nact 5\nextract\nclose\n",
+        cwd=directory, env=ENV, capture_output=True, timeout=25, check=True,
+    )
+    replies = [json.loads(line) for line in result.stdout.splitlines()]
+    assert replies[-2]["rows"] == [live.EXPECTED] and replies[-1]["closed"]
+
+
+def check(directory, kind):
     binary = directory / "renamed host"
     (directory / "skrape").rename(binary)
     link = directory / "shortcut"
     link.symlink_to(binary)
     worker = directory / "skrape-worker"
+    single = kind == "single"
+    layout = "embedded" if single else kind
     assert worker.exists() == (layout == "companion")
     metrics = subprocess.check_output([sys.executable, __file__, "--measure", link], timeout=20)
     elapsed, rss = json.loads(metrics)
-    print(layout, "peak RSS KiB", rss)
+    print(kind, "peak RSS KiB", rss)
     info = invoke(link, "capabilities")
-    assert info["browser"] and not info["network"] and info["dom"]["layout"] == layout
+    assert info["browser"] and info["network"] == single and info["dom"]["layout"] == layout
     assert info["dom"]["reason"] == "READY"
+    if single:
+        check_single(binary, directory)
     assert invoke(link, *ARGS, data=PAGE)["results"][0]["rows"] == [{"value": "stale"}]
     assert invoke(link, "--session", status=2) in ("INVALID_INPUT", "CAPABILITY_UNAVAILABLE")
-    assert invoke(link, *DOM, "--allow-network", status=2) == "DENIED"
+    assert invoke(link, *DOM, "--allow-network", status=2) == ("INVALID_INPUT" if single else "DENIED")
     assert invoke(link, *DOM, data=b"<script>throw Error('private-marker')</script>", status=4)["summary"]["failed"] == 1
     assert invoke(link, *DOM, data=b"<script>location.href='/away'</script>", status=4)["summary"]["failed"] == 1
     assert invoke(link, *DOM, data=b"<script>while(true){}</script>", status=4)["summary"]["failed"] == 1
@@ -253,7 +288,7 @@ if __name__ == "__main__":
         measure(sys.argv[2])
         sys.exit(0)
     identities = set()
-    for kind in ("companion", "embedded"):
+    for kind in ("companion", "embedded", "single"):
         archive = Path(f"skrape-{kind}-{sys.argv[1]}.tar.gz")
         with tempfile.TemporaryDirectory(prefix="skrape cli ") as temp:
             path = Path(temp).resolve()
@@ -262,4 +297,4 @@ if __name__ == "__main__":
             identities.add(identity)
             print(kind, "archive bytes", archive.stat().st_size, "first extraction ms", round(elapsed * 1000))
     assert len(identities) == 1
-    print("Both DOM layouts, cancellation, integrity, cleanup and replay passed")
+    print("Offline layouts, single executable, sessions, cancellation, integrity, cleanup and replay passed")
