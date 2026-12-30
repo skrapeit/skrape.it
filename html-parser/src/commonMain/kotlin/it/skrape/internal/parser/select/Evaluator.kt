@@ -148,11 +148,21 @@ internal sealed interface Evaluator {
     }
 
     /** An+B where n is non-negative. Avoid multiplying by the step, which can overflow. */
-    sealed class CssNthEvaluator(private val step: Int, private val offset: Int) : Evaluator {
+    class CssNthEvaluator(
+        private val step: Int,
+        private val offset: Int,
+        private val last: Boolean,
+        private val ofType: Boolean,
+    ) : Evaluator {
+        private val positions = mutableMapOf<Element, IntArray>()
+
+        override fun reset() = positions.clear()
+
         override fun matches(root: Element, element: Element): Boolean {
             val parent = element.parent()
             if (parent == null || parent is Document) return false
-            val difference = position(parent, element).toLong() - offset
+            val siblings = positions.getOrPut(parent) { indexSiblings(parent) }
+            val difference = siblings[element.siblingIndex()].toLong() - offset
             return when {
                 difference == 0L -> true
                 step == 0 || (difference > 0) != (step > 0) -> false
@@ -160,28 +170,24 @@ internal sealed interface Evaluator {
             }
         }
 
-        protected abstract fun position(parent: Element, element: Element): Int
-    }
-
-    class IsNthChild(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
-        override fun position(parent: Element, element: Element): Int = element.elementSiblingIndex() + 1
-    }
-
-    class IsNthLastChild(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
-        override fun position(parent: Element, element: Element): Int =
-            parent.childrenSize() - element.elementSiblingIndex()
-    }
-
-    class IsNthOfType(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
-        override fun position(parent: Element, element: Element): Int =
-            (0..element.siblingIndex()).count { parent.childNode(it).nameIs(element.normalName()) }
-    }
-
-    class IsNthLastOfType(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
-        override fun position(parent: Element, element: Element): Int =
-            (element.siblingIndex() until parent.childNodeSize()).count {
-                parent.childNode(it).nameIs(element.normalName())
+        // Use the physical node index so text, comments and :matchText views need no separate lookup.
+        private fun indexSiblings(parent: Element): IntArray {
+            val result = IntArray(parent.childNodeSize())
+            val counts = if (ofType) mutableMapOf<String, Int>() else null
+            var position = 0
+            for (index in if (last) result.indices.reversed() else result.indices) {
+                val child = parent.childNode(index) as? Element ?: continue
+                if (counts == null) {
+                    result[index] = ++position
+                } else {
+                    val type = child.normalName()
+                    val rank = (counts[type] ?: 0) + 1
+                    counts[type] = rank
+                    result[index] = rank
+                }
             }
+            return result
+        }
     }
 
     object IsFirstChild : Evaluator {
