@@ -48,6 +48,31 @@ snapshot storage describe the **final rendered HTML**. The manifest records
 the worker digest as its renderer version. Replay verifies the final bytes
 without probing, starting or repeating a worker.
 
+## Build against a pinned library
+
+The local parser and DSL are available from the standard Kotlin build.
+The combined executable also needs desktop variants of `fetcher-base`,
+`fetcher-async`, `browser` and `browser-dom`. Those variants are built from
+source and linked into the CLI. They are outside the 2.0.0 Central matrix.
+
+1. In a clean checkout of the reviewed library commit, run
+   `bash tools/verification/check-native-contracts.sh` on Apple Silicon.
+   Keep the verified `build/native-contracts` repository private. It includes
+   the matching worker, launcher interop, metadata and notices.
+2. In a separate CLI checkout, copy that repository to an empty
+   `build/native-contracts` directory. Keep the matching Gradle catalog,
+   native Ktor version, worker policies and license notices. Use a fresh
+   directory per revision. The local version string alone cannot identify
+   a build. Record the library and CLI commit IDs and archive digests together.
+3. Run `bash tools/verification/check-cli-http.sh 0.0.0-native-contracts`
+   and `bash tools/verification/check-cli-dom.sh 0.0.0-native-contracts`.
+   The [CLI settings](../settings.gradle.kts) resolve all `it.skrape` modules
+   exclusively from that repository. Test the Linux artifacts on Linux too.
+
+CLI changes that use these contracts can ship independently. A new provider
+API or platform needs fresh qualification. Making the desktop variants
+available to external Kotlin consumers would require a library release.
+
 ## Run a plan on one offline document
 
 The [Shop B fixture](shop-b.html) starts with 39900 cents for the wrong
