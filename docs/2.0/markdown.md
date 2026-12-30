@@ -15,6 +15,8 @@ It reads the parsed tree without loading links, images or other resources.
 
 Parse the saved HTML once. Select the article so that ordinary fields and the
 Markdown come from the same part of the page.
+If you do not know the layout, [inspect the main content](extractors.md#choose-the-main-article)
+and accept or override the selection before formatting it.
 
 ```kotlin
 import it.skrape.core.extract

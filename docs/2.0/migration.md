@@ -55,6 +55,13 @@ This also applies to namespace prefixes and `:nth-of-type` counting. In XML,
 `images` collects `img[src]` elements. Use `findAll("IMG[src]")` for uppercase
 tags. HTML tag lookups remain case-insensitive.
 
+### Main content after rc.3 (unreleased)
+
+Existing CSS selectors keep their behavior. If the layout varies, import
+`it.skrape.core.mainContent` and inspect the [selection and its reason](extractors.md#choose-the-main-article)
+before reading `element?.text`. To require a known block, supply its selector.
+The parser returns no element on ambiguous input. Markdown remains optional.
+
 ### Table extraction after rc.3 (unreleased)
 
 Existing row and cell selectors keep their behavior. If you manually track

@@ -44,6 +44,82 @@ To preserve headings, links and lists alongside ordinary fields, use the
 optional [Markdown converter](markdown.md) on the same document or selected
 element in a development build.
 
+## Choose the main article
+
+In a [development build](../releases/snapshot.md) after rc.3,
+`it.skrape.core.mainContent` works on a parsed page or element. The standalone
+parser includes it. If you know the layout, pass a CSS selector. Exactly one
+match selects that descendant, even for a short notice. A miss or several
+matches leave `element` null. A blank selector raises `IllegalArgumentException`
+and malformed CSS raises `InvalidSelectorException`. The heuristic runs only
+when you omit the selector or pass `null`.
+
+```kotlin
+import it.skrape.core.MainContentReason
+import it.skrape.core.htmlDocument
+import it.skrape.core.mainContent
+
+fun readStory(html: String, preferred: String? = null): String? {
+    val page = htmlDocument(html)
+    val result = page.mainContent(selector = preferred)
+    if (result.reason == MainContentReason.AMBIGUOUS) {
+        println(result.candidates.map { it.findFirstOrNull("h2")?.text })
+        return null
+    }
+    val story = result.element ?: return null
+    if (story.findFirstOrNull(".subscription-prompt") != null) return null
+    return story.text
+}
+```
+
+On the two-column sample, inspect the two headings and call
+`page.mainContent("#east")` on the same parsed page to choose the east bank.
+For a stricter policy, accept only `SEMANTIC_LANDMARK` or `EXPLICIT_SELECTOR`.
+The [consumer example](../../examples/published-kmp/src/markdownTest/kotlin/it/skrape/consumer/PublishedMainContentTest.kt)
+formats the chosen element separately with `toMarkdown()`. Selection never
+fetches resources or modifies the element. Scoring exclusions do not remove
+descendants from `story.text` or from the original HTML.
+
+### How automatic selection works
+
+The parser considers `article`, `main`, elements with the corresponding ARIA
+role, `section` and `div`, including the receiver. It counts non-whitespace
+UTF-16 code units in each element's normalized `ownText` outside links as prose.
+A candidate needs at least 80 and more prose than link text.
+The parser ignores hidden and `aria-hidden="true"` subtrees,
+navigation, headers, footers, forms, sidebars, scripts, styles and templates.
+Automatic selection inside a link or any excluded subtree returns `INSUFFICIENT_TEXT`.
+It does not evaluate CSS or detect access restrictions.
+
+Subtract link text from prose and add the integer part of that difference
+divided by the number of included elements. This rewards dense text. An
+article or main landmark doubles the score. A wrapper cannot win by adding
+two competing columns together. An article can combine unmarked subsections
+only if none of its nested landmarks qualify as candidates.
+Overlapping blocks do not compete in the final result. When a separate
+runner-up reaches 90% of the best score, `AMBIGUOUS` exposes both candidates
+in descending score order, with ties in source order.
+
+### Saved page results
+
+These [portable fixtures](../../html-parser/src/commonTest/kotlin/it/skrape/core/MainContentFixtureTest.kt)
+use fixed HTML. The table shows the expected selection for each layout.
+
+| Page | Automatic result | Decision |
+| --- | --- | --- |
+| Ferry dispatch with sidebar | `#dispatch` | `SEMANTIC_LANDMARK` |
+| Documentation with inline links | `#guide` | `SEMANTIC_LANDMARK` |
+| West and east columns | No selection, west then east | `AMBIGUOUS` |
+| Short opening hours, 79 characters | No selection, `#hours` works explicitly | `INSUFFICIENT_TEXT` |
+| Subscriber preview with hidden text | No selection | `INSUFFICIENT_TEXT` |
+| Travel link directory | No selection | `INSUFFICIENT_TEXT` |
+| Plain paragraphs, 80 characters | `#log` | `TEXT_DENSITY` |
+
+A known [failure case](../../html-parser/src/commonTest/kotlin/it/skrape/core/MainContentTest.kt)
+is a long subscription teaser marked as an article. It can pass the text
+threshold even when the full story is missing. Check a site-specific signal
+such as a subscription prompt or a required section before accepting a result.
+
 ## Develop against saved HTML
 
 Start a fresh file with this simplified sample. It has the same structure as the live page
