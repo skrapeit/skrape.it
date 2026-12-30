@@ -31,7 +31,7 @@ plugins.withType<YarnPlugin> {
     extensions.configure<YarnRootExtension> {
         resolution("diff", "8.0.3")
         resolution("glob", "14.0.6")
-        resolution("minimatch", "11.0.20")
+        resolution("minimatch", "11.0.25")
         resolution("serialize-javascript", "7.1.5")
     }
 }
