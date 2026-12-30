@@ -52,6 +52,21 @@ evidence. The browser produces a snapshot before extraction. Saving that
 snapshot lets you check a different selector without repeating a click.
 [Compare the three interfaces on one offer](clients.md).
 
+## Module boundaries
+
+| Part | Owns | Depends on |
+| --- | --- | --- |
+| `html-parser` | HTML, XML and CSS queries | `dsl` |
+| `fetcher-base` and `fetcher-async` | Request contracts and HTTP transport | DSL and the selected platform client |
+| `browser` and its providers | Actions, observation and snapshots | Fetcher contracts and parser |
+| `cli/engine` | Recipes, projections and diagnostics | Public parser API and JSON |
+| `cli/app` | Commands, files, permissions, sessions and MCP | Engine and the providers selected at link time |
+
+The CLI has a separate Gradle build. The local variant resolves the parser
+from the checkout. The combined variant links [privately staged Native modules](../../cli/dom/README.md#build-against-a-pinned-library).
+No library module depends on the CLI. Keep the executable used to save a
+run if you need to repeat it after an upgrade.
+
 ## What comes with skrape{it} Browser?
 
 The [JVM artifact](../../browser/dom/README.md#supported-hosts) bundles

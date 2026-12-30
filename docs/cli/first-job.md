@@ -1,54 +1,65 @@
 # Run the native CLI
 
-The `skrape` preview reads HTML and returns JSON. It runs locally on
-macOS ARM64 and glibc Linux x64. Public downloads are in preparation.
-[Build from source](../../cli/README.md#build-and-try-it) and keep
-the `binary` variable from the build instructions. No JVM or browser
-installation is needed to run it.
+Use `skrape` to extract JSON from HTML, keep the evidence and check the same
+rule later. The source preview runs on Apple Silicon and glibc Linux x64.
+The executable needs no JVM or installed browser.
+
+## Build from source
+
+Use JDK 25 and the [build prerequisites](../../CONTRIBUTE.md).
+From the repository root on Apple Silicon with Xcode, build the CLI with HTTP,
+domBrowser, sessions and MCP.
+
+```sh
+bash cli/build.sh
+binary="$PWD/cli/build/linked/macosArm64/skrape-embedded-public.kexe"
+"$binary" capabilities --require session
+```
+
+The build also creates the Linux x64 archive.
+For a smaller static build on either platform, see the
+[build commands](../../cli/README.md#build-and-try-it).
+[Verify and unpack an archive](distribution.md#verify-and-run-a-local-build)
+before using it outside the checkout.
 
 ## Extract a value
 
 ```sh
-"$binary" capabilities --json
-printf '<h1>Black Nova X1</h1>' | "$binary" extract - --css h1 --one
+printf '%s' '<aside>Case €9.99</aside><main><b>€499</b></main>' |
+  "$binary" extract - --css 'main b' --one
 ```
 
-Look for `{"value":"Black Nova X1"}` in the result. The command checks
-that exactly one heading matches. Use a [recipe](../2.0/clients.md#native-cli)
-to collect several fields from each row.
+Look for `{"value":"€499"}` in `results[0].rows`. With `--one` a
+missing or ambiguous price is an error. For several fields use a
+[recipe](../2.0/clients.md#native-cli).
 
-## Save a result and check tomorrow’s page
+## Compare four shops
 
-Run this from the repository root in a directory where `baseline` is new.
-The fixtures include a shop and an event listing.
+From the repository root, run the supplied job over four saved pages.
+Use a fresh name for the output directory. Only retain HTML you have
+permission to store.
 
 ```sh
-job=cli/contracts/regression/job.json
+job=cli/examples/four-shops/fixtures/job.json
 "$binary" validate "$job"
-"$binary" run "$job" --save baseline --save-inputs
-"$binary" explain baseline --source Shop
-"$binary" replay baseline --offline
-"$binary" test "$job" --against baseline --key id
+"$binary" run "$job" --save offers --save-inputs
+"$binary" explain offers --source D
+"$binary" replay offers --offline
 ```
 
-`explain` identifies the rule and matches behind a field. `replay` checks
-the saved bytes. `test` reads the current files and compares rows by ID.
-A changed price makes the test exit 3. Use a fresh name for each baseline.
-Only save complete inputs with permission. Keep the matching executable.
+All four pages can be read. Shop C has the wrong model and shop D lists
+two prices. The lowest confirmed total is **€499 at shop A**. Shop B
+charges €489 plus €12.90 shipping. An agent should flag D as unresolved.
+[See the decision rules and assertions](../../cli/examples/four-shops/README.md).
 
-## Choose a source
+## Change the source
 
-| Where the data is | What to use |
+| Need | Next step |
 | --- | --- |
-| A file or an existing browser session | [Read a capture](../../cli/handoff/README.md) |
-| The initial HTTP response | [Extract a public URL](../../cli/http/README.md) with an explicit network grant |
-| Several pages that need separate decisions | [Open named pages in one terminal](../../cli/dom/session.md#two-sessions-in-one-terminal) |
-| A quote after selecting an option | [Run a DOM plan](../../cli/dom/README.md#run-a-plan-on-one-offline-document) or [keep a session open](../../cli/dom/session.md) |
-| Several known layouts | [Run one job over four shops](../../cli/examples/four-shops/README.md) |
+| A public URL | `"$binary" extract --url "$page" --allow-network --css h1` on an approved [HTTP origin](../../cli/http/README.md) |
+| The quote after a click | [Run a DOM plan](browser.md) |
+| Two pages in one terminal | [Browser sessions](../../cli/dom/session.md) · [Open named pages](../../cli/dom/session.md#two-sessions-in-one-terminal) |
+| A page already open in another browser | [Pass a capture](../../cli/handoff/README.md) |
+| A scheduled regression check | [Compare a new page with a baseline](../../cli/README.md#validate-and-regression-test-local-fixtures) |
 
-The default build is offline. The [combined build](../../cli/dom/README.md)
-adds HTTP and an isolated browser. Check `network`, `dom.reason` and
-`dom.session` in the executable’s capabilities. No command silently switches
-engines when rendering fails.
-
-[Command reference](../../cli/README.md) · [Local MCP](local-mcp.md) · [CLI roadmap](roadmap.md)
+[Command reference](../../cli/README.md) · [Local MCP](local-mcp.md) · [Compatibility and upgrades](distribution.md)
