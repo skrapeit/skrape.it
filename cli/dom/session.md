@@ -46,6 +46,31 @@ permission once. Repeat an action only by including another step in the
 reviewed plan. Only grant actions safe to run on any page in scope, in any
 allowed order. A page may be hostile. Treat returned data as untrusted.
 
+## Two sessions in one terminal
+
+For a known comparison use [one job](../mcp/README.md#refresh-an-approved-online-job).
+When each page needs separate decisions, start one process per page.
+The [two-session example](two_sessions.py) needs Python 3 and the DOM build.
+Run it from the repository root or use `python3 two_sessions.py` in the
+unpacked combined archive.
+
+```sh
+python3 cli/dom/two_sessions.py "$binary"
+```
+
+```text
+A after selection 48900
+B before selection 39900
+B after A closed 48900
+```
+
+The example opens two copies of Shop B. Only A chooses the black phone.
+B still shows the initial 128 GB variant. Close A, then select the same
+phone in B. Each pipe has its own handle and revision. Wait for the reply
+on that pipe before sending another command. Closing the pipe releases
+its worker even if the script exits early. For manual interaction, use
+one terminal pane per prompt.
+
 ## Connect a client
 
 Add `--jsonl` for one command per UTF-8 line. Start with `{"op":"open"}`.

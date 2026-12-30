@@ -180,6 +180,15 @@ def check_single(binary, directory):
 
     for name in ("README.md", "SKILL.md", "shop-b.html", "shop-b.json", "shop-b-recipe.json"):
         assert (directory / name).is_file()
+    example = subprocess.run(
+        [sys.executable, directory / "two_sessions.py", binary], capture_output=True, check=True,
+        text=True, env=ENV, timeout=30,
+    )
+    assert example.stdout.splitlines() == [
+        "A after selection 48900", "B before selection 39900", "B after A closed 48900",
+    ]
+    assert not example.stderr
+
     # Move just the executable to a clean directory. No sidecar or first-run installer.
     with tempfile.TemporaryDirectory(prefix="one file ") as temp:
         standalone = Path(temp).resolve() / "shop tool"

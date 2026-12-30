@@ -16,7 +16,7 @@ for target in macosArm64 linuxX64; do
         variant=$kind
         if [[ $kind == single ]]; then
             variant=embedded-public
-            cp cli/dom/{shop-b.html,shop-b.json,shop-b-recipe.json} "$stage/"
+            cp cli/dom/{shop-b.html,shop-b.json,shop-b-recipe.json,two_sessions.py} "$stage/"
             cp cli/dom/SINGLE.md "$stage/README.md"
             cp skills/skrape-cli/SKILL.md "$stage/"
         fi
