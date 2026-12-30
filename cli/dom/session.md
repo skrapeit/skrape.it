@@ -1,16 +1,23 @@
 # Choose the next action on a live page
 
+A browser session keeps the page alive between commands. Inspect the price,
+choose a variant, then read the updated quote. You can drive
+[two sessions from one terminal](#two-sessions-in-one-terminal) or connect
+[an agent over JSON Lines or MCP](#connect-a-client).
+
 Use a [batch](README.md#run-a-plan-on-one-offline-document) if you know the steps.
-Use a foreground session to inspect which approved actions apply and choose
-one at a time. Both paths use the same isolated DOM worker, plan validator,
-targets and evaluator. Check `capabilities` for `dom.session`. This experimental
-command requires an opt-in DOM build. The local preview omits the worker.
+Both paths use the same isolated DOM worker, plan validator and evaluator.
 
 ## Try Shop B
 
-From the repository root, set `binary` to the [single executable](SINGLE.md) or an offline DOM build.
+[Build the DOM package](README.md) and unpack it. This experimental
+command needs the DOM worker. The default CLI build omits it.
+From the repository root, set `binary` to the [single executable](SINGLE.md)
+or an offline DOM build. Check that `dom.session` is true.
 
 ```sh
+binary=/path/to/unpacked/skrape
+"$binary" capabilities --json
 "$binary" session cli/dom/shop-b.html --recipe cli/dom/shop-b-recipe.json \
   --plan cli/dom/shop-b.json --param region=DE
 ```
