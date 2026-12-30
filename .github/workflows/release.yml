@@ -140,15 +140,17 @@ jobs:
           ./gradlew publishToMavenLocal "-PVERSION_NAME=$RELEASE_VERSION" -PsignAllPublications=true \
             -Dmaven.repo.local="$RUNNER_TEMP/skrapeit-release-repository" --no-configuration-cache --stacktrace
 
-      - name: Check publication and signatures using the public key
+      - name: Verify the exact Central bundle and signatures with the public key
+        id: bundle
         if: steps.release_version.outputs.version != ''
         env:
           RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
           SIGNER: ${{ vars.SIGNING_KEY_FINGERPRINT || 'FFD161FE197E526DBA8701A52B56C3778A9834C7' }}
         run: |
-          ./gradlew :verification:verifyPublication "-PskrapeitVersion=$RELEASE_VERSION" \
+          ./gradlew :verification:verifyReleasePublication "-PskrapeitVersion=$RELEASE_VERSION" \
             "-PskrapeitRepository=$RUNNER_TEMP/skrapeit-release-repository"
-          bash .github/scripts/verify-signatures.sh "$RUNNER_TEMP/skrapeit-release-repository"
+          python3 -B .github/scripts/central_bundle.py prepare "$RUNNER_TEMP/skrapeit-release-repository" \
+            build/verified-release.json "$RUNNER_TEMP/central.zip"
 
       - name: Confirm master still points at the rehearsed commit
         if: steps.release_version.outputs.version != ''
@@ -163,15 +165,10 @@ jobs:
       - name: Publish release to Maven Central
         if: steps.release_version.outputs.version != ''
         env:
-          RELEASE_VERSION: ${{ steps.release_version.outputs.version }}
-          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEUSERNAME }}
-          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEPASSWORD }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEYID }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGPASSWORD }}
-        run: |
-          if [[ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]]; then unset ORG_GRADLE_PROJECT_signingInMemoryKeyId; fi
-          ./gradlew publishToMavenCentral "-PVERSION_NAME=$RELEASE_VERSION" -PsignAllPublications=true --no-configuration-cache --stacktrace
+          CENTRAL_USERNAME: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEUSERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEPASSWORD }}
+          VERIFIED_SHA256: ${{ steps.bundle.outputs.sha256 }}
+        run: python3 -B .github/scripts/central_bundle.py publish "$RUNNER_TEMP/central.zip"
 
       - name: Tag the published commit
         if: steps.release_version.outputs.version != ''

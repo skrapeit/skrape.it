@@ -149,8 +149,10 @@ variants separately under the [contribution rules](../../CONTRIBUTE.md).
 
 Follow the [native HTTP and domBrowser decision](../decisions/0004-native-http-and-dom.md).
 The [staged Native consumers](../decisions/0008-native-online.md) cover macOS ARM64,
-Linux x64 and Linux ARM64. The CLI packaging matrix is narrower. Select a separate
-library release for desktop variants. Kotlin 2.0.0 keeps its existing scope.
+Linux x64 and Linux ARM64. The CLI packaging matrix is narrower. Build the combined
+CLI against a [private repository from a pinned library revision](../../cli/dom/README.md#build-against-a-pinned-library).
+This needs no additional Maven Central release. Publishing desktop variants for
+Kotlin consumers is a separate decision. Kotlin 2.0.0 keeps its existing scope.
 
 | Library issue | Deliverable | Consumer |
 | --- | --- | --- |

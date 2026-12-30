@@ -9,6 +9,8 @@ internal class ChildList : AbstractList<Node>() {
     override var size = 0
         private set
     private var indexed = 0
+    var revision = 0
+        private set
 
     override fun get(index: Int): Node {
         if (index !in indices) throw IndexOutOfBoundsException("No child at $index")
@@ -21,6 +23,7 @@ internal class ChildList : AbstractList<Node>() {
         node.indexInParent = size
         if (indexed == size) indexed++
         size++
+        revision++
     }
 
     fun insertBefore(index: Int, node: Node) {
@@ -30,6 +33,7 @@ internal class ChildList : AbstractList<Node>() {
         nodes[index] = node
         indexed = minOf(indexed, index)
         size++
+        revision++
     }
 
     /** Replace one child, shifting the suffix just once even for a whole fragment. */
@@ -44,6 +48,7 @@ internal class ChildList : AbstractList<Node>() {
         }
         children.forEachIndexed { offset, node -> nodes[index + offset] = node }
         indexed = minOf(indexed, index)
+        revision++
     }
 
     fun removeAt(index: Int) {
@@ -51,6 +56,7 @@ internal class ChildList : AbstractList<Node>() {
         nodes.copyInto(nodes, index, index + 1, size)
         nodes[--size] = null
         indexed = minOf(indexed, index)
+        revision++
     }
 
     fun ensureIndices() {

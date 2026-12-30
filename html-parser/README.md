@@ -83,6 +83,8 @@ The dash means unmeasured. These are matches to the expected output for [14 toke
 
 ## Measurements
 
+For selector costs on already parsed lists, see the [positional query benchmark](measurements/README.md#positional-queries).
+
 The ten [checksummed snapshots](measurements/pages.tsv) contained 81,380,163 bytes, 1,295,694 elements and 399,034 links. The direct JVM comparison builds a document from a decoded string. It stops before the scraper exposes template contents to selectors. Network, CSS selection, rendering and script execution are outside this measurement.
 
 | Direct parser | Parse time | Bytes allocated | Retained DOM |

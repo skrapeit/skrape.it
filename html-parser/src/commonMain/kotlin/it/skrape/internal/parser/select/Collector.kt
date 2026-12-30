@@ -7,12 +7,14 @@ internal object Collector {
         stream(evaluator, root).toList().also { evaluator.reset() }
 
     fun stream(evaluator: Evaluator, root: Element, descendantsOnly: Boolean = false): Sequence<Element> {
-        evaluator.reset()
         val candidates = if (evaluator.selectsText) {
             root.nodeStream().mapNotNull { it.asElementView() }
         } else root.stream()
         val scope = if (descendantsOnly) candidates.drop(1) else candidates
-        return scope.filter { evaluator.matches(root, it) }
+        return Sequence {
+            evaluator.reset()
+            scope.filter { evaluator.matches(root, it) }.iterator()
+        }
     }
 
     fun findFirst(evaluator: Evaluator, root: Element): Element? =

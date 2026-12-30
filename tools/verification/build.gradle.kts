@@ -41,6 +41,10 @@ fun registerCheck(name: String, entry: String, vararg arguments: String) = tasks
 
 registerCheck("verifyPublication", "Publication", stagedRepository.get(), stagedVersion.get())
 registerCheck(
+    "verifyReleasePublication", "Publication", stagedRepository.get(), stagedVersion.get(),
+    "--release-manifest", rootProject.layout.buildDirectory.file("verified-release.json").get().asFile.absolutePath,
+)
+registerCheck(
     "verifyNativeContracts", "Publication",
     rootProject.layout.buildDirectory.dir("native-contracts").get().asFile.absolutePath,
     "0.0.0-native-contracts", "--native-contracts",
