@@ -1,0 +1,107 @@
+name: Check Maven signing without publishing
+
+on:
+  push:
+    branches: [verify/central-signing-50556a1d]
+
+permissions: {}
+
+jobs:
+  verify:
+    if: github.repository == 'skrapeit/skrape.it' && github.actor == 'christian-draeger' && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      SIGNER: ${{ vars.SIGNING_KEY_FINGERPRINT || 'FFD161FE197E526DBA8701A52B56C3778A9834C7' }}
+      GRADLE: ${{ runner.temp }}/gradle-9.9.4/bin/gradle
+    steps:
+      - name: Fetch the pinned Gradle distribution and public verification key
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --max-time 100 https://services.gradle.org/distributions/gradle-9.9.4-bin.zip -o gradle.zip
+          echo "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b  gradle.zip" | sha256sum --check
+          unzip -q gradle.zip
+          set -euo pipefail
+          umask 077
+          [[ "$SIGNER" =~ ^[A-F0-9]{40}$ ]]
+          mkdir "$RUNNER_TEMP/signing-check"
+          cd "$RUNNER_TEMP/signing-check"
+          export GNUPGHOME="$PWD/public-keys"
+          mkdir -m 700 "$GNUPGHOME"
+          curl -fsS --max-time 30 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$SIGNER" -o public.asc ||
+            curl -fsS --max-time 30 "https://keys.openpgp.org/vks/v1/by-fingerprint/$SIGNER" -o public.asc
+          gpg --batch --quiet --import public.asc
+          gpg --batch --with-colons --list-keys "$SIGNER" | awk -F: '$1=="fpr" && !seen++ {print $10}' | grep -Fxq "$SIGNER"
+          echo "rootProject.name = 'signature-probe'" > settings.gradle
+          cat > build.gradle <<'GRADLE'
+          plugins { id 'signing' }
+          signing {
+              useInMemoryPgpKeys(project.findProperty('signingInMemoryKeyId') as String,
+                  project.property('signingInMemoryKey') as String,
+                  project.findProperty('signingInMemoryKeyPassword') ?: '')
+          }
+          tasks.register('signChallenge', Sign) {
+              sign file('challenge.txt')
+          }
+          GRADLE
+      - name: Sign only a fixed test message with the Gradle release settings
+        env:
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEYID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGPASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/signing-check"
+          if [[ -z "${ORG_GRADLE_PROJECT_signingInMemoryKey:-}" ]]; then
+            echo "Missing signing key." >&2
+            exit 1
+          fi
+          if [[ -z "${ORG_GRADLE_PROJECT_signingInMemoryKeyId:-}" ]]; then
+            unset ORG_GRADLE_PROJECT_signingInMemoryKeyId
+          fi
+          # No repository builds, init scripts, daemon reuse, external plugins, uploads or task logs.
+          export GRADLE_USER_HOME="$PWD/gradle-home"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          probe() {
+            local label=$1
+            mkdir "$label"
+            cp settings.gradle build.gradle "$label/"
+            printf 'skrape.it signing test only\nRun %s, attempt %s, commit %s\n' \
+              "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" > "$label/challenge.txt"
+            "$GRADLE" -p "$label" --offline --no-daemon --no-build-cache --no-configuration-cache \
+              signChallenge >/dev/null 2>&1 || return 1
+            test -s "$label/challenge.txt.asc"
+          }
+          probe configured || echo "Configured Gradle signing could not produce a signature."
+          # Check the pinned primary separately, without changing repository secrets.
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId="${SIGNER: -8}" probe primary || echo "Explicit primary selection could not sign."
+      - name: Verify the detached test signatures with the published key
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/signing-check"
+          export GNUPGHOME="$PWD/public-keys"
+          success=false
+          for label in configured primary; do
+            file="$label/challenge.txt"
+            if [[ ! -s "$file.asc" ]]; then
+              echo "$label – no signature" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            if gpg --batch --no-auto-key-retrieve --status-fd 1 --verify "$file.asc" "$file" > status 2>diagnostics &&
+               awk -v expected="$SIGNER" '$2=="VALIDSIG" && $NF==expected {ok++} END {exit ok!=1}' status; then
+              echo "$label – GnuPG verified against the pinned primary fingerprint" | tee -a "$GITHUB_STEP_SUMMARY"
+              success=true
+            else
+              echo "$label – GnuPG rejected the signature" | tee -a "$GITHUB_STEP_SUMMARY"
+              issuer="$(awk '$2=="ERRSIG" {print $3}' status)"
+              if gpg --batch --with-colons --list-keys "$SIGNER" | awk -F: -v issuer="$issuer" \
+                '$1=="sub" && $5==issuer && $12=="e" {found=1} END {exit !found}'; then
+                echo "Selected key lacks signing capability." | tee -a "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+          done
+          [[ "$success" == true ]]
+      - name: Remove all test data
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/signing-check"
