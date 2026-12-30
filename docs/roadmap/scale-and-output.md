@@ -78,7 +78,7 @@ and choose a backend that can generate it.
 A Kotlin user should be able to choose the smallest supported dependency for a particular job and know
 what happens if a required capability is missing.
 
-The [working support matrix](../2.0/browser-support.md) links each choice to its host checks,
+The [support matrix](../2.0/browser-support.md) links each choice to its host checks,
 known limitations and a fallback the caller can select before rendering.
 
 **Acceptance criteria**
