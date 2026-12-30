@@ -52,6 +52,8 @@ for the selected mode. One capability never implies another.
 | `control.check@1`, `control.uncheck@1` | Check or uncheck an enabled checkbox. Each direction requires its own declaration. |
 | `control.scrollTo@1` | Scroll an element into view. |
 | `control.hover@1` | Move the browser pointer over an element without clicking. |
+| `observe.navigation@1` | Watch one click for a main-frame navigation of the requested kind to an exact URL. |
+| `observe.response@1` | Watch one click for a new main-frame Fetch or XHR request matching the final URL, method and response status. |
 | `result.json@1` | Evaluate a trusted expression once and return a bounded value. Executing a script alone gives no result capability. |
 | `output.png@1` | Return a bounded viewport PNG alongside the snapshot. |
 | `output.pdf@1` | Return a bounded document PDF alongside the snapshot. |
@@ -71,6 +73,16 @@ for the selected mode. One capability never implies another.
 4. Execute the validated plan once. A runtime timeout or cancellation can
    follow a successful click. Never retry a prefix, downgrade or silently
    switch engines.
+
+## Observe a click
+
+A [click and its observation](../2.0/browser.md#wait-for-navigation-or-a-response-after-one-click)
+share one operation index. Start listening before the mouse press so a fast
+event cannot arrive between two steps. Stop listening on every exit.
+`BrowserObservationExecutor` extends `BrowserPlanExecutor`. Require both
+`BrowserAction.CLICK` in the selected mode and the matching identifier in
+`supportedObservations`. Only direct Chromium CDP opts in. Keep ordinary
+clicks and the Remote wire formats unchanged.
 
 ## File transfers on direct Chromium
 

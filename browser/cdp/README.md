@@ -268,6 +268,40 @@ center as click. The supplied Blood engine rejects plans with these controls.
 See the [local runtime tests](../../integrationtests/src/test/kotlin/NativeBrowserControlsTest.kt)
 for event order, disabled controls and a menu that requires a trusted pointer.
 
+## Observe a click
+
+In development builds after rc.3, [wait for navigation or a response](../../docs/2.0/browser.md#wait-for-navigation-or-a-response-after-one-click)
+with `CdpBackend(pathToShell)`. Both operations use the usual CSS target
+checks. The adapter starts listening immediately before the mouse press
+and clicks once. Only events from the main frame count. Use absolute HTTP(S)
+URLs without credentials. Match Chromium's URL exactly, including the query.
+
+- `waitForNavigation` matches the final URL after redirects, including any
+  fragment. The default `BrowserNavigationKind.DOCUMENT` requires a new
+  document and its `DOMContentLoaded` event. For changes within the same
+  document, pass `kind = BrowserNavigationKind.FRAGMENT` for a fragment
+  change or `kind = BrowserNavigationKind.HISTORY` for a History API change.
+- `waitForResponse` matches a Fetch or XHR request started during observation.
+  Supply the final response URL without a fragment. Match the case-sensitive
+  method and exact status. Defaults are `method = "GET"` and `status = 200`.
+  Status codes from 200 through 599 are valid. If the click loads a new
+  document, the observer drops pending requests from the old document
+  and follows the new one, including fetches during parsing. Tracking more
+  than 256 outstanding main-frame data requests fails with `BrowserFailure`.
+  The wait exposes no request
+  or response headers or bodies. Snapshot metadata still describes the document.
+
+A late response to an earlier request cannot satisfy the wait. Concurrent
+requests with identical matching fields can. Timing alone cannot prove
+which request the click caused. The adapter does not wait for network
+inactivity or a stable DOM. Follow the event with a content check such as
+`waitForText` when you need the updated page.
+
+Each wait counts as one plan operation and shares the request deadline.
+The adapter removes the observer on success, failure, timeout or cancellation.
+It never retries a click. A timeout raises `BrowserTimeout` and cannot undo
+an action already sent.
+
 ## Render lifecycle
 
 - Each call starts the selected executable with its own temporary profile. The adapter closes that process

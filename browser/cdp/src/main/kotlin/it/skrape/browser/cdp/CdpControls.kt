@@ -15,8 +15,9 @@ internal class CdpControls(
     private val awaitElement: (String, String) -> JsonElement,
     private val command: (String, JsonObject) -> Unit,
 ) {
-    fun click(selector: String) {
+    fun click(selector: String, beforePress: () -> Unit = {}) {
         val point = awaitElement(selector, POINTER_TARGET).jsonObject
+        beforePress()
         dispatchMouse("mousePressed", point)
         dispatchMouse("mouseReleased", point)
     }

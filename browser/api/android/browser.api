@@ -195,6 +195,43 @@ public final class it/skrape/browser/BrowserFailure : it/skrape/SkrapeException 
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
+public final class it/skrape/browser/BrowserNavigationKind : java/lang/Enum {
+	public static final field DOCUMENT Lit/skrape/browser/BrowserNavigationKind;
+	public static final field FRAGMENT Lit/skrape/browser/BrowserNavigationKind;
+	public static final field HISTORY Lit/skrape/browser/BrowserNavigationKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/browser/BrowserNavigationKind;
+	public static fun values ()[Lit/skrape/browser/BrowserNavigationKind;
+}
+
+public abstract class it/skrape/browser/BrowserObservation : it/skrape/browser/BrowserOperation {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCapability ()Ljava/lang/String;
+	public final fun getClick ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/BrowserObservation$Navigation : it/skrape/browser/BrowserObservation {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lit/skrape/browser/BrowserNavigationKind;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lit/skrape/browser/BrowserNavigationKind;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getKind ()Lit/skrape/browser/BrowserNavigationKind;
+}
+
+public final class it/skrape/browser/BrowserObservation$Response : it/skrape/browser/BrowserObservation {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getStatus ()I
+}
+
+public abstract interface class it/skrape/browser/BrowserObservationExecutor : it/skrape/browser/BrowserPlanExecutor {
+	public abstract fun getSupportedObservations ()Ljava/util/Set;
+}
+
+public final class it/skrape/browser/BrowserObservationExecutor$DefaultImpls {
+	public static fun capabilities (Lit/skrape/browser/BrowserObservationExecutor;Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
+}
+
 public abstract interface class it/skrape/browser/BrowserOperation {
 }
 
@@ -226,6 +263,10 @@ public final class it/skrape/browser/BrowserPlanBuilder {
 	public static synthetic fun waitForAttribute$default (Lit/skrape/browser/BrowserPlanBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)V
 	public final fun waitForCount (Ljava/lang/String;I)V
 	public final fun waitForHidden (Ljava/lang/String;)V
+	public final fun waitForNavigation (Ljava/lang/String;Ljava/lang/String;Lit/skrape/browser/BrowserNavigationKind;)V
+	public static synthetic fun waitForNavigation$default (Lit/skrape/browser/BrowserPlanBuilder;Ljava/lang/String;Ljava/lang/String;Lit/skrape/browser/BrowserNavigationKind;ILjava/lang/Object;)V
+	public final fun waitForResponse (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)V
+	public static synthetic fun waitForResponse$default (Lit/skrape/browser/BrowserPlanBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILjava/lang/Object;)V
 	public final fun waitForText (Ljava/lang/String;Ljava/lang/String;Z)V
 	public static synthetic fun waitForText$default (Lit/skrape/browser/BrowserPlanBuilder;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)V
 	public final fun waitForVisible (Ljava/lang/String;)V

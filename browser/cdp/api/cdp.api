@@ -42,7 +42,7 @@ public final class it/skrape/browser/cdp/CaptureFormat : java/lang/Enum {
 	public static fun values ()[Lit/skrape/browser/cdp/CaptureFormat;
 }
 
-public final class it/skrape/browser/cdp/CdpBackend : it/skrape/browser/BrowserControlExecutor, it/skrape/browser/BrowserEvaluator {
+public final class it/skrape/browser/cdp/CdpBackend : it/skrape/browser/BrowserControlExecutor, it/skrape/browser/BrowserEvaluator, it/skrape/browser/BrowserObservationExecutor {
 	public static final field Companion Lit/skrape/browser/cdp/CdpBackend$Companion;
 	public fun <init> (Ljava/nio/file/Path;)V
 	public fun capabilities (Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
@@ -51,6 +51,7 @@ public final class it/skrape/browser/cdp/CdpBackend : it/skrape/browser/BrowserC
 	public fun getSupportedConditions ()Ljava/util/Set;
 	public fun getSupportedControls ()Ljava/util/Set;
 	public fun getSupportedEvaluations ()Ljava/util/Set;
+	public fun getSupportedObservations ()Ljava/util/Set;
 	public fun render (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

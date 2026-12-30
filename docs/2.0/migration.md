@@ -452,6 +452,12 @@ need no changes. Implement `BrowserControlExecutor` and declare the exact identi
 in `supportedControls` only when your engine implements their semantics. A backend
 that supports clicks or JavaScript gains no control capabilities automatically.
 
+To [observe a click](browser.md#wait-for-navigation-or-a-response-after-one-click)
+after rc.3, replace the plan's `click` with `waitForNavigation` or
+`waitForResponse` on direct Chromium CDP. Each call includes the click.
+Existing plans and Remote protocols are unchanged. Custom backends can opt
+in through `BrowserObservationExecutor.supportedObservations`.
+
 The JVM constructor `CdpBackend(executable)` still selects Chromium. To try the
 [Blood Browser preview](../../browser/cdp/README.md#try-a-supplied-blood-browser-executable)
 in the development build after rc.3, pass a verified local executable to
