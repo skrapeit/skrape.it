@@ -60,18 +60,38 @@ internal class LivePage(private val options: SessionOptions, initial: Snapshot) 
                 putJsonArray("diagnostics") { evaluation.diagnostics.forEach { add(it.code.name) } }
             }
             "act" -> act(args.number("step") ?: return sessionError("INVALID_INPUT"), advance)
-            "export" -> if (used.isEmpty()) sessionError("NO_STEPS") else state {
-                putJsonObject("bundle") {
-                    val reviewed = used.map { options.plan.steps[it] }
-                    put("plan", readDefinition(ActionPlan(reviewed, emptyMap()).definition))
-                    put("recipe", readDefinition(options.rule.definition))
-                }
-            }
+            "export" -> export()
             "close" -> {
                 closed = true
                 state { put("closed", true) }
             }
             else -> sessionError("INVALID_INPUT")
+        }
+    }
+
+    private fun export(): JsonObject {
+        if (used.isEmpty()) return sessionError("NO_STEPS")
+        val plan = ActionPlan(used.map { options.plan.steps[it] }, emptyMap()).definition
+        val recipe = options.rule.definition
+        val path = options.exportDirectory ?: return state {
+            putJsonObject("bundle") {
+                put("plan", readDefinition(plan))
+                put("recipe", readDefinition(recipe))
+            }
+        }
+        // Only the launch command can grant a destination. Keep the receipt path-free.
+        return try {
+            directory(path, create = true) { files ->
+                files.write("plan.json", plan)
+                files.write("recipe.json", recipe)
+            }
+            state { put("saved", true) }
+        } catch (_: SaveConflict) {
+            sessionError("EXPORT_EXISTS")
+        } catch (_: InputFailure) {
+            sessionError("EXPORT_FAILED")
+        } catch (_: OutputFailure) {
+            sessionError("EXPORT_FAILED")
         }
     }
 

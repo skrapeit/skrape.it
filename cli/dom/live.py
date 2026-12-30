@@ -107,10 +107,49 @@ def compare(host, root, source):
         # Export carries rules only. The caller supplies public fixtures and parameters separately.
         path = root / "export.json"
         path.write_text(json.dumps(record["plan"]))
-        base = ["extract", "--engine", "dom", PAGE, *RECIPE, "--plan", path, "--param"]
-        assert invoke(host, *base, "region=DE")["results"][0]["rows"] == [EXPECTED]
-        assert invoke(host, *base, "region=XX", status=4)["results"][0]["status"] == "failed"
+        assert_replay(host, path, RECIPE[1])
 
+
+def assert_replay(host, plan, recipe):
+    command = ["extract", "--engine", "dom", PAGE, "--plan", plan, "--recipe", recipe, "--param"]
+    assert invoke(host, *command, "region=DE")["results"][0]["rows"] == [EXPECTED]
+    assert invoke(host, *command, "region=XX", status=4)["results"][0]["status"] == "failed"
+
+
+def file_export(host, root):
+    destination = root / "private-marker"
+    client = Client(host, PAGE, "--export-dir", destination)
+    client.call("open")
+    assert client.call("export")["code"] == "NO_STEPS"
+    assert not destination.exists()
+    for step in range(1, 6):
+        assert client.call("act", step=step)["revision"] == step
+    assert client.call("export", path="elsewhere")["code"] == "INVALID_INPUT"
+    assert client.call("export", ifRevision=0)["code"] == "STALE_REVISION"
+    assert not destination.exists()
+    receipt = client.call("export")
+    assert receipt["saved"] and receipt["revision"] == 5 and "bundle" not in receipt
+    assert client.call("export")["code"] == "EXPORT_EXISTS"
+    assert client.call("extract")["rows"] == [EXPECTED]
+    client.call("close")
+    client.finish()
+
+    plan, recipe = destination / "plan.json", destination / "recipe.json"
+    assert set(destination.iterdir()) == {plan, recipe}
+    for path in (destination, plan, recipe):
+        assert path.stat().st_mode & 0o077 == 0
+    assert json.loads(plan.read_text()) == json.loads(PLAN[1].read_text())
+    assert json.loads(recipe.read_text()) == json.loads(RECIPE[1].read_text())
+    assert_replay(host, plan, recipe)
+
+    alias = root / "alias"
+    alias.symlink_to(destination, target_is_directory=True)
+    for path, code in [(alias, "EXPORT_EXISTS"), (root / "missing" / "new", "EXPORT_FAILED")]:
+        blocked = Client(host, PAGE, "--export-dir", path)
+        blocked.call("open")
+        assert blocked.call("act", step=1)["revision"] == 1
+        assert blocked.call("export")["code"] == code
+        blocked.finish()
 
 
 def others(host, root, origin):
@@ -344,6 +383,7 @@ def exercise(host, root, origin):
     others(host, root, origin)
     deadlines(host, origin)
     limits(host, root)
+    file_export(host, root)
     mcp(host)
     compare(host, root, [PAGE])
     compare(host, root, ["--url", origin + "/shop", "--allow-network"])
