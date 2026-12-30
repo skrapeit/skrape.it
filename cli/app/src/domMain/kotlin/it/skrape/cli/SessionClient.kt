@@ -15,14 +15,13 @@ import kotlinx.serialization.json.*
 import platform.posix.*
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 internal class SessionEnd(val code: String) : Exception()
 
 internal fun DomWorker.foreground(options: SessionOptions): Int = supervised {
     val client = SessionClient(options)
     try {
-        withTimeoutOrNull(client.lifetime) {
+        withTimeoutOrNull(options.budget.remaining) {
             if (!client.awaitOpen()) return@withTimeoutOrNull 0
             if (options.url != null) {
                 connected(options.url, client)
@@ -48,9 +47,7 @@ internal fun DomWorker.foreground(options: SessionOptions): Int = supervised {
 internal class SessionClient(private val options: SessionOptions) {
     private val reader = FrameReader()
     private val connection = Connection()
-    val lifetime = options.seconds.seconds
-    private val deadline = TimeSource.Monotonic.markNow() + lifetime
-    private var idleDeadline = TimeSource.Monotonic.markNow() + options.idleSeconds.seconds
+    val lifetime = options.budget.lifetime
     private var frames = 0
     private var id: JsonPrimitive? = null
     private var mutating = false
@@ -155,17 +152,17 @@ internal class SessionClient(private val options: SessionOptions) {
             val key = if ("code" in response) "error" else "observation"
             connection.response(checkNotNull(id), result(key, response))
         } else response
+        // A slow action does not spend the caller's next idle budget.
+        // Partial frames, discovery and errors must never renew it.
+        if ("code" !in response) options.budget.activity()
         send("$json\n")
-        // Invalid frames, stale revisions and page activity never renew an idle lease.
-        if ("code" !in response) idleDeadline = TimeSource.Monotonic.markNow() + options.idleSeconds.seconds
         pending = false
         mutating = false
         id = null
     }
 
     private fun checkTime() {
-        if (deadline.hasPassedNow()) throw SessionEnd("SESSION_EXPIRED")
-        if (idleDeadline.hasPassedNow()) throw SessionEnd("SESSION_IDLE_TIMEOUT")
+        options.budget.expiry()?.let { throw SessionEnd(it) }
     }
 
     private fun ready(fd: Int) {
@@ -174,7 +171,7 @@ internal class SessionClient(private val options: SessionOptions) {
             if (it.skrape.cli.image.stop_signal() != 0) throw CancellationException()
             when (live_ready(fd, 50)) {
                 1 -> return
-                0 -> if (fd != STDIN_FILENO && deadline.hasPassedNow()) throw OutputFailure()
+                0 -> if (fd != STDIN_FILENO && options.budget.expiry() != null) throw OutputFailure()
                 else -> throw OutputFailure()
             }
         }

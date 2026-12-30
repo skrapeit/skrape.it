@@ -185,19 +185,51 @@ def assert_reaped(pid):
     raise AssertionError("live worker left after session shutdown")
 
 
+def expect_expiry(client, code, partial=b""):
+    client.call("open")
+    pid = worker_pid(client)
+    if partial:
+        client.process.stdin.write(partial)
+        client.process.stdin.flush()
+    assert client.process.wait(timeout=6) == 4
+    assert client.process.stderr.read().strip() == code
+    assert_reaped(pid)
+
+
+def blocked_output(host):
+    # Simulate a client that never reads its reply. The writer must not
+    # keep the worker alive until the much later absolute deadline.
+    read, write = os.pipe()
+    try:
+        os.set_blocking(write, False)
+        try:
+            while True:
+                os.write(write, b"x" * 512)
+        except BlockingIOError:
+            pass
+        os.set_blocking(write, True)
+        with subprocess.Popen([host, "session", PAGE, *RECIPE, *PLAN, "--jsonl",
+                               "--idle-seconds", "2", "--seconds", "20"],
+                              stdin=subprocess.PIPE, stdout=write, stderr=subprocess.PIPE) as process:
+            try:
+                process.stdin.write(encode({"op": "open"}))
+                process.stdin.flush()
+                assert process.wait(timeout=8) == 4
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+    finally:
+        os.close(write)
+        os.close(read)
+
+
 def deadlines(host, origin):
     for option, invalid in [("--seconds", "1801"), ("--idle-seconds", "0"), ("--idle-seconds", "301")]:
         assert invoke(host, "session", PAGE, *RECIPE, *PLAN, option, invalid, status=2) == "INVALID_LIMIT"
 
-    idle = Client(host, PAGE, "--idle-seconds", "2")
-    idle.call("open")
-    pid = worker_pid(idle)
-    # A partial command cannot keep a worker alive.
-    idle.process.stdin.write(b'{"op":')
-    idle.process.stdin.flush()
-    assert idle.process.wait(timeout=6) == 4
-    assert idle.process.stderr.read().strip() == b"SESSION_IDLE_TIMEOUT"
-    assert_reaped(pid)
+    expect_expiry(Client(host, PAGE, "--idle-seconds", "2"), b"SESSION_IDLE_TIMEOUT", b'{"op":')
+    expect_expiry(Client(host, PAGE, seconds=2), b"SESSION_EXPIRED")
+    blocked_output(host)
 
     # Cover the original host AND native online page lifetime. A cached read
     # would not detect a page whose next snapshot was still capped at 20s.
@@ -222,13 +254,6 @@ def limits(host, root):
     assert bad.reply()["code"] == "INVALID_INPUT"
     assert bad.call("inspect")["revision"] == 0
     bad.finish()
-    assert_reaped(pid)
-
-    idle = Client(host, PAGE, seconds=2)
-    idle.call("open")
-    pid = worker_pid(idle)
-    assert idle.process.wait(timeout=6) == 4
-    assert idle.process.stderr.read().strip() == b"SESSION_EXPIRED"
     assert_reaped(pid)
 
     interrupted = Client(host, PAGE)

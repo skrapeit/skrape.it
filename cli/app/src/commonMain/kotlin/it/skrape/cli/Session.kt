@@ -5,11 +5,35 @@ import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.optional
 import com.github.ajalt.clikt.parameters.options.*
 import kotlinx.serialization.json.*
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 internal enum class ChannelMode { PROMPT, JSONL, MCP }
 
 private const val SESSION_SECONDS = 1800
 private const val IDLE_SECONDS = 300
+
+internal class SessionBudget(
+    seconds: Int,
+    val idleSeconds: Int,
+    private val clock: TimeSource = TimeSource.Monotonic,
+) {
+    val lifetime = seconds.seconds
+    private val deadline = clock.markNow() + lifetime
+    private var idleDeadline = clock.markNow() + idleSeconds.seconds
+
+    val remaining get() = -deadline.elapsedNow()
+
+    fun activity() {
+        idleDeadline = clock.markNow() + idleSeconds.seconds
+    }
+
+    fun expiry(): String? = when {
+        deadline.hasPassedNow() -> "SESSION_EXPIRED"
+        idleDeadline.hasPassedNow() -> "SESSION_IDLE_TIMEOUT"
+        else -> null
+    }
+}
 
 internal class SessionOptions(
     val html: String?,
@@ -17,8 +41,7 @@ internal class SessionOptions(
     val plan: ActionPlan,
     val rule: Recipe,
     val mode: ChannelMode,
-    val seconds: Int,
-    val idleSeconds: Int,
+    val budget: SessionBudget,
 )
 
 internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
@@ -43,8 +66,7 @@ internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
             jsonl -> ChannelMode.JSONL
             else -> ChannelMode.PROMPT
         }
-        val limit = seconds.budget(SESSION_SECONDS)
-        val idleLimit = idle.budget(IDLE_SECONDS)
+        val budget = SessionBudget(seconds.budget(SESSION_SECONDS), idle.budget(IDLE_SECONDS))
         val local = file
         if ((local == null) == (url == null) || local == "-" || local?.contains("://") == true) invalid()
         if (url != null && (!network || !networkEnabled)) {
@@ -57,7 +79,7 @@ internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
         val rule = Recipe.parse(readFile(recipe ?: invalid(), DEFINITION_BYTES))
         if (!rule.expectsSingleRow) invalid()
         val html = local?.let { readFile(it, DOCUMENT_BYTES) }
-        root.exit = start(SessionOptions(html, url, plan, rule, mode, limit, idleLimit))
+        root.exit = start(SessionOptions(html, url, plan, rule, mode, budget))
     }
 
     private fun String?.budget(max: Int): Int =
