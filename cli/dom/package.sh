@@ -9,18 +9,18 @@ for target in macosArm64 linuxX64; do
     out="build/tests/$target/dom-cli"
     mkdir -p "$out"
     openssl pkey -in "$scratch/key.pem" -pubout -out "$out/rehearsal.pub"
-    cp cli/dom/{check.py,live.py,online.py,shop-b.html,shop-b.json,shop-b-recipe.json} "$out/"
+    cp cli/dom/{check.py,live.py,online.py,qualify.py,shop-b.html,shop-b.json,shop-b-recipe.json} "$out/"
     for kind in companion embedded single; do
         stage="$scratch/$target-$kind"
         mkdir -p "$stage/notices"
         variant=$kind
         if [[ $kind == single ]]; then
             variant=embedded-public
-            cp cli/dom/{shop-b.html,shop-b.json,shop-b-recipe.json} "$stage/"
+            cp cli/dom/{shop-b.html,shop-b.json,shop-b-recipe.json,two_sessions.py} "$stage/"
             cp cli/dom/SINGLE.md "$stage/README.md"
             cp skills/skrape-cli/SKILL.md "$stage/"
         fi
-        cp "cli/app/build/bin/$target/releaseExecutable/skrape-$variant.kexe" "$stage/skrape"
+        cp "cli/build/linked/$target/skrape-$variant.kexe" "$stage/skrape"
         chmod 755 "$stage/skrape"
         cp LICENSE cli/CLI-NOTICES.txt "$stage/"
         printf '\nkotlinx.coroutines by JetBrains\nhttps://github.com/Kotlin/kotlinx.coroutines\nKtor HTTP by JetBrains\nhttps://github.com/ktorio/ktor\n' >> "$stage/CLI-NOTICES.txt"

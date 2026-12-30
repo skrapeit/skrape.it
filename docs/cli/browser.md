@@ -43,7 +43,8 @@ requires the combined HTTP and DOM build and explicit network approval.
 
 Use the [prompt, JSON Lines or MCP](../../cli/dom/session.md) to choose
 one reviewed step at a time. At the prompt enter the following lines
-within 20 seconds, including idle time.
+one at a time. The defaults allow five minutes between commands and thirty
+minutes in total. See [session limits](../../cli/dom/session.md#bound-the-session).
 
 ```text
 inspect
@@ -64,6 +65,9 @@ copying the HTML between tools. A client cannot supply arbitrary selectors,
 JavaScript or destinations. Export omits the parameter values.
 
 ### Separate shell commands need a process that stays alive
+
+The [session roadmap](roadmap.md#session-roadmap) tracks foreground improvements,
+multiple named pages, agent workflows and the separate attachment experiment.
 
 A sequence of independent shell processes cannot recover a JavaScript closure
 from saved HTML. A pipe carries data. A session needs a living owner.

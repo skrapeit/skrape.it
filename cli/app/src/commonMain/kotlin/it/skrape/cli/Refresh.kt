@@ -60,9 +60,15 @@ internal class RefreshResult(val json: JsonObject, val verified: VerifiedRun) {
 }
 
 /** One host-approved manifest per connection. Never resolve a recipe or a path from tool arguments. */
-internal class Refresh(private val job: PreparedJob, grants: String?, network: Boolean) {
+internal class Refresh(
+    private val job: PreparedJob,
+    grants: String?,
+    network: Boolean,
+    private val planned: PlannedJob? = null,
+) {
     val id = job.id
     val sources = job.sources.map { it.id }
+    private var localRenders = 0
     private var lastRun: String? = null
     private var lastChecks = emptyList<Requirement>()
     private var latest = emptyMap<String, Observation>()
@@ -76,6 +82,7 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
 
     private val grant = RefreshGrant.load(job, grants, network)
     val online: Boolean get() = grant != null
+    val localPlan: Boolean get() = planned != null
 
     fun execute(required: List<Requirement>, retry: String? = null, previous: String? = null): RefreshResult {
         if ((retry == null) != (previous == null)) throw InputFailure(InputError.INVALID_INPUT)
@@ -86,6 +93,7 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
         if (latest.any { (id, observation) ->
                 (retry == null || retry == id) && observation.action != null
             }) throw InputFailure(InputError.DENIED)
+        if (planned != null && ++localRenders > MAX_GRANT_CALLS) throw ReplayFailure("LIMIT_REACHED")
         grant?.reserve()
         val run = "r${Uuid.random()}"
         val next = job.sources.associate { source ->
@@ -146,7 +154,7 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
     fun explainFailure(run: String, source: String): JsonObject? {
         if (run != lastRun) return null
         val observation = latest[source] ?: return null
-        if (observation.document != null || !online) return null
+        if (observation.document != null || (!online && !localPlan)) return null
         return buildJsonObject {
             put("run", run)
             put("source", source)
@@ -172,7 +180,11 @@ internal class Refresh(private val job: PreparedJob, grants: String?, network: B
         val report = Report(null, run = run) { records += it }
         val started = TimeSource.Monotonic.markNow()
         val page = try {
-            grant?.read(source.id) ?: Snapshot(job.read(source), null)
+            when {
+                grant != null -> grant.read(source.id)
+                planned != null -> planned.render(job.read(source))
+                else -> Snapshot(job.read(source), null)
+            }
         } catch (failure: InputFailure) {
             Snapshot(error = failure.acquisitionCode)
         }

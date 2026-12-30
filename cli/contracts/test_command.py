@@ -244,6 +244,16 @@ class Command(unittest.TestCase):
             self.reject("CAPABILITY_UNAVAILABLE", "extract", "--css", "h1", flag, value)
             self.reject("CAPABILITY_UNAVAILABLE", "extract", "--recipe", "secret.json", flag, value)
 
+    def test_dom_job_options_are_rejected_before_reading_any_files(self):
+        for command in [
+            ("run", "secret.json"), ("run", "secret.json", "--compact"),
+            ("test", "secret.json", "--against", "secret-baseline", "--key", "sku"),
+            ("mcp", "--job", "secret.json"),
+        ]:
+            for option in [("--plan", "secret-plan.json"), ("--param", "region=DE")]:
+                with self.subTest(command=command, option=option):
+                    self.reject("CAPABILITY_UNAVAILABLE", *command, *option)
+
     def test_reserved_commands_are_unavailable_even_with_arguments(self):
         self.reject("INVALID_INPUT", "replay")
         self.reject("INPUT_MISSING", "replay", "secret.json")

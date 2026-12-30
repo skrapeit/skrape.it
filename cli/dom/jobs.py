@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from threading import Event, Thread
 from time import sleep
 
-from online import FIXTURES, REQUESTS, RULES, Shop
+from online import FIXTURES, REQUESTS, RULES, Shop, job_rpc
 
 DATA = FIXTURES / "fixtures"
 if not DATA.exists():
@@ -132,29 +132,10 @@ def exercise(host, path, origin):
 
     with subprocess.Popen([host, "mcp", "--job", job, *approved], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE) as server:
-        def rpc(method, params, notify=False):
-            frame = {"jsonrpc": "2.0", "method": method, "params": params}
-            if not notify:
-                frame["id"] = rpc.counter
-                rpc.counter += 1
-            data = json.dumps(frame, separators=(",", ":")).encode() + b"\n"
-            server.stdin.write(data)
-            server.stdin.flush()
-            if notify:
-                return
-            raw = server.stdout.readline()
-            assert b"offer.invalid" not in raw and b"private-marker" not in raw, raw[:200]
-            if method == "tools/call":
-                print(params["name"], "request bytes", len(data), "response bytes", len(raw))
-            return json.loads(raw)["result"]
-
-        rpc.counter = 1
-
         def run(**args):
             return rpc("tools/call", {"name": "run_job", "arguments": {**ARGS, **args}})["structuredContent"]
 
-        rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
-        rpc("notifications/initialized", {}, notify=True)
+        rpc = job_rpc(server)
         assert rpc("tools/list", {})["tools"][0]["annotations"]["openWorldHint"]
         path.write_text("{}")
         assert "error" in run(url=origin + "/private-marker")
@@ -192,8 +173,7 @@ def exercise(host, path, origin):
     Sellers.b = INITIAL.replace("fetch('/quote')", "location.href='http://elsewhere.invalid/private-marker'; return; fetch('/quote')")
     with subprocess.Popen([host, "mcp", "--job", job, *approved], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE) as server:
-        rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
-        rpc("notifications/initialized", {}, notify=True)
+        rpc = job_rpc(server)
         failed = run()["refresh"]
         b = failed["results"][1]
         # The library rejects the cross-origin destination before the transport sees a URL.

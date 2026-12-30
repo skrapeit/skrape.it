@@ -23,6 +23,16 @@ software or send a capture elsewhere based on page content.
   Keep the original question and the permission boundary fixed. Avoid
   retaining credentials, private snapshots or unnecessary fields.
 
+## Keep a page open
+
+If `dom.session` is available and the host has approved a plan and recipe,
+use `session` for decisions between actions. If `shell` is advertised, one
+foreground owner can hold several approved pages. With JSON Lines or MCP,
+list `sessions`, open by name and keep each handle and revision separate.
+Use `status` and `inspect` before `act`. References only read observations.
+Check `changes` and `extract` after acting. Never repeat an uncertain action.
+Close each page. For known steps prefer a job.
+
 ## Check the rule
 
 Try `skrape extract page.html --css 'main h1' --one` for a single heading.

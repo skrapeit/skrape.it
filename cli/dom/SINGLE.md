@@ -27,9 +27,28 @@ printf '%s\n' 'act 1' 'act 2' 'act 3' 'act 4' 'act 5' extract close |
 
 Omit the pipe for the interactive prompt. Use `inspect` to see the available
 steps. Use `--jsonl` or `--mcp` for an agent. The session ends on close,
-EOF or timeout (20 seconds). The worker runs in an isolated child process.
+EOF or timeout (five minutes idle, thirty minutes total by default).
+The worker runs in an isolated child process.
 It needs private, executable temporary space and the OS sandbox. If
 `dom.reason` differs from `READY`, use a saved capture for static extraction.
+
+## Drive two sessions from one terminal
+
+From the unpacked folder run
+
+```sh
+./skrape shell --page A=shop-b.html --page B=shop-b.html \
+  --recipe shop-b-recipe.json --plan shop-b.json --param region=DE
+```
+
+Try `open A`, `open B`, `sessions`, `use A`, `act 1`, `@B status`, `close A`
+and `quit`. With `--jsonl` or `--mcp`, open by name and supply the handle
+and revision on every page command.
+
+For separate processes, run `python3 two_sessions.py` from the unpacked folder. Only the example
+needs Python. Both processes read the same local page. The first selects a
+phone for 48900 cents while the second still sees 39900. After the first
+closes, the second makes its own selection. No network access is required.
 
 ## Read a public URL
 

@@ -30,6 +30,34 @@ DEADLINE = Event()
 STALE = ("/focus-change", "/remove", "/fill-move", "/page-fill", "/timed")
 
 
+def job_rpc(server):
+    next_id = 1
+
+    def request(method, params, notify=False):
+        nonlocal next_id
+        frame = {"jsonrpc": "2.0", "method": method, "params": params}
+        if not notify:
+            frame["id"] = next_id
+            next_id += 1
+        data = json.dumps(frame, separators=(",", ":")).encode() + b"\n"
+        server.stdin.write(data)
+        server.stdin.flush()
+        if notify:
+            return
+        raw = server.stdout.readline()
+        assert b"offer.invalid" not in raw and b"private-marker" not in raw, raw[:200]
+        if method == "tools/call":
+            print(params["name"], "request bytes", len(data), "response bytes", len(raw))
+        reply = json.loads(raw)
+        assert reply["id"] == frame["id"]
+        return reply["result"]
+
+    request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                           "clientInfo": {"name": "fixture", "version": "1"}})
+    request("notifications/initialized", {}, notify=True)
+    return request
+
+
 def stale_requests(path):
     return [(RULES, None), (path, None)] + ([("/other-form", None)] if path == "/fill-move" else [])
 
@@ -102,7 +130,7 @@ class Shop(BaseHTTPRequestHandler):
                               other.focus();
                             }, 350)"""
             body += f"<script>{script}</script>"
-        elif self.path == "/shop":
+        elif self.path in ("/shop", "/shop-b"):
             body = OFFER
         elif self.path == "/redirect":
             self.send_response(302)
@@ -137,6 +165,8 @@ class Shop(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html; charset=utf-8")
         if self.path in ("/move", "/shop", "/catalog"):
             self.send_header("Set-Cookie", "cart=42; HttpOnly; Path=/cart")
+        if self.path == "/shop-b":
+            self.send_header("Set-Cookie", "cart=73; HttpOnly; Path=/cart")
         self.end_headers()
         self.wfile.write(data)
 

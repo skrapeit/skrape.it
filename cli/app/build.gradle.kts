@@ -123,11 +123,9 @@ kotlin {
             kotlin.srcDir(buildInfo)
             kotlin.srcDir(toolContracts)
         }
+        commonTest.dependencies { implementation(kotlin("test")) }
         if (http != null) {
-            nativeTest {
-                kotlin.srcDir("src/httpTest/kotlin")
-                dependencies { implementation(kotlin("test")) }
-            }
+            nativeTest { kotlin.srcDir("src/httpTest/kotlin") }
         }
         commonMain.dependencies {
             implementation(project(":engine"))

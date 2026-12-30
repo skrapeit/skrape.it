@@ -7,6 +7,10 @@ No CLI download or registry listing is announced here. Check namespace ownership
 before publishing installation commands. Keep one project, one executable name
 (`skrape`) and a CLI version independent of the Kotlin artifacts.
 
+For a local test of npm, pnpm, the Homebrew formula, a fixture-only
+MCPB server and a non-root Linux image, see the [delivery pilots](../../cli/release/pilots/README.md).
+The packages are private. Public promotion still requires the checks below.
+
 For current artifacts see the [local rehearsal](../../cli/release/README.md)
 and [DOM packaging tests](../../cli/dom/README.md). The rehearsal uses a
 temporary test key. A production signing identity, approval and checks of
