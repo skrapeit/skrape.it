@@ -16,6 +16,61 @@ not a claim that the CLI has shipped.
 | [0.3.0 · Distribution beta](https://github.com/skrapeit/skrape.it/milestone/7) | Run the same job from an agent or CI, upgrade and recover safely. | A second domain, packaged-client tests, reliability results and a ship or defer decision for every channel. |
 | [1.0.0 · Stable](https://github.com/skrapeit/skrape.it/milestone/6) | Depend on documented commands, formats, supported platforms and migration paths. | Compatibility corpus, release rehearsal, verifiable downloads, support owners and rollback. |
 
+## Session roadmap
+
+Start with a [job](../../cli/mcp/README.md#refresh-an-approved-online-job) when
+the steps are known. A [foreground session](../../cli/dom/session.md) keeps a
+page alive while the next action is undecided. A [saved run](../../cli/README.md)
+preserves results and evidence for replay. It cannot restore a JavaScript heap.
+
+For a price comparison, fetch the four offers once. Open a session for the
+shop that needs a region and variant. Verify the selected SKU before accepting
+the quote. Turn the interaction into a regression case for the next run.
+
+### 1. Make one session practical
+
+Target the CLI 0.2.0 preview. Keep the existing worker, permissions and
+one writer per connection. Exercise each change on the packaged executable.
+
+- [#526](https://github.com/skrapeit/skrape.it/issues/526) separates thinking time
+  from the cost of a request or action. Start with five idle minutes, thirty
+  minutes total and ceilings of 20 seconds for acquisition, ten for an action
+  and fifteen for a wait. A tighter engine or host deadline wins.
+- [#527](https://github.com/skrapeit/skrape.it/issues/527) shows the revision,
+  time and remaining steps. Explain failures without repeating a click.
+- [#528](https://github.com/skrapeit/skrape.it/issues/528) writes approved steps
+  and a recipe to a fresh host-selected directory. Rebind parameters explicitly.
+- [#529](https://github.com/skrapeit/skrape.it/issues/529) runs two independent
+  sessions from one terminal. Closing one must leave the other usable.
+
+### 2. Manage multiple pages in the foreground
+
+For the CLI 0.3.0 beta, share a [Kotlin owner](https://github.com/skrapeit/skrape.it/issues/530)
+between the [interactive shell and MCP](https://github.com/skrapeit/skrape.it/issues/531).
+Start with four live DOM sessions per owner. Separate grants, cookies and
+deadlines. Reject stale handles after a name is reused. Reap workers on exit.
+The shell may offer `open`, `sessions`, `use`, `status`, explicit targets
+and scoped `close`. MCP calls always name a session and revision. Keep the
+current selection local to the prompt.
+
+### 3. Turn exploration into a repeatable job
+
+Evaluate [short-lived element references and compact changes](https://github.com/skrapeit/skrape.it/issues/532)
+and [export to a tested job](https://github.com/skrapeit/skrape.it/issues/533)
+during the beta. Measure accuracy, wrong-target actions, tokens, requests and
+elapsed time with [#420](https://github.com/skrapeit/skrape.it/issues/420).
+Repeat with a changed page and require evidence for unresolved fields.
+
+### 4. Test continuity across separate shell calls
+
+[Experiment #534](https://github.com/skrapeit/skrape.it/issues/534) starts
+with a real client unable to keep pipes open. Compare jobs, JSON Lines and
+MCP first. If they fail that workflow, prototype an explicitly started,
+short-lived owner in the same binary. Use private local IPC, workspace and
+caller checks, one writer, crash cleanup and automatic exit. Measure the value
+of attachment before proposing it for release. No global session or service
+installation. This experiment is outside the 1.0 commitment.
+
 ## What works from source
 
 The [development build](../../cli/README.md) is the runnable reference.
@@ -257,6 +312,6 @@ approver and rollback target. Re-run affected gates on every patch.
 
 Defer always-on background sessions, arbitrary scripting, login automation,
 an embedded model, search indexing, unrestricted crawling and automatic
-remote fallback. Reconsider named shell sessions only if foreground sessions
-and one-call jobs fail observed workflows. Add provider or package adapters
+remote fallback. Only the [continuity experiment](#4-test-continuity-across-separate-shell-calls)
+considers keeping a session across separate shell invocations. Add provider or package adapters
 only when an unserved host has a reproducible task and an owner.
