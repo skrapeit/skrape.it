@@ -23,8 +23,10 @@ library=(. ':(exclude)cli/**' ':(exclude)skills/skrape-cli/**' ':(exclude)tools/
 base=${PUSH_BEFORE:-$previous}
 paths=("${library[@]}")
 if [[ -n ${PUSH_BEFORE:-} ]]; then
-    # A change to the snapshot filter itself runs CI but needs no new Maven artifacts.
-    paths+=(':(exclude).github/scripts/library-base.sh')
+    # Release packaging and manual signing checks run CI but change no snapshot artifacts.
+    paths+=(':(exclude).github/scripts/library-base.sh' ':(exclude)CONTRIBUTE.md'
+            ':(exclude).github/scripts/central_bundle.py' ':(exclude).github/scripts/test_central_bundle.py'
+            ':(exclude).github/workflows/check-signing.yml')
 fi
 if git diff --quiet "$base" HEAD -- "${paths[@]}"; then
     echo "changed=false"

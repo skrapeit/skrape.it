@@ -43,15 +43,51 @@ class CentralBundleTest(unittest.TestCase):
     def test_exact_signed_files_and_generated_checksums_only(self):
         bundle = self.pack()
         verification = self.work / "signatures"
-        central.verify(bundle, self.manifest, verification)
+        self.assertEqual(central.verify(bundle, self.manifest, verification), 4)
         with ZipFile(BytesIO(bundle)) as archive:
-            self.assertEqual(len(archive.namelist()), 6)
+            expected = [self.artifact + suffix for suffix in ("", ".asc", ".md5", ".sha1")]
+            self.assertCountEqual(archive.namelist(), expected)
             for name in self.manifest:
                 self.assertEqual(archive.read(name), (self.repo / name).read_bytes())
                 self.assertEqual((verification / name).read_bytes(), archive.read(name))
-            for algorithm in ("md5", "sha1", "sha256", "sha512"):
+            for algorithm in ("md5", "sha1"):
                 digest = hashlib.new(algorithm, b"klib", usedforsecurity=False).hexdigest()
                 self.assertEqual(archive.read(self.artifact + "." + algorithm), digest.encode())
+
+    def test_supplied_checksums_stay_forbidden_even_when_signed_and_in_manifest(self):
+        for suffix in (".sha256", ".sha512"):
+            for name in (self.artifact + suffix, self.artifact + suffix + ".asc"):
+                (self.repo / name).write_bytes(b"unexpected")
+                self.manifest[name] = hashlib.sha256(b"unexpected").hexdigest()
+            with self.subTest(suffix=suffix), self.assertRaisesRegex(ValueError, "supplied checksum"):
+                self.pack()
+            for name in (self.artifact + suffix, self.artifact + suffix + ".asc"):
+                (self.repo / name).unlink()
+                del self.manifest[name]
+
+    @patch.object(central, "request")
+    @patch.object(central.subprocess, "run")
+    def test_prepare_counts_identical_files_at_distinct_coordinates_and_never_uploads(self, check, request):
+        manifest = self.work / "manifest.json"
+        report = self.work / "summary"
+        bundle = self.work / "central.zip"
+        for name, digest in list(self.manifest.items()):
+            other = name.replace("iosarm64", "iossimulatorarm64")
+            (self.repo / other).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / other).write_bytes((self.repo / name).read_bytes())
+            self.manifest[other] = digest
+        manifest.write_text(json.dumps(self.manifest))
+        env = {"RELEASE_VERSION": VERSION, "GITHUB_STEP_SUMMARY": str(report)}
+        args = ["central_bundle.py", "prepare", str(self.repo), str(manifest), str(bundle)]
+        with patch.dict(central.os.environ, env, clear=True), patch("sys.argv", args):
+            central.main()
+        check.assert_called_once()
+        request.assert_not_called()
+        self.assertIn("8 files (2 payloads, 2 signatures, 4 checksums)", report.read_text())
+        with ZipFile(bundle) as archive:
+            self.assertEqual(len(archive.namelist()), 8)
+            for name in self.manifest:
+                self.assertEqual(archive.read(name), (self.repo / name).read_bytes())
 
     def test_missing_or_changed_artifacts_and_signatures_fail(self):
         for file in (self.payload, self.signature):
@@ -90,7 +126,7 @@ class CentralBundleTest(unittest.TestCase):
             self.pack()
 
     def test_zip_content_is_checked_independently_of_staging(self):
-        for entry in ("", ".asc", ".sha256", ".extra"):
+        for entry in ("", ".asc", ".md5", ".sha1", ".sha256", ".sha512", ".extra"):
             modified = BytesIO()
             with ZipFile(BytesIO(self.pack())) as original, ZipFile(modified, "w") as archive:
                 for name in original.namelist():

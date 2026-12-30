@@ -208,6 +208,15 @@ repository for all [consumer jobs](#publication-checks-in-ci). Review the test r
 the staging summary and [migration guide](docs/2.0/migration.md). An earlier
 [rc.1 report](https://github.com/skrapeit/skrape.it/issues/315) illustrates the review.
 
+### Check the signing key without publishing
+
+Run [Check Maven signing](.github/workflows/check-signing.yml) on `master`.
+It signs a fixed test message in a temporary project using the Gradle wrapper
+and the three signing secrets. A separate step verifies the signature against
+the published key and pinned primary fingerprint. The workflow has no Central
+credentials and uploads no files. After changing a key or its ID, repeat the
+check before releasing. An encryption-only subkey cannot sign a release.
+
 ### Verify the signed Central upload offline
 
 The [release workflow](.github/workflows/release.yml) signs one fresh Maven repository.
@@ -215,7 +224,11 @@ The [release workflow](.github/workflows/release.yml) signs one fresh Maven repo
 records the SHA-256 of every expected file and detached signature. The
 [bundle check](.github/scripts/central_bundle.py) omits artifact-level
 `maven-metadata-local.xml`, rejects other extra, missing or changed files, and generates
-MD5, SHA-1, SHA-256 and SHA-512 sidecars for payloads. GnuPG checks the files read
+only the [required MD5 and SHA-1 sidecars](https://central.sonatype.org/publish/requirements/)
+for payloads. Each payload adds four ZIP entries including its signature.
+The job summary reports the verified ZIP count. Compare it with the remaining
+[monthly organization allowance](https://central.sonatype.org/publish/maven-central-publishing-limits/).
+GnuPG checks the files read
 back from the ZIP against the expected primary fingerprint. The upload step has no
 signing key. It checks the ZIP digest again and sends those exact bytes once.
 Only a matching `PUBLISHED` deployment allows tagging. After an interrupted upload,

@@ -15,7 +15,9 @@ import time
 from uuid import UUID
 from zipfile import ZipFile, ZIP_DEFLATED
 
-CHECKSUMS = ("md5", "sha1", "sha256", "sha512")
+# Only these sidecars are required by https://central.sonatype.org/publish/requirements/
+REQUIRED_CHECKSUMS = ("md5", "sha1")
+CHECKSUM_SUFFIXES = (".md5", ".sha1", ".sha256", ".sha512")
 API = "/api/v1/publisher"
 
 
@@ -40,14 +42,14 @@ def inventory(repository, version, manifest):
         if name.endswith(".asc"):
             if name[:-4] not in found or name[:-4].endswith(".asc"):
                 raise ValueError(f"Orphan signature {name}")
-        elif name + ".asc" not in found or name.endswith(tuple("." + algo for algo in CHECKSUMS)):
+        elif name + ".asc" not in found or name.endswith(CHECKSUM_SUFFIXES):
             raise ValueError(f"Unsigned payload or supplied checksum {name}")
 
 
 def checksums(name, content):
     # Central requires legacy digests for compatibility. Signatures protect the payload.
     if not name.endswith(".asc"):
-        for algorithm in CHECKSUMS:
+        for algorithm in REQUIRED_CHECKSUMS:
             digest = hashlib.new(algorithm, content, usedforsecurity=False).hexdigest()
             yield f"{name}.{algorithm}", digest.encode("ascii")
 
@@ -83,6 +85,7 @@ def verify(bundle, manifest, directory):
             target.write_bytes(data)
         if sorted(archive.namelist()) != sorted(expected):
             raise ValueError("Unexpected or duplicate entry in Central bundle")
+        return len(expected)
 
 
 def request(endpoint, body=b"", content_type="application/json"):
@@ -146,7 +149,7 @@ def main():
     manifest = json.loads(args.manifest.read_text())
     bundle = pack(args.repository, os.environ["RELEASE_VERSION"], manifest)
     with TemporaryDirectory() as work:
-        verify(bundle, manifest, Path(work))
+        entries = verify(bundle, manifest, Path(work))
         command = ["bash", Path(__file__).with_name("verify-signatures.sh"), work]
         if args.public_key:
             command.append(args.public_key)
@@ -154,10 +157,17 @@ def main():
     digest = hashlib.sha256(bundle).hexdigest()
     with args.archive.open("xb") as output:
         output.write(bundle)
+    payloads = sum(not name.endswith(".asc") for name in manifest)
+    summary = (f"Central ZIP contains {entries} files "
+               f"({payloads} payloads, {len(manifest) - payloads} signatures, {entries - len(manifest)} checksums).")
+    print(summary)
+    if "GITHUB_STEP_SUMMARY" in os.environ:
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
+            print(summary, file=report)
     print(f"Verified Central bundle SHA-256 {digest}")
     if "GITHUB_OUTPUT" in os.environ:
-        with open(os.environ["GITHUB_OUTPUT"], "a") as summary:
-            print(f"sha256={digest}", file=summary)
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            print(f"sha256={digest}", file=output)
 
 
 if __name__ == "__main__":

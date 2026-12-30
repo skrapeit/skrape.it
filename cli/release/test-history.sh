@@ -90,6 +90,10 @@ echo "filters" > .github/scripts/library-base.sh
 git add .github
 git commit -qm 'Keep the CLI out of snapshot selection'
 expect_selection v2.0.1 false HEAD^
+touch CONTRIBUTE.md .github/scripts/{central_bundle,test_central_bundle}.py .github/workflows/check-signing.yml
+git add CONTRIBUTE.md .github
+git commit -qm 'Change only Central archive packaging and the signing check'
+expect_selection v2.0.1 false HEAD^
 echo "publish" > .github/workflows/build.yml
 git add .github
 git commit -qm 'Change the library publishing job'
