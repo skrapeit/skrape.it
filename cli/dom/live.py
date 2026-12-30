@@ -62,6 +62,14 @@ def compare(host, root, source):
     REQUESTS.clear()
     client = Client(host, *source)
     assert client.call("open")["revision"] == 0
+    status = client.call("status")
+    assert set(status) == {"session", "revision", "untrusted", "engine", "network",
+                           "remainingSeconds", "idleSeconds", "remainingSteps"}
+    assert status["revision"] == 0 and status["engine"] == "dom"
+    assert status["network"] == bool(expected) and status["remainingSteps"] == 5
+    assert 0 < status["remainingSeconds"] <= 20 and status["idleSeconds"] == 300
+    assert client.call("status", session="other")["code"] == "DENIED"
+    assert client.call("status", step=1)["code"] == "INVALID_INPUT"
     before = client.call("extract")
     assert before["rows"][0]["cents"] == 39900 and not before["complete"]
     assert client.call("inspect")["actions"][0]["matched"] == 1
@@ -76,12 +84,15 @@ def compare(host, root, source):
     assert client.reply()["revision"] == 1
     assert client.reply()["code"] == "STALE_REVISION"
     client.handle["ifRevision"] = 1
+    assert client.call("status", ifRevision=0)["code"] == "STALE_REVISION"
+    assert client.call("status")["remainingSteps"] == 4
     changes = set()
     for step in (2, 3, 4, 5):
         answer = client.call("act", step=step)
         assert answer["revision"] == step, answer
         changes.update(answer["changed"])
     assert changes == set(EXPECTED)
+    assert client.call("status")["remainingSteps"] == 0
     current = client.call("extract")
     assert client.call("extract") == current
     assert current["complete"] and current["rows"] == batch["rows"] and current["evidence"] == batch["evidence"]
@@ -122,6 +133,12 @@ def others(host, root, origin):
     assert first.call("act", step=2)["changed"] == ["cents"]
     assert first.call("extract")["rows"] == [{"cents": 49900}]
     assert second.call("extract")["rows"][0]["sku"] == "C128"
+    # Skipping Enter after its one-shot fill permanently removes that permission.
+    assert second.call("act", step=1)["revision"] == 1
+    assert second.call("act", step=3)["revision"] == 2
+    assert second.call("act", step=2)["code"] == "DENIED"
+    assert second.call("status")["remainingSteps"] == 2
+    assert [action["step"] for action in second.call("inspect")["actions"]] == [4, 5]
     assert REQUESTS == [(RULES, None), ("/move", None), ("/cart/order", "cart=42")]
     REQUESTS.clear()
     first.finish()
@@ -281,9 +298,11 @@ def limits(host, root):
     decimal = root / "decimal.json"
     decimal.write_text(RECIPE[1].read_text().replace('"expectRows": 1', '"expectRows": 1e0'))
     prompt = subprocess.run([host, "session", PAGE, "--recipe", decimal, *PLAN],
-                            input=b"inspect\nact 1\nexport\nclose\n", capture_output=True, timeout=8, check=True)
-    assert b"skrape [" in prompt.stderr
-    export = json.loads(prompt.stdout.splitlines()[-2])["bundle"]
+                            input=b"status\ninspect\nact 1\nact 1\nexport\nclose\n", capture_output=True, timeout=8, check=True)
+    assert b"skrape [rev 1, 4 steps left" in prompt.stderr and b"Use inspect" in prompt.stderr
+    replies = [json.loads(line) for line in prompt.stdout.splitlines()]
+    assert replies[1]["remainingSteps"] == 5 and replies[4]["code"] == "DENIED"
+    export = replies[-2]["bundle"]
     assert export["plan"]["steps"] == [json.loads(PLAN[1].read_text())["steps"][0]]
     assert b'"DE"' not in encode(export) and b'"session"' not in encode(export)
 
@@ -314,7 +333,10 @@ def mcp(host):
     assert call(5, "act", step=1.0, session=opened["session"], ifRevision=0.0)["observation"]["revision"] == 1
     assert call(6, "act", step=1, **handle)["error"]["code"] == "STALE_REVISION"
     handle["ifRevision"] = 1
-    assert call(7, "close", **handle)["observation"]["closed"]
+    assert "status" in tools[0]["inputSchema"]["properties"]["op"]["enum"]
+    status = call(7, "status", **handle)["observation"]
+    assert status["revision"] == 1 and status["remainingSteps"] == 4
+    assert call(8, "close", **handle)["observation"]["closed"]
     client.finish()
 
 

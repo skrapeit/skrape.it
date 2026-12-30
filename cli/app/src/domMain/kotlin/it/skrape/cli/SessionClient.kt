@@ -43,6 +43,18 @@ internal fun DomWorker.foreground(options: SessionOptions): Int = supervised {
     }
 }
 
+// Fixed text only. Never copy a page value, selector or user input into the terminal.
+private fun sessionHint(response: JsonObject): String? = when (response.text("code")) {
+    "INVALID_INPUT" -> "Use inspect to find a step number, then enter act N."
+    "DENIED" -> "Use inspect to see unused steps. Enter must follow its fill."
+    "NO_STEPS" -> "Complete a step before exporting the plan."
+    "ACTION_TARGET_COUNT" -> "Check the target count with inspect. The action requires exactly one match."
+    "WAIT_TIMEOUT" -> "The expected state did not appear. Check the last confirmed step."
+    "ACTION_UNCERTAIN" -> "The action may have taken effect. Do not retry it automatically."
+    null -> if ("changed" in response) "Step confirmed. Use extract to check the current values." else null
+    else -> null
+}
+
 // One owner reads one complete request, commits at most one action, then flushes one reply.
 internal class SessionClient(private val options: SessionOptions) {
     private val reader = FrameReader()
@@ -113,7 +125,8 @@ internal class SessionClient(private val options: SessionOptions) {
                     pending = true
                     return buildJsonObject { put("op", "open") }
                 }
-                send("skrape [inspect | act N | extract | export | close] > ", STDERR_FILENO)
+                send("skrape [rev ${page.revision}, ${page.remainingSteps} steps left, " +
+                    "${page.remainingSeconds}s total left] status | inspect | act N | extract | export | close > ", STDERR_FILENO)
             }
             val line = reader.next { ready(STDIN_FILENO) }
             if (reader.closed) return null
@@ -156,6 +169,9 @@ internal class SessionClient(private val options: SessionOptions) {
         // Partial frames, discovery and errors must never renew it.
         if ("code" !in response) options.budget.activity()
         send("$json\n")
+        if (options.mode == ChannelMode.PROMPT) {
+            sessionHint(response)?.let { send("$it\n", STDERR_FILENO) }
+        }
         pending = false
         mutating = false
         id = null
