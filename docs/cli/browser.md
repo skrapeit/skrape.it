@@ -65,6 +65,9 @@ JavaScript or destinations. Export omits the parameter values.
 
 ### Separate shell commands need a process that stays alive
 
+The [session roadmap](roadmap.md#session-roadmap) tracks foreground improvements,
+multiple named pages, agent workflows and the separate attachment experiment.
+
 A sequence of independent shell processes cannot recover a JavaScript closure
 from saved HTML. A pipe carries data. A session needs a living owner.
 
