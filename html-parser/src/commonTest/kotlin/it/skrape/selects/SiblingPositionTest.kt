@@ -2,6 +2,8 @@ package it.skrape.selects
 
 import it.skrape.core.htmlDocument
 import it.skrape.internal.parser.nodes.Element
+import it.skrape.internal.parser.nodes.TextNode
+import it.skrape.internal.parser.nodes.remove
 import it.skrape.internal.parser.nodes.selectDescendants
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,6 +20,38 @@ class SiblingPositionTest {
         assertEquals(listOf("C", "G"), page.findAll("div > :nth-of-type(2)").eachText)
         assertEquals(listOf("C", "E"), page.findAll("div > :nth-last-of-type(2)").eachText)
         assertEquals(listOf("C", "D", "F"), page.findAll("b:nth-child(n+2):nth-last-of-type(-n+2)").eachText)
+    }
+
+    @Test
+    fun anActiveTraversalSeesAppendedSiblings() {
+        val root = Element("div")
+        val first = Element("b")
+        val second = Element("b")
+        root.appendChild(first)
+        val all = root.selectDescendants("b:nth-child(n)").iterator()
+        assertEquals(first, all.next())
+        root.appendChild(second)
+        assertEquals(second, all.next())
+        val third = Element("b")
+        root.appendChild(third)
+        assertEquals(third, all.next())
+    }
+
+    @Test
+    fun replacingTextWithAnElementInvalidatesTypeRanksEvenAtTheSameSize() {
+        val root = Element("div")
+        val first = Element("b")
+        root.appendChild(first)
+        val last = Element("b")
+        val text = TextNode("gap")
+        root.appendChild(text)
+        root.appendChild(last)
+        val odd = root.selectDescendants("b:nth-of-type(odd)").iterator()
+        assertEquals(first, odd.next())
+        text.remove()
+        val replacement = Element("b")
+        root.appendChild(replacement)
+        assertEquals(replacement, odd.next())
     }
 
     @Test

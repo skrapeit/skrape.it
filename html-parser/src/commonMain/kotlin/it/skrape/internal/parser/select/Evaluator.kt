@@ -154,20 +154,35 @@ internal sealed interface Evaluator {
         private val last: Boolean,
         private val ofType: Boolean,
     ) : Evaluator {
-        private val positions = mutableMapOf<Element, IntArray>()
+        private class Positions(val children: ChildList, val ranks: IntArray) {
+            val revision = children.revision
+        }
+
+        private val positions = mutableMapOf<Element, Positions>()
 
         override fun reset() = positions.clear()
 
         override fun matches(root: Element, element: Element): Boolean {
             val parent = element.parent()
             if (parent == null || parent is Document) return false
-            val siblings = positions.getOrPut(parent) { indexSiblings(parent) }
-            val difference = siblings[element.siblingIndex()].toLong() - offset
+            val difference = position(parent, element).toLong() - offset
             return when {
                 difference == 0L -> true
                 step == 0 || (difference > 0) != (step > 0) -> false
                 else -> difference % step == 0L
             }
+        }
+
+        // A lazy traversal can resume after the caller has moved or replaced children.
+        private fun position(parent: Element, element: Element): Int {
+            val children = parent.childList ?: return 1
+            val cached = positions[parent]
+            val current = if (cached != null && cached.children === children && cached.revision == children.revision) {
+                cached
+            } else {
+                Positions(children, indexSiblings(parent)).also { positions[parent] = it }
+            }
+            return current.ranks[element.siblingIndex()]
         }
 
         // Use the physical node index so text, comments and :matchText views need no separate lookup.
