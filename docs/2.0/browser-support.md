@@ -149,7 +149,9 @@ The 21 first renders and 420 warmups are separate. These measurements do
 not predict speed or memory savings on another workload. Chromium ran
 without its own sandbox **only for fixed loopback fixtures**. Timing and
 memory observations describe that setup. Correctness failures block the
-run. Performance thresholds remain open in [issue #453](https://github.com/skrapeit/skrape.it/issues/453).
+run. The [Linux ARM64 timing budgets](../../examples/browser-poc/benchmark.md#check-the-linux-arm64-timing-budgets)
+from [issue #453](https://github.com/skrapeit/skrape.it/issues/453) provide
+advisory signals for two consecutive measurements on that host.
 
 ## Check an upgrade
 
