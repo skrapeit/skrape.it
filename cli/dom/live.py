@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from http.server import ThreadingHTTPServer
 
-from online import BLOCKED, DONE, FIXTURES, PLAN, REQUESTS, RULES, STALE, Shop, invoke, stale_requests
+from online import BLOCKED, DONE, FIXTURES, PLAN, REQUESTS, RULES, STALE, Shop, invoke, job_rpc, stale_requests
 
 RECIPE = ["--recipe", FIXTURES / "shop-b-recipe.json"]
 PAGE = FIXTURES / "shop-b.html"
@@ -529,21 +529,11 @@ def exported_job(host, root, plan):
 def mcp_job(host, args, success):
     with subprocess.Popen([host, "mcp", "--job", *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE) as process:
-        def request(method, params, notify=False):
-            frame = {"jsonrpc": "2.0", "method": method, "params": params}
-            if not notify:
-                frame["id"] = 1
-            process.stdin.write(encode(frame))
-            process.stdin.flush()
-            if not notify:
-                return json.loads(process.stdout.readline())["result"]
+        request = job_rpc(process)
 
         def call(name, payload):
             return request("tools/call", {"name": name, "arguments": payload})["structuredContent"]
 
-        request("initialize", {"clientInfo": {"name": "fixture", "version": "1"}, "capabilities": {},
-                               "protocolVersion": "2025-11-25"})
-        request("notifications/initialized", {}, notify=True)
         tool = request("tools/list", {})["tools"][0]
         assert tool["name"] == "run_job" and not tool["annotations"]["openWorldHint"]
         schema = tool["outputSchema"]["oneOf"][0]["properties"]["refresh"]["properties"]["results"]["items"]
