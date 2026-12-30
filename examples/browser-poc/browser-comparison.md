@@ -2,38 +2,42 @@
 
 [Issue #453](https://github.com/skrapeit/skrape.it/issues/453) · 28–29 December 2026
 
-**All 5,400 measured attempts met their expected outcomes.** The three runs
-included 5,130 positive checks, 90 expected selector misses in domBrowser and
-180 expected CDP timeouts. All 189 first renders and warmup checks also passed.
-The CSV counts only unexpected timeouts in its timeout columns.
+**All 9,000 measured attempts met their expected outcomes.** Repeats C and D
+added 3,600 attempts. Across five runs, 8,550 positive checks passed. The
+missing-selector control gave 150 expected misses in domBrowser and 300
+expected CDP timeouts. All 15 first renders and 300 warmups also met their
+expected outcomes. The CSV timeout columns count only unexpected timeouts.
 
 This comparison starts with the `ready-30` reference. The [earlier experiment](https://github.com/skrapeit/skrape.it/pull/479)
 had one jQuery failure before the readiness check was added. A separate run
 without container init hit the task limit. Both used different setups and are
 kept separate from these results.
 
-Each run rotated three engines over 20 cases for 30 rounds. Every engine ran first
-ten times per case. The [case table](browser-comparison.csv) lists 30 attempts per
-engine and case in each run, including the negative control. Startup, first render
-and warmup were recorded separately. Each warm adapter JVM launched a fresh
-browser or worker for every render.
+Each run rotated three engines over 20 cases for 30 rounds. Every engine ran
+first ten times per case. The [case table](browser-comparison.csv) lists 30
+attempts per engine and case in each run, including the negative control.
+The [run table](browser-comparison-runs.csv) separates adapter JVM startup,
+first static render, warmups and measured attempts. Each row includes the UTC
+start time and SHA-256 of the corresponding JSON report. Each warm adapter
+JVM launched a fresh browser or worker for every render.
 
 ## TodoMVC timings
 
-Each cell gives p50 / p95 in milliseconds over the successful create, complete and
-reopen workflows across all 13 apps, with 390 attempts per engine and run.
-The reference (`ready`) ran on 28 December. Repeats A and B ran in successive
-fresh containers on 29 December.
+Each cell gives p50 / p95 in milliseconds over all 390 create, complete and
+reopen workflows across the 13 apps for one engine and run. The reference
+(`ready`) ran on 28 December. Repeats A and B ran in successive fresh
+containers on 29 December. C and D followed later that day, each in another
+fresh container on the same host.
 
-| Engine | Reference | Repeat A | Repeat B |
-| --- | ---: | ---: | ---: |
-| domBrowser | 156.4 / 1162.2 | 166.2 / 1186.3 | 166.6 / 1180.8 |
-| Chromium | 177.3 / 333.3 | 176.3 / 341.6 | 177.0 / 345.7 |
-| Blood | 129.3 / 248.8 | 127.9 / 267.5 | 127.5 / 268.8 |
+| Engine | Reference | Repeat A | Repeat B | Repeat C | Repeat D |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| domBrowser | 156.4 / 1162.2 | 166.2 / 1186.3 | 166.6 / 1180.8 | 167.3 / 1183.1 | 166.1 / 1182.9 |
+| Chromium | 177.3 / 333.3 | 176.3 / 341.6 | 177.0 / 345.7 | 176.4 / 338.5 | 176.2 / 343.8 |
+| Blood | 129.3 / 248.8 | 127.9 / 267.5 | 127.5 / 268.8 | 128.2 / 271.1 | 128.6 / 271.4 |
 
 ## How much a single case varied
 
-For each positive case and percentile, divide the largest of the three run values
+For each positive case and percentile, divide the largest of the five run values
 by the smallest, subtract one and express the result as a percentage. The table
 summarizes the 19 spreads per engine. The missing-selector control is excluded
 because the engines handle absence differently. With 30 passing measurements,
@@ -41,15 +45,20 @@ nearest rank selects the 15th and 29th observations in ascending order.
 
 | Engine | Median p50 spread | Largest p50 spread | Median p95 spread | Largest p95 spread |
 | --- | ---: | --- | ---: | --- |
-| domBrowser | 4.3% | 9.1% (`todo-vue`) | 5.5% | 88.8% (`static`) |
-| Chromium | 4.3% | 15.7% (`static`) | 7.0% | 19.2% (`todo-react`) |
-| Blood | 1.5% | 26.3% (`todo-jquery`) | 4.7% | 29.7% (`script-form`) |
+| domBrowser | 5.1% | 9.8% (`todo-preact`) | 5.7% | 88.8% (`static`) |
+| Chromium | 5.2% | 15.7% (`static`) | 7.5% | 19.2% (`todo-react`) |
+| Blood | 2.3% | 26.3% (`todo-jquery`) | 5.7% | 29.7% (`script-form`) |
 
-Across the 57 positive engine and case pairs, median spread was 3.7% at p50 and
-5.6% at p95. Blood's jQuery median moved from 131.4 to 162.8 to 128.9 ms.
-The largest relative p95 spread came from a short operation. domBrowser's
-static-page p95 ranged from 8.2 to 15.5 ms. These three runs establish
-variability on one host. Performance budgets remain open. CI checks correctness only.
+Across the 57 positive engine and case pairs, median spread was 4.5% at p50 and
+6.6% at p95. Blood's jQuery medians were 131.4, 162.8, 128.9, 159.8
+and 161.7 ms in run order. On the short static fixture, domBrowser's p95 ranged
+from 8.2 to 15.5 ms. The largest absolute p95 difference was
+40.3 ms for domBrowser on `todo-emberjs`.
+
+Repeats C and D extended the [first three runs' ranges](https://github.com/skrapeit/skrape.it/pull/518)
+for 31 of the 57 positive pairs at p50 and 29 at p95. A new minimum widens
+the range just as a new maximum does. These five runs cover one host over
+two days. Performance budgets remain open. CI checks correctness only.
 
 ## Repeat this comparison
 
@@ -91,10 +100,11 @@ java -cp '/candidate/*:/bundle/*' it.skrape.browserpoc.BenchmarkKt \
   measure /results/results.json /todomvc.zip 30
 ```
 
-All recorded host fields except start time matched across the three runs.
-The Chromium hash identifies the launcher. The case table includes median sampled
-process-tree CPU in milliseconds, peak summed RSS in KiB and peak thread count
-over all attempts.
-Of 116,011 measured process samples, 1,946 were flagged as incomplete.
+All recorded host fields except start time matched across the five runs.
+The Chromium hash in each JSON report identifies the launcher. The four repeat
+runs also recorded matching hashes for the underlying shell. The case table
+includes median sampled process-tree CPU in milliseconds, peak summed RSS in
+KiB and peak thread count over all attempts.
+Of 193,145 measured process samples, 3,385 were flagged as incomplete.
 Short-lived processes can escape sampling, and shared pages can count more
 than once. Host quotas leave room for differences in scheduling.
