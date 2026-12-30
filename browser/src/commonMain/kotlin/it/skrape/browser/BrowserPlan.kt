@@ -1,0 +1,182 @@
+package it.skrape.browser
+
+import it.skrape.SkrapeItDsl
+
+/** One operation in a [BrowserPlan]. Executors reject unfamiliar operations before navigation. */
+public interface BrowserOperation {
+    /** Execute an existing browser step at this position. */
+    public class Action(public val step: BrowserStep) : BrowserOperation
+}
+
+/** A read-only postcondition evaluated on the live page. No condition inserts markers into the DOM. */
+public sealed class BrowserCondition(
+    public val selector: String,
+    public val capability: String,
+) : BrowserOperation {
+    init {
+        require(selector.isNotBlank() && selector.length <= MAX_SELECTOR) { "Invalid condition selector length" }
+    }
+
+    /** Compare the first match's textContent literally, including whitespace. */
+    public class Text(selector: String, public val value: String, public val partial: Boolean = false) :
+        BrowserCondition(selector, "condition.text@1") {
+        init {
+            validateValue(value, partial)
+        }
+    }
+
+    /** Require a present attribute on the first match. An empty value differs from a missing attribute. */
+    public class Attribute(
+        selector: String,
+        public val name: String,
+        public val value: String,
+        public val partial: Boolean = false,
+    ) : BrowserCondition(selector, "condition.attribute@1") {
+        init {
+            require(name.isNotBlank() && name.length <= MAX_NAME) { "Invalid condition attribute name" }
+            validateValue(value, partial)
+        }
+    }
+
+    /** Count every match in the document and its reachable open shadow roots. Zero includes absence. */
+    public class Count(selector: String, public val count: Int) :
+        BrowserCondition(selector, "condition.count@1") {
+        init {
+            require(count >= 0) { "Expected a non-negative element count" }
+        }
+    }
+
+    /** A visible first match has a rendered box and visible CSS visibility. Hidden includes absence. */
+    public class Visibility(selector: String, public val visible: Boolean) :
+        BrowserCondition(selector, "condition.visibility@1")
+}
+
+private const val MAX_SELECTOR = 1024
+private const val MAX_NAME = 128
+private const val MAX_VALUE = 1024
+private const val MAX_OPERATIONS = 64
+
+private fun validateValue(value: String, partial: Boolean) {
+    require(value.length <= MAX_VALUE && (!partial || value.isNotEmpty())) { "Invalid condition value length" }
+}
+
+/**
+ * An ordered, immutable plan for one render. Supply options without steps, or use [plan] to
+ * prepend a request's existing steps. The operation limit includes those steps.
+ */
+public class BrowserPlan(request: BrowserRequest, operations: List<BrowserOperation>) {
+    private val options = request.snapshot()
+
+    /** Return a fresh copy of the request options, without actions. */
+    public val request: BrowserRequest get() = options.snapshot()
+
+    public val operations: List<BrowserOperation> = buildList {
+        require(operations.size <= MAX_OPERATIONS) { "Too many browser operations" }
+        addAll(operations)
+    }
+
+    init {
+        require(options.steps.isEmpty()) { "Specify actions in the plan" }
+        options.validate()
+    }
+
+    /** For capability checks only. The returned steps omit postconditions. */
+    public fun actionRequest(): BrowserRequest =
+        request.apply { steps = operations.mapNotNull { (it as? BrowserOperation.Action)?.step } }
+
+    /** Check options and every operation before running any prefix of this plan. */
+    public fun validateFor(backend: BrowserBackend) {
+        val actions = actionRequest()
+        val mode = backend.capabilities(actions.steps)
+        try {
+            mode.validate(actions)
+        } catch (failure: UnsupportedBrowserAction) {
+            val indexes = operations.indices.filter { operations[it] is BrowserOperation.Action }
+            val index = indexes[failure.stepIndex]
+            throw UnsupportedBrowserOperation(index, operations[index])
+        }
+        val supported = (backend as? BrowserPlanExecutor)?.supportedConditions.orEmpty()
+        operations.forEachIndexed { index, operation ->
+            val allowed = when (operation) {
+                is BrowserOperation.Action -> backend !is BrowserPlanExecutor || mode.actions != null
+                is BrowserCondition -> operation.capability in supported
+                else -> false
+            }
+            if (!allowed) throw UnsupportedBrowserOperation(index, operation)
+        }
+    }
+}
+
+/**
+ * A backend that opts into specific live-page conditions. Declare all supported legacy actions
+ * in [capabilities]. An unknown action set cannot authorize actions in an extended plan.
+ */
+public interface BrowserPlanExecutor : BrowserBackend {
+    /** Exact, versioned condition identifiers supported by this configuration. */
+    public val supportedConditions: Set<String>
+
+    /** Validate the entire plan, then execute it once within its request deadline. */
+    public suspend fun execute(plan: BrowserPlan): BrowserSnapshot
+}
+
+/** Zero-based [stepIndex] in the original plan. The message omits all page and request data. */
+public class UnsupportedBrowserOperation(public val stepIndex: Int, operation: BrowserOperation? = null) :
+    UnsupportedOperationException("Unsupported browser operation at step ${stepIndex + 1} (${operation.label()})")
+
+private fun BrowserOperation?.label(): String = when (this) {
+    is BrowserOperation.Action -> step.action.name
+    is BrowserCondition -> capability
+    else -> "unknown"
+}
+
+/** Execute a plan exactly once. Legacy backends can run plans containing only original steps. */
+public suspend fun BrowserBackend.render(plan: BrowserPlan): BrowserSnapshot {
+    plan.validateFor(this)
+    return if (this is BrowserPlanExecutor) execute(plan) else render(plan.actionRequest())
+}
+
+/** Append operations to the existing steps without modifying this request. */
+public fun BrowserRequest.plan(init: BrowserPlanBuilder.() -> Unit): BrowserPlan {
+    val builder = BrowserPlanBuilder()
+    steps.forEach(builder::action)
+    builder.init()
+    return BrowserPlan(copy(steps = emptyList()), builder.operations)
+}
+
+/** Interleave existing actions with conditions on the same live document. */
+@SkrapeItDsl
+public class BrowserPlanBuilder internal constructor() {
+    internal val operations = mutableListOf<BrowserOperation>()
+
+    internal fun action(step: BrowserStep) {
+        operations.add(BrowserOperation.Action(step))
+    }
+
+    public fun fill(selector: String, value: String): Unit = action(BrowserStep.Fill(selector, value))
+    public fun click(selector: String): Unit = action(BrowserStep.Click(selector))
+    public fun press(key: Key): Unit = action(BrowserStep.Press(key))
+    public fun javascript(source: String): Unit = action(BrowserStep.JavaScript(source))
+    public fun waitFor(selector: String): Unit = action(BrowserStep.WaitFor(selector))
+
+    /** Match exact text, or a nonempty substring if [partial] is true. */
+    public fun waitForText(selector: String, value: String, partial: Boolean = false) {
+        operations.add(BrowserCondition.Text(selector, value, partial))
+    }
+
+    /** Match a present attribute exactly, or by nonempty substring if [partial] is true. */
+    public fun waitForAttribute(selector: String, name: String, value: String, partial: Boolean = false) {
+        operations.add(BrowserCondition.Attribute(selector, name, value, partial))
+    }
+
+    public fun waitForCount(selector: String, count: Int) {
+        operations.add(BrowserCondition.Count(selector, count))
+    }
+
+    public fun waitForVisible(selector: String) {
+        operations.add(BrowserCondition.Visibility(selector, visible = true))
+    }
+
+    public fun waitForHidden(selector: String) {
+        operations.add(BrowserCondition.Visibility(selector, visible = false))
+    }
+}

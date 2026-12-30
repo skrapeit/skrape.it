@@ -25,7 +25,7 @@ delivery conditions before ranking offers. No money comparison is inferred.
 
 Use a new baseline name for every save. The example saves the supplied
 public fixture in full. Use only approved public fixtures. The default
-limit is 65,536 bytes per input, with up to 64 sources per job. Save the
+limit is 1,048,576 bytes per input, with up to 64 sources per job. Save the
 versioned archive and matching baseline together for reproducible replay.
 Keep the previous version to roll back. To uninstall, delete the extracted
 directory after moving any saved runs you intend to keep.

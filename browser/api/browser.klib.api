@@ -48,6 +48,22 @@ abstract fun interface it.skrape.browser/BrowserBackend { // it.skrape.browser/B
     open fun capabilities(kotlin.collections/List<it.skrape.browser/BrowserStep> = ...): it.skrape.browser/BrowserCapabilities // it.skrape.browser/BrowserBackend.capabilities|capabilities(kotlin.collections.List<it.skrape.browser.BrowserStep>){}[0]
 }
 
+abstract interface it.skrape.browser/BrowserOperation { // it.skrape.browser/BrowserOperation|null[0]
+    final class Action : it.skrape.browser/BrowserOperation { // it.skrape.browser/BrowserOperation.Action|null[0]
+        constructor <init>(it.skrape.browser/BrowserStep) // it.skrape.browser/BrowserOperation.Action.<init>|<init>(it.skrape.browser.BrowserStep){}[0]
+
+        final val step // it.skrape.browser/BrowserOperation.Action.step|{}step[0]
+            final fun <get-step>(): it.skrape.browser/BrowserStep // it.skrape.browser/BrowserOperation.Action.step.<get-step>|<get-step>(){}[0]
+    }
+}
+
+abstract interface it.skrape.browser/BrowserPlanExecutor : it.skrape.browser/BrowserBackend { // it.skrape.browser/BrowserPlanExecutor|null[0]
+    abstract val supportedConditions // it.skrape.browser/BrowserPlanExecutor.supportedConditions|{}supportedConditions[0]
+        abstract fun <get-supportedConditions>(): kotlin.collections/Set<kotlin/String> // it.skrape.browser/BrowserPlanExecutor.supportedConditions.<get-supportedConditions>|<get-supportedConditions>(){}[0]
+
+    abstract suspend fun execute(it.skrape.browser/BrowserPlan): it.skrape.browser/BrowserSnapshot // it.skrape.browser/BrowserPlanExecutor.execute|execute(it.skrape.browser.BrowserPlan){}[0]
+}
+
 sealed interface it.skrape.browser/BrowserStep { // it.skrape.browser/BrowserStep|null[0]
     sealed interface Element : it.skrape.browser/BrowserStep { // it.skrape.browser/BrowserStep.Element|null[0]
         abstract val selector // it.skrape.browser/BrowserStep.Element.selector|{}selector[0]
@@ -163,6 +179,31 @@ final class it.skrape.browser/BrowserCapabilities { // it.skrape.browser/Browser
 
 final class it.skrape.browser/BrowserFailure : it.skrape/SkrapeException { // it.skrape.browser/BrowserFailure|null[0]
     constructor <init>(kotlin/String, kotlin/Throwable? = ...) // it.skrape.browser/BrowserFailure.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}
+
+final class it.skrape.browser/BrowserPlan { // it.skrape.browser/BrowserPlan|null[0]
+    constructor <init>(it.skrape.browser/BrowserRequest, kotlin.collections/List<it.skrape.browser/BrowserOperation>) // it.skrape.browser/BrowserPlan.<init>|<init>(it.skrape.browser.BrowserRequest;kotlin.collections.List<it.skrape.browser.BrowserOperation>){}[0]
+
+    final val operations // it.skrape.browser/BrowserPlan.operations|{}operations[0]
+        final fun <get-operations>(): kotlin.collections/List<it.skrape.browser/BrowserOperation> // it.skrape.browser/BrowserPlan.operations.<get-operations>|<get-operations>(){}[0]
+    final val request // it.skrape.browser/BrowserPlan.request|{}request[0]
+        final fun <get-request>(): it.skrape.browser/BrowserRequest // it.skrape.browser/BrowserPlan.request.<get-request>|<get-request>(){}[0]
+
+    final fun actionRequest(): it.skrape.browser/BrowserRequest // it.skrape.browser/BrowserPlan.actionRequest|actionRequest(){}[0]
+    final fun validateFor(it.skrape.browser/BrowserBackend) // it.skrape.browser/BrowserPlan.validateFor|validateFor(it.skrape.browser.BrowserBackend){}[0]
+}
+
+final class it.skrape.browser/BrowserPlanBuilder { // it.skrape.browser/BrowserPlanBuilder|null[0]
+    final fun click(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.click|click(kotlin.String){}[0]
+    final fun fill(kotlin/String, kotlin/String) // it.skrape.browser/BrowserPlanBuilder.fill|fill(kotlin.String;kotlin.String){}[0]
+    final fun javascript(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.javascript|javascript(kotlin.String){}[0]
+    final fun press(it.skrape.browser/Key) // it.skrape.browser/BrowserPlanBuilder.press|press(it.skrape.browser.Key){}[0]
+    final fun waitFor(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.waitFor|waitFor(kotlin.String){}[0]
+    final fun waitForAttribute(kotlin/String, kotlin/String, kotlin/String, kotlin/Boolean = ...) // it.skrape.browser/BrowserPlanBuilder.waitForAttribute|waitForAttribute(kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+    final fun waitForCount(kotlin/String, kotlin/Int) // it.skrape.browser/BrowserPlanBuilder.waitForCount|waitForCount(kotlin.String;kotlin.Int){}[0]
+    final fun waitForHidden(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.waitForHidden|waitForHidden(kotlin.String){}[0]
+    final fun waitForText(kotlin/String, kotlin/String, kotlin/Boolean = ...) // it.skrape.browser/BrowserPlanBuilder.waitForText|waitForText(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+    final fun waitForVisible(kotlin/String) // it.skrape.browser/BrowserPlanBuilder.waitForVisible|waitForVisible(kotlin.String){}[0]
 }
 
 final class it.skrape.browser/BrowserRequest : it.skrape.fetcher/ProxyRequest { // it.skrape.browser/BrowserRequest|null[0]
@@ -323,15 +364,65 @@ final class it.skrape.browser/UnsupportedBrowserAction : kotlin/UnsupportedOpera
         final fun <get-stepIndex>(): kotlin/Int // it.skrape.browser/UnsupportedBrowserAction.stepIndex.<get-stepIndex>|<get-stepIndex>(){}[0]
 }
 
+final class it.skrape.browser/UnsupportedBrowserOperation : kotlin/UnsupportedOperationException { // it.skrape.browser/UnsupportedBrowserOperation|null[0]
+    constructor <init>(kotlin/Int, it.skrape.browser/BrowserOperation? = ...) // it.skrape.browser/UnsupportedBrowserOperation.<init>|<init>(kotlin.Int;it.skrape.browser.BrowserOperation?){}[0]
+
+    final val stepIndex // it.skrape.browser/UnsupportedBrowserOperation.stepIndex|{}stepIndex[0]
+        final fun <get-stepIndex>(): kotlin/Int // it.skrape.browser/UnsupportedBrowserOperation.stepIndex.<get-stepIndex>|<get-stepIndex>(){}[0]
+}
+
 final class it.skrape.browser/UnsupportedBrowserOption : kotlin/UnsupportedOperationException { // it.skrape.browser/UnsupportedBrowserOption|null[0]
     constructor <init>(kotlin/String, kotlin/String) // it.skrape.browser/UnsupportedBrowserOption.<init>|<init>(kotlin.String;kotlin.String){}[0]
+}
+
+sealed class it.skrape.browser/BrowserCondition : it.skrape.browser/BrowserOperation { // it.skrape.browser/BrowserCondition|null[0]
+    final val capability // it.skrape.browser/BrowserCondition.capability|{}capability[0]
+        final fun <get-capability>(): kotlin/String // it.skrape.browser/BrowserCondition.capability.<get-capability>|<get-capability>(){}[0]
+    final val selector // it.skrape.browser/BrowserCondition.selector|{}selector[0]
+        final fun <get-selector>(): kotlin/String // it.skrape.browser/BrowserCondition.selector.<get-selector>|<get-selector>(){}[0]
+
+    final class Attribute : it.skrape.browser/BrowserCondition { // it.skrape.browser/BrowserCondition.Attribute|null[0]
+        constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/Boolean = ...) // it.skrape.browser/BrowserCondition.Attribute.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+
+        final val name // it.skrape.browser/BrowserCondition.Attribute.name|{}name[0]
+            final fun <get-name>(): kotlin/String // it.skrape.browser/BrowserCondition.Attribute.name.<get-name>|<get-name>(){}[0]
+        final val partial // it.skrape.browser/BrowserCondition.Attribute.partial|{}partial[0]
+            final fun <get-partial>(): kotlin/Boolean // it.skrape.browser/BrowserCondition.Attribute.partial.<get-partial>|<get-partial>(){}[0]
+        final val value // it.skrape.browser/BrowserCondition.Attribute.value|{}value[0]
+            final fun <get-value>(): kotlin/String // it.skrape.browser/BrowserCondition.Attribute.value.<get-value>|<get-value>(){}[0]
+    }
+
+    final class Count : it.skrape.browser/BrowserCondition { // it.skrape.browser/BrowserCondition.Count|null[0]
+        constructor <init>(kotlin/String, kotlin/Int) // it.skrape.browser/BrowserCondition.Count.<init>|<init>(kotlin.String;kotlin.Int){}[0]
+
+        final val count // it.skrape.browser/BrowserCondition.Count.count|{}count[0]
+            final fun <get-count>(): kotlin/Int // it.skrape.browser/BrowserCondition.Count.count.<get-count>|<get-count>(){}[0]
+    }
+
+    final class Text : it.skrape.browser/BrowserCondition { // it.skrape.browser/BrowserCondition.Text|null[0]
+        constructor <init>(kotlin/String, kotlin/String, kotlin/Boolean = ...) // it.skrape.browser/BrowserCondition.Text.<init>|<init>(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+
+        final val partial // it.skrape.browser/BrowserCondition.Text.partial|{}partial[0]
+            final fun <get-partial>(): kotlin/Boolean // it.skrape.browser/BrowserCondition.Text.partial.<get-partial>|<get-partial>(){}[0]
+        final val value // it.skrape.browser/BrowserCondition.Text.value|{}value[0]
+            final fun <get-value>(): kotlin/String // it.skrape.browser/BrowserCondition.Text.value.<get-value>|<get-value>(){}[0]
+    }
+
+    final class Visibility : it.skrape.browser/BrowserCondition { // it.skrape.browser/BrowserCondition.Visibility|null[0]
+        constructor <init>(kotlin/String, kotlin/Boolean) // it.skrape.browser/BrowserCondition.Visibility.<init>|<init>(kotlin.String;kotlin.Boolean){}[0]
+
+        final val visible // it.skrape.browser/BrowserCondition.Visibility.visible|{}visible[0]
+            final fun <get-visible>(): kotlin/Boolean // it.skrape.browser/BrowserCondition.Visibility.visible.<get-visible>|<get-visible>(){}[0]
+    }
 }
 
 final val it.skrape.browser/action // it.skrape.browser/action|@it.skrape.browser.BrowserStep{}action[0]
     final fun (it.skrape.browser/BrowserStep).<get-action>(): it.skrape.browser/BrowserAction // it.skrape.browser/action.<get-action>|<get-action>@it.skrape.browser.BrowserStep(){}[0]
 
 final fun (it.skrape.browser/BrowserBackend).it.skrape.browser/asFetcher(): it.skrape.fetcher/Fetcher<it.skrape.browser/BrowserRequest> // it.skrape.browser/asFetcher|asFetcher@it.skrape.browser.BrowserBackend(){}[0]
+final fun (it.skrape.browser/BrowserRequest).it.skrape.browser/plan(kotlin/Function1<it.skrape.browser/BrowserPlanBuilder, kotlin/Unit>): it.skrape.browser/BrowserPlan // it.skrape.browser/plan|plan@it.skrape.browser.BrowserRequest(kotlin.Function1<it.skrape.browser.BrowserPlanBuilder,kotlin.Unit>){}[0]
 final fun (it.skrape.browser/BrowserRequest).it.skrape.browser/validate() // it.skrape.browser/validate|validate@it.skrape.browser.BrowserRequest(){}[0]
 final fun <#A: kotlin/Any?> (it.skrape.browser/BrowserSnapshot).it.skrape.browser/htmlDocument(kotlin/Function1<it.skrape.selects/Doc, #A>): #A // it.skrape.browser/htmlDocument|htmlDocument@it.skrape.browser.BrowserSnapshot(kotlin.Function1<it.skrape.selects.Doc,0:0>){0§<kotlin.Any?>}[0]
+final suspend fun (it.skrape.browser/BrowserBackend).it.skrape.browser/render(it.skrape.browser/BrowserPlan): it.skrape.browser/BrowserSnapshot // it.skrape.browser/render|render@it.skrape.browser.BrowserBackend(it.skrape.browser.BrowserPlan){}[0]
 final suspend fun <#A: kotlin/Any?> (it.skrape.browser/BrowserScraper).it.skrape.browser/extract(kotlin/Function1<it.skrape.selects/Doc, #A>): #A // it.skrape.browser/extract|extract@it.skrape.browser.BrowserScraper(kotlin.Function1<it.skrape.selects.Doc,0:0>){0§<kotlin.Any?>}[0]
 final suspend fun <#A: kotlin/Any?> it.skrape.browser/skrape(it.skrape.browser/BrowserBackend, kotlin.coroutines/SuspendFunction1<it.skrape.browser/BrowserScraper, #A>): #A // it.skrape.browser/skrape|skrape(it.skrape.browser.BrowserBackend;kotlin.coroutines.SuspendFunction1<it.skrape.browser.BrowserScraper,0:0>){0§<kotlin.Any?>}[0]

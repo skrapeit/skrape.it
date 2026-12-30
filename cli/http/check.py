@@ -64,7 +64,9 @@ class Shop(BaseHTTPRequestHandler):
         elif path == "/short":
             self.send(QUOTE, extra=5)
         elif path == "/limit":
-            self.send(QUOTE + b" " * 65536)
+            self.send(QUOTE.ljust(1024 * 1024 + 1))
+        elif path == "/exact":
+            self.send(QUOTE.ljust(1024 * 1024))
         elif path == "/large":
             self.send(b"x" * (4 * 1024 * 1024 + 1))
         elif path in ("/cancel", "/timeout"):
@@ -89,7 +91,10 @@ def invoke(binary, *args, exit_code=0, data=b""):
     assert proc.returncode == exit_code, (args, proc.returncode, proc.stdout[:300], proc.stderr[:300])
     if exit_code == 2:
         assert not proc.stdout
-        return json.loads(proc.stderr)["code"]
+        diagnostic = json.loads(proc.stderr)
+        if "--url" in args and "--allow-network" not in args and diagnostic["code"] == "DENIED":
+            assert "--allow-network" in diagnostic["hint"] and "approved origin" in diagnostic["hint"]
+        return diagnostic["code"]
     if not exit_code:
         assert not proc.stderr, proc.stderr[:300]
     return json.loads(proc.stdout)
@@ -168,6 +173,7 @@ def checks(origin):
     assert fetch("/error", ["/error"], "HTTP_STATUS")["capture"]["status"] == 429
     fetch("/partial", ["/partial"], "INCOMPLETE_INPUT")
     fetch("/short", ["/short"], "TRANSPORT")
+    assert fetch("/exact", ["/exact"])["rows"] == local["rows"]
     fetch("/limit", ["/limit"], "LIMIT_REACHED")
     fetch("/large", ["/large"], "LIMIT_REACHED")
     fetch("/timeout", ["/timeout"], "TIMEOUT")

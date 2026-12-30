@@ -48,7 +48,7 @@ URL is private. The CLI rejects extra keys, incomplete input, a failed
 producer, a mismatched digest and attempts to combine handoff with
 navigation, a renderer or a different base. An integrity check binds the
 host's statements to the supplied bytes. It cannot certify their truth.
-The same limits apply as for local extraction, including 65,536 bytes of
+The same limits apply as for local extraction, including 1,048,576 bytes of
 HTML. Check the source status and summary before using rows.
 
 ## Reproduce the browser checks

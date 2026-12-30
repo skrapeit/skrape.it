@@ -10,6 +10,14 @@ on:
       - "gradle/**"
       - "buildSrc/**"
       - "*.gradle.kts"
+      - "!cli/README.md"
+      - "!cli/*/README.md"
+      - "!cli/contracts/studio/README.md"
+      - "!cli/examples/four-shops/README.md"
+      - "!cli/dom/session.md"
+      - "!cli/http/listings.md"
+      - "!html-parser/README.md"
+      - "!html-parser/measurements/README.md"
   workflow_dispatch:
 
 permissions:

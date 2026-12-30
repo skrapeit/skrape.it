@@ -12,9 +12,12 @@ import unittest
 from skrape_wire import EXAMPLES, SCHEMA, check_stream, decode, read
 
 
+PAGE_BYTES = 1024 * 1024
+
+
 def failing_pages(page):
     """Expected acquisition and regression codes for each unreadable input."""
-    page.write_bytes(b"x" * 65537)
+    page.write_bytes(b"x" * (PAGE_BYTES + 1))
     yield "LIMIT_REACHED", "LIMIT_REACHED"
     page.write_bytes(b"\xff")
     yield "ACQUISITION_FAILED", "ACQUISITION_FAILED"
@@ -85,7 +88,7 @@ class Command(unittest.TestCase):
         self.assertEqual(1, capabilities["recipeVersion"])
         self.assertIn("stdin", capabilities["inputs"])
         self.assertFalse(capabilities["network"])
-        self.assertEqual(65536, capabilities["limits"]["documentBytes"])
+        self.assertEqual(PAGE_BYTES, capabilities["limits"]["documentBytes"])
         self.assertEqual(64, capabilities["limits"]["sources"])
 
     def test_listing_requires_explicit_coverage_and_a_complete_baseline(self):
@@ -169,13 +172,24 @@ class Command(unittest.TestCase):
         self.assertNotIn(b"FIELD_COUNT", table.stdout)
 
     def test_failed_inputs_and_exact_byte_limit(self):
-        for data, code in ((b"\xff", "ACQUISITION_FAILED"), (b"x" * 65537, "LIMIT_REACHED")):
+        for data, code in ((b"\xff", "ACQUISITION_FAILED"), (b"x" * (PAGE_BYTES + 1), "LIMIT_REACHED")):
             result = self.response(self.invoke("extract", "--css", "h1", data=data, status=4))
             self.assertEqual("failed", result[0]["status"])
             self.assertEqual(code, result[0]["diagnostics"][0]["code"])
-        self.invoke("extract", "--css", "h1", data=b"<h1>ok</h1>".ljust(65536))
+        html = b"<h1>ok</h1><!--" + "é".encode() + b"-->"
+        exact = html.ljust(PAGE_BYTES)
+        result = self.invoke("extract", "--css", "h1", "--save", "large", "--save-inputs", data=exact)
+        self.assertEqual(result.stdout, self.invoke("replay", "large", "--offline").stdout)
+        self.assertEqual(PAGE_BYTES, decode(self.invoke("inspect", data=exact).stdout)["inputBytes"])
+        saved = self.root / "large/manifest.json"
+        manifest = read(saved)
+        self.assertEqual(PAGE_BYTES, manifest["limits"]["inputBytes"])
+        manifest["limits"]["inputBytes"] = 65536
+        saved.write_text(json.dumps(manifest))
+        self.assertEqual("/limits", self.reject("INCOMPATIBLE_REPLAY", "replay", "large")["pointer"])
+        self.invoke("extract", "--css", "h1", data=exact + b"x", status=4)
         page = self.files / "oversize.html"
-        page.write_bytes(b"x" * 65537)
+        page.write_bytes(b"x" * (PAGE_BYTES + 1))
         self.response(self.invoke("extract", page, "--css", "h1", status=4))
         page.write_bytes(b"x" * 131073)
         self.reject("INVALID_LIMIT", "extract", "--recipe", page)
@@ -359,6 +373,26 @@ class Command(unittest.TestCase):
         lines[0]["rows"][0]["value"] = "999"
         update()
         self.reject("INPUT_CHANGED", "replay", path)
+
+    def test_recovery_hints_do_not_echo_untrusted_arguments_or_overwrite_a_run(self):
+        for args in (["extract", "--url", "https://private-marker.example/", "--css", "h1"],
+                     ["extract", "--engine", "dom", "--css", "#private-marker"],
+                     ["session", "private-marker"]):
+            problem = self.reject("CAPABILITY_UNAVAILABLE", *args)
+            self.assertIn("skrape capabilities", problem["hint"])
+            self.assertIn("HTML", problem["hint"])
+            self.assertNotIn("private-marker", str(problem))
+        target = self.root / "private-marker"
+        target.mkdir()
+        marker = target / "keep"
+        marker.write_bytes(b"untouched")
+        for path in (target, marker):
+            problem = self.reject("DENIED", "extract", "--css", "p", "--save", path)
+            self.assertIn("--save", problem["hint"])
+            self.assertNotIn("private-marker", str(problem))
+        self.assertEqual(b"untouched", marker.read_bytes())
+        self.assertNotIn("hint", self.reject("DENIED", "extract", "--css", "p", "--save", "bad",
+                                               "--base-url", "https://shop.example/?secret"))
 
     def test_explicit_approval_and_private_paths(self):
         saved = self.root / "references"
@@ -565,7 +599,7 @@ class Command(unittest.TestCase):
             result = self.invoke("inspect", option, value, data=data, status=3)
             self.assertLessEqual(len(result.stdout), 256)
             self.assertTrue(decode(result.stdout)["incomplete"])
-        oversized = b"x" * 65537
+        oversized = b"x" * (PAGE_BYTES + 1)
         path = self.files / "large.html"
         path.write_bytes(oversized)
         self.reject("INVALID_LIMIT", "inspect", path)

@@ -70,6 +70,10 @@ kotlin {
             implementation("it.skrape:skrapeit-browser-htmlunit:$version")
         }
         if (version.endsWith("-SNAPSHOT")) {
+            jvmTest {
+                kotlin.srcDir("src/bloodTest/kotlin")
+                dependencies { implementation("it.skrape:skrapeit-browser-blood:$version") }
+            }
             commonTest {
                 kotlin.srcDir("src/markdownTest/kotlin")
                 dependencies { implementation("it.skrape:skrapeit-markdown:$version") }

@@ -9,6 +9,7 @@
     "phase": {"enum": ["preflight", "run"]},
     "code": {"type": "string"},
     "retryable": {"type": "boolean"},
+    "hint": {"type": "string", "minLength": 1, "maxLength": 192},
     "source": {"$ref": "common.schema.json#/$defs/id"},
     "pointer": {"type": "string", "pattern": "^(?:/[^/~]*(?:~[01][^/~]*)*)*$", "maxLength": 256},
     "step": {"type": "integer", "minimum": 1, "maximum": 32},
@@ -42,7 +43,7 @@
   },
   "else": {
     "required": ["source"],
-    "properties": {"pointer": false},
+    "properties": {"pointer": false, "hint": false},
     "oneOf": [
       {
         "properties": {"code": {"const": "ROW_COUNT"}, "row": false, "retryable": {"const": false}},

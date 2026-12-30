@@ -63,7 +63,7 @@ in the job's directory. Only use directories you approve for reading. The
 process holds that directory open and refuses symbolic links and special files.
 It validates all recipes before reading a page. An invalid rule rejects the
 entire job. An unreadable page fails just its source. Input limits are
-65,536 bytes per page, 131,072 per job or recipe and 64 sources per run.
+1,048,576 bytes per page, 131,072 per job or recipe and 64 sources per run.
 Use `capabilities` to inspect versions, operations and other budgets. A
 parser version of `checkout` means the local composite build.
 
@@ -116,11 +116,15 @@ rules. Bases containing a query, fragment or path parameters cannot be saved.
 URLs from the HTTP provider omit queries and fragments. Job filenames, rules,
 selected fields and opt-in snapshots can contain personal data. Do not select
 tokens or save private pages. Permissions are at most 0700 and 0600. The v1
-limits allow up to 64 pages of 64 KiB, 64 recipes of 128 KiB, 128 KiB each
+limits allow up to 64 pages of 1 MiB, 64 recipes of 128 KiB, 128 KiB each
 for job and manifest, and 8 MiB of results per directory. There is no global
 cache or automatic cleanup. Delete the directory, including incomplete saves,
 when it is no longer needed. Keep trusted copies. Digests detect changes but
 cannot authenticate a replacement archive.
+
+Keep the original executable for archives saved with the previous 64 KiB
+page budget. Replay rejects a different budget with `INCOMPATIBLE_REPLAY`
+at `/limits` when all version identifiers still match.
 
 Replay is always offline and checks every component before emitting any row.
 `--check` returns availability or a preflight error naming the first missing,
@@ -207,7 +211,7 @@ The ranges are 1–24 and 256–16,384. Check `inputBytes` against the output
 size. Exit 3 and `incomplete: true` indicate a truncated scan, an unreadable
 metadata block, unsupported product structures or an exhausted scan or output
 budget. There are no automatic follow-up requests. Files and stdin over
-65,536 bytes fail preflight with exit 2 and `INVALID_LIMIT`.
+1,048,576 bytes fail preflight with exit 2 and `INVALID_LIMIT`.
 
 ## Evaluate a saved page
 
@@ -251,7 +255,7 @@ separately budget input bytes, serialized output, time and memory.
 
 | What the engine counts | Maximum |
 | --- | --- |
-| Recipe, HTML and effective base in UTF-16 code units | 131,072 / 65,536 / 2,048 |
+| Recipe, HTML and effective base in UTF-16 code units | 131,072 / 1,048,576 / 2,048 |
 | Fields and Unicode code points per selector | 32 / 1,024 |
 | Parsed elements including the document root and maximum depth below it | 4,096 / 96 |
 | Rows and matches per field | 100 / 256 |

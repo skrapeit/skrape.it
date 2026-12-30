@@ -31,6 +31,7 @@ dependencies {
     dokka(projects.browser.dom)
     dokka(projects.browser.playwright)
     dokka(projects.browser.cdp)
+    if (findProject(":browser:blood") != null) dokka(project(":browser:blood"))
     dokka(projects.browser.lightpanda)
     dokka(projects.browser.moli)
     dokka(projects.browser.remote)

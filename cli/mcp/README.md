@@ -197,7 +197,7 @@ headers and ancillary responses.
 ## Scope, limits and teardown
 
 In document mode, bind one to eight distinct IDs with repeated `--document HANDLE=FILE`.
-Each file must be a regular UTF-8 file of at most 65,536 bytes in a trusted
+Each file must be a regular UTF-8 file of at most 1,048,576 bytes in a trusted
 directory. Final symlinks are refused. Only bind captures the client is
 allowed to read in full. An extraction rule can select arbitrary text and
 attributes. Use a sanitized copy for pages containing private information.

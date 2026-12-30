@@ -36,6 +36,10 @@ The [browser example](src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTe
 reuses one render for `response` and `extract`. The same extractor works without HTTP metadata.
 It combines `withClass("page", "title")` and two `withAttribute` filters.
 
+The [Blood Browser example](src/bloodTest/kotlin/it/skrape/consumer/PublishedBloodTest.kt)
+adds `it.skrape:skrapeit-browser-blood` to JVM tests in snapshots only. It checks
+a supplied path and an empty offline cache without downloading or launching an engine.
+
 The [Markdown example](src/markdownTest/kotlin/it/skrape/consumer/PublishedMarkdownTest.kt)
 opts into `it.skrape:skrapeit-markdown` in `commonTest` for snapshots only. It parses saved HTML once,
 selects an article and uses the same element for `extract(readArticle)` and `toMarkdown()`.
@@ -55,6 +59,8 @@ The [import test](src/commonTest/kotlin/it/skrape/consumer/PublishedImportsTest.
 default and explicit fetcher overloads with both wildcard imports. CI also runs
 [ParseTitle.java](maven/ParseTitle.java) twice on Java 17, once with `skrapeit-jvm` and once with
 only `skrapeit-html-parser-jvm`. The latter classpath must be free of fetchers and Ktor.
+For snapshots, [BloodPreview.java](maven/BloodPreview.java) checks both JVM constructors
+using just the staged Blood adapter and its transitive dependencies.
 
 [ReturnValues.kt](ReturnValues.kt) is a separate compiler fixture. The checker compiles it against
 the staged JVM artifact and verifies the exact calls that should warn. Ordinary assignments,

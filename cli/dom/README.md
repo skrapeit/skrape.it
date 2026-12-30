@@ -33,7 +33,7 @@ Query, fragment and path parameters are allowed on a live, unsaved base.
 A history change to such a base fails the source when saving to keep the
 address out of the archive. A script error, quota failure,
 navigation or oversized output fails the source. Never fall back to stale
-HTML. Both input and snapshot have a 64 KiB budget. Evidence and optional
+HTML. Both input and snapshot have a 1 MiB budget. Evidence and optional
 snapshot storage describe the **final rendered HTML**. The manifest records
 the worker digest as its renderer version. Replay verifies the final bytes
 without probing, starting or repeating a worker.
@@ -113,7 +113,7 @@ not name individually. Never submit private data. The host resolves once,
 checks robots rules and holds cookies in memory. Each navigation starts
 a new isolated worker with only the outstanding actions. The grant covers
 five requests including robots, a 20-second overall deadline and at most
-64 KiB per response. This prototype accepts 200 responses with UTF-8
+1 MiB per response. This prototype accepts 200 responses with UTF-8
 or unspecified encoding. It denies HTTP redirects. See the HTTP preview
 for limits on naming, networking and URL redaction. Its GET policy does
 not provide the full platform security model of a general web browser.

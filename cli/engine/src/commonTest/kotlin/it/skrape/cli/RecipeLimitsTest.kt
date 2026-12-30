@@ -15,9 +15,17 @@ class RecipeLimitsTest {
     """)
 
     @Test
+    fun keepsAnOfferAfterALargeEmbeddedDataBlock() {
+        val html = "<script type='application/json'>" + "x".repeat(100_000) + "</script><div id=phone></div>"
+        val result = recipe.evaluate(html)
+        assertTrue(result.complete)
+        assertEquals(JsonPrimitive("phone"), result.rows.single()["name"])
+    }
+
+    @Test
     fun refusesExcessiveInputBeforeClaimingAnExactMatchCount() {
         val formatting = "<p>" + (1..80).joinToString("") { "<b id=$it>" } + "ok</p><p>".repeat(80)
-        for (html in listOf("x".repeat(65537), "<br>".repeat(4097), "<div>".repeat(97), formatting)) {
+        for (html in listOf("x".repeat(DOCUMENT_BYTES + 1), "<br>".repeat(4097), "<div>".repeat(97), formatting)) {
             val result = recipe.evaluate(html)
             assertFalse(result.complete)
             assertEquals(emptyList(), result.rows)

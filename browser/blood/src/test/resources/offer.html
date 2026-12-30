@@ -1,0 +1,22 @@
+<!doctype html>
+<form>
+  <input id="query" name="query">
+  <button type="submit">Search</button>
+</form>
+<section hidden>
+  <button id="blue">Blue</button>
+  <output id="price" data-variant="red">489</output>
+</section>
+<script>
+  const results = document.querySelector("section")
+  const price = document.querySelector("#price")
+  document.querySelector("form").onsubmit = event => {
+    event.preventDefault()
+    results.hidden = false
+    results.id = "ready"
+  }
+  document.querySelector("#blue").onclick = () => {
+    price.textContent = document.querySelector("#query").value + " 499"
+    price.dataset.variant = "blue"
+  }
+</script>

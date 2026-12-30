@@ -2,6 +2,8 @@ package it.skrape.consumer
 
 import it.skrape.browser.BrowserAction
 import it.skrape.browser.BrowserCapabilities
+import it.skrape.browser.BrowserCondition
+import it.skrape.browser.BrowserOperation
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserSnapshot
 import it.skrape.browser.BrowserStep
@@ -9,11 +11,34 @@ import it.skrape.browser.BrowserSupport
 import it.skrape.browser.Key
 import it.skrape.browser.Navigation
 import it.skrape.browser.action
+import it.skrape.browser.plan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** These named calls and exhaustive expressions catch source changes that ABI validation can miss. */
 class PublishedBrowserContractTest {
+    @Test
+    fun interleavesActionsAndVersionedConditions() {
+        val request = BrowserRequest(url = "https://example.test/")
+        val plan = request.plan {
+            click("#large")
+            waitForText("#price", "499", partial = true)
+            waitForAttribute("#price", name = "data-sku", value = "large")
+            waitForCount(".pending", count = 0)
+            waitForVisible("#price")
+            waitForHidden(".spinner")
+        }
+        assertEquals(BrowserAction.CLICK, (plan.operations.first() as BrowserOperation.Action).step.action)
+        assertEquals(
+            listOf(
+                "condition.text@1", "condition.attribute@1", "condition.count@1",
+                "condition.visibility@1", "condition.visibility@1",
+            ),
+            plan.operations.filterIsInstance<BrowserCondition>().map { it.capability },
+        )
+        assertEquals(emptyList(), request.steps)
+    }
+
     @Test
     fun legacyPlansCanStillBeClassifiedAndCopied() {
         val steps = listOf(

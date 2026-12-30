@@ -50,6 +50,10 @@ public final class it/skrape/browser/dom/DomBox {
 	public final fun getWidth ()D
 }
 
+public final class it/skrape/browser/dom/DomConditionsKt {
+	public static final fun withConditions (Lit/skrape/browser/dom/DomBackend;)Lit/skrape/browser/BrowserPlanExecutor;
+}
+
 public final class it/skrape/browser/dom/DomLayout {
 	public final fun getBoxes ()Ljava/util/List;
 	public final fun getDocument ()Lit/skrape/browser/dom/RenderedDocument;

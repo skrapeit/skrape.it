@@ -73,7 +73,7 @@ even in this build. [Offline replay](../README.md#save-and-verify-a-run) checks 
   sockets. Treat incomplete output as interrupted.
 - A complete 200 response is required. Partial responses, a range, premature
   EOF, error statuses and unsupported media types fail. The library enforces
-  4 MiB per body. The command accepts up to 65,536 UTF-8 bytes after decoding
+  4 MiB per body. The command accepts up to 1,048,576 UTF-8 bytes after decoding
   HTML, XHTML or plain text using UTF-8 or ISO-8859-1. UTF-8 is the default.
 
 The CLI supplies a Ktor Curl client to the existing

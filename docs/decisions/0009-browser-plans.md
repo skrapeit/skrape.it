@@ -8,9 +8,10 @@
 
 Keep the existing browser API and Remote protocols for ordinary requests.
 Use a separate, opt-in plan and executor for operations that require new
-capabilities. This decision specifies the contract for the first implementing
-adapter. The example capabilities and Remote v3 are **designs only**. The
-2.0 release criteria and published API stay unchanged.
+capabilities. [Live conditions](../2.0/browser.md#wait-for-a-new-price-in-an-existing-element)
+implement the first subset in the development build after rc.3. The separate
+[Remote v3 endpoint](../../browser/remote/README.md) accepts that subset.
+Computed results and artifacts remain proposals. The 2.0 release criteria stay unchanged.
 
 Consider a form submit followed by a wait for a new price and a screenshot.
 If the selected engine cannot capture the screenshot, reject the whole plan
@@ -29,14 +30,18 @@ the form twice.
 ## Opt in per operation
 
 Keep one ordered list. Wrap each existing action unchanged and give each
-new operation a typed payload. A plan result contains the original
-`BrowserSnapshot` plus bounded values and artifacts keyed by the original
-operation index. A backend declares exact versioned identifiers and limits
+new operation a typed payload. [BrowserPlan](../../browser/src/commonMain/kotlin/it/skrape/browser/BrowserPlan.kt)
+preserves the original operation indexes. Conditions return the existing
+`BrowserSnapshot`. A future result executor can pair the snapshot with bounded
+values and artifacts keyed by operation index. A backend declares exact versioned identifiers and limits
 for the selected mode. One capability never implies another.
 
 | Example identifier | Requirement |
 | --- | --- |
 | `condition.text@1` | Wait for a text condition on the live page within the request deadline. A CSS wait alone cannot satisfy it. |
+| `condition.attribute@1` | Compare a present attribute on the first match. |
+| `condition.count@1` | Compare the total match count, including zero. |
+| `condition.visibility@1` | Check CSS visibility and a positive layout box, or wait for the element to disappear or fail that check. |
 | `result.json@1` | Evaluate a trusted expression once and return a bounded value. Executing a script alone gives no result capability. |
 | `output.png@1` | Return a bounded image alongside the snapshot. Output is optional until requested, then required. PDF needs its own capability. |
 
@@ -86,6 +91,9 @@ reserves counts through 64 for actions and higher tags for controls. The
 current host sends scripts and reads a document reply. Desktop sessions
 check `skrape-dom/1` before sending document bytes. The JVM uses a bundled,
 digest-checked worker. Existing online navigation can precede worker startup.
+
+The JVM condition executor uses the existing session and bounded preview
+reply to read a predicate. Only the predicate repeats. There is no new wire tag.
 
 For an extended operation that needs a new worker message, use a distinct
 worker revision with an explicit readiness check **before navigation**.

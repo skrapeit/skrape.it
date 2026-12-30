@@ -2,6 +2,30 @@
 
 The optional KMP example uses one request and action model for HtmlUnit, Lightpanda, Playwright, direct Chromium CDP, Android WebView, GeckoView and WKWebView.
 
+## Repeat the live page checks
+
+Use the pinned TodoMVC archive and the same loopback cases for
+[Kotlin waits](../../docs/2.0/browser.md#wait-for-a-new-price-in-an-existing-element)
+and [CLI interaction planning](https://github.com/skrapeit/skrape.it/issues/427).
+Run from the repository root.
+
+```sh
+./gradlew -PbrowserPoc=true :examples:browser-poc:bundleCdp :browser:dom:prepareTodoMvc
+java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.ConditionCheckKt browser/dom/build/todomvc/*.zip 20
+```
+
+This runs the bundled JVM worker directly and through an authenticated Remote
+v3 round trip. Set `SKRAPE_CHROMIUM` or `SKRAPE_BLOOD` to a verified executable
+to include that direct CDP adapter. To isolate one engine, set
+`SKRAPE_CONDITIONS_ENGINE` to `dom`, `remote-dom`, `chromium` or `blood`.
+
+[ConditionCheck](src/jvmMain/kotlin/it/skrape/browserpoc/ConditionCheck.kt)
+starts at 489.00, selects the large variant once and expects 499.00 and its
+SKU. On Backbone and Preact it adds one item, waits for one checkbox and
+observes the remaining count change from 1 to 0 and back to 1. A fixture
+listener records each pre-click count independently. The wait never reads
+that audit log. Duplicate clicks and stale results fail the run.
+
 ## Browser actions DSL
 
 Select a browser backend and put ordered actions in `request`. Import `it.skrape.browser.extract`

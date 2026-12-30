@@ -30,6 +30,7 @@ The optional [Markdown converter](markdown.md) uses the same targets in developm
 | [`skrapeit-browser-htmlunit`](../../browser/htmlunit/README.md) | JVM | Run scripts in-process |
 | [`skrapeit-browser-playwright`](../../browser/playwright/README.md) | JVM | Managed Chromium |
 | [`skrapeit-browser-cdp`](../../browser/cdp/README.md) | JVM | Drive your Chromium Headless Shell |
+| [`skrapeit-browser-blood`](../../browser/blood/README.md) | JVM | Managed Blood Browser on Linux ARM64 (snapshot preview after rc.3) |
 | [`skrapeit-browser-lightpanda`](../../browser/lightpanda/README.md) | JVM | Lightpanda on Linux and macOS |
 | [`skrapeit-browser-moli`](../../browser/moli/README.md) | JVM | Render with an optional CSS wait |
 | [`skrapeit-extension-ktor`](../../extension/ktor/README.md) | JVM | `expectHtml` on a Ktor client response |

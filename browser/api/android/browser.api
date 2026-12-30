@@ -61,6 +61,37 @@ public final class it/skrape/browser/BrowserCapabilitiesKt {
 	public static final fun getAction (Lit/skrape/browser/BrowserStep;)Lit/skrape/browser/BrowserAction;
 }
 
+public abstract class it/skrape/browser/BrowserCondition : it/skrape/browser/BrowserOperation {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCapability ()Ljava/lang/String;
+	public final fun getSelector ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/BrowserCondition$Attribute : it/skrape/browser/BrowserCondition {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPartial ()Z
+	public final fun getValue ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/BrowserCondition$Count : it/skrape/browser/BrowserCondition {
+	public fun <init> (Ljava/lang/String;I)V
+	public final fun getCount ()I
+}
+
+public final class it/skrape/browser/BrowserCondition$Text : it/skrape/browser/BrowserCondition {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getPartial ()Z
+	public final fun getValue ()Ljava/lang/String;
+}
+
+public final class it/skrape/browser/BrowserCondition$Visibility : it/skrape/browser/BrowserCondition {
+	public fun <init> (Ljava/lang/String;Z)V
+	public final fun getVisible ()Z
+}
+
 public final class it/skrape/browser/BrowserDslKt {
 	public static final fun extract (Lit/skrape/browser/BrowserScraper;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun htmlDocument (Lit/skrape/browser/BrowserSnapshot;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
@@ -70,6 +101,51 @@ public final class it/skrape/browser/BrowserDslKt {
 public final class it/skrape/browser/BrowserFailure : it/skrape/SkrapeException {
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public abstract interface class it/skrape/browser/BrowserOperation {
+}
+
+public final class it/skrape/browser/BrowserOperation$Action : it/skrape/browser/BrowserOperation {
+	public fun <init> (Lit/skrape/browser/BrowserStep;)V
+	public final fun getStep ()Lit/skrape/browser/BrowserStep;
+}
+
+public final class it/skrape/browser/BrowserPlan {
+	public fun <init> (Lit/skrape/browser/BrowserRequest;Ljava/util/List;)V
+	public final fun actionRequest ()Lit/skrape/browser/BrowserRequest;
+	public final fun getOperations ()Ljava/util/List;
+	public final fun getRequest ()Lit/skrape/browser/BrowserRequest;
+	public final fun validateFor (Lit/skrape/browser/BrowserBackend;)V
+}
+
+public final class it/skrape/browser/BrowserPlanBuilder {
+	public final fun click (Ljava/lang/String;)V
+	public final fun fill (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun javascript (Ljava/lang/String;)V
+	public final fun press (Lit/skrape/browser/Key;)V
+	public final fun waitFor (Ljava/lang/String;)V
+	public final fun waitForAttribute (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
+	public static synthetic fun waitForAttribute$default (Lit/skrape/browser/BrowserPlanBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)V
+	public final fun waitForCount (Ljava/lang/String;I)V
+	public final fun waitForHidden (Ljava/lang/String;)V
+	public final fun waitForText (Ljava/lang/String;Ljava/lang/String;Z)V
+	public static synthetic fun waitForText$default (Lit/skrape/browser/BrowserPlanBuilder;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)V
+	public final fun waitForVisible (Ljava/lang/String;)V
+}
+
+public abstract interface class it/skrape/browser/BrowserPlanExecutor : it/skrape/browser/BrowserBackend {
+	public abstract fun execute (Lit/skrape/browser/BrowserPlan;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getSupportedConditions ()Ljava/util/Set;
+}
+
+public final class it/skrape/browser/BrowserPlanExecutor$DefaultImpls {
+	public static fun capabilities (Lit/skrape/browser/BrowserPlanExecutor;Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
+}
+
+public final class it/skrape/browser/BrowserPlanKt {
+	public static final fun plan (Lit/skrape/browser/BrowserRequest;Lkotlin/jvm/functions/Function1;)Lit/skrape/browser/BrowserPlan;
+	public static final fun render (Lit/skrape/browser/BrowserBackend;Lit/skrape/browser/BrowserPlan;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class it/skrape/browser/BrowserRequest : it/skrape/fetcher/ProxyRequest {
@@ -285,6 +361,12 @@ public final class it/skrape/browser/UnsupportedBrowserAction : java/lang/Unsupp
 	public fun <init> (Ljava/lang/String;ILit/skrape/browser/BrowserAction;Ljava/lang/String;)V
 	public final fun getAction ()Lit/skrape/browser/BrowserAction;
 	public final fun getBackend ()Ljava/lang/String;
+	public final fun getStepIndex ()I
+}
+
+public final class it/skrape/browser/UnsupportedBrowserOperation : java/lang/UnsupportedOperationException {
+	public fun <init> (ILit/skrape/browser/BrowserOperation;)V
+	public synthetic fun <init> (ILit/skrape/browser/BrowserOperation;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getStepIndex ()I
 }
 

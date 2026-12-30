@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from time import sleep, monotonic
 
+PAGE_BYTES = 1024 * 1024
 COMMAND = Path(sys.argv[1]).resolve()
 REQUESTS = []
 PAGES = {}
@@ -147,13 +148,13 @@ def check(root, origin):
         visit({FIRST: END * 2}, local=offline, reason="AMBIGUOUS_COVERAGE")
         visit({FIRST: link("https://elsewhere.invalid/jobs")}, local=offline, reason="DENIED")
         visit({FIRST: link("/jobs?secret=hidden")}, local=offline, reason="DENIED")
-        visit({FIRST: "a" * 65537}, local=offline, reason="LIMIT_REACHED")
+        visit({FIRST: "a" * (PAGE_BYTES + 1)}, local=offline, reason="LIMIT_REACHED")
         chain = {FIRST: link("/b"), "/b": link("/c"), "/c": link("/d"), "/d": link("/fifth")}
         visit(chain, local=offline, reason="LIMIT_REACHED")
         assert offline or len(REQUESTS) == 8
-        padded = {path: data.ljust(65536) for path, data in AFTER.items()}
-        assert visit(padded, local=offline)["current"]["decodedBytes"] == 131072
-        overflow = visit({FIRST: link(SECOND).ljust(65536), SECOND: link("/c").ljust(65535), "/c": END},
+        padded = {path: data.ljust(PAGE_BYTES) for path, data in AFTER.items()}
+        assert visit(padded, local=offline)["current"]["decodedBytes"] == 2 * PAGE_BYTES
+        overflow = visit({FIRST: link(SECOND).ljust(PAGE_BYTES), SECOND: link("/c").ljust(PAGE_BYTES - 1), "/c": END},
                          local=offline, reason="LIMIT_REACHED")
         last = overflow["current"]["pages"][-1]
         assert last["url"] == origin + "/c" and last["reason"] == "LIMIT_REACHED"
