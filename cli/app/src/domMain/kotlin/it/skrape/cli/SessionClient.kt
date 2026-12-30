@@ -13,15 +13,15 @@ import kotlinx.cinterop.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import platform.posix.*
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 internal class SessionEnd(val code: String) : Exception()
 
 internal fun DomWorker.foreground(options: SessionOptions): Int = supervised {
     val client = SessionClient(options)
     try {
-        withTimeoutOrNull(options.seconds.seconds) {
+        withTimeoutOrNull(options.budget.remaining) {
             if (!client.awaitOpen()) return@withTimeoutOrNull 0
             if (options.url != null) {
                 connected(options.url, client)
@@ -47,7 +47,7 @@ internal fun DomWorker.foreground(options: SessionOptions): Int = supervised {
 internal class SessionClient(private val options: SessionOptions) {
     private val reader = FrameReader()
     private val connection = Connection()
-    private val deadline = TimeSource.Monotonic.markNow() + options.seconds.seconds
+    val lifetime = options.budget.lifetime
     private var frames = 0
     private var id: JsonPrimitive? = null
     private var mutating = false
@@ -70,9 +70,13 @@ internal class SessionClient(private val options: SessionOptions) {
         }
     }
 
-    suspend fun serve(base: String?, snapshot: suspend (BrowserActions.() -> Unit) -> RenderedDocument) {
+    suspend fun serve(
+        base: String?,
+        snapshot: suspend (BrowserActions.() -> Unit) -> RenderedDocument,
+        opening: Duration = HTTP_SECONDS.seconds,
+    ) {
         val guard = EnterGuard()
-        var document = snapshot {}
+        var document = withTimeoutOrNull(opening) { snapshot {} } ?: throw SessionEnd("TIMEOUT")
         val initial = perform(base, null, snapshot, document)
         if (initial.html == null) throw SessionEnd(initial.error)
         val page = LivePage(options, initial)
@@ -84,7 +88,10 @@ internal class SessionClient(private val options: SessionOptions) {
             val response = page.request(args) { action ->
                 mutating = action.operation in setOf(Operation.CLICK, Operation.ENTER, Operation.FILL)
                 val step = ActionPlan(listOf(action), options.plan.values)
-                perform(base, step, { commands -> snapshot(commands).also { document = it } }, document, guard)
+                val wait = action.operation == Operation.WAIT
+                withTimeoutOrNull(if (wait) 15.seconds else 10.seconds) {
+                    perform(base, step, { commands -> snapshot(commands).also { document = it } }, document, guard)
+                } ?: throw SessionEnd(if (wait) "WAIT_TIMEOUT" else "TIMEOUT")
             }
             if (page.closed && "code" in response) failed = true
             reply(response)
@@ -145,6 +152,9 @@ internal class SessionClient(private val options: SessionOptions) {
             val key = if ("code" in response) "error" else "observation"
             connection.response(checkNotNull(id), result(key, response))
         } else response
+        // A slow action does not spend the caller's next idle budget.
+        // Partial frames, discovery and errors must never renew it.
+        if ("code" !in response) options.budget.activity()
         send("$json\n")
         pending = false
         mutating = false
@@ -152,7 +162,7 @@ internal class SessionClient(private val options: SessionOptions) {
     }
 
     private fun checkTime() {
-        if (deadline.hasPassedNow()) throw SessionEnd("SESSION_EXPIRED")
+        options.budget.expiry()?.let { throw SessionEnd(it) }
     }
 
     private fun ready(fd: Int) {
@@ -161,7 +171,7 @@ internal class SessionClient(private val options: SessionOptions) {
             if (it.skrape.cli.image.stop_signal() != 0) throw CancellationException()
             when (live_ready(fd, 50)) {
                 1 -> return
-                0 -> if (fd != STDIN_FILENO && deadline.hasPassedNow()) throw OutputFailure()
+                0 -> if (fd != STDIN_FILENO && options.budget.expiry() != null) throw OutputFailure()
                 else -> throw OutputFailure()
             }
         }

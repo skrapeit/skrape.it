@@ -5,8 +5,35 @@ import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.arguments.optional
 import com.github.ajalt.clikt.parameters.options.*
 import kotlinx.serialization.json.*
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 internal enum class ChannelMode { PROMPT, JSONL, MCP }
+
+private const val SESSION_SECONDS = 1800
+private const val IDLE_SECONDS = 300
+
+internal class SessionBudget(
+    seconds: Int,
+    val idleSeconds: Int,
+    private val clock: TimeSource = TimeSource.Monotonic,
+) {
+    val lifetime = seconds.seconds
+    private val deadline = clock.markNow() + lifetime
+    private var idleDeadline = clock.markNow() + idleSeconds.seconds
+
+    val remaining get() = -deadline.elapsedNow()
+
+    fun activity() {
+        idleDeadline = clock.markNow() + idleSeconds.seconds
+    }
+
+    fun expiry(): String? = when {
+        deadline.hasPassedNow() -> "SESSION_EXPIRED"
+        idleDeadline.hasPassedNow() -> "SESSION_IDLE_TIMEOUT"
+        else -> null
+    }
+}
 
 internal class SessionOptions(
     val html: String?,
@@ -14,7 +41,7 @@ internal class SessionOptions(
     val plan: ActionPlan,
     val rule: Recipe,
     val mode: ChannelMode,
-    val seconds: Int,
+    val budget: SessionBudget,
 )
 
 internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
@@ -24,7 +51,8 @@ internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
     private val actions by value("--plan", help = "Required v1 plan of permitted actions")
     private val recipe by value("--recipe", help = "Required v1 recipe for the observed row")
     private val parameters by option("--param", help = "Bind a public fill parameter as key=value").transformAll { it }
-    private val seconds by value("--seconds", help = "Total session budget from 1 to 20 seconds")
+    private val seconds by value("--seconds", help = "Total session lifetime in seconds (1..$SESSION_SECONDS, default $SESSION_SECONDS)")
+    private val idle by value("--idle-seconds", help = "Time to the next command in seconds (1..$IDLE_SECONDS, default $IDLE_SECONDS)")
     private val jsonl by option("--jsonl", help = "Exchange one JSON object per line").flag()
     private val mcp by option("--mcp", help = "Own one session for one MCP client").flag()
 
@@ -38,8 +66,7 @@ internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
             jsonl -> ChannelMode.JSONL
             else -> ChannelMode.PROMPT
         }
-        val limit = (seconds ?: HTTP_SECONDS.toString()).toIntOrNull()?.takeIf { it in 1..HTTP_SECONDS }
-            ?: throw InputFailure(InputError.INVALID_LIMIT)
+        val budget = SessionBudget(seconds.budget(SESSION_SECONDS), idle.budget(IDLE_SECONDS))
         val local = file
         if ((local == null) == (url == null) || local == "-" || local?.contains("://") == true) invalid()
         if (url != null && (!network || !networkEnabled)) {
@@ -52,8 +79,12 @@ internal class Session(private val root: Skrape) : CoreCliktCommand("session") {
         val rule = Recipe.parse(readFile(recipe ?: invalid(), DEFINITION_BYTES))
         if (!rule.expectsSingleRow) invalid()
         val html = local?.let { readFile(it, DOCUMENT_BYTES) }
-        root.exit = start(SessionOptions(html, url, plan, rule, mode, limit))
+        root.exit = start(SessionOptions(html, url, plan, rule, mode, budget))
     }
+
+    private fun String?.budget(max: Int): Int =
+        if (this == null) max else toIntOrNull()?.takeIf { it in 1..max }
+            ?: throw InputFailure(InputError.INVALID_LIMIT)
 
     private fun invalid(): Nothing = throw InputFailure(InputError.INVALID_INPUT)
 }
