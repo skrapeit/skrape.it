@@ -17,6 +17,8 @@ on:
     paths-ignore:
       - "**/*.md"
       - "LICENSE"
+      - "examples/browser-poc/browser-comparison.csv"
+      - "examples/browser-poc/browser-comparison-runs.csv"
       - "cli/**"
       - "skills/skrape-cli/**"
       - "tools/verification/check-cli-*.sh"
@@ -24,9 +26,6 @@ on:
       - "docs/cli/**"
   pull_request:
     branches: [ "master" ]
-    paths-ignore:
-      - "**/*.md"
-      - "LICENSE"
 
 env:
   STAGED_VERSION: ${{ inputs.candidate_version || '2.0.0-SNAPSHOT' }}
@@ -36,6 +35,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    outputs:
+      reports_only: ${{ steps.scope.outputs.reports_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Test CI decisions
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Check local links and benchmark tables
+        run: python3 -B .github/scripts/check_reports.py
+      - name: Identify documentation and report changes in the PR merge tree
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -B .github/scripts/ci_scope.py
+      - name: Verify the library and CLI version boundaries
+        if: steps.scope.outputs.reports_only != 'true'
+        run: bash cli/release/test-history.sh
+
+  jvm:
+    needs: scope
+    if: needs.scope.outputs.reports_only != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-37.0"
+      # Repeat in the measured build so that its Kover report stays complete.
+      - name: Check the parser and browser before staged workers are available
+        run: ./gradlew :html-parser:jvmTest :html-parser:parserConformance :browser:jvmTest -PtestJavaVersion=25 --stacktrace
+
   build:
     needs: staged_publications
     strategy:
@@ -43,7 +89,6 @@ jobs:
         test-java-version: ["17", "25"]
         os:
           - ubuntu-latest
-          - windows-latest
       fail-fast: false
     runs-on: ${{ matrix.os }}
     permissions:
@@ -51,7 +96,7 @@ jobs:
       pull-requests: write
     timeout-minutes: 30
 
-    steps:
+    steps: &build_steps
       - uses: actions/checkout@v7
 
       - name: Set up build and test JDKs
@@ -125,7 +170,24 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./build/reports/kover/report.xml
 
+  windows:
+    name: build (${{ matrix.test-java-version }}, ${{ matrix.os }})
+    needs: scope
+    if: needs.scope.outputs.reports_only != 'true'
+    strategy:
+      matrix:
+        test-java-version: ["17", "25"]
+        os: [windows-latest]
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps: *build_steps
+
   staged_publications:
+    needs: scope
+    if: needs.scope.outputs.reports_only != 'true'
     runs-on: macos-26
     permissions:
       contents: read
@@ -454,6 +516,8 @@ jobs:
 
   snapshot_release:
     needs:
+      - jvm
+      - windows
       - build
       - staged_publications
       - published_consumer
@@ -543,6 +607,8 @@ jobs:
         uses: gradle/actions/dependency-submission@v6
 
   qodana:
+    needs: scope
+    if: needs.scope.outputs.reports_only != 'true'
     permissions:
       actions: read
       contents: read
