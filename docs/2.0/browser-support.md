@@ -141,10 +141,11 @@ explicitly for legacy jobs. There is no automatic downgrade.
 
 The [comparison harness][#479] exposed an early jQuery read and a separate
 process-limit failure without container init. The [matched runs][#518] and [two more runs][#524]
-used a readiness check and container isolation on Linux ARM64. All
-[9,000 measured attempts](../../examples/browser-poc/browser-comparison.md)
-met their expected outcomes, including 450 intended misses or timeouts.
-The 15 first renders and 300 warmups are separate. These measurements do
+used a readiness check and container isolation on Linux ARM64. Across the
+reference and repeats A through F, all
+[12,600 measured attempts](../../examples/browser-poc/browser-comparison.md)
+met their expected outcomes, including 630 intended misses or timeouts.
+The 21 first renders and 420 warmups are separate. These measurements do
 not predict speed or memory savings on another workload. Chromium ran
 without its own sandbox **only for fixed loopback fixtures**. Timing and
 memory observations describe that setup. Correctness failures block the
