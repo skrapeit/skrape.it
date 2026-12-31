@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skrape.it/cli/contracts/v1/summary.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["resultVersion", "kind", "run", "total", "unresolved", "failed", "coverage", "exit"],
+  "properties": {
+    "resultVersion": {"const": 1},
+    "kind": {"const": "summary"},
+    "run": {"$ref": "common.schema.json#/$defs/id"},
+    "total": {"type": "integer", "minimum": 1, "maximum": 64},
+    "unresolved": {"type": "integer", "minimum": 0, "maximum": 64},
+    "failed": {"type": "integer", "minimum": 0, "maximum": 64},
+    "coverage": {"enum": ["complete", "partial"]},
+    "exit": {"enum": [0, 3, 4]}
+  },
+  "if": {"properties": {"failed": {"minimum": 1}}},
+  "then": {"properties": {"coverage": {"const": "partial"}}},
+  "oneOf": [
+    {"properties": {
+      "exit": {"const": 0}, "coverage": {"const": "complete"},
+      "unresolved": {"const": 0}, "failed": {"const": 0}
+    }},
+    {
+      "properties": {"exit": {"const": 3}},
+      "anyOf": [
+        {"properties": {"unresolved": {"minimum": 1}}},
+        {"properties": {"failed": {"minimum": 1}}}
+      ]
+    },
+    {"properties": {
+      "exit": {"const": 4}, "coverage": {"const": "partial"},
+      "unresolved": {"const": 0}, "failed": {"minimum": 1}
+    }}
+  ]
+}

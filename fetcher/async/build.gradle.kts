@@ -2,11 +2,18 @@ import java.time.Duration
 
 plugins {
     id("kotlin-multiplatform-library-convention")
+    id("desktop-contract-targets")
 }
 
 kotlin {
     applyDefaultHierarchyTemplate()
     sourceSets {
+        if (providers.gradleProperty("nativeContracts").orNull == "true") {
+            val desktopMain = create("desktopMain") { dependsOn(nativeMain.get()) }
+            macosArm64Main.get().dependsOn(desktopMain)
+            linuxMain.get().dependsOn(desktopMain)
+        }
+
         val okHttpMain by creating {
             dependsOn(commonMain.get())
         }

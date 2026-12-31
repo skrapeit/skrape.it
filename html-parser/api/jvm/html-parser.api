@@ -3,6 +3,65 @@ public final class it/skrape/core/ExtractorKt {
 	public static final fun extractor (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
 }
 
+public final class it/skrape/core/JsonLdBlock {
+	public final fun decode (IILkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public static synthetic fun decode$default (Lit/skrape/core/JsonLdBlock;IILkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun getRaw ()Ljava/lang/String;
+	public final fun getScriptIndex ()I
+}
+
+public final class it/skrape/core/JsonLdKt {
+	public static final fun getJsonLdBlocks ()Lkotlin/jvm/functions/Function1;
+}
+
+public final class it/skrape/core/MainContentKt {
+	public static final fun mainContent (Lit/skrape/selects/DomTreeElement;Ljava/lang/String;)Lit/skrape/core/MainContentSelection;
+	public static synthetic fun mainContent$default (Lit/skrape/selects/DomTreeElement;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/core/MainContentSelection;
+}
+
+public final class it/skrape/core/MainContentReason : java/lang/Enum {
+	public static final field AMBIGUOUS Lit/skrape/core/MainContentReason;
+	public static final field EXPLICIT_SELECTOR Lit/skrape/core/MainContentReason;
+	public static final field INSUFFICIENT_TEXT Lit/skrape/core/MainContentReason;
+	public static final field MULTIPLE_MATCHES Lit/skrape/core/MainContentReason;
+	public static final field SELECTOR_NOT_FOUND Lit/skrape/core/MainContentReason;
+	public static final field SEMANTIC_LANDMARK Lit/skrape/core/MainContentReason;
+	public static final field TEXT_DENSITY Lit/skrape/core/MainContentReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/core/MainContentReason;
+	public static fun values ()[Lit/skrape/core/MainContentReason;
+}
+
+public final class it/skrape/core/MainContentSelection {
+	public final fun getCandidates ()Ljava/util/List;
+	public final fun getElement ()Lit/skrape/selects/DocElement;
+	public final fun getReason ()Lit/skrape/core/MainContentReason;
+}
+
+public final class it/skrape/core/MetadataEntry {
+	public final fun getHeadIndex ()I
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getKeyAttribute ()Ljava/lang/String;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/String;
+}
+
+public final class it/skrape/core/PageMetadata {
+	public final fun get (Ljava/lang/String;)Ljava/util/List;
+	public final fun getAlternateLanguages ()Ljava/util/List;
+	public final fun getAuthor ()Ljava/lang/String;
+	public final fun getCanonicalUrl ()Ljava/lang/String;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEntries ()Ljava/util/List;
+	public final fun getIcons ()Ljava/util/List;
+	public final fun getTitle ()Ljava/lang/String;
+}
+
+public final class it/skrape/core/PageMetadataKt {
+	public static final fun getPageMetadata ()Lkotlin/jvm/functions/Function1;
+}
+
 public final class it/skrape/core/ParserKt {
 	public static final fun htmlDocument (Ljava/lang/String;Ljava/lang/String;)Lit/skrape/selects/Doc;
 	public static final fun htmlDocument (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
@@ -14,6 +73,22 @@ public final class it/skrape/core/ParserKt {
 	public static final fun xmlDocument (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 	public static synthetic fun xmlDocument$default (Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lit/skrape/selects/Doc;
 	public static synthetic fun xmlDocument$default (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class it/skrape/core/TableGrid {
+	public final fun getHeaders ()Ljava/util/List;
+	public final fun getRows ()Ljava/util/List;
+}
+
+public final class it/skrape/core/TableGridKt {
+	public static final fun tableGrid (Lit/skrape/selects/DocElement;III)Lit/skrape/core/TableGrid;
+	public static synthetic fun tableGrid$default (Lit/skrape/selects/DocElement;IIIILjava/lang/Object;)Lit/skrape/core/TableGrid;
+}
+
+public final class it/skrape/core/TableRow {
+	public final fun get (I)Ljava/lang/String;
+	public final fun get (Ljava/lang/String;)Ljava/lang/String;
+	public final fun getValues ()Ljava/util/List;
 }
 
 public abstract class it/skrape/selects/CssSelectable {
@@ -147,6 +222,10 @@ public abstract class it/skrape/selects/DomTreeElement : it/skrape/selects/CssSe
 	public final fun getOuterHtml ()Ljava/lang/String;
 	public final fun getText ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class it/skrape/selects/DomTreeElementKt {
+	public static final fun forEachChildNode (Lit/skrape/selects/DomTreeElement;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
 }
 
 public class it/skrape/selects/ElementNotFoundException : it/skrape/SkrapeException {

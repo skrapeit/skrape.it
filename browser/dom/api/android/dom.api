@@ -8,11 +8,51 @@ public final class it/skrape/browser/dom/DomBackend : it/skrape/browser/BrowserB
 	public fun <init> (Lit/skrape/browser/dom/ScriptRenderer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lit/skrape/browser/ProxyCapabilities;Lkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Lit/skrape/browser/dom/ScriptRenderer;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lit/skrape/browser/ProxyCapabilities;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun capabilities (Ljava/util/List;)Lit/skrape/browser/BrowserCapabilities;
+	public final fun record (Lit/skrape/browser/BrowserRequest;Ljava/lang/String;ILkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun record$default (Lit/skrape/browser/dom/DomBackend;Lit/skrape/browser/BrowserRequest;Ljava/lang/String;ILkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public fun render (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun renderHtml-8Mi8wO0 (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun renderHtml-8Mi8wO0$default (Lit/skrape/browser/dom/DomBackend;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun renderWithTrace (Lit/skrape/browser/BrowserRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun replay (Lit/skrape/browser/BrowserRequest;Lit/skrape/browser/dom/DomRecording;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun withResourcePolicy (Lit/skrape/browser/dom/ResourcePolicy;)Lit/skrape/browser/dom/DomBackend;
+	public final fun withSkippedResources (Ljava/util/Set;)Lit/skrape/browser/dom/DomBackend;
+}
+
+public final class it/skrape/browser/dom/DomOmission : java/lang/Enum {
+	public static final field DENIED Lit/skrape/browser/dom/DomOmission;
+	public static final field INCOMPLETE_RESPONSE Lit/skrape/browser/dom/DomOmission;
+	public static final field LIMIT Lit/skrape/browser/dom/DomOmission;
+	public static final field NOT_APPROVED Lit/skrape/browser/dom/DomOmission;
+	public static final field SENSITIVE Lit/skrape/browser/dom/DomOmission;
+	public static final field UNSUPPORTED_ENCODING Lit/skrape/browser/dom/DomOmission;
+	public static final field UNSUPPORTED_REQUEST Lit/skrape/browser/dom/DomOmission;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lit/skrape/browser/dom/DomOmission;
+	public static fun values ()[Lit/skrape/browser/dom/DomOmission;
+}
+
+public final class it/skrape/browser/dom/DomRecordedHop {
+	public final fun getBody ()[B
+	public final fun getContentType ()Ljava/lang/String;
+	public final fun getExactBytes ()Z
+	public final fun getHeaders ()Ljava/util/Map;
+	public final fun getMethod ()Lit/skrape/fetcher/Method;
+	public final fun getOmission ()Lit/skrape/browser/dom/DomOmission;
+	public final fun getSha256 ()Ljava/lang/String;
+	public final fun getStatus ()Ljava/lang/Integer;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun isDocument ()Z
+}
+
+public final class it/skrape/browser/dom/DomRecording {
+	public final fun getCapturedAt ()Ljava/lang/String;
+	public final fun getComplete ()Z
+	public final fun getEntries ()Ljava/util/List;
+	public final fun getPolicy ()Lit/skrape/browser/dom/ResourcePolicy;
+	public final fun getSource ()Ljava/lang/String;
+	public final fun getTruncated ()Z
+	public final fun getVersion ()I
 }
 
 public final class it/skrape/browser/dom/DomResponse {

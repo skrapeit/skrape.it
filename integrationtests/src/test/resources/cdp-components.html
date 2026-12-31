@@ -1,0 +1,62 @@
+<!doctype html>
+<div id="first"></div>
+<div id="second"></div>
+<div id="private"></div>
+<button class="choice" onclick="record('document')">Document choice</button>
+<div id="start" style="width: 120px"></div>
+<div style="position: relative">
+    <div id="behind"></div>
+    <div style="position: absolute; inset: 0"></div>
+</div>
+<output></output>
+<script>
+    function record(value) {
+        const output = document.querySelector('output');
+        output.textContent = (output.textContent + ' ' + value).trim();
+    }
+    const first = document.querySelector('#first').attachShadow({mode: 'open'});
+    first.innerHTML = `
+        <button class="choice" onclick="record('first')">First</button>
+        <button id="current" onclick="record('stale')">Previous</button>
+        <div id="nested"></div>
+        <div style="position: relative">
+            <button id="coveredInside">Covered</button>
+            <div style="position: absolute; inset: 0"></div>
+        </div>`;
+    // Keep the original target connected and stationary when a document match appears.
+    const previous = first.querySelector('#current');
+    previous.scrollIntoView = options => {
+        Element.prototype.scrollIntoView.call(previous, options);
+        requestAnimationFrame(() => {
+            const latest = document.createElement('button');
+            latest.id = 'current';
+            latest.textContent = 'Current';
+            latest.onclick = () => record('latest');
+            document.body.append(latest);
+        });
+    };
+    const second = document.querySelector('#second').attachShadow({mode: 'open'});
+    second.innerHTML = '<button class="choice" onclick="record(\'second\')">Second</button>';
+    document.querySelector('#private').attachShadow({mode: 'closed'}).innerHTML =
+        '<button id="closed">Private</button>';
+    document.querySelector('#behind').attachShadow({mode: 'open'}).innerHTML =
+        '<button id="coveredOutside">Covered</button>';
+    const nested = first.querySelector('#nested').attachShadow({mode: 'open'});
+    nested.innerHTML = '<button class="choice" onclick="record(\'nested\')">Nested</button><div></div>';
+    setTimeout(() => {
+        nested.querySelector('div').innerHTML = '<input id="query"><button id="apply"><span>Apply</span></button>';
+        nested.querySelector('#apply').onclick = () => record(nested.querySelector('#query').value);
+    }, 60);
+    const start = document.querySelector('#start');
+    start.attachShadow({mode: 'open'}).innerHTML = '<button style="width:100%">Start</button>';
+    start.onclick = () => {
+        record('started');
+        const button = document.createElement('button');
+        button.textContent = 'Moving';
+        button.id = 'moving';
+        nested.append(button);
+        const motion = button.animate([{transform: 'translateX(0)'}, {transform: 'translateX(240px)'}],
+            {delay: Number(start.dataset.delay || 0), duration: 350, fill: 'forwards'});
+        button.onclick = () => record(motion.playState === 'finished' ? 'settled' : 'early');
+    };
+</script>

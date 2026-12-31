@@ -4,19 +4,27 @@ import kotlinx.serialization.json.*
 
 private const val KTOR = "io.ktor"
 private const val KOTLIN = "org.jetbrains.kotlin"
-private val independent = setOf("$BROWSER-cdp", "$BROWSER-lightpanda", "$BROWSER-moli", "$BROWSER-dom")
+private const val KOTLINX = "org.jetbrains.kotlinx"
+private val shared = setOf(KTOR to "ktor-http", KOTLINX to "kotlinx-coroutines-core")
+private val contracts = mapOf(
+    BASE to shared + setOf(GROUP to DSL, KOTLINX to "kotlinx-serialization-json"),
+    ASYNC to setOf(GROUP to BASE, KTOR to "ktor-client-core", KTOR to "ktor-client-engine-defaults"),
+    BROWSER to shared + setOf(GROUP to BASE, GROUP to PARSER, GROUP to DSL, KOTLINX to "kotlinx-serialization-json"),
+    "$BROWSER-dom" to shared + (GROUP to BROWSER),
+)
+private val independent = setOf("$BROWSER-cdp", "$BROWSER-lightpanda", "$BROWSER-moli", "$BROWSER-dom", BLOOD)
 
 internal class Dependencies(private val module: String, private val target: String, private val version: String) {
     private val suffix = if (target.isEmpty()) "" else "-$target"
     private val artifact = module + suffix
-    private val native = target == "iosarm64" || target == "iossimulatorarm64"
+    private val native = target == "iosarm64" || target == "iossimulatorarm64" || target in desktop
     private val clients = when (module) {
-        "skrapeit-fetcher-async", "skrapeit-extension-ktor" -> setOf("ktor-client-core")
+        ASYNC, "skrapeit-extension-ktor" -> setOf("ktor-client-core")
         else -> emptySet()
     }
     private val implementation = when (module) {
-        "skrapeit-fetcher-async" -> setOf("ktor-client-engine-defaults")
-        "skrapeit-fetcher-base", BROWSER, "$BROWSER-dom" -> setOf("ktor-http")
+        ASYNC -> setOf("ktor-client-engine-defaults")
+        in contracts -> setOf("ktor-http")
         else -> emptySet()
     }
 
@@ -34,23 +42,55 @@ internal class Dependencies(private val module: String, private val target: Stri
     }
 
     private fun verifyDirect(label: String, deps: List<Dependency>, isPom: Boolean, sources: Boolean = false) {
+        check(deps.none { it.coordinates.group == GROUP && it.coordinates.module == BLOOD }) {
+            "$artifact $label pulls in the optional Blood Browser adapter"
+        }
         if (module in independent) {
             check(deps.none { it.coordinates.group == "com.microsoft.playwright" }) { "$artifact requires Playwright" }
         }
+        if (module in contracts && (target.isEmpty() || target in desktop)) {
+            verifyContracts(label, deps, isPom, sources)
+        }
+        if (module in standaloneApi) verifyStandalone(label, deps, isPom, sources)
         if (module !in core) return
         for ((coordinates) in deps) {
             val (group, name) = coordinates
-            val matcher = group == GROUP && name.startsWith(MATCHERS)
+            val optional = group == GROUP && (name.startsWith(MATCHERS) || name.startsWith(MARKDOWN))
             val html = group == "org.jetbrains.kotlinx" && name.startsWith("kotlinx-html")
-            check(!matcher && !html) { "$artifact $label pulls in $coordinates" }
+            check(!optional && !html) { "$artifact $label pulls in $coordinates" }
         }
-        if (module == PARSER || module == DSL) verifyStandalone(label, deps, isPom, sources)
+    }
+
+    private fun verifyContracts(label: String, deps: List<Dependency>, isPom: Boolean, sources: Boolean) {
+        val platform = if (isPom) suffix else ""
+        val scope = if (isPom && target.isEmpty()) "runtime" else "compile"
+        val direct = contracts.getValue(module)
+        val required = if (module == "$BROWSER-dom" && version == "0.0.0-native-contracts") {
+            direct + ("com.squareup.okio" to "okio")
+        } else direct
+        val expected = if (sources) emptySet() else required.map { (group, name) ->
+            group to (name + platform)
+        }.toSet()
+        val actual = deps.filterNot { it.coordinates.isStdlib() }
+        val names = actual.map { it.coordinates.group to it.coordinates.module }
+        check(names.size == expected.size && names.toSet() == expected) {
+            "$artifact $label expected $expected, found $actual"
+        }
+        for ((coordinates, declaredScope) in actual) {
+            check(declaredScope == scope && coordinates.version.isNotBlank()) {
+                "$artifact $label invalid $coordinates or scope $declaredScope"
+            }
+            if (coordinates.group == GROUP) check(coordinates.version == version) {
+                "$artifact $label expected $version, found $coordinates"
+            }
+        }
     }
 
     private fun verifyStandalone(label: String, deps: List<Dependency>, isPom: Boolean, sources: Boolean) {
-        // Gradle selects the platform from the root module. Maven requires the target-specific DSL artifact.
-        val expected = if (module == PARSER && !sources) {
-            val name = if (isPom) DSL + suffix else DSL
+        // Gradle selects the platform from the root module. Maven requires the target-specific artifact.
+        val dependency = standaloneApi.getValue(module)
+        val expected = if (dependency != null && !sources) {
+            val name = if (isPom) dependency + suffix else dependency
             val scope = if (isPom && target.isEmpty()) "runtime" else "compile"
             listOf(Dependency(Coordinates(GROUP, name, version), scope))
         } else {

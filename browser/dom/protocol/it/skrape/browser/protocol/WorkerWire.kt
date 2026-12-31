@@ -2,6 +2,8 @@ package it.skrape.browser.protocol
 
 /** Compiled into both ends of the private, length-prefixed worker protocol. */
 internal object WorkerWire {
+    const val HANDSHAKE = "skrape-dom/1"
+    const val PROFILE_BYTES = 128
     const val DOCUMENT_BYTES = 4 * 1024 * 1024
     const val RESOURCE_BYTES = 12 * 1024 * 1024
     const val URL_BYTES = 8192

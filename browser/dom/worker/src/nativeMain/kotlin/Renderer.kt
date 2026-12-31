@@ -28,7 +28,7 @@ private fun reply(fields: List<String>) {
 }
 
 // Parent owns all I/O. Only bounded requests can cross the pipe, never a socket.
-private class ParentSession(override val policy: String?) : ResourceLoader {
+private class ParentSession(override val policy: String?, private val profile: WorkerProfile?) : ResourceLoader {
     private var bytesLeft = WorkerWire.RESOURCE_BYTES
     private var messages = WorkerWire.REQUESTS
 
@@ -37,11 +37,13 @@ private class ParentSession(override val policy: String?) : ResourceLoader {
 
     private fun receive(kind: String, payload: String): ByteArray {
         require(--messages >= 0 && payload.length <= WorkerWire.DOCUMENT_BYTES)
-        reply(listOf(kind, payload))
-        val header = if (kind == "resource") WorkerWire.FETCH_HEADER_BYTES else 0
-        val size = number(minOf(bytesLeft, WorkerWire.DOCUMENT_BYTES + 1 + header))
-        bytesLeft -= size
-        return readBytes(size)
+        return profile.during(WorkerStage.PARENT) {
+            reply(listOf(kind, payload))
+            val header = if (kind == "resource") WorkerWire.FETCH_HEADER_BYTES else 0
+            val size = number(minOf(bytesLeft, WorkerWire.DOCUMENT_BYTES + 1 + header))
+            bytesLeft -= size
+            readBytes(size)
+        }
     }
 
     override fun get(absoluteUrl: String, request: ResourceRequest): Resource? {
@@ -65,18 +67,22 @@ private class ParentSession(override val policy: String?) : ResourceLoader {
     }
 }
 
-private fun render(engine: QuickJs): List<String> {
+private fun render(workerMode: WorkerMode, profile: WorkerProfile?): List<String> {
+    // The host sends the URL only after stopping its launch timer.
     val url = address()
+    val engine = profile.during(WorkerStage.INIT) { QuickJs(extended = workerMode.extended) }
     val html = field(WorkerWire.DOCUMENT_BYTES)
     val first = number(WorkerWire.POLICY)
     val policy = if (first == WorkerWire.POLICY) field(WorkerWire.FLAGS_BYTES) else null
     val mode = if (policy == null) first else number(WorkerWire.ANIMATED)
     if (mode == WorkerWire.INERT) {
-        val document = Parser.parse(html, url)
-        val layout = DocumentStyles(document, emptyMap()).layout(document)
-        return listOf("done", "0", "", url, html, "", layout)
+        val document = profile.during(WorkerStage.PARSE) { Parser.parse(html, url) }
+        return profile.during(WorkerStage.SERIALIZE) {
+            val layout = DocumentStyles(document, emptyMap()).layout(document)
+            listOf("done", "0", "", url, html, "", layout)
+        }
     }
-    val session = ParentSession(policy)
+    val session = ParentSession(policy, profile)
     var remaining = WorkerWire.ACTIONS
     fun actions(count: Int): List<String> {
         remaining -= count
@@ -86,8 +92,12 @@ private fun render(engine: QuickJs): List<String> {
     if (mode != WorkerWire.SESSION && mode != WorkerWire.ANIMATED) {
         val preview = mode == WorkerWire.PREVIEW
         val steps = actions(if (preview) number(remaining) else mode)
-        return renderPage(url, html, steps, engine, session, session::exchange, { if (preview) mode else 0 })
+        return renderPage(
+            url, html, steps, engine, session, session::exchange,
+            inspection = { if (preview) mode else 0 }, profile = profile,
+        )
     }
+    require(profile == null) { "Profiling requires a single document" }
     // A client owns one document. Keep the same host, quotas and JS realm between frames.
     var frames = WorkerWire.FRAMES
     val read = if (mode == WorkerWire.ANIMATED) field(WorkerWire.SCRIPT_BYTES) else null
@@ -112,22 +122,36 @@ private fun render(engine: QuickJs): List<String> {
     }
 }
 
+internal enum class WorkerMode(val extended: Boolean = false, val profiled: Boolean = false) {
+    STANDARD, EXTENDED(extended = true), SESSION, PROFILED(profiled = true),
+    EXTENDED_PROFILED(extended = true, profiled = true),
+}
+
+internal fun workerMode(args: Array<String>): WorkerMode? = when (args.toList()) {
+    emptyList<String>() -> WorkerMode.STANDARD
+    listOf("--extended") -> WorkerMode.EXTENDED
+    listOf("--session") -> WorkerMode.SESSION
+    listOf("--profile") -> WorkerMode.PROFILED
+    listOf("--extended", "--profile") -> WorkerMode.EXTENDED_PROFILED
+    else -> null
+}
+
 fun main(args: Array<String>) {
     isolate()
-    val engine = when {
-        args.isEmpty() -> QuickJs()
-        args.size == 1 && args[0] == "--extended" -> QuickJs(extended = true)
-        else -> exitProcess(43)
-    }
+    val mode = workerMode(args) ?: exitProcess(43)
+    // Both clients withhold the document until isolation has succeeded.
+    if (mode == WorkerMode.SESSION || mode.profiled) reply(listOf(WorkerWire.HANDSHAKE))
+    val profile = if (mode.profiled) WorkerProfile() else null
     try {
         val fields = try {
-            render(engine)
+            render(mode, profile)
         } catch (_: QuotaExceeded) {
             exitProcess(42)
         } catch (failure: Exception) {
             listOf("failure", failure.message.orEmpty().take(1024))
         }
         reply(fields)
+        if (profile != null && fields.first() == "done") reply(listOf(profile.encode()))
     } catch (_: Exception) {
         exitProcess(43)
     }

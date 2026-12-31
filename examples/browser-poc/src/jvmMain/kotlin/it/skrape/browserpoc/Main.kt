@@ -43,8 +43,8 @@ fun main(args: Array<String>): Unit = runBlocking {
         "compare" -> {
             val names = args.drop(1).ifEmpty { backends.keys.toList() }
             if ("lightpanda" !in backends) println("Lightpanda unavailable. Set SKRAPE_LIGHTPANDA to enable it.")
-            if ("cdp" !in backends) println("Direct CDP unavailable. Set SKRAPE_CHROMIUM to enable it.")
-            compare(names.associateWith(::backend))
+            if ("cdp" !in backends) println("Chromium CDP unavailable. Set SKRAPE_CHROMIUM to enable it.")
+            compare(names.associateWith { if (it == "blood") configuredCdp(it) else backend(it) })
         }
         "live" -> {
             val (backendArgs, cases) = args.drop(1).partition { it.startsWith("--backend=") }
@@ -71,10 +71,16 @@ fun main(args: Array<String>): Unit = runBlocking {
     }
 }
 
-private suspend fun compare(backends: Map<String, BrowserBackend>) {
+internal suspend fun compare(backends: Map<String, BrowserBackend>) {
+    var bloodFailures = 0
     Fixtures().use { fixtures ->
         val start = fixtures.baseUrl + "/start"
         for ((name, backend) in backends) {
+            suspend fun scenario(label: String, run: suspend () -> Unit) {
+                val passed = runScenario(label, run)
+                if (name == "blood" && !passed) bloodFailures++
+            }
+
             println(name)
             scenario("static HTML through skrape() DSL") {
                 val text = skrape(backend.asFetcher()) {
@@ -181,6 +187,13 @@ private suspend fun compare(backends: Map<String, BrowserBackend>) {
                 }
             }
             scenario("missing selector reaches a bounded timeout") {
+                if (name == "blood") {
+                    MissingPage().use { page ->
+                        val negative = smokeCases(fixtures.baseUrl, page).single { it.name == "missing-selector" }
+                        check(negative.run(backend) == "expected-timeout")
+                    }
+                    return@scenario
+                }
                 val error = runCatching {
                     backend.render(BrowserRequest(start, listOf(BrowserStep.WaitFor("#missing")), 2_500.milliseconds))
                 }.exceptionOrNull()
@@ -189,6 +202,7 @@ private suspend fun compare(backends: Map<String, BrowserBackend>) {
             }
         }
     }
+    check(bloodFailures == 0) { "$bloodFailures Blood Browser scenarios failed or were incomplete" }
 }
 
 private suspend fun submitPlainForm(
@@ -212,16 +226,18 @@ private suspend fun submitPlainForm(
     }
 }
 
-private suspend fun scenario(name: String, run: suspend () -> Unit) {
+private suspend fun runScenario(name: String, run: suspend () -> Unit): Boolean {
     val start = TimeSource.Monotonic.markNow()
-    try {
+    return try {
         run()
         println("  PASS  $name (" + start.elapsedNow().inWholeMilliseconds + " ms)")
+        true
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {
         val label = if (error is UnsupportedOperationException) "PART" else "FAIL"
         val firstLine = error.message?.lineSequence()?.firstOrNull()
         println("  $label  $name (" + start.elapsedNow().inWholeMilliseconds + " ms) - $firstLine")
+        false
     }
 }

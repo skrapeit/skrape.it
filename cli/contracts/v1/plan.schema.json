@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skrape.it/cli/contracts/v1/plan.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["planVersion", "steps"],
+  "properties": {
+    "planVersion": {"const": 1},
+    "steps": {
+      "type": "array", "minItems": 1, "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type"],
+        "properties": {
+          "type": {"enum": ["click", "fill", "enter", "wait", "assert"]},
+          "selector": {"$ref": "common.schema.json#/$defs/selector"},
+          "parameter": {"$ref": "common.schema.json#/$defs/id"}
+        },
+        "allOf": [
+          {
+            "if": {"properties": {"type": {"const": "fill"}}},
+            "then": {"required": ["parameter"]},
+            "else": {"not": {"required": ["parameter"]}}
+          },
+          {
+            "if": {"properties": {"type": {"const": "enter"}}},
+            "then": {"not": {"required": ["selector"]}},
+            "else": {"required": ["selector"]}
+          }
+        ]
+      }
+    }
+  }
+}

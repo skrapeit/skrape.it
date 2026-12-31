@@ -1,15 +1,21 @@
 package it.skrape.consumer
 
 import it.skrape.browser.BrowserBackend
+import it.skrape.browser.BrowserRequest
 import it.skrape.browser.dom.DomPageSession
 import it.skrape.browser.dom.DomResourceProfile
 import it.skrape.browser.dom.ExperimentalDomBrowserApi
 import it.skrape.browser.dom.ResourcePolicy
 import it.skrape.browser.dom.domBrowser
+import it.skrape.browser.dom.withConditions
 import it.skrape.browser.extract
 import it.skrape.browser.htmlunit.HtmlUnitBackend
+import it.skrape.browser.plan
+import it.skrape.browser.render
+import it.skrape.browser.skrape
 import it.skrape.browser.skrapeBlocking
 import it.skrape.core.htmlDocument
+import it.skrape.core.pageMetadata
 import it.skrape.fetcher.ProxyConfig
 import it.skrape.fetcher.proxyConfig
 import it.skrape.fetcher.response
@@ -20,6 +26,16 @@ import strikt.api.expectThat
 import strikt.assertions.isEqualTo
 
 class PublishedBrowserTest {
+    @Test
+    suspend fun observesAnExistingElementAfterATimerFires() {
+        val plan = BrowserRequest("http://127.0.0.1:18765/page").plan {
+            javascript("setTimeout(() => { document.title = 'Updated price' }, 900)")
+            waitForText("title", "Updated price")
+        }
+        val result = domBrowser().withConditions().render(plan)
+        expectThat(result.html.contains("<title>Updated price</title>")).isEqualTo(true)
+    }
+
     @Test
     fun sharesAnAuthenticatedProxyAcrossHttpAndHtmlUnit() {
         val gateway = proxyConfig {
@@ -54,6 +70,27 @@ class PublishedBrowserTest {
     }
 
     @Test
+    suspend fun readsMetadataChangedByPageScriptsAfterRedirects() {
+        val host = "http://127.0.0.1:18765"
+        val preview = skrape(domBrowser()) {
+            request {
+                url = "$host/redirect"
+                actions {
+                    javascript(
+                        """
+                        document.title = 'Revised'
+                        document.querySelector('link[rel=canonical]').setAttribute('href', 'revised')
+                        """.trimIndent(),
+                    )
+                }
+            }
+            extract(pageMetadata)
+        }
+        expectThat(preview.title).isEqualTo("Revised")
+        expectThat(preview.canonicalUrl).isEqualTo("$host/redirected/revised")
+    }
+
+    @Test
     fun rendersWithBrowserResourceChecks() {
         val page = "http://127.0.0.1:18765/page"
         for (policy in listOf(ResourcePolicy.BROWSER, ResourcePolicy.BROWSER_WITH_REQUESTS)) {
@@ -70,6 +107,11 @@ class PublishedBrowserTest {
             val frame = it.animationFrame(elapsedMillis = 16)
             expectThat(frame.result).isEqualTo("16")
             expectThat(frame.pending).isEqualTo(false)
+        }
+        DomPageSession(quoteHtml).use { page ->
+            expectThat(quoteTwice(page::snapshot)).isEqualTo(
+                Quotes(listOf("Grün 42/1", "Grün 42/2"), "https://inline.invalid/checkout", 1),
+            )
         }
         DomPageSession("<p>one</p>").use { page ->
             page.snapshot { javascript("window.value = 41") }

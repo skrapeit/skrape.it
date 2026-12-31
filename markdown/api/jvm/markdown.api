@@ -1,0 +1,5 @@
+public final class it/skrape/markdown/MarkdownKt {
+	public static final fun toMarkdown (Lit/skrape/selects/DomTreeElement;ZZI)Ljava/lang/String;
+	public static synthetic fun toMarkdown$default (Lit/skrape/selects/DomTreeElement;ZZIILjava/lang/Object;)Ljava/lang/String;
+}
+

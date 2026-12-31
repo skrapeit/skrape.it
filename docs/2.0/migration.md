@@ -11,7 +11,38 @@ The 1.x snippets follow the [1.2.1 API](https://github.com/skrapeit/skrape.it/tr
 Run the replacements in the [independent consumer](../../examples/published-kmp/README.md).
 It resolves the published coordinates and serves its HTTP pages locally.
 
+## Rehearse a browser upgrade
+
+1. Keep the existing application and its full dependency set. Stage the
+   candidate in a separate repository. Record the artifact checksums,
+   host and engine version so a reused snapshot version cannot hide a change.
+2. Run the existing JVM classes with the old artifacts, then with the candidate
+   in a fresh JVM. Rebuild the [consumer](../../examples/published-kmp/README.md)
+   separately against the candidate to check named calls and exhaustive
+   `when` expressions. Compare extracted values and count requests.
+3. Keep the complete JVM DOM artifact with its bundled workers. For the
+   [desktop preview](../decisions/0007-native-dom-worker.md), switch the
+   companion executable and its verified digest together with the library.
+   Check a saved page before allowing network access.
+4. For [Remote](../../browser/remote/README.md), test old clients against the
+   new renderer first. Check both ordinary requests and named proxy profiles
+   if you use them. Keep the old endpoint available until clients have moved.
+5. To roll back, stop new work and check the outcome of any pending submission.
+   Restore clients and their pinned dependencies before retiring the new
+   renderer. Repeat the original read-only checks in a fresh process. Never
+   resend a submission automatically after a timeout.
+
 ## HTML recovery and XML character conversion
+
+The development build adds [`pageMetadata`](extractors.md#read-a-link-preview) to the standalone
+parser. Existing `titleText` calls keep their behavior. The new extractor returns a nullable title,
+retains competing declarations and resolves URLs without loading resources.
+
+For JSON-LD, the development build adds
+[`jsonLdBlocks`](extractors.md#inspect-json-ld-offers). Keep using `textContent`
+for an individual script or extract all matching blocks with their positions.
+Pass your JSON decoder to `block.decode` to limit input length and nesting.
+The standalone parser has no new dependency.
 
 `DocElement.textContent` is an optional [DOM-compatible text accessor](extractors.md#choose-the-text-to-extract).
 Existing `text`, `ownText` and `wholeText` calls keep their whitespace and line break behavior.
@@ -44,6 +75,22 @@ XML tag selectors now respect case. Where RC.2 could match both `<Item>` and
 This also applies to namespace prefixes and `:nth-of-type` counting. In XML,
 `images` collects `img[src]` elements. Use `findAll("IMG[src]")` for uppercase
 tags. HTML tag lookups remain case-insensitive.
+
+### Main content after rc.3 (unreleased)
+
+Existing CSS selectors keep their behavior. If the layout varies, import
+`it.skrape.core.mainContent` and inspect the [selection and its reason](extractors.md#choose-the-main-article)
+before reading `element?.text`. To require a known block, supply its selector.
+The parser returns no element on ambiguous input. Markdown remains optional.
+
+### Table extraction after rc.3 (unreleased)
+
+Existing row and cell selectors keep their behavior. If you manually track
+merged cells, import `it.skrape.core.tableGrid` and call
+`val grid = page.findSingle("table").tableGrid()` to expand spans once.
+The parser already excludes recognized header rows from `grid.rows`.
+Use column indices for repeated headings. See the
+[timetable and CSV example](extractors.md#map-a-timetable-with-merged-cells).
 
 ## Kotlin 2.5 and changes in the 2.0 release candidate
 
@@ -88,6 +135,14 @@ Keep every module on the same [version](install.md).
 For Java callers, replace `ParserKt.htmlDocument(html, StandardCharsets.UTF_8, false, baseUri)`
 with [`ParserKt.htmlDocument(html, baseUri)`](../../examples/published-kmp/maven/ParseTitle.java).
 The input is already a decoded string. For JavaScript, choose a [browser backend](#browser-rendering).
+
+### Optional Markdown conversion after rc.3 (unreleased)
+
+For [Markdown output](markdown.md), add `it.skrape:skrapeit-markdown` and import
+`it.skrape.markdown.toMarkdown`. Existing parser and HTTP projects gain no mandatory
+dependencies. The parser also adds `it.skrape.selects.forEachChildNode` for custom
+traversal. `forEachChildNode(onText, onElement)` visits direct children in order,
+skipping comments and raw script and style data.
 
 ### Read a file or stream on the JVM
 
@@ -237,6 +292,9 @@ to use before calling the filter. Pass one class per argument. See [dynamic filt
   share one render per `skrape(backend)`, including a failed or cancelled attempt. To reload
   deliberately, call `render()`. This repeats all actions, including clicks. For a different
   request, start a new block. HTTP keeps `scrape()` for explicit retries.
+- On JVM and Android the default HTTP client no longer replays a mutation after
+  a disconnect or a 503 with an immediate retry hint. Check the server-side
+  outcome before calling `scrape()` again. Injected clients own their retry policy.
 - Import `it.skrape.browser.extract` to read rendered HTML with `extract(readArticle)`.
   [The browser walkthrough](extractors.md#render-a-page) shows how to share an extractor across sources.
 
@@ -376,6 +434,59 @@ Use `page.links.associate { it.text to it.url }` only when the last URL for each
 
 ## Browser rendering
 
+To [read one JavaScript result](browser.md#read-a-javascript-value-with-its-page)
+after rc.3, import `it.skrape.browser.evaluate` and pass a plan to direct Chromium
+CDP. The `javascript` action keeps discarding its result. Existing backends need
+no changes. Implement `BrowserEvaluator` only for explicit trusted evaluation
+support. Remote operators must configure a separate result handler.
+
+After rc.3, import `it.skrape.browser.plan` and `it.skrape.browser.render`
+to [wait for a value inside an existing element](browser.md#wait-for-a-new-price-in-an-existing-element).
+On the JVM, opt into `it.skrape.browser.dom.withConditions` for the bundled DOM
+worker. The original `actions` builder, CSS waits, sealed step types and
+Remote v1/v2 requests still work unchanged.
+
+For [form controls, scrolling and hover](browser.md#select-a-size-and-open-a-delivery-menu),
+use a plan with direct Chromium CDP. Existing `BrowserPlanExecutor` implementations
+need no changes. Implement `BrowserControlExecutor` and declare the exact identifiers
+in `supportedControls` only when your engine implements their semantics. A backend
+that supports clicks or JavaScript gains no control capabilities automatically.
+
+To [observe a click](browser.md#wait-for-navigation-or-a-response-after-one-click)
+after rc.3, replace the plan's `click` with `waitForNavigation` or
+`waitForResponse` on direct Chromium CDP. Each call includes the click.
+Existing plans and Remote protocols are unchanged. Custom backends can opt
+in through `BrowserObservationExecutor.supportedObservations`.
+
+The JVM constructor `CdpBackend(executable)` still selects Chromium. To try the
+[Blood Browser preview](../../browser/cdp/README.md#try-a-supplied-blood-browser-executable)
+in the development build after rc.3, pass a verified local executable to
+`CdpBackend.blood(executable)` for that job. Do not rely on SOCKS5 in this mode.
+Return to the existing constructor with your Chromium path to switch back.
+
+To opt into [managed installation on Linux ARM64](../../browser/blood/README.md),
+add `it.skrape:skrapeit-browser-blood` in the matching snapshot and select
+`BloodBrowserBackend()` for that job. The first valid render or `prepare()`
+can download an executable. Existing direct CDP calls keep using your supplied file.
+
+Existing JVM sessions need no source changes. The [desktop Native preview](../decisions/0007-native-dom-worker.md)
+adds an explicit worker argument on its own targets and keeps the release artifacts unchanged.
+Pass `HttpFetcher::fetch` and a destination predicate to the
+[online Native factory](../decisions/0008-native-online.md). The separate
+desktop rehearsal also offers `DomOnlineSession` for incremental snapshots.
+Its constructor requires a worker, URL, transport and destination predicate.
+Existing `DomPageSession` calls stay offline and need no changes.
+The staged desktop extensions `fillForEnter(id, value)` and
+`pressEnter(control)` in `it.skrape.browser.dom` pair input and a later
+keypress on the same live control. Pass the bare ID. A changed target
+fails the exchange. Use a matching staged worker. Existing `press(Key.Enter)`
+still addresses whichever control has focus.
+
+To [collect an attachment](browser.md#collect-an-attachment-after-one-click)
+with the development build, import `it.skrape.browser.cdp.download` and
+specify a `DownloadTarget`. This is a separate, local Chromium call.
+Existing `render` calls and Remote protocol versions are unchanged.
+
 For script-driven extraction on Apple Silicon and Linux JVMs, the optional
 [DOM backend](../../browser/dom/README.md) bundles its own JavaScript engine.
 Add `it.skrape:skrapeit-browser-dom`, import `it.skrape.browser.dom.domBrowser`
@@ -387,6 +498,12 @@ To opt in to [higher limits](../../browser/dom/reference.md#execution-profiles),
 import `it.skrape.browser.dom.DomResourceProfile` and pass
 `profile = DomResourceProfile.EXTENDED` to `domBrowser` or `BundledRenderer`.
 The backend never repeats a navigation or action to change profiles.
+
+The development build after 2.0.0-rc.3 also supports [one-call measurements](browser.md#measure-a-render-before-skipping-resources).
+Import `it.skrape.browser.dom.renderWithProfile` on the JVM and read the returned
+`snapshot`. Existing `render` calls keep their protocol and limits. Resource
+skipping is opt-in. Clear a selection with `withSkippedResources(emptySet())`
+before recording a complete fixture.
 
 Existing calls keep the same-origin resource policy. For pages that load scripts
 from a CDN or read a separate API, import `it.skrape.browser.dom.ResourcePolicy`
@@ -455,6 +572,16 @@ The same resource policy applies at each hop.
 
 For per-request diagnostics, call [`renderWithTrace`](../../browser/dom/reference.md#inspect-a-render)
 on the backend. Treat the captured response bodies and URLs as sensitive data.
+Existing renders and traces keep their behavior. The optional
+[`DomBackend.record`](../../browser/dom/reference.md#record-a-public-fixture)
+performs a separate render and returns an in-memory manifest. By default it
+omits all URLs, headers and bodies. Use a public source ID and explicitly
+approve each response you intend to retain.
+
+Development builds after rc.3 add [`DomBackend.replay(request, recording)`](../../browser/dom/reference.md#replay-a-trusted-fixture).
+This opt-in path runs recorded scripts in a new session. Keep the original URL
+and resource policy, use only CSS waits and pass a complete public recording.
+Ordinary renders, traces and CLI snapshot replay keep their existing behavior.
 
 Replace `skrape(BrowserFetcher) { … }` with the [JVM HtmlUnit example](../../examples/published-kmp/src/jvmTest/kotlin/it/skrape/consumer/PublishedBrowserTest.kt).
 The browser DSL has its own `it.skrape.browser.skrapeBlocking` and `it.skrape.browser.htmlDocument` imports.
@@ -475,6 +602,12 @@ val title = skrapeBlocking(HtmlUnitBackend()) {
 For shared code, the [Remote example](../../examples/published-kmp/src/commonTest/kotlin/it/skrape/consumer/PublishedRemoteTest.kt) sends actions
 to a local fixture. Check [backend capabilities](browser.md#choose-a-browser-before-rendering)
 before relying on individual actions or navigation metadata.
+
+For an optional file with the same HTML, import `it.skrape.browser.cdp.capture`
+and `it.skrape.browser.cdp.CaptureFormat` in the JVM development build after
+rc.3. Use [one capture call](../../browser/cdp/README.md#capture-an-invoice-after-one-purchase)
+in place of `render(plan)`. Existing `BrowserSnapshot` signatures, ordinary
+HTML responses and Remote protocols are unchanged.
 
 ## Earlier snapshot imports
 

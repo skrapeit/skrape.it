@@ -2,6 +2,7 @@ import dev.detekt.gradle.Detekt
 
 plugins {
     id("kotlin-multiplatform-library-convention")
+    id("desktop-contract-targets")
 }
 
 // Detekt flattens KMP source sets into one module (https://github.com/detekt/detekt/issues/9602).
@@ -26,6 +27,7 @@ kotlin {
             implementation(projects.dsl)
             implementation(libs.ktor.http)
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)

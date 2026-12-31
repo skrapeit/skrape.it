@@ -12,6 +12,10 @@ import it.skrape.fetcher.SkrapeResponse
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
+internal const val MAX_SESSION_REQUESTS = 144
+internal const val MAX_SESSION_BYTES = 16 shl 20
+internal val redirectCodes = setOf(301, 302, 303, 307, 308)
+
 private fun redirectAsGet(status: Int, method: Method): Boolean = when (status) {
     HttpStatusCode.SeeOther.value -> method != Method.HEAD
     HttpStatusCode.MovedPermanently.value, HttpStatusCode.Found.value -> method == Method.POST
@@ -38,20 +42,53 @@ internal interface ResourceServices : DocumentServices {
     override suspend fun resource(url: String): String? = loadResource(url)?.response?.body
 }
 
+/** A render can trace, record, replay or measure, never more than one. */
+internal sealed interface RenderCapture
+
+private fun RenderCapture?.deniedResource(): DocumentResponse? {
+    if (this is FixtureReplay) reject("resource denied")
+    if (this is FixtureRecorder) omit(DomOmission.DENIED)
+    return null
+}
+
+private class ResourceContext(val owner: Url, val request: ResourceRequest, val access: ResourceLoad?)
+
+/** A skipped hop still consumes the session's request budget, just like a dispatched hop. */
+internal class SessionRequests(
+    val capture: RenderCapture? = null,
+    private val skippedResources: ResourceSkips = ResourceSkips.NONE,
+) {
+    private var remaining = MAX_SESSION_REQUESTS
+
+    fun count() {
+        requireBrowser(--remaining >= 0, "Request limit exceeded")
+    }
+
+    fun skip(request: Request, resource: ResourceRequest?): Boolean {
+        if (!skippedResources.matches(request, resource)) return false
+        capture.deniedResource()
+        count()
+        return true
+    }
+}
+
 internal class NavigationSession(
     private val initial: Request,
-    private val fetch: suspend (Request) -> SkrapeResponse,
+    private val fetch: (suspend (Request) -> SkrapeResponse)?,
     private val allowExternalResource: (String) -> Boolean = { false },
-    val trace: TraceRecorder? = null,
+    private val requests: SessionRequests = SessionRequests(),
     private val policy: ResourcePolicy = ResourcePolicy.SAME_ORIGIN,
     private val allowUrl: (String) -> Boolean,
 ) {
+    private val capture = requests.capture
+    val trace = capture as? TraceRecorder
+    val replay = capture as? FixtureReplay
+    private val recording = capture as? FixtureRecorder
     private val origin = address(initial.url)
     private val started = TimeSource.Monotonic.markNow()
     private val jar = SessionCookies()
     private val preflights = Preflights()
-    private var remainingRequests = MAX_REQUESTS
-    private var remainingBytes = MAX_TOTAL_BYTES
+    private var remainingBytes = MAX_SESSION_BYTES
 
     fun services(document: Url, headers: List<String> = emptyList()): ResourceServices = object : ResourceServices {
         override val contentPolicy =
@@ -60,23 +97,27 @@ internal class NavigationSession(
         override suspend fun loadResource(url: String, request: ResourceRequest): DocumentResponse? {
             val address = resourceAddress(url)
             val options = request.options(policy)
-            if (address == null || options == null) return null
+            if (address == null || options == null) return capture.deniedResource()
             val target = contentPolicy?.upgrade(address) ?: address
             val access = contentPolicy?.let {
                 val extended = policy == ResourcePolicy.BROWSER_WITH_REQUESTS
                 ResourceLoad(document, request.copy(fetch = options), it, extended)
             }
-            return when {
-                access == null && !allowed(target, document) -> null
-                access != null && !permitted(access, target) -> null
-                else -> load(target, Method.valueOf(options.method), options.body, document, access)?.takeIf {
-                    access?.usable(it.response) ?: (it.response.status.code in successful)
-                }
+            val approved = if (access == null) allowed(target, document) else permitted(access, target)
+            val context = ResourceContext(document, request, access)
+            return if (!approved) capture.deniedResource()
+            else load(target, Method.valueOf(options.method), options.body, context)?.takeIf {
+                val usable = access?.usable(it.response) ?: (it.response.status.code in successful)
+                if (!usable) replay?.rejectResponse("unavailable resource")
+                usable
             }
         }
 
         override fun cookies(): String = jar.header(document, script = true)
-        override fun setCookie(value: String): Unit = jar.store(document, value, script = true)
+        override fun setCookie(value: String) {
+            replay?.reject("cookie write")
+            jar.store(document, value, script = true)
+        }
     }
 
     suspend fun navigate(destination: Url?): DocumentResponse {
@@ -87,7 +128,9 @@ internal class NavigationSession(
 
     private fun allowed(target: Url, owner: Url? = null): Boolean {
         val url = target.networkUrl
-        return allowUrl(url) && (owner == null || owner.sameOrigin(target) || allowExternalResource(url))
+        val permitted = allowUrl(url) && (owner == null || owner.sameOrigin(target) || allowExternalResource(url))
+        if (!permitted) replay?.reject(if (owner == null) "destination denied" else "resource denied")
+        return permitted
     }
 
     private fun permitted(access: ResourceLoad, target: Url, previous: Url? = null): Boolean =
@@ -99,26 +142,34 @@ internal class NavigationSession(
         target: Url,
         initialMethod: Method = Method.GET,
         initialBody: String? = null,
-        resourceOwner: Url? = null,
-        access: ResourceLoad? = null,
+        resource: ResourceContext? = null,
     ): DocumentResponse? {
         var url = target
         var method = initialMethod
         var body = initialBody
-        val trustedOwner = resourceOwner == null || origin.sameOrigin(resourceOwner)
+        val access = resource?.access
+        val resourceOwner = resource?.owner
         repeat(MAX_HOPS) { index ->
             url.requireDistinctOrigin(initial.proxyConfig)
-            if (access != null && !preflightAllowed(url, access, method)) return null
-            val response = dispatch(hop(url, method, body, trustedOwner, access))
+            if (access != null && !preflightAllowed(url, access, method)) return capture.deniedResource()
+            val request = hop(url, method, body, resourceOwner, access)
+            if (requests.skip(request, resource?.request)) return null
+            val pending = recording?.begin(request, resource?.request, access)
+            val response = dispatch(request, resource)
             val binary = response.binaryBody
             accept(url, response, binary?.size, access)
-            if (access != null && !access.accepts(response)) return null
             val status = response.status.code
+            if (access != null && !access.accepts(response)) {
+                replay?.rejectResponse("response denied")
+                pending?.deny(status)
+                return null
+            }
             trace?.responses?.add(
                 DomResponse(url.networkUrl, method, response, resourceOwner == null, binary),
             )
             val location = response.header("Location")
             if (!initial.followRedirects || status !in redirectCodes || location == null) {
+                pending?.capture(response, binary, access)
                 return DocumentResponse(
                     url, response, binary, redirected = index > 0, opaque = access?.opaque == true,
                     cors = access?.origin != null,
@@ -129,20 +180,27 @@ internal class NavigationSession(
                 access?.dropBodyHeaders()
                 body = null
             }
-            val next = url.redirect(location, body, access) ?: return null
-            if (access == null) {
-                requireBrowser(allowed(next, resourceOwner), "Redirect destination denied")
-            } else if (!permitted(access, next, url)) {
+            val next = url.redirect(location, body, access)
+            if (next == null || (access != null && !permitted(access, next, url))) {
+                replay?.rejectResponse("redirect denied")
+                pending?.deny(status)
                 return null
             }
+            if (access == null) {
+                requireBrowser(allowed(next, resourceOwner), "Redirect destination denied")
+            }
+            pending?.capture(response, binary)
             url = next
         }
         throw BrowserFailure("Redirect limit exceeded")
     }
 
-    private suspend fun dispatch(request: Request): SkrapeResponse {
-        requireBrowser(--remainingRequests >= 0, "Request limit exceeded")
-        return fetch(request)
+    private suspend fun dispatch(request: Request, resource: ResourceContext? = null): SkrapeResponse {
+        // The prevalidated replay cursor enforces the same limit and remembers every extra attempt.
+        if (replay != null) return replay.next(request, resource?.request, resource?.access)
+        requests.count()
+        val transport = checkNotNull(fetch)
+        return if (capture is TransportMetrics) capture.measure(request, transport) else transport(request)
     }
 
     private suspend fun preflightAllowed(url: Url, access: ResourceLoad, method: Method): Boolean =
@@ -158,6 +216,7 @@ internal class NavigationSession(
             ))
             val bytes = response.binaryBody
             charge(response, bytes?.size)
+            recording?.omit(DomOmission.UNSUPPORTED_REQUEST, Method.OPTIONS, response.status.code)
             trace?.responses?.add(DomResponse(url.networkUrl, Method.OPTIONS, response, false, bytes))
             response
         }
@@ -175,16 +234,18 @@ internal class NavigationSession(
         }
         remainingBytes -= bytes
         requireBrowser(bytes <= WorkerWire.DOCUMENT_BYTES && remainingBytes >= 0, "Response size limit exceeded")
+        if (capture is TransportMetrics) capture.responseBytes += bytes
     }
 
     private fun hop(
         url: Url,
         method: Method,
         body: String?,
-        trustedOwner: Boolean,
+        resourceOwner: Url?,
         access: ResourceLoad?,
     ): Request {
         val credentials = access?.sendCredentials != false
+        val trustedOwner = resourceOwner == null || origin.sameOrigin(resourceOwner)
         val trusted = access?.useInitialCredentials != false && trustedOwner && origin.sameOrigin(url)
         val template = if (trusted) initial else Request(proxyConfig = initial.proxyConfig)
         val headers = buildMap {
@@ -210,10 +271,7 @@ internal class NavigationSession(
 
     private companion object {
         const val MAX_HOPS = 10
-        const val MAX_REQUESTS = 144
-        const val MAX_TOTAL_BYTES = 16 shl 20
         val successful = 200..299
-        val redirectCodes = setOf(301, 302, 303, 307, 308)
     }
 }
 

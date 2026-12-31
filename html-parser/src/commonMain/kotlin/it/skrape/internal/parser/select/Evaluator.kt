@@ -148,7 +148,20 @@ internal sealed interface Evaluator {
     }
 
     /** An+B where n is non-negative. Avoid multiplying by the step, which can overflow. */
-    sealed class CssNthEvaluator(private val step: Int, private val offset: Int) : Evaluator {
+    class CssNthEvaluator(
+        private val step: Int,
+        private val offset: Int,
+        private val last: Boolean,
+        private val ofType: Boolean,
+    ) : Evaluator {
+        private class Positions(val children: ChildList, val ranks: IntArray) {
+            val revision = children.revision
+        }
+
+        private val positions = mutableMapOf<Element, Positions>()
+
+        override fun reset() = positions.clear()
+
         override fun matches(root: Element, element: Element): Boolean {
             val parent = element.parent()
             if (parent == null || parent is Document) return false
@@ -160,28 +173,36 @@ internal sealed interface Evaluator {
             }
         }
 
-        protected abstract fun position(parent: Element, element: Element): Int
-    }
-
-    class IsNthChild(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
-        override fun position(parent: Element, element: Element): Int = element.elementSiblingIndex() + 1
-    }
-
-    class IsNthLastChild(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
-        override fun position(parent: Element, element: Element): Int =
-            parent.childrenSize() - element.elementSiblingIndex()
-    }
-
-    class IsNthOfType(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
-        override fun position(parent: Element, element: Element): Int =
-            (0..element.siblingIndex()).count { parent.childNode(it).nameIs(element.normalName()) }
-    }
-
-    class IsNthLastOfType(step: Int, offset: Int) : CssNthEvaluator(step, offset) {
-        override fun position(parent: Element, element: Element): Int =
-            (element.siblingIndex() until parent.childNodeSize()).count {
-                parent.childNode(it).nameIs(element.normalName())
+        // A lazy traversal can resume after the caller has moved or replaced children.
+        private fun position(parent: Element, element: Element): Int {
+            val children = parent.childList ?: return 1
+            val cached = positions[parent]
+            val current = if (cached != null && cached.children === children && cached.revision == children.revision) {
+                cached
+            } else {
+                Positions(children, indexSiblings(parent)).also { positions[parent] = it }
             }
+            return current.ranks[element.siblingIndex()]
+        }
+
+        // Use the physical node index so text, comments and :matchText views need no separate lookup.
+        private fun indexSiblings(parent: Element): IntArray {
+            val result = IntArray(parent.childNodeSize())
+            val counts = if (ofType) mutableMapOf<String, Int>() else null
+            var position = 0
+            for (index in if (last) result.indices.reversed() else result.indices) {
+                val child = parent.childNode(index) as? Element ?: continue
+                if (counts == null) {
+                    result[index] = ++position
+                } else {
+                    val type = child.normalName()
+                    val rank = (counts[type] ?: 0) + 1
+                    counts[type] = rank
+                    result[index] = rank
+                }
+            }
+            return result
+        }
     }
 
     object IsFirstChild : Evaluator {

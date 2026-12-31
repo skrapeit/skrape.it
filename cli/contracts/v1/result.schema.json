@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skrape.it/cli/contracts/v1/result.schema.json",
+  "$defs": {
+    "publicUrl": {
+      "type": "string", "maxLength": 2048,
+      "pattern": "^https?://[A-Za-z0-9.-]+(:[0-9]+)?/[^?#\\s]*$"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "resultVersion", "kind", "run", "source", "status", "coverage",
+    "rows", "diagnostics", "evidence", "evidenceTruncated"
+  ],
+  "properties": {
+    "resultVersion": {"const": 1},
+    "kind": {"const": "source"},
+    "run": {"$ref": "common.schema.json#/$defs/id"},
+    "source": {"$ref": "common.schema.json#/$defs/id"},
+    "capture": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": [
+            "kind", "handoffVersion", "upstreamExit", "complete", "sha256", "renderer",
+            "rendererVersion", "finalUrl", "status", "capturedAt"
+          ],
+          "properties": {
+            "kind": {"const": "supplied"},
+            "handoffVersion": {"const": 1},
+            "upstreamExit": {"const": 0},
+            "complete": {"const": true},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64},
+            "renderer": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$", "maxLength": 64},
+            "rendererVersion": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$", "maxLength": 64},
+            "finalUrl": {"oneOf": [{"$ref": "#/$defs/publicUrl", "not": {"pattern": ";"}}, {"type": "null"}]},
+            "status": {"enum": [200, null]},
+            "capturedAt": {"type": ["string", "null"], "format": "date-time"}
+          },
+          "if": {"properties": {"renderer": {"type": "null"}}},
+          "then": {"properties": {"rendererVersion": {"type": "null"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["requestedUrl", "finalUrl", "capturedAt", "requests", "status", "encoding", "sha256"],
+          "properties": {
+            "requestedUrl": {"$ref": "#/$defs/publicUrl"},
+            "finalUrl": {"$ref": "#/$defs/publicUrl"},
+            "capturedAt": {"type": "string", "format": "date-time"},
+            "requests": {"type": "integer", "minimum": 0, "maximum": 5},
+            "status": {"type": ["integer", "null"], "minimum": 100, "maximum": 599},
+            "encoding": {"type": ["string", "null"], "maxLength": 64},
+            "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "maxLength": 64},
+            "reason": {"enum": [
+              "ROBOTS", "REDIRECT", "HTTP_STATUS", "CONTENT_TYPE", "INCOMPLETE_INPUT",
+              "TIMEOUT", "TRANSPORT", "LIMIT_REACHED", "DOM"
+            ]}
+          },
+          "if": {"required": ["reason"]},
+          "then": {"properties": {"sha256": {"type": "null"}}},
+          "else": {"properties": {"sha256": {"type": "string"}, "status": {"const": 200}, "encoding": {"type": "string"}}}
+        }
+      ]
+    },
+    "status": {"enum": ["ok", "needs_review", "failed"]},
+    "coverage": {"enum": ["complete", "partial"]},
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object", "maxProperties": 32,
+        "propertyNames": {"$ref": "common.schema.json#/$defs/id"},
+        "additionalProperties": {"oneOf": [
+          {"type": "null"},
+          {"$ref": "common.schema.json#/$defs/scalar"},
+          {"type": "array", "items": {"$ref": "common.schema.json#/$defs/scalar"}}
+        ]}
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {"$ref": "diagnostic.schema.json", "properties": {"phase": {"const": "run"}}}
+    },
+    "evidence": {
+      "type": "array", "maxItems": 16, "uniqueItems": true,
+      "items": {"$ref": "evidence.schema.json"}
+    },
+    "evidenceTruncated": {"type": "boolean"},
+    "continuation": {"$ref": "common.schema.json#/$defs/id"},
+    "continuationUnavailable": {"const": "RUN_NOT_SAVED"}
+  },
+  "if": {"properties": {"evidenceTruncated": {"const": true}}},
+  "then": {"oneOf": [{"required": ["continuation"]}, {"required": ["continuationUnavailable"]}]},
+  "else": {"properties": {"continuation": false, "continuationUnavailable": false}},
+  "oneOf": [
+    {"properties": {
+      "status": {"const": "ok"}, "coverage": {"const": "complete"}, "diagnostics": {"maxItems": 0}
+    }},
+    {
+      "properties": {"status": {"const": "needs_review"}, "diagnostics": {"minItems": 1}},
+      "if": {
+        "properties": {
+          "diagnostics": {
+            "contains": {
+              "properties": {"code": {"enum": [
+                "ACQUISITION_FAILED", "LIMIT_REACHED", "INCOMPLETE_INPUT",
+                "ACTION_TARGET_COUNT", "ACTION_UNCERTAIN", "WAIT_TIMEOUT"
+              ]}}
+            }
+          }
+        }
+      },
+      "then": {"properties": {"coverage": {"const": "partial"}}}
+    },
+    {"properties": {
+      "status": {"const": "failed"}, "coverage": {"const": "partial"}, "diagnostics": {"minItems": 1},
+      "rows": {"maxItems": 0}, "evidence": {"maxItems": 0}, "evidenceTruncated": {"const": false}
+    }}
+  ]
+}

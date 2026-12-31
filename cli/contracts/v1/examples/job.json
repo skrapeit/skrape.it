@@ -1,0 +1,9 @@
+{
+  "jobVersion": 1,
+  "id": "saved-offers",
+  "sources": [
+    {"id": "A", "file": "a.html", "recipe": "offer.json"},
+    {"id": "D", "file": "d.html", "recipe": "offer.json"},
+    {"id": "M", "file": "missing.html", "recipe": "offer.json"}
+  ]
+}

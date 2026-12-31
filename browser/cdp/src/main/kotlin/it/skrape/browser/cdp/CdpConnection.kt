@@ -1,6 +1,7 @@
 package it.skrape.browser.cdp
 
 import it.skrape.browser.BrowserFailure
+import it.skrape.browser.BrowserTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -12,6 +13,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import kotlin.concurrent.thread
@@ -19,14 +21,17 @@ import kotlin.concurrent.thread
 internal class CdpConnection(
     private val browser: Process,
     private val deadline: Deadline,
+    val engineName: String,
+    private val writer: ExecutorService = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "skrape-cdp-writer").apply { isDaemon = true }
+    },
 ) : AutoCloseable {
     private val incoming = ArrayBlockingQueue<JsonObject>(64)
-    private val writer = Executors.newSingleThreadExecutor { task ->
-        Thread(task, "skrape-cdp-writer").apply { isDaemon = true }
-    }
 
     @Volatile
     private var failure: Throwable? = null
+    @Volatile
+    var observing: Boolean = false
     private val reader = thread(isDaemon = true, name = "skrape-cdp-reader", block = ::receive)
     private var nextId = 0
     var onEvent: (JsonObject) -> Unit = {}
@@ -40,15 +45,23 @@ internal class CdpConnection(
             if (params != null) put("params", params)
             if (session != null) put("sessionId", session)
         }
+        deadline.remainingMillis()
         val send = writer.submit {
-            browser.outputStream.write(message.toString().encodeToByteArray())
-            browser.outputStream.write(0)
-            browser.outputStream.flush()
+            val bytes = message.toString().encodeToByteArray()
+            val pipe = browser.outputStream
+            // Scheduling and serialization can consume the rest of the action budget.
+            deadline.remainingMillis()
+            pipe.write(bytes)
+            // Only the NUL terminator makes the command executable by the browser.
+            deadline.remainingMillis()
+            pipe.write(0)
+            pipe.flush()
         }
         try {
             send.get(deadline.remainingMillis(), MILLISECONDS)
         } catch (error: ExecutionException) {
-            throw BrowserFailure("Could not send Chromium CDP command $method", error)
+            if (error.cause is BrowserTimeout) throw BrowserTimeout("$engineName CDP command timed out", error)
+            throw BrowserFailure("Could not send $engineName CDP command $method", error)
         }
         return id
     }
@@ -59,7 +72,7 @@ internal class CdpConnection(
             val reply = read()
             if (reply["id"]?.jsonPrimitive?.intOrNull == id) {
                 val error = reply["error"]?.jsonObject
-                if (error != null) throw BrowserFailure("$method: " + error.text("message"))
+                if (error != null) throw BrowserFailure("$engineName CDP $method: " + error.text("message"))
                 return reply.getValue("result").jsonObject
             }
             dispatch(reply)
@@ -71,14 +84,14 @@ internal class CdpConnection(
     }
 
     private fun dispatch(message: JsonObject) {
-        if ("error" in message) throw BrowserFailure("Chromium failed to resume an intercepted request")
+        if ("error" in message) throw BrowserFailure("$engineName failed to resume an intercepted request")
         if ("method" in message) onEvent(message)
     }
 
     private fun read(): JsonObject {
         while (true) {
             incoming.poll(minOf(REPLY_POLL_MILLIS, deadline.remainingMillis()), MILLISECONDS)?.let { return it }
-            failure?.let { throw BrowserFailure("Lost Chromium CDP connection", it) }
+            failure?.let { throw BrowserFailure("Lost $engineName CDP connection", it) }
         }
     }
 
@@ -86,7 +99,7 @@ internal class CdpConnection(
     private fun receive() {
         try {
             browser.inputStream.buffered().use(::readFrames)
-            failure = BrowserFailure("Chromium closed the CDP pipe")
+            failure = BrowserFailure("$engineName closed the CDP pipe")
         } catch (error: Exception) {
             failure = error
         }
@@ -99,7 +112,7 @@ internal class CdpConnection(
                 -1 -> return
                 0 -> {
                     val message = Json.parseToJsonElement(frame.toString(Charsets.UTF_8)).jsonObject
-                    if (message.isRelevant()) incoming.put(message)
+                    if (message.isRelevant(observing)) incoming.put(message)
                     frame.reset()
                 }
                 else -> frame.write(byte)
@@ -113,13 +126,18 @@ internal class CdpConnection(
     }
 }
 
-private fun JsonObject.isRelevant(): Boolean {
-    val method = text("method")
-    return "id" in this || method == "Fetch.requestPaused" || method == "Fetch.authRequired" ||
-        method == "Page.lifecycleEvent" || method == "Network.responseReceivedExtraInfo" ||
-        (method == "Network.requestWillBeSent" || method == "Network.responseReceived") &&
-        getValue("params").jsonObject.text("type") == "Document"
+private fun JsonObject.isRelevant(observing: Boolean): Boolean = when (text("method")) {
+    "Page.frameNavigated", "Page.navigatedWithinDocument" -> observing
+    "Network.requestWillBeSent", "Network.responseReceived", "Network.loadingFailed" -> {
+        val data = getValue("params").jsonObject
+        data.text("type") == "Document" || observing && data.isDataRequest()
+    }
+    "Runtime.bindingCalled", "Fetch.requestPaused", "Fetch.authRequired",
+    "Page.lifecycleEvent", "Network.responseReceivedExtraInfo" -> true
+    else -> "id" in this
 }
+
+internal fun JsonObject.isDataRequest(): Boolean = text("type") == "Fetch" || text("type") == "XHR"
 
 internal fun JsonObject.text(name: String): String? = get(name)?.jsonPrimitive?.content
 

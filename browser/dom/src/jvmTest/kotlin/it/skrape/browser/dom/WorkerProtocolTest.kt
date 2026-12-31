@@ -4,6 +4,7 @@ import it.skrape.browser.BrowserFailure
 import it.skrape.browser.BrowserRequest
 import it.skrape.browser.BrowserStep
 import it.skrape.browser.protocol.WorkerWire
+import it.skrape.fetcher.Request
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test
 import strikt.api.expectThat
 import strikt.api.expectThrows
 import strikt.assertions.isEqualTo
+import kotlin.time.Duration.Companion.nanoseconds
 
 class WorkerProtocolTest {
     private val offline = object : DocumentServices {
@@ -31,8 +33,57 @@ class WorkerProtocolTest {
     }.toByteArray()
 
     private suspend fun exchange(data: ByteArray, steps: List<BrowserStep> = emptyList()): RenderedDocument =
-        WorkerProtocol(ByteArrayInputStream(data), ByteArrayOutputStream())
+        jvmProtocol(ByteArrayInputStream(data), ByteArrayOutputStream())
             .exchange("https://example.test/", "", steps, offline)
+
+    @Test
+    fun acceptsOneBoundedProfileOnlyAfterTheIsolationHandshake() = runTest {
+        val timings = WorkerTimings()
+        val result = arrayOf("done", "0", "", "https://example.test/", "<p>done</p>", "")
+        val sample = "v1 1 2 3 4 5"
+        suspend fun read(vararg fields: String): RenderedDocument {
+            val input = ByteArrayInputStream(frames(*fields))
+            val pipe = jvmProtocol(input, ByteArrayOutputStream(), timings = timings)
+            return pipe.exchange("https://example.test/", "", emptyList(), offline)
+        }
+        expectThrows<BrowserFailure> { exchange(frames(*result, sample)) }
+        expectThrows<BrowserFailure> { read(*result, sample) }
+        val invalid = listOf(
+            "", "v2 1 2 3 4 5", "v1 1 2 3 4", "v1 1 2 3 4 -1", "v1 1 2 3 4 9223372036854775807",
+            "v1 1 2 3 4 05", "v1 1 2 3 4 private", "x".repeat(WorkerWire.PROFILE_BYTES + 1),
+        )
+        for (frame in invalid) expectThrows<BrowserFailure> { read(WorkerWire.HANDSHAKE, *result, frame) }
+        expectThat(timings.documents).isEqualTo(0)
+        val page = read(WorkerWire.HANDSHAKE, *result, sample)
+        expectThat(page.html).isEqualTo("<p>done</p>")
+        expectThat(timings.documents).isEqualTo(1)
+        expectThat(timings.initialization).isEqualTo(1.nanoseconds)
+        expectThat(timings.parsing).isEqualTo(2.nanoseconds)
+        expectThat(timings.scripting).isEqualTo(3.nanoseconds)
+        expectThat(timings.serialization).isEqualTo(4.nanoseconds)
+        expectThat(timings.parentWait).isEqualTo(5.nanoseconds)
+        expectThrows<BrowserFailure> { read(WorkerWire.HANDSHAKE, *result, sample, sample) }
+    }
+
+    @Test
+    fun keepsTheSevenMiBReplyBudgetWhenProfiling() = runTest {
+        val url = "https://example.test/"
+        val services = NavigationSession(Request(url = url), null, policy = ResourcePolicy.BROWSER) { true }
+            .services(address(url))
+        val html = "x".repeat(WorkerWire.DOCUMENT_BYTES)
+        val kind = "script-src-elem"
+        val bytes = (7 shl 20) - kind.length - "done0".length - url.length - html.length
+        suspend fun render(inlineBytes: Int): RenderedDocument {
+            val reply = frames(
+                WorkerWire.HANDSHAKE, kind, "\n" + "x".repeat(inlineBytes - 1),
+                "done", "0", "", url, html, "", "v1 1 2 3 4 5",
+            )
+            val pipe = jvmProtocol(ByteArrayInputStream(reply), ByteArrayOutputStream(), timings = WorkerTimings())
+            return pipe.exchange(url, "", emptyList(), services)
+        }
+        expectThat(render(bytes).html.length).isEqualTo(html.length)
+        expectThrows<BrowserFailure> { render(bytes + 1) }
+    }
 
     @Test
     fun rejectsInvalidLengthsBeforeAllocating() = runTest {

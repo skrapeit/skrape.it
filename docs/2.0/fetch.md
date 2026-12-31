@@ -50,7 +50,10 @@ status, headers or raw body. The [migration guide](migration.md#switch-to-extrac
 In the HTTP DSL, finish configuring the request before reading the response. The first
 `response` or `extract` block sends the request. Later blocks in the same `skrape` call share
 that outcome, including a failure or cancellation. For example, reading the status and
-body separately sends a POST only once.
+body separately sends a POST only once. On JVM and Android the default OkHttp
+client also marks mutation bodies as single-use. A disconnect or a 503 with
+`Retry-After: 0` leaves retry decisions to the caller. A supplied client uses
+its own retry policy.
 
 ```kotlin
 import it.skrape.fetcher.Method

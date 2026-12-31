@@ -2,7 +2,16 @@
 #include <stdio.h>
 #include <sys/resource.h>
 #ifdef __APPLE__
-int skrape_lockdown(void) { return 1; }
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+// Confirm sandbox-exec applied the deny-by-default profile before reading input.
+int skrape_lockdown(void) {
+    int fd = open("/dev/zero", O_WRONLY);
+    if (fd >= 0) { close(fd); return 0; }
+    return errno == EPERM || errno == EACCES;
+}
 #endif
 
 int skrape_read(int8_t *bytes, int size) {

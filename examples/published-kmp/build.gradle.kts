@@ -64,8 +64,20 @@ kotlin {
                 }
             }
         }
+        jvmTest { kotlin.srcDir("contracts/fixtures") }
         jvmTest.dependencies {
+            implementation("it.skrape:skrapeit-browser-cdp:$version")
             implementation("it.skrape:skrapeit-browser-htmlunit:$version")
+        }
+        if (version.endsWith("-SNAPSHOT")) {
+            jvmTest {
+                kotlin.srcDir("src/bloodTest/kotlin")
+                dependencies { implementation("it.skrape:skrapeit-browser-blood:$version") }
+            }
+            commonTest {
+                kotlin.srcDir("src/markdownTest/kotlin")
+                dependencies { implementation("it.skrape:skrapeit-markdown:$version") }
+            }
         }
         commonTest.dependencies {
             implementation("it.skrape:skrapeit-browser-dom:$version")
@@ -73,6 +85,7 @@ kotlin {
             implementation("it.skrape:skrapeit-browser-remote:$version")
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.kotlinx.serialization.json)
         }
     }
 }

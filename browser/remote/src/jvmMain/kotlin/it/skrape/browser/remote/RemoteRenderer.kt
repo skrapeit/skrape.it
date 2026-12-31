@@ -46,51 +46,15 @@ public class RemoteRenderer(
     proxies: ProxyProfiles.() -> Unit = {},
 ) : HttpHandler {
     private val profiles = ProxyProfiles().apply(proxies).build()
-    private val authorization = "Bearer $bearerToken".encodeToByteArray()
-    private val slots = Semaphore(maxConcurrentRenders)
+    private val endpoint = RendererEndpoint(bearerToken, maxConcurrentRenders) { payload ->
+        renderPayload(payload.decodeToString())
+    }
 
     init {
-        require(bearerToken.isNotBlank()) { "Expected a non-empty renderer token" }
         requestTimeoutMillis(maxTimeout)
-        require(maxConcurrentRenders > 0) { "Expected a positive concurrency limit" }
     }
 
-    override fun handle(exchange: HttpExchange) {
-        exchange.use {
-            val rejectionStatus = when {
-                exchange.requestMethod != "POST" -> {
-                    exchange.responseHeaders.set("Allow", "POST")
-                    HttpURLConnection.HTTP_BAD_METHOD
-                }
-                !exchange.authorized() -> {
-                    exchange.responseHeaders.set("WWW-Authenticate", "Bearer")
-                    HttpURLConnection.HTTP_UNAUTHORIZED
-                }
-                !slots.tryAcquire() -> HttpURLConnection.HTTP_UNAVAILABLE
-                else -> null
-            }
-            if (rejectionStatus != null) {
-                exchange.reply(rejectionStatus)
-            } else {
-                try {
-                    val payload = exchange.requestBody.readNBytes(MAX_REQUEST_BYTES + 1)
-                    (val status, val body) = if (payload.size > MAX_REQUEST_BYTES) {
-                        Reply(HttpURLConnection.HTTP_ENTITY_TOO_LARGE)
-                    } else {
-                        renderPayload(payload.decodeToString())
-                    }
-                    exchange.reply(status, body)
-                } finally {
-                    slots.release()
-                }
-            }
-        }
-    }
-
-    private fun HttpExchange.authorized(): Boolean = MessageDigest.isEqual(
-        authorization,
-        requestHeaders.getFirst("Authorization")?.encodeToByteArray() ?: ByteArray(0),
-    )
+    override fun handle(exchange: HttpExchange): Unit = endpoint.handle(exchange)
 
     private fun renderPayload(payload: String): Reply {
         val request: BrowserRequest
@@ -98,8 +62,11 @@ public class RemoteRenderer(
             request = decodeRequest(payload)
             request.validate()
             require(request.timeout <= maxTimeout)
-        } catch (_: IllegalArgumentException) {
-            return Reply(HttpURLConnection.HTTP_BAD_REQUEST)
+        } catch (error: IllegalArgumentException) {
+            return when (error) {
+                is UnknownRemoteAction -> unsupportedAction(error.stepIndex)
+                else -> Reply(HttpURLConnection.HTTP_BAD_REQUEST)
+            }
         }
 
         return authorize(request)
@@ -123,7 +90,7 @@ public class RemoteRenderer(
             if (result == null) Reply(HttpURLConnection.HTTP_GATEWAY_TIMEOUT)
             else Reply(HttpURLConnection.HTTP_OK, encodeSnapshot(result, version))
         } catch (error: UnsupportedBrowserAction) {
-            Reply(HTTP_UNSUPPORTED_ACTION, error.stepIndex.toString())
+            unsupportedAction(error.stepIndex)
         } catch (_: UnsupportedBrowserOption) {
             Reply(HTTP_UNSUPPORTED_OPTION)
         } catch (_: BrowserTimeout) {
@@ -133,7 +100,9 @@ public class RemoteRenderer(
         }
 }
 
-private data class Reply(val status: Int, val body: String? = null)
+internal data class Reply(val status: Int, val body: String? = null)
+
+private fun unsupportedAction(index: Int) = Reply(HTTP_UNSUPPORTED_ACTION, index.toString())
 
 private fun HttpExchange.reply(status: Int, body: String? = null) {
     responseHeaders.set("Cache-Control", "no-store")
@@ -147,4 +116,57 @@ private fun HttpExchange.reply(status: Int, body: String? = null) {
     }
 }
 
-private const val MAX_REQUEST_BYTES = 64 * 1024
+/** Both protocol families authenticate before reading a payload. Only the plan endpoint accepts GET. */
+internal class RendererEndpoint(
+    bearerToken: String,
+    maxConcurrentRenders: Int,
+    private val capabilities: (() -> Reply)? = null,
+    private val render: (ByteArray) -> Reply,
+) {
+    private val authorization = "Bearer $bearerToken".encodeToByteArray()
+    private val slots = Semaphore(maxConcurrentRenders)
+
+    init {
+        require(bearerToken.isNotBlank()) { "Expected a non-empty renderer token" }
+        require(maxConcurrentRenders > 0) { "Expected a positive concurrency limit" }
+    }
+
+    fun handle(exchange: HttpExchange) {
+        exchange.use {
+            val lookup = capabilities?.takeIf { exchange.requestMethod == "GET" }
+            val rejectionStatus = when {
+                exchange.requestMethod != "POST" && lookup == null -> {
+                    exchange.responseHeaders.set("Allow", if (capabilities == null) "POST" else "GET, POST")
+                    HttpURLConnection.HTTP_BAD_METHOD
+                }
+                !exchange.authorized() -> {
+                    exchange.responseHeaders.set("WWW-Authenticate", "Bearer")
+                    HttpURLConnection.HTTP_UNAUTHORIZED
+                }
+                !slots.tryAcquire() -> HttpURLConnection.HTTP_UNAVAILABLE
+                else -> null
+            }
+            if (rejectionStatus != null) {
+                exchange.reply(rejectionStatus)
+            } else {
+                try {
+                    (val status, val body) = lookup?.invoke() ?: exchange.renderPayload()
+                    exchange.reply(status, body)
+                } finally {
+                    slots.release()
+                }
+            }
+        }
+    }
+
+    private fun HttpExchange.renderPayload(): Reply {
+        val payload = requestBody.readNBytes(MAX_REQUEST_BYTES + 1)
+        return if (payload.size > MAX_REQUEST_BYTES) Reply(HttpURLConnection.HTTP_ENTITY_TOO_LARGE)
+        else render(payload)
+    }
+
+    private fun HttpExchange.authorized(): Boolean = MessageDigest.isEqual(
+        authorization,
+        requestHeaders.getFirst("Authorization")?.encodeToByteArray() ?: ByteArray(0),
+    )
+}

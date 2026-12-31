@@ -63,7 +63,7 @@ internal class CdpInterception(
         if (credentials != null && challenge.text("source") == "Proxy") {
             val endpoint = challenge.text("origin")?.removeSuffix("/")?.removeSuffix(":80")
             if (!endpoint.equals(credentials.endpoint.removeSuffix(":80"), ignoreCase = true) || !attempted.add(id)) {
-                throw BrowserFailure("Chromium proxy authentication failed")
+                throw BrowserFailure("${connection.engineName} proxy authentication failed")
             }
             put("response", "ProvideCredentials")
             put("username", credentials.username)

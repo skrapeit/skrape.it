@@ -30,6 +30,49 @@ to select a network policy independently. Injected JVM backends can use
 `BundledRenderer(profile = DomResourceProfile.EXTENDED)`. Offline sessions and the portable renderer
 keep their existing limits.
 
+### Measure one render
+
+The development build after 2.0.0-rc.3 adds the JVM extension
+`it.skrape.browser.dom.renderWithProfile`. It returns a `DomRenderProfile`
+with the [snapshot from that call](../../docs/2.0/browser.md#measure-a-render-before-skipping-resources).
+It shares the bundled renderer's concurrency limit and applies the same
+request timeout, policy and execution profile. A custom renderer fails
+before transport. Cancellation, timeouts and failed renders propagate
+without partial results. A successful snapshot can still have `scriptErrors`.
+The metrics contain counts and durations. Handle the snapshot itself as sensitive data.
+
+| Field | What it measures across a render |
+| --- | --- |
+| `elapsed` | Host wall time from starting the render through the final result, including waiting for worker slots. |
+| `transport` and `requests` | Time in the configured transport and number of calls, including preflights and redirects. |
+| `requestBodyBytes` and `responseBodyBytes` | Body bytes at the adapter boundary. Text counts as UTF-8. Headers and compression on the wire are excluded. |
+| `snapshotBytes` | UTF-8 length of the final HTML. |
+| `documents` and `launch` | Workers started and time through their isolation handshakes, including first extraction of the executable. A non-HTML response can skip the worker. |
+| `initialization`, `parsing`, `scripting`, `serialization` | Separate [worker intervals](worker/README.md) for engine and page setup, parsing, script execution and building the snapshot. |
+| `parentWait` | Worker time exchanging messages with the host. This can overlap transport. |
+
+Use `elapsed` for end-to-end comparisons. Adding stage times can count
+network waits twice and omit scheduling and cleanup. The
+[offline harness](../../examples/browser-poc/dom-profile.md) also samples
+process memory on Linux. Ordinary `render` calls request no timing data.
+
+### Skip an optional script or stylesheet
+
+`withSkippedResources(urls)` returns a backend with a copy of the supplied set.
+It replaces the previous selection. Use up to 32 absolute HTTP(S) URLs,
+each at most 2 KiB in UTF-8, without user information or a fragment.
+Match the exact outgoing URL including its query. Only GETs for embedded
+scripts, modules and stylesheets can be skipped. Document navigation,
+Fetch and XHR keep working even if they use the same URL.
+
+The existing URL, origin, credential and proxy checks still run on each hop.
+The selection grants no new access. A skipped redirect target prevents
+that request only. Earlier hops still count towards traffic and may have
+set cookies. A skipped hop consumes a session request slot but never reaches
+the transport. Skipping makes a recording incomplete and conflicting replay
+entries are rejected. Always check the fields you need, even if scripts
+reported no errors. Pass `emptySet()` or reuse the original backend to restore loading.
+
 ### What does rendering mean here?
 
 For `document.querySelector("h1").textContent = "Hello"`, QuickJS executes the
@@ -454,6 +497,162 @@ a copy of the original bytes and `body` gives a UTF-8 view. For text responses,
 from script and data requests. Recording makes no extra requests. Normal renders retain
 no response history. Keep traces private. URLs, bodies, errors and snapshot navigation
 headers can contain sensitive data.
+
+## Record a public fixture
+
+Use `DomBackend.record` to inspect the GET responses from **one** render. It uses
+the same one-hop transport, URL checks, cookies, actions and deadline as `render`.
+Approval controls retention only. A page can still send requests, including writes
+if you enabled them. Restrict destinations and use public test data. Rendering,
+cancellation and approval errors propagate without returning a partial manifest.
+
+The default records only the order, document flag, method, status and reason for
+each omission. To retain content, check the candidate against independently
+reviewed values. This example expects the public test body `abc`. Even a matching
+body can arrive with an unexpected redirect or a sensitive response header.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.dom.DomBackend
+import it.skrape.browser.dom.DomRecording
+
+suspend fun recordExample(backend: DomBackend): DomRecording {
+    val page = "https://example.test/fixture"
+    return backend.record(BrowserRequest(page), source = "public", maxBytes = 3) { hop ->
+        hop.url == page && hop.status == 200 && hop.contentType == "text/html" &&
+            hop.headers.isEmpty() &&
+            hop.sha256 == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    }
+}
+```
+
+### Read the manifest
+
+- Version 1 uses the [CLI evidence](https://github.com/skrapeit/skrape.it/issues/413)
+  conventions for a public `source` ID (`[A-Za-z][A-Za-z0-9._-]{0,63}`), UTC
+  `capturedAt` and lowercase SHA-256. It also names the resource `policy`.
+  This in-memory format is independent of the CLI archive. Opening a saved
+  snapshot in the CLI still runs no JavaScript.
+- Read `entries` in order. Each request occupies its own slot, including repeated
+  URLs and redirect responses. Approved entries expose the network URL without
+  the fragment, MIME information and selected response headers under lowercase
+  names. Repeated values keep their order. The selection covers Location,
+  Content-Type, Content-Language, Cache-Control, X-Content-Type-Options, CSP,
+  Cross-Origin-Resource-Policy and CORS origin, credentials and exposed headers.
+- `body` returns a fresh copy. `sha256` covers those bytes, including an empty body.
+  `exactBytes` distinguishes bytes supplied by the transport from text re-encoded
+  as UTF-8. A digest checks content equality. It says nothing about who sent it.
+- Check `complete` before using a fixture. A non-null `omission` means the entry
+  has no URL, headers, MIME type, digest or body. A denied resource may have
+  no method or status. No rendered HTML snapshot or script errors are included.
+
+### Redaction and retention
+
+Only bodyless GETs qualify. The recorder excludes requests with credentials,
+cookies, a proxy, a custom user agent or added headers, URLs or redirect targets containing a query,
+`;` or `@`, responses setting cookies, denied or opaque resources, partial responses,
+non-identity content encodings and text with an unsupported charset. Preflights
+and writes appear as omissions. In browser modes, resources with an integrity
+attribute are omitted because the worker checks integrity later. A fetch with
+response headers outside the selection is marked incomplete in these modes.
+This prevents a script from silently losing a header it could read.
+
+The recorder cannot detect every secret in a
+path, page, header or custom transport. Inspect the whole candidate before
+approving it. Drop the entire entry by returning `false`. Never log candidates.
+
+The session limits still apply (144 requests, 4 MiB per response, 16 MiB total).
+`maxBytes` caps retained bodies at 0–16 MiB and defaults to 16 MiB. The recorder
+allows 144 slots including denied attempts, 64 selected header values per hop and
+16 Ki characters for their names, values and MIME type. A recording limit sets
+`truncated` and omits the affected content without keeping a prefix. Once slots
+run out the manifest stops growing. Recording limits do not stop the page.
+
+The library writes no files. Release the recording, callback references and body
+copies when done. Garbage collection does not guarantee immediate erasure.
+If you export a fixture, review all retained data, restrict access, set an expiry
+and delete all copies, including logs and backups, under your retention policy.
+
+## Replay a trusted fixture
+
+Use the in-memory result of [record](#record-a-public-fixture) to rerun an approved
+page after the source server has stopped. **This executes JavaScript.** Treat
+every retained page and module as code. Use a disposable test environment with
+outbound traffic disabled, a trusted renderer and pure URL predicates.
+
+```kotlin
+import it.skrape.browser.BrowserRequest
+import it.skrape.browser.dom.DomRecording
+import it.skrape.browser.dom.domBrowser
+import it.skrape.browser.htmlDocument
+
+suspend fun checkOffer(recording: DomRecording, origin: String) {
+    val paths = listOf("/start", "/offer", "/offer.js", "/price")
+    val allowed = paths.map { origin + it }
+    val backend = domBrowser(allowUrl = { it in allowed })
+    val request = BrowserRequest(origin + "/start").apply { actions { waitFor("#ready") } }
+    val page = backend.replay(request, recording)
+    val offer = page.htmlDocument { findSingle("main[data-offer]") }
+    check(offer.attribute("data-offer") == "NX1-256-BK")
+    check(offer.findSingle(".now").attribute("data-eur-cents") == "49900")
+}
+```
+
+### What must match
+
+- Replay supports version 1 recordings in memory, created with the same library
+  and `SAME_ORIGIN` or `BROWSER` policy. There is no import from a file, DOM
+  trace, CLI archive or browser profile. Use the same worker build and resource
+  profile. A missing or incompatible bundled executable fails the render.
+- Both calls need a public start URL without a fragment. CSS waits are optional.
+  Headers, proxies, other actions, write-enabled mode and cookie assignments
+  are unsupported. Replay uses the recorded `followRedirects` setting and
+  never calls the live navigation template or fetcher. URL restrictions still
+  apply at every hop, including external grants and redirects. A custom renderer or URL callback
+  runs in the caller's process and must enforce its own isolation.
+- The host checks omissions, truncation, bounds, order, body hashes and
+  ambiguous Location or Content-Type headers before starting scripts. Only
+  recorded response headers are available. The HTTP reason phrase is empty.
+  Keep the original approved object. A body hash cannot authenticate a fixture.
+- One ordered cursor matches GETs by network URL, document or resource kind,
+  request mode and credential mode. Two reads of the same URL consume two
+  responses. An unexpected, denied or unconsumed request fails with
+  `BrowserFailure`. A mismatch reports a one-based hop without the URL or body.
+  Fix or review the recording before retrying. There is no live fallback.
+
+The bundled renderer launches a fresh worker per document and discards it on
+completion, timeout or cancellation. The session starts with an empty cookie
+jar. Page storage and pending timers do not survive worker exit. The ordinary
+bounded virtual timers and request deadline apply. Replay does not reproduce
+network latency, wall time, randomness, service workers or an existing login.
+Release the recording and body copies when done. The bundled JVM executable
+uses the usual private temporary directory, removed at normal JVM exit.
+
+### CI regression with the CLI offer rule
+
+The [worker test](src/jvmTest/kotlin/it/skrape/browser/dom/DomReplayWorkerTest.kt)
+uses the [offer recipe](../../cli/contracts/v1/examples/offer.json) from
+[#429](https://github.com/skrapeit/skrape.it/issues/429). Warm the dependencies,
+bundled worker and test assets once. On a runner with only loopback networking,
+run the following from the repository root. Gradle's offline flag controls
+dependency resolution. Enforce network isolation separately.
+
+```sh
+./gradlew --offline -PdomTests=true :browser:dom:jvmTest --tests '*DomReplay*'
+```
+
+The test captures a redirect, an HTML page, a module and two reads of
+`/price`. It shuts down the shop before both replays. Each uses exactly five
+requests. A timer updates the selected offer from 48,900 to 49,900 cents.
+Denying the module must stop at hop 3. Treat this as a failed acquisition.
+Never infer a deleted product or rewrite the baseline from that failure.
+
+To test a rule change separately, use the [CLI quickstart](../../cli/release/QUICKSTART.md)
+with its saved public HTML. Run `./skrape test job.json --against baseline --key variant`
+against the fixed input. Use `./skrape diff baseline candidate --key variant`
+for two saved runs with the same rule. CLI replay reads the saved input without
+executing any of its scripts. If both input and rule changed, run both controls
+before drawing a conclusion.
 
 ## Network and isolation
 

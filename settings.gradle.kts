@@ -17,6 +17,12 @@ rootProject.name = "skrapeit"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 dependencyResolutionManagement {
+    // Curl 3.6.3 fixes stale cancellations across reused transfers on Linux.
+    if (providers.gradleProperty("nativeContracts").orNull == "true") {
+        versionCatalogs.create("libs") {
+            version("ktor", file("gradle/native-ktor.version").readText().trim())
+        }
+    }
     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
     repositories {
         mavenCentral()
@@ -103,6 +109,11 @@ include(":browser:moli")
 include(":browser:remote")
 include(":browser:webview")
 include(":html-parser")
+// Keep the 2.0.0 release and desktop rehearsal publication sets unchanged (ADR 0008).
+if (providers.gradleProperty("VERSION_NAME").get().endsWith("-SNAPSHOT")) {
+    include(":browser:blood")
+    include(":markdown")
+}
 include(":integrationtests")
 include(":extension:ktor")
 include(":extension:mock-mvc")

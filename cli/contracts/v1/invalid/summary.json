@@ -1,0 +1,10 @@
+{
+  "resultVersion": 1,
+  "kind": "summary",
+  "run": "r1",
+  "total": 3,
+  "unresolved": 2,
+  "failed": 0,
+  "coverage": "complete",
+  "exit": 0
+}

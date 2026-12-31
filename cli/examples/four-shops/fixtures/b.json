@@ -1,0 +1,17 @@
+{
+  "recipeVersion": 1,
+  "selector": "article#selected",
+  "expectRows": 1,
+  "fields": [
+    {"key": "variant", "css": "", "attr": "data-code", "expect": "one"},
+    {"key": "region", "css": "", "attr": "data-region", "expect": "one"},
+    {"key": "currency", "css": "", "attr": "data-currency", "expect": "one"},
+    {"key": "quantity", "css": "", "attr": "data-quantity", "expect": "one"},
+    {"key": "unit", "css": "", "attr": "data-unit", "expect": "one"},
+    {"key": "condition", "css": "", "attr": "data-condition", "expect": "one"},
+    {"key": "stock", "css": "", "attr": "data-stock", "expect": "one"},
+    {"key": "terms", "css": "", "attr": "data-terms", "expect": "one"},
+    {"key": "prices", "css": "[itemprop=price]", "expect": "many"},
+    {"key": "delivery", "css": "[itemprop=shippingRate]", "expect": "one"}
+  ]
+}

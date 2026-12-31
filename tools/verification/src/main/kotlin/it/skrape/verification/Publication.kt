@@ -8,39 +8,77 @@ import java.util.zip.ZipInputStream
 
 internal const val GROUP = "it.skrape"
 internal const val PARSER = "skrapeit-html-parser"
+internal const val MARKDOWN = "skrapeit-markdown"
 internal const val DSL = "skrapeit-dsl"
 internal const val MATCHERS = "skrapeit-assertions-kotlinx-html"
 internal const val BROWSER = "skrapeit-browser"
+internal const val BLOOD = "$BROWSER-blood"
+internal const val BASE = "skrapeit-fetcher-base"
+internal const val ASYNC = "skrapeit-fetcher-async"
+internal val desktop = setOf("macosarm64", "linuxx64", "linuxarm64")
 private const val NOTICE = "META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt"
-internal val core = setOf(
-    "skrapeit", "skrapeit-assertions", DSL, "skrapeit-fetcher-base", "skrapeit-fetcher-async", PARSER,
-)
-private val multiplatform = core + setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview", "$BROWSER-dom")
+internal val core = setOf("skrapeit", "skrapeit-assertions", BASE, ASYNC)
+internal val standaloneApi = mapOf(DSL to null, PARSER to DSL, MARKDOWN to PARSER)
+private val multiplatform = core + standaloneApi.keys +
+    setOf(MATCHERS, BROWSER, "$BROWSER-remote", "$BROWSER-webview", "$BROWSER-dom")
 private val backends = listOf("htmlunit", "playwright", "cdp", "lightpanda", "moli")
 private val jvmOnly = backends.map { "$BROWSER-$it" } + listOf("skrapeit-extension-ktor", "skrapeit-extension-mock-mvc")
 private val standard = setOf("jvm", "android", "iosarm64", "iossimulatorarm64", "js")
-private val standalone = standard + setOf(
-    "iosx64", "macosarm64", "linuxarm64", "linuxx64", "mingwx64", "watchosarm64", "watchosdevicearm64",
+private val standaloneTargets = standard + desktop + setOf(
+    "iosx64", "mingwx64", "watchosarm64", "watchosdevicearm64",
     "watchossimulatorarm64", "tvosarm64", "tvossimulatorarm64", "wasm-js", "wasm-wasi",
 )
 
 internal fun main(args: Array<String>) {
     val (path, version) = args
+    val mode = args.getOrNull(2)
+    val manifest = if (mode == "--release-manifest") File(args[3]) else null
+    verifyPublications(path, version, nativeContracts = mode == "--native-contracts", manifest = manifest)
+}
+
+internal fun verifyPublications(path: String, version: String, nativeContracts: Boolean, manifest: File? = null) {
     val repository = Repository(File(path, "it/skrape"), version)
+    val expanded = setOf(BASE, ASYNC, BROWSER, "$BROWSER-dom")
     for (module in multiplatform) {
-        val targets = if (module == PARSER || module == DSL) standalone else standard
+        if (module == MARKDOWN && !version.endsWith("-SNAPSHOT")) continue
+        val targets = when {
+            module in standaloneApi -> standaloneTargets
+            nativeContracts && module in expanded -> standard + desktop
+            else -> standard
+        }
         repository.verify(module, targets = targets)
         targets.forEach { repository.verify(module, it) }
         println("Verified $GROUP:$module:$version and ${targets.size} target publications")
     }
-    jvmOnly.forEach { repository.verify(it) }
-    println("Verified ${jvmOnly.size} JVM backends and extensions")
+    val jvm = if (version.endsWith("-SNAPSHOT")) jvmOnly + BLOOD else jvmOnly
+    jvm.forEach { repository.verify(it) }
+    println("Verified ${jvm.size} JVM backends and extensions")
     repository.reportSize()
+    if (manifest != null) repository.writeReleaseManifest(manifest)
 }
+
+private fun ByteArray.sha256() = MessageDigest.getInstance("SHA-256").digest(this).toHexString()
 
 private class Repository(private val group: File, private val version: String) {
     private val notice = File("html-parser/src/commonMain/resources", NOTICE).readBytes()
     private val publications = mutableListOf<File>()
+    private val payload = mutableSetOf<File>()
+
+    // Enumerate only artifacts confirmed by the publication model, never arbitrary staging directory contents.
+    fun writeReleaseManifest(destination: File) {
+        require(!version.endsWith("-SNAPSHOT"))
+        val files = buildJsonObject {
+            for (file in payload.sortedBy { it.path }) {
+                for (entry in listOf(file, File("$file.asc"))) {
+                    check(entry.isFile && entry.length() > 0) { "Missing or empty file $entry" }
+                    val path = "it/skrape/" + entry.relativeTo(group).invariantSeparatorsPath
+                    put(path, entry.readBytes().sha256())
+                }
+            }
+        }
+        destination.parentFile.mkdirs()
+        destination.writeText(files.toString())
+    }
 
     fun reportSize() {
         val files = publications.flatMap { directory ->
@@ -59,6 +97,11 @@ private class Repository(private val group: File, private val version: String) {
         val directory = group.resolve("$artifact/$version")
         fun published(suffix: String): File = directory.resolve("$artifact-$version$suffix").also {
             check(it.isFile && it.length() > 0) { "Missing or empty file $it" }
+            payload += it
+        }
+        // The publishing convention shares the root tooling metadata for standard target sets.
+        if (targets.isNotEmpty() && (module == "skrapeit" || targets != standard)) {
+            payload += directory.resolve("$artifact-$version-kotlin-tooling-metadata.json")
         }
         val binary = published(extension(target))
         if (target == "android") verifyAndroidManifest(binary)
@@ -68,14 +111,30 @@ private class Repository(private val group: File, private val version: String) {
         val component = metadata.getValue("component").jsonObject
         check(component.coordinates() == Coordinates(GROUP, module, version)) { "Wrong component for $artifact" }
         val variants = metadata.getValue("variants").jsonArray.map { it.jsonObject }
+        verifyVariantFiles(directory, variants)
         val redirects = variants.mapNotNull { it["available-at"]?.jsonObject?.coordinates() }
         val expected = targets.map { Coordinates(GROUP, "$module-$it", version) }
         check(redirects.toSet() == expected.toSet()) { "Unexpected redirects for $artifact: $redirects" }
         val pom = published(".pom").readPom(Coordinates(GROUP, artifact, version))
         Dependencies(module, target, version).verify(pom, variants)
         if (module == PARSER) verifyNotices(directory)
+        if (module == BLOOD) verifyBlood(binary)
         if (module == "$BROWSER-dom" && target == "jvm") verifyRenderers(binary)
         publications += directory
+    }
+
+    // Include secondary files, in particular the launcher interop KLIB in each desktop DOM variant.
+    private fun verifyVariantFiles(directory: File, variants: List<JsonObject>) {
+        val files = variants.flatMap { it["files"]?.jsonArray.orEmpty() }
+        for (entry in files.distinct()) {
+            val file = entry.jsonObject
+            val name = file.string("url")
+            check(File(name).name == name) { "Invalid artifact name in $directory: $name" }
+            val artifact = directory.resolve(name)
+            val digest = artifact.readBytes().sha256()
+            check(digest == file.string("sha256")) { "Incorrect SHA-256 for $artifact" }
+            payload += artifact
+        }
     }
 
     private fun verifyDocumentation(artifact: File, module: String, target: String) {
@@ -117,6 +176,16 @@ private class Repository(private val group: File, private val version: String) {
         }
     }
 
+    private fun verifyBlood(artifact: File) {
+        ZipFile(artifact).use { jar ->
+            val resource = "META-INF/skrapeit-browser-blood/THIRD-PARTY-NOTICES.txt"
+            val entry = checkNotNull(jar.getEntry(resource))
+            val notices = jar.getInputStream(entry).bufferedReader().use { it.readText() }
+            check("Blood Browser 0.1.12" in notices && "linux-arm64" in notices)
+            check(jar.entries().asSequence().none { it.name.contains("blood-browser-linux-") })
+        }
+    }
+
     private fun verifyRenderers(artifact: File) {
         ZipFile(artifact).use { jar ->
             fun resource(name: String): ByteArray {
@@ -126,7 +195,7 @@ private class Repository(private val group: File, private val version: String) {
 
             val manifest = resource("SHA256SUMS").decodeToString().lines()
             for (target in listOf("linuxX64", "linuxArm64", "macosArm64")) {
-                val digest = MessageDigest.getInstance("SHA-256").digest(resource(target)).toHexString()
+                val digest = resource(target).sha256()
                 check("$digest  $target" in manifest) { "Incorrect renderer digest for $target" }
             }
             check(resource("native.sb").isNotEmpty())

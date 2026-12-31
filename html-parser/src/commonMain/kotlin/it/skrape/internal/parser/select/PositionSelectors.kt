@@ -18,8 +18,8 @@ internal class PositionSelectors(private val tq: TokenQueue) {
     private fun fixedPosition(name: String): Evaluator? = when (name) {
         "first-child" -> Evaluator.IsFirstChild
         "last-child" -> Evaluator.IsLastChild
-        "first-of-type" -> Evaluator.IsNthOfType(0, 1)
-        "last-of-type" -> Evaluator.IsNthLastOfType(0, 1)
+        "first-of-type" -> Evaluator.CssNthEvaluator(0, 1, last = false, ofType = true)
+        "last-of-type" -> Evaluator.CssNthEvaluator(0, 1, last = true, ofType = true)
         "only-child" -> Evaluator.IsOnlyChild
         "only-of-type" -> Evaluator.IsOnlyOfType
         else -> null
@@ -50,12 +50,7 @@ internal class PositionSelectors(private val tq: TokenQueue) {
 
     private fun cssNthChild(last: Boolean, ofType: Boolean): Evaluator {
         val (step, offset) = nthExpression(normalize(tq.consumeParens()))
-        return when {
-            ofType && last -> Evaluator.IsNthLastOfType(step, offset)
-            ofType -> Evaluator.IsNthOfType(step, offset)
-            last -> Evaluator.IsNthLastChild(step, offset)
-            else -> Evaluator.IsNthChild(step, offset)
-        }
+        return Evaluator.CssNthEvaluator(step, offset, last, ofType)
     }
 
     private fun consumeIndex(): Int {

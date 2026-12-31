@@ -1,0 +1,8 @@
+{
+  "planVersion": 1,
+  "steps": [
+    {"type": "fill", "selector": "#postcode", "parameter": "deliveryPostcode"},
+    {"type": "click", "selector": "#size-256"},
+    {"type": "wait", "selector": "main[data-ready=true]"}
+  ]
+}

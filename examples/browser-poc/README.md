@@ -2,6 +2,30 @@
 
 The optional KMP example uses one request and action model for HtmlUnit, Lightpanda, Playwright, direct Chromium CDP, Android WebView, GeckoView and WKWebView.
 
+## Repeat the live page checks
+
+Use the pinned TodoMVC archive and the same loopback cases for
+[Kotlin waits](../../docs/2.0/browser.md#wait-for-a-new-price-in-an-existing-element)
+and [CLI interaction planning](https://github.com/skrapeit/skrape.it/issues/427).
+Run from the repository root.
+
+```sh
+./gradlew -PbrowserPoc=true :examples:browser-poc:bundleCdp :browser:dom:prepareTodoMvc
+java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.ConditionCheckKt browser/dom/build/todomvc/*.zip 20
+```
+
+This runs the bundled JVM worker directly and through an authenticated Remote
+v3 round trip. Set `SKRAPE_CHROMIUM` or `SKRAPE_BLOOD` to a verified executable
+to include that direct CDP adapter. To isolate one engine, set
+`SKRAPE_CONDITIONS_ENGINE` to `dom`, `remote-dom`, `chromium` or `blood`.
+
+[ConditionCheck](src/jvmMain/kotlin/it/skrape/browserpoc/ConditionCheck.kt)
+starts at 489.00, selects the large variant once and expects 499.00 and its
+SKU. On Backbone and Preact it adds one item, waits for one checkbox and
+observes the remaining count change from 1 to 0 and back to 1. A fixture
+listener records each pre-click count independently. The wait never reads
+that audit log. Duplicate clicks and stale results fail the run.
+
 ## Browser actions DSL
 
 Select a browser backend and put ordered actions in `request`. Import `it.skrape.browser.extract`
@@ -87,6 +111,29 @@ To run CDP with no Playwright driver files on the JVM classpath, use the smaller
 
     ./gradlew -PbrowserPoc=true :examples:browser-poc:bundleCdp
     java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.MainKt compare cdp
+
+## Check a supplied Blood Browser executable
+
+Use the same CDP bundle with your own trusted binary in an isolated environment with
+loopback access and external networking disabled. The [CDP adapter](../../browser/cdp/README.md)
+communicates over a private pipe. The example uses only the supplied executable.
+
+```sh
+export SKRAPE_BLOOD=/absolute/path/to/blood-browser
+java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.MainKt compare blood
+```
+
+The explicit `blood` argument runs seven local scenarios, including browser-dispatched input
+and a selector timeout after the page signals readiness. Missing or unusable executables,
+partial results and failed Blood scenarios cause a nonzero exit. The default `compare` list
+stays unchanged. For a versioned report including all 13 TodoMVC apps, use
+[Blood qualification](benchmark.md#qualify-blood-browser).
+
+## Measure local browser workflows
+
+Use the [offline comparison](benchmark.md) for a correctness run or a repeatable comparison of
+domBrowser, Chromium and an optional supplied Blood executable. It checks the result of every
+action sequence, exercises the 13 pinned TodoMVC apps and writes the observations and failures to JSON.
 
 ## Compare Moli through CDP and fetch
 
@@ -207,10 +254,10 @@ Lightpanda 1.0.7 and Playwright Java 1.65.2. Playwright and direct CDP used the 
 | [OpenFreeMap](https://openfreemap.org/) `openfreemap-style`. Initialize the MapLibre canvas and switch to the Bright style. | No WebGL2 context | Pass | No WebGL2 context with the default launch profile. Pass with the Metal launch profile. |
 
 - The Wikipedia form reached the same programming-language article under two URL paths. The assertion checks the destination host, the heading and article content.
-- On MDN, Lightpanda exposed the open shadow root. A supplemental call to its page evaluator resolved the button through `shadowRoot` and opened the menu. The shared CSS selector path timed out. Playwright handled that path directly. Direct CDP currently starts selector lookup at `document.querySelector`.
+- On MDN, Lightpanda exposed the open shadow root. A supplemental call to its page evaluator resolved the button through `shadowRoot` and opened the menu. The shared CSS selector path timed out. Playwright handled that path directly. The direct CDP version in this run used `document.querySelector`.
 - OpenFreeMap initialized and changed style under Playwright's default launch profile. A control run filtering just the default SwiftShader fallback flag lost WebGL2 and the map canvas. Direct CDP passed the same case when launched on this Mac with `--enable-gpu --use-angle=metal --window-size=1280,720` through a Chromium wrapper configured with `SKRAPE_CHROMIUM`. Lightpanda returned no WebGL2 context. The 1.0.7 release describes its experimental WebGL option as a context that draws nothing. [MapLibre rendering](https://maplibre.org/maplibre-gl-js/docs/) · [Chromium SwiftShader policy](https://chromium.googlesource.com/chromium/src/+/main/components/policy/resources/templates/policy_definitions/Miscellaneous/EnableUnsafeSwiftShader.yaml) · [Lightpanda 1.0.7](https://github.com/lightpanda-io/browser/releases/tag/1.0.7)
 
-Lightpanda covered the three ordinary DOM workflows in the shared run, including dynamic search and a cross-origin portal form navigation. Start there for similar pages. Use Playwright when open shadow roots need to work through the existing selector API, or use Chromium with a working GPU configuration when the page requires WebGL. These observations apply to the chosen public pages and launch profiles.
+Lightpanda covered the three ordinary DOM workflows in the shared run, including dynamic search and a cross-origin portal form navigation. Playwright handled the open shadow root. WebGL requires a working GPU configuration. These observations apply to the chosen public pages and launch profiles. See the [CDP guide](../../browser/cdp/README.md) for current selector behavior.
 
 ### HtmlUnit Wikipedia follow-up on macOS ARM64
 

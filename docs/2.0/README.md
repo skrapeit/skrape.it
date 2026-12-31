@@ -1,5 +1,7 @@
 # Scrape Hacker News with Kotlin
 
+[Choose a client](clients.md) · [Native CLI](../cli/first-job.md) · [MCP for agents](../cli/local-mcp.md)
+
 Get five headlines, their source sites and links in a single request. The [example project](quickstart)
 uses **2.0.0-rc.3**. It also runs against saved HTML so you can change selectors without
 repeatedly contacting the site.
@@ -63,7 +65,7 @@ The first anchor opens the story. A discussion can have a relative link and no e
 | The HTTP response | [`skrape(url, frontPage)`](fetch.md) |
 | The page after a click | [`skrape(browser) { … }` and `extract(frontPage)`](browser.md) |
 | Your own transport or browser | [Implement `Fetcher<T>` or `BrowserBackend`](custom.md) |
-| A hosted workflow | [Remote rendering](../../browser/remote/README.md) returns HTML. [Cloud feeds](https://docs.skrape.it/feeds) return saved JSON rows |
+| A browser running on another machine | [Remote rendering](../../browser/remote/README.md) returns HTML for local extraction |
 
 For a [local publication](../../examples/README.md#test-a-local-publication), pass
 `-PskrapeitRepository=/absolute/path/to/repo -PskrapeitVersion=2.0.0-rc.3` to Gradle.

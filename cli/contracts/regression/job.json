@@ -1,0 +1,8 @@
+{
+  "jobVersion": 1,
+  "id": "fixtures",
+  "sources": [
+    {"id": "Shop", "file": "offer.html", "recipe": "offer.json"},
+    {"id": "Events", "file": "listing.html", "recipe": "listing.json"}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "recipeVersion": 1,
+  "selector": "#offer",
+  "expectRows": 1,
+  "fields": [
+    {"key": "sku", "css": "", "attr": "data-sku", "expect": "one"},
+    {"key": "region", "css": "", "attr": "data-region", "expect": "one"},
+    {"key": "cents", "css": "", "attr": "data-eur-cents", "type": "uint", "expect": "one"}
+  ]
+}

@@ -31,6 +31,15 @@ val parserTests = tasks.named<Test>("jvmTest") {
     useJUnitPlatform { excludeTags("parser-conformance") }
 }
 
+tasks.register<JavaExec>("benchmarkPositions") {
+    group = "verification"
+    description = "Measure positional selectors on already parsed lists."
+    dependsOn("jvmTestClasses")
+    classpath = parserTests.get().classpath
+    javaLauncher.set(parserTests.flatMap { it.javaLauncher })
+    mainClass.set("it.skrape.selects.PositionBenchmarkKt")
+}
+
 tasks.register<Test>("parserConformance") {
     group = "verification"
     description = "Compare HTML tokens, trees and diagnostics with the pinned html5lib and WPT fixtures."

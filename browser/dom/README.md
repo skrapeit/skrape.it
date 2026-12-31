@@ -115,6 +115,8 @@ private val largePages = domBrowser(profile = DomResourceProfile.EXTENDED, paral
 ```
 
 [Compare the limits](reference.md#execution-profiles) before changing the default for a workload.
+Use [`renderWithProfile`](reference.md#measure-one-render) on the bundled JVM renderer
+to measure the cost of a page and check which resources the result depends on.
 
 ### Control scripts and inspect requests
 
@@ -127,5 +129,7 @@ private val largePages = domBrowser(profile = DomResourceProfile.EXTENDED, paral
   should get write access. Restrict destinations with `allowUrl` and network controls.
 - [Inspect a trace](reference.md#inspect-a-render) to diagnose missing data, redirects or script errors.
   Keep traces private. For hosted jobs, [Cloud](https://docs.skrape.it/cloud) applies its own network limits.
+- [Replay a trusted fixture](reference.md#replay-a-trusted-fixture) to exercise recorded scripts
+  and GET responses after shutting down the source server.
 
 [Supported Web APIs](reference.md#what-runs) · [Layout and previews](reference.md#styles-and-geometry) · [Custom renderers and tests](reference.md#adapters-and-testing)

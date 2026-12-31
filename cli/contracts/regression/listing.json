@@ -1,0 +1,1 @@
+{"recipeVersion":1,"selector":"li","expectRows":"many","fields":[{"key":"id","css":"","attr":"id","expect":"one"},{"key":"event","css":"","expect":"one"}]}

@@ -78,6 +78,42 @@ internal class DependenciesTest {
     }
 
     @Test
+    fun `desktop DOM publications require the matching browser and no engine or bundled worker`() {
+        val dependencies = listOf(
+            Coordinates(GROUP, BROWSER, "1.0"),
+            Coordinates("io.ktor", "ktor-http", "3"),
+            Coordinates("org.jetbrains.kotlinx", "kotlinx-coroutines-core", "1"),
+        )
+        fun binary(entries: List<Coordinates>) = buildJsonObject {
+            put("name", "api")
+            putJsonObject("attributes") { put("org.gradle.usage", "kotlin-api") }
+            putJsonArray("dependencies") {
+                for ((group, module, version) in entries) addJsonObject {
+                    put("group", group)
+                    put("module", module)
+                    putJsonObject("version") { put("requires", version) }
+                }
+            }
+        }
+        val metadata = listOf(binary(dependencies))
+        for (target in desktop) {
+            val dom = Dependencies("$BROWSER-dom", target, "1.0")
+            val pom = dependencies.map { Dependency(it.copy(module = "${it.module}-$target")) }
+            expectCatching { dom.verify(pom, metadata) }.isSuccess()
+            val oldBrowser = pom.first().coordinates.copy(version = "0.9")
+            expectCatching { dom.verify(pom.drop(1) + Dependency(oldBrowser), metadata) }.isFailure()
+            val worker = Coordinates(GROUP, "quickjs-ng-kt", "1")
+            expectCatching { dom.verify(pom + Dependency(worker), metadata) }.isFailure()
+            val extra = listOf(binary(dependencies + worker))
+            expectCatching { dom.verify(pom, extra) }.isFailure()
+            val missing = listOf(binary(dependencies.drop(1)))
+            expectCatching { dom.verify(pom, missing) }.isFailure()
+            val engine = Coordinates("io.ktor", "ktor-client-curl", "3")
+            expectCatching { dom.verify(pom, listOf(binary(dependencies + engine))) }.isFailure()
+        }
+    }
+
+    @Test
     fun `parser metadata needs a binary variant and exposes the DSL only at runtime in the root POM`() {
         val parser = Dependencies(PARSER, "", "1.0")
         val metadata = Dependency(Coordinates(GROUP, DSL, "1.0"), "runtime")
@@ -85,6 +121,43 @@ internal class DependenciesTest {
         expectCatching { parser.verify(listOf(metadata), listOf(api, sources)) }.isSuccess()
         expectCatching { parser.verify(listOf(metadata), listOf(sources)) }.isFailure()
         expectCatching { parser.verify(listOf(metadata.copy(scope = "compile")), listOf(api)) }.isFailure()
+    }
+
+    @Test
+    fun `Markdown exports just the matching parser platform`() {
+        val markdown = Dependencies(MARKDOWN, "jvm", "1.0")
+        val parser = Dependency(Coordinates(GROUP, "$PARSER-jvm", "1.0"))
+        val parserApi = variant("api", module = PARSER)
+        val metadata = listOf(parserApi, variant("runtime", module = PARSER))
+        expectCatching { markdown.verify(listOf(parser), metadata) }.isSuccess()
+        expectCatching { markdown.verify(listOf(parser, pom), metadata) }.isFailure()
+        val fetcher = variant("runtime", module = BASE)
+        expectCatching { markdown.verify(listOf(parser), listOf(parserApi, fetcher)) }.isFailure()
+    }
+
+    @Test
+    fun `Markdown stays out of the aggregate and its assertions dependency`() {
+        val markdown = Dependency(Coordinates(GROUP, "$MARKDOWN-jvm", "1.0"))
+        val clean = JsonObject(api - "dependencies")
+        for (module in listOf("skrapeit", "skrapeit-assertions")) {
+            val consumer = Dependencies(module, "jvm", "1.0")
+            expectCatching { consumer.verify(emptyList(), listOf(clean)) }.isSuccess()
+            expectCatching { consumer.verify(listOf(markdown), listOf(clean)) }.isFailure()
+            val markdownRuntime = variant("runtime", module = MARKDOWN)
+            expectCatching { consumer.verify(emptyList(), listOf(clean, markdownRuntime)) }.isFailure()
+        }
+    }
+
+    @Test
+    fun `the optional Blood Browser adapter stays out of the core and DOM dependency graphs`() {
+        val blood = Dependency(Coordinates(GROUP, BLOOD, "1.0"))
+        val clean = JsonObject(api - "dependencies")
+        for (module in listOf("skrapeit", BROWSER, "$BROWSER-dom", "$BROWSER-cdp")) {
+            val consumer = Dependencies(module, "jvm", "1.0")
+            expectCatching { consumer.verify(listOf(blood), listOf(clean)) }.isFailure()
+            val runtime = variant("runtime", module = BLOOD)
+            expectCatching { consumer.verify(emptyList(), listOf(clean, runtime)) }.isFailure()
+        }
     }
 
     @Test

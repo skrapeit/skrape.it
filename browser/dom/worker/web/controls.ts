@@ -87,18 +87,20 @@ function addOption(this: Element, option: Element, before?: number | Element | n
   else this.appendChild(option)
 }
 
+// The CLI can opt in to an Enter bound to the exact control filled in this document.
+let filled: { ticket: string, element: Element, form: Element | null, id: string } | undefined
+
 // A user edit updates the native control before listeners run, bypassing page-defined setters.
-Object.assign(window, {
-  FileList,
-  fillControl(el: Element, value: string) {
-    if (!el.matches('input,textarea') || el.disabled || el.hasAttribute('readonly') ||
-        /^(checkbox|radio|hidden|file|button|submit)$/i.test(el.type)) throw Error('non-text target')
-    el.focus()
-    fields.set(el, value)
-    el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
-    el.dispatchEvent(new Event('change', { bubbles: true }))
-  },
-})
+function fillControl(el: Element, value: string) {
+  if (!el.matches('input,textarea') || el.disabled || el.hasAttribute('readonly') ||
+      /^(checkbox|radio|hidden|file|button|submit)$/i.test(el.type)) throw Error('non-text target')
+  el.focus()
+  fields.set(el, value)
+  el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+  el.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+Object.assign(window, { FileList, fillControl })
 Object.defineProperties(Element.prototype, {
   selectionStart: {
     get() {
@@ -308,13 +310,52 @@ function submit(form: Element, submitter?: Element) {
 }
 
 function pressEnter() {
+  dispatchEnter()
+}
+
+function dispatchEnter(checkTarget?: () => void) {
+  checkTarget?.()
   const el = document.activeElement ?? document.body
   if (!el) throw Error('missing target')
   const key = (type: string) => el.dispatchEvent(new KeyboardEvent(type, {
     bubbles: true, cancelable: true, composed: true, key: 'Enter', code: 'Enter', keyCode: 13,
   }))
-  if (key('keydown') && key('keypress') && el.tagName !== 'TEXTAREA' && el.form) submit(el.form)
+  if (key('keydown')) {
+    checkTarget?.()
+    if (key('keypress') && el.tagName !== 'TEXTAREA' && el.form) {
+      checkTarget?.()
+      submit(el.form)
+    }
+  }
   key('keyup')
 }
+
+// Each host fill gets a fresh ticket. Page calls to fillControl cannot grant Enter on another node.
+Object.defineProperties(window, {
+  fillForEnter: {
+    value(ticket: string, id: string, value: string) {
+      const elements = document.querySelectorAll('#' + id)
+      if (elements.length !== 1) throw Error('missing target')
+      const element = elements[0]
+      const target = { ticket, element, form: element.form, id }
+      filled = undefined
+      fillControl(element, value)
+      filled = target
+    },
+  },
+  enterControl: {
+    value(ticket: string) {
+      const target = filled
+      filled = undefined
+      dispatchEnter(() => {
+        const el = document.activeElement
+        if (!target || ticket !== target.ticket || !el || target.element !== el || !el.isConnected ||
+            el.disabled || target.form !== el.form || target.id !== el.getAttribute('id')) {
+          throw Error('stale fill target')
+        }
+      })
+    },
+  },
+})
 
 Object.assign(window, { FormData, pressEnter })

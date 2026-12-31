@@ -38,7 +38,8 @@ private fun URLBuilder.resolveDotSegments() {
         decoded.forEachIndexed { index, segment ->
             when (segment) {
                 "." -> Unit
-                ".." -> if (size > 1) removeLast()
+                // On Android, removeLast() can bind to the API 35 java.util.List method.
+                ".." -> if (size > 1) removeAt(lastIndex)
                 else -> add(encoded[index])
             }
         }

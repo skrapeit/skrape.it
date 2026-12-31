@@ -14,9 +14,11 @@ private val parserCases = setOf(
     "ParserTest.parsesWithoutTheHttpOrBrowserModules",
     "ParserTest.selectsRowsAfterRecoveringAnIncompleteTable",
     "ParserTest.distinguishesRawDomTextFromExplicitBreaks",
+    "PublishedTimetableTest.readsASavedStationBoardWithAnUnannouncedPlatform",
 )
 private val sharedCases = setOf(
     "PublishedDomTest.rendersWithAnInjectedTransportAndRenderer",
+    "PublishedDomTest.keepsCookiesAndResumesActionsAfterARedirect",
     "PublishedLibraryTest.usesTheFinalUrlForRelativeLinksAfterRedirects",
     "PublishedRemoteTest.rendersThroughThePublishedRemoteAdapter",
 )
@@ -25,6 +27,7 @@ private fun requiredCases(task: String): Set<String> = sharedCases + when (task)
     "jvmTest" -> setOf(
         "PublishedMigrationTest.readsSavedHtmlFromAFileAndAStream",
         "PublishedBrowserTest.rendersWithTheBundledWorker",
+        "PublishedOfferWorkflowTest.selectsAVariantOnceAndRechecksItsPublicPageOffline",
     )
     "testAndroidHostTest" -> setOf("PublishedAndroidProxyTest.authenticatesPerRequestThroughThePublishedAndroidVariant")
     "iosSimulatorArm64Test" -> setOf("PublishedHttpIosTest.rejectsAnUnsupportedProxyBeforeFetching")

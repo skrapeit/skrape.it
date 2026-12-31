@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<button id="fast" onmousedown="get('/instant')">Check stock</button>
+<button id="buy">Buy</button>
+<button id="pending" onclick="fetch('/hold')">Check order</button>
+<a id="open" href="/hold">Open order</a>
+<a id="order" href="/start">Place order</a>
+<a id="fragment" href="#details">Details</a>
+<button id="history" onclick="history.pushState(null, '', '#details')">Change view</button>
+<button id="route" onclick="history.replaceState(null, '', '/items?page=2')">Next page</button>
+<button id="frame" onclick="showFrame('/receipt?order=42')">Preview receipt</button>
+<button id="old" hidden>Compare prices</button>
+<output>pending</output>
+<script>
+    function get(url) {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', url, false);
+        xhr.send();
+    }
+
+    // Count real clicks independently of the number of requests each action starts.
+    document.addEventListener('click', event => {
+        if (event.isTrusted) get('/clicked');
+    }, true);
+
+    document.querySelector('#buy').onclick = async () => {
+        fetch('/hold');
+        await fetch('/purchase', {method: 'POST'});
+        const response = await fetch('/purchase', {method: 'POST'});
+        const text = await response.text();
+        requestAnimationFrame(() => { document.querySelector('output').textContent = text; });
+    };
+
+    function showFrame(url) {
+        const frame = document.createElement('iframe');
+        frame.src = url;
+        document.body.appendChild(frame);
+    }
+
+    // Both the child document and the main frame's History API reach the expected
+    // URL. Neither commits a new document in the main frame.
+    function previewReady() {
+        history.pushState(null, '', '/receipt?order=42');
+        get('/finished');
+    }
+
+    if (location.search === '?stale') {
+        const prices = '/prices?token=private';
+        const old = fetch(prices, {headers: {'X-Case': 'old'}});
+        const button = document.querySelector('#old');
+        // The server exposes the trigger only once the old request is in flight.
+        fetch('/ready').then(() => {
+            button.id = 'compare';
+            button.hidden = false;
+        });
+        button.onclick = async () => {
+            await old;
+            await fetch('/prices?token=other');
+            await fetch(prices, {method: 'POST'});
+            await fetch(prices, {headers: {'X-Case': 'wrong-status'}});
+            const image = new Image();
+            image.onerror = () => showFrame('/child');
+            image.src = prices;
+        };
+    }
+</script>

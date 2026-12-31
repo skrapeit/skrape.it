@@ -17,11 +17,15 @@ on:
     paths-ignore:
       - "**/*.md"
       - "LICENSE"
+      - "examples/browser-poc/browser-comparison.csv"
+      - "examples/browser-poc/browser-comparison-runs.csv"
+      - "cli/**"
+      - "skills/skrape-cli/**"
+      - "tools/verification/check-cli-*.sh"
+      - ".github/workflows/cli-*.yml"
+      - "docs/cli/**"
   pull_request:
     branches: [ "master" ]
-    paths-ignore:
-      - "**/*.md"
-      - "LICENSE"
 
 env:
   STAGED_VERSION: ${{ inputs.candidate_version || '2.0.0-SNAPSHOT' }}
@@ -31,6 +35,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    outputs:
+      reports_only: ${{ steps.scope.outputs.reports_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Test CI decisions
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Check local links and benchmark tables
+        run: python3 -B .github/scripts/check_reports.py
+      - name: Identify documentation and report changes in the PR merge tree
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -B .github/scripts/ci_scope.py
+      - name: Verify the library and CLI version boundaries
+        if: steps.scope.outputs.reports_only != 'true'
+        run: bash cli/release/test-history.sh
+
+  jvm:
+    needs: scope
+    if: needs.scope.outputs.reports_only != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-37.0"
+      # Repeat in the measured build so that its Kover report stays complete.
+      - name: Check the parser and browser before staged workers are available
+        run: ./gradlew :html-parser:jvmTest :html-parser:parserConformance :browser:jvmTest -PtestJavaVersion=25 --stacktrace
+
   build:
     needs: staged_publications
     strategy:
@@ -38,7 +89,6 @@ jobs:
         test-java-version: ["17", "25"]
         os:
           - ubuntu-latest
-          - windows-latest
       fail-fast: false
     runs-on: ${{ matrix.os }}
     permissions:
@@ -46,7 +96,7 @@ jobs:
       pull-requests: write
     timeout-minutes: 30
 
-    steps:
+    steps: &build_steps
       - uses: actions/checkout@v7
 
       - name: Set up build and test JDKs
@@ -84,6 +134,7 @@ jobs:
       - name: Build with Gradle Wrapper
         env:
           ORG_GRADLE_PROJECT_domTests: ${{ runner.os == 'Linux' }}
+          ORG_GRADLE_PROJECT_testStagedVersion: ${{ runner.os == 'Linux' && env.STAGED_VERSION || '' }}
         # Docker-backed tests are skipped on Windows, so its coverage is not comparable to Ubuntu.
         run: >-
           ./gradlew
@@ -119,7 +170,24 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./build/reports/kover/report.xml
 
+  windows:
+    name: build (${{ matrix.test-java-version }}, ${{ matrix.os }})
+    needs: scope
+    if: needs.scope.outputs.reports_only != 'true'
+    strategy:
+      matrix:
+        test-java-version: ["17", "25"]
+        os: [windows-latest]
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps: *build_steps
+
   staged_publications:
+    needs: scope
+    if: needs.scope.outputs.reports_only != 'true'
     runs-on: macos-26
     permissions:
       contents: read
@@ -156,7 +224,29 @@ jobs:
           macosArm64Test assembleAndroidMain linkNativeTests
 
       - name: Compare domBrowser with Chromium before starting parallel publication tasks
-        run: ./gradlew :browser:dom:jvmTest -PdomTests=true -PplaywrightTests=true --stacktrace
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+        run: ./gradlew :browser:dom:jvmTest --rerun -PdomTests=true -PplaywrightTests=true --stacktrace
+
+      - name: Check the offline browser comparison against the same Chromium
+        if: github.event_name == 'pull_request'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/skrape-chromium
+          SKRAPE_REVISION: ${{ github.sha }}
+        run: |
+          ./gradlew -PbrowserPoc=true :examples:browser-poc:jvmTest :examples:browser-poc:bundleCdp
+          export SKRAPE_CHROMIUM SKRAPE_CHROMIUM_VERSION
+          SKRAPE_CHROMIUM=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
+          test -x "$SKRAPE_CHROMIUM"
+          SKRAPE_CHROMIUM_VERSION=$("$SKRAPE_CHROMIUM" --version)
+          java -cp 'examples/browser-poc/build/bundle-cdp/*' it.skrape.browserpoc.BenchmarkKt smoke build/browser-smoke.json
+
+      - name: Store browser correctness results
+        if: always() && hashFiles('build/browser-smoke.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-smoke
+          path: build/browser-smoke.json
 
       - name: Check the public ABI on all targets and stage complete publications
         run: ./gradlew checkKotlinAbi publishToMavenLocal "-PVERSION_NAME=$STAGED_VERSION" -Dmaven.repo.local="$PWD/build/maven-smoke-test" --stacktrace
@@ -273,7 +363,7 @@ jobs:
           export SKRAPE_CHROMIUM
           SKRAPE_CHROMIUM=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
           test -x "$SKRAPE_CHROMIUM"
-          ./gradlew :integrationtests:test --tests NativeBrowserBackendTest --rerun koverVerify \
+          ./gradlew :integrationtests:test --tests 'NativeBrowser*Test' --rerun koverVerify \
             -PnativeBrowserTests=true -PtestJavaVersion=17 \
             '-Pkover.classes.includes=it.skrape.browser.cdp.*,it.skrape.browser.lightpanda.*' --stacktrace
 
@@ -304,7 +394,11 @@ jobs:
           maven_repo="$RUNNER_TEMP/skrapeit-maven-java17"
           mkdir -p "$maven_repo/it"
           cp -R build/maven-smoke-test/it/skrape "$maven_repo/it/"
-          for artifact in skrapeit-jvm skrapeit-html-parser-jvm; do
+          artifacts=(skrapeit-jvm skrapeit-html-parser-jvm)
+          if [[ "$STAGED_VERSION" == *-SNAPSHOT ]]; then
+            artifacts+=(skrapeit-browser-blood)
+          fi
+          for artifact in "${artifacts[@]}"; do
             mvn -B -f examples/published-kmp/maven/pom.xml \
               -Dmaven.repo.local="$maven_repo" -Dskrapeit.artifact="$artifact" -Dskrapeit.version="$STAGED_VERSION" \
               org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath \
@@ -314,7 +408,15 @@ jobs:
               echo "Standalone parser resolved an HTTP dependency"
               exit 1
             fi
-            "$JAVA_HOME/bin/java" --class-path "$classpath" examples/published-kmp/maven/ParseTitle.java
+            if [[ "$artifact" == skrapeit-browser-blood ]]; then
+              if [[ "$classpath" =~ /com/microsoft/playwright/|/skrapeit-browser-dom- ]]; then
+                echo "Blood preview resolved a separate browser runtime"
+                exit 1
+              fi
+              "$JAVA_HOME/bin/java" --class-path "$classpath" examples/published-kmp/maven/BloodPreview.java
+            else
+              "$JAVA_HOME/bin/java" --class-path "$classpath" examples/published-kmp/maven/ParseTitle.java
+            fi
           done
 
   playwright_container:
@@ -414,6 +516,8 @@ jobs:
 
   snapshot_release:
     needs:
+      - jvm
+      - windows
       - build
       - staged_publications
       - published_consumer
@@ -435,13 +539,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get latest tag
+      - name: Find the previous library release on master
         id: previous_tag
-        uses: WyriHaximus/github-action-get-previous-tag@v2.1.0
-        with:
-          fallback: 0.0.0
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: bash .github/scripts/library-base.sh >> "$GITHUB_OUTPUT"
 
       - name: Create snapshot version
+        if: steps.previous_tag.outputs.changed == 'true'
         id: version_by_fragment
         uses: christian-draeger/increment-semantic-version@1.2.3
         with:
@@ -466,6 +571,7 @@ jobs:
         run: ./gradlew -p browser/dom/worker bundleWorkers
 
       - name: Publish snapshot to Maven Central
+        if: steps.previous_tag.outputs.changed == 'true'
         env:
           PREVIOUS_TAG: ${{ steps.previous_tag.outputs.tag }}
           NEXT_MINOR: ${{ steps.version_by_fragment.outputs.next-version }}
@@ -501,6 +607,8 @@ jobs:
         uses: gradle/actions/dependency-submission@v6
 
   qodana:
+    needs: scope
+    if: needs.scope.outputs.reports_only != 'true'
     permissions:
       actions: read
       contents: read

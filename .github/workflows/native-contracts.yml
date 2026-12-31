@@ -1,0 +1,252 @@
+name: Native contracts
+
+on:
+  workflow_dispatch:
+    inputs:
+      cli_version:
+        description: "Optional combined CLI rehearsal, e.g. 0.2.0. No release or tag."
+        type: string
+      source:
+        description: "Full master SHA required for a versioned rehearsal"
+        type: string
+  pull_request:
+    paths:
+      - ".github/workflows/native-contracts.yml"
+      - "buildSrc/**"
+      - "gradle/**"
+      - "gradle.properties"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "dsl/**"
+      - "html-parser/**"
+      - "fetcher/base/**"
+      - "fetcher/async/**"
+      - "browser/build.gradle.kts"
+      - "browser/src/**"
+      - "browser/dom/build.gradle.kts"
+      - "browser/dom/worker/**"
+      - "browser/dom/protocol/**"
+      - "browser/dom/src/**"
+      - "skills/skrape-cli/**"
+      - "cli/build.sh"
+      - "cli/release/**"
+      - "cli/contracts/v1/**"
+      - "cli/examples/four-shops/**"
+      - "cli/app/**"
+      - "cli/dom/**"
+      - "cli/CLI-NOTICES.txt"
+      - "cli/engine/**"
+      - "cli/gradle.properties"
+      - "cli/http/**"
+      - "cli/settings.gradle.kts"
+      - "examples/published-kmp/**"
+      - "tools/verification/**"
+      - "!html-parser/README.md"
+      - "!html-parser/measurements/README.md"
+      - "!cli/dom/README.md"
+      - "!cli/dom/session.md"
+      - "!cli/http/README.md"
+      - "!cli/http/listings.md"
+      - "!examples/published-kmp/README.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: macos-26
+    timeout-minutes: 95
+    outputs:
+      package_digest: ${{ steps.inventory.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Require a reviewed master revision for a versioned CLI
+        if: inputs.cli_version != '' || inputs.source != ''
+        env:
+          VERSION: ${{ inputs.cli_version }}
+          SOURCE: ${{ inputs.source }}
+        run: |
+          [[ $GITHUB_REF == refs/heads/master && $SOURCE == "$GITHUB_SHA" ]] || exit 1
+          [[ ${#VERSION} -le 64 && $VERSION =~ ^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]] || exit 1
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-37.0"
+      - name: Check host and worker cleanup assertions
+        run: python3 -B cli/dom/test_qualification.py
+      - name: Verify the desktop artifacts, ABI and macOS tests
+        run: bash tools/verification/check-native-contracts.sh
+      - name: Collect cross-compiled Linux tests
+        run: |
+          for target in linuxX64 linuxArm64; do
+            mkdir -p "build/tests/$target"
+            cp "examples/published-kmp/http/build/bin/$target/debugExecutable/http.kexe" "build/tests/$target/http"
+            cp tools/verification/http-fixture.py "build/tests/$target/"
+            for project in fetcher/base browser browser/dom examples/published-kmp/{parser,contracts}; do
+              cp "$project/build/bin/$target/debugTest/test.kexe" "build/tests/$target/${project##*/}"
+            done
+          done
+      - name: Verify the offline DOM consumer and collect matching Linux workers
+        run: bash tools/verification/check-native-dom.sh
+      - name: Run the published JVM and macOS online consumers outside the checkout
+        run: bash tools/verification/check-native-online.sh 0.0.0-native-contracts
+      - name: Check CLI grants and the HTTP provider against the staged library
+        run: bash tools/verification/check-cli-http.sh 0.0.0-native-contracts
+      - name: Verify the public CLI and worker layouts over 1000 sessions
+        env:
+          CLI_QUALIFY: "true"
+          CLI_CANDIDATE: ${{ inputs.cli_version }}
+        run: bash tools/verification/check-cli-dom.sh 0.0.0-native-contracts
+      - name: Check both archives and record the complete payload
+        id: inventory
+        working-directory: cli/build/packages
+        run: |
+          files=(cli-v*/*)
+          [[ ${#files[@]} == 8 ]] || exit 1
+          export LC_ALL=C
+          echo "digest=$(shasum -a 256 "${files[@]}" | sort | shasum -a 256 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: combined-cli
+          path: cli/build/packages/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-contract-tests
+          path: build/tests/
+          if-no-files-found: error
+          retention-days: 1
+
+  linux:
+    needs: contracts
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linuxX64
+            os: ubuntu-24.04
+          - target: linuxArm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-contract-tests
+      - name: Verify native HTTP and the standalone parser on Linux
+        working-directory: ${{ matrix.target }}
+        shell: bash
+        run: |
+          chmod +x http parser
+          python3 http-fixture.py ./http
+          docker run --rm --network=none --user=65534:65534 --read-only --cap-drop=ALL \
+            --security-opt=no-new-privileges -v "$PWD:/tests:ro" ubuntu:24.04 sh -ec '
+              ldd /tests/http
+              ldd /tests/parser
+              ! ldd /tests/http | grep -Eq "not found|libcurl|libssl|libcrypto" || exit 1
+              ! ldd /tests/parser | grep -Eq "not found|libcurl|libssl|libcrypto|libz\." || exit 1
+              /tests/parser
+            ' | tee minimal.log
+          grep -F 'ParserTest.parsesWithoutTheHttpOrBrowserModules' minimal.log
+      - name: Run library and consumer tests on the target architecture
+        working-directory: ${{ matrix.target }}
+        shell: bash
+        run: |
+          for suite in base browser dom contracts; do
+            chmod +x "$suite"
+            "./$suite" | tee "$suite.log"
+            grep -Eq 'PASSED +\] [1-9][0-9]* tests?\.' "$suite.log"
+          done
+          grep -F 'PublishedDomTest.keepsCookiesAndResumesActionsAfterARedirect' contracts.log
+      - name: Exercise isolated sessions in a standalone Kotlin application
+        working-directory: ${{ matrix.target }}/dom-worker
+        run: bash check-worker.sh "${{ matrix.target }}"
+      - name: Check HTTP and online DOM parity with the CLI recipe engine
+        working-directory: ${{ matrix.target }}/online
+        shell: bash
+        run: |
+          chmod +x online
+          target="${{ matrix.target }}"
+          digest=$(awk -v target="$target" '$2 == target {print $1}' SHA256SUMS)
+          python3 fixture.py ./online "$target" "$digest"
+      - name: Verify the HTTP CLI with an isolated shop
+        if: matrix.target == 'linuxX64'
+        working-directory: linuxX64/cli-http
+        shell: bash
+        run: |
+          chmod +x policy skrape-public skrape-fixture
+          ./policy | tee policy.log
+          grep -F 'DestinationPolicyTest.rejectsPrivateAndSpecialAddressesBeforeConnecting' policy.log
+          ldd ./skrape-public | tee linkage.log
+          ! grep -Eq 'not found|libcurl|libssl|libcrypto' linkage.log || exit 1
+          python3 check.py ./skrape-public ./skrape-fixture quote.html
+          python3 -B listings.py ./skrape-fixture
+      - name: Verify the signed rehearsal archives, offline rendering and cleanup
+        if: matrix.target == 'linuxX64'
+        working-directory: linuxX64/dom-cli
+        run: python3 -B check.py linuxX64 --qualify
+      - name: Exercise one granted shop with the isolated CLI worker
+        if: matrix.target == 'linuxX64'
+        working-directory: linuxX64/dom-online
+        run: |
+          chmod +x skrape-public skrape-fixture
+          python3 online.py ./skrape-fixture ./skrape-public
+          python3 -B jobs.py ./skrape-fixture
+          python3 -B live.py ./skrape-fixture
+
+  attest_cli:
+    needs: [contracts, linux]
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.cli_version != '' &&
+      github.repository == 'skrapeit/skrape.it' && github.ref == 'refs/heads/master' &&
+      inputs.source == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: combined-cli
+          path: verified
+      - name: Require both platform archives and check provenance inputs
+        env:
+          VERSION: ${{ inputs.cli_version }}
+          EXPECTED: ${{ needs.contracts.outputs.package_digest }}
+        working-directory: verified
+        run: |
+          export LC_ALL=C
+          test "$(sha256sum cli-v*/* | sort | sha256sum | cut -d' ' -f1)" = "$EXPECTED"
+          cd "cli-v$VERSION"
+          for target in macos-arm64 linux-x64; do
+            name="skrape-cli-v$VERSION-$target"
+            jq -e --arg sha "$GITHUB_SHA" --arg version "$VERSION" --arg target "$target" \
+              '.source == $sha and .version == $version and .platform == $target and .engines == ["html","http","dom"]' "$name.json"
+            sha256sum --strict -c "$name.sha256"
+            test "$(sha256sum "$name.tar.gz" | cut -d' ' -f1)" = "$(jq -r .sha256 "$name.json")"
+            test "$(sha256sum "$name.cdx.json" | cut -d' ' -f1)" = "$(jq -r .sbomSha256 "$name.json")"
+          done
+          test "$(find .. -type f | wc -l)" = 8
+      - uses: actions/attest@v4
+        with:
+          subject-path: 'verified/cli-v*/*'
+      - name: Verify attestations against the approved workflow and revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in verified/cli-v*/*; do
+            gh attestation verify "$file" --repo skrapeit/skrape.it --source-digest "$GITHUB_SHA" \
+              --source-ref refs/heads/master --signer-workflow skrapeit/skrape.it/.github/workflows/native-contracts.yml
+          done

@@ -12,11 +12,11 @@ JDK APIs. CI runs the tests on both JDK 17 and 25 on Ubuntu and Windows. To sele
 locally, run `./gradlew check -PtestJavaVersion=17` (the default is 25).
 
 Install the Android compile SDK for the Android target. To run the full target matrix locally,
-use macOS with Xcode and an Apple Silicon iOS simulator. For the standalone parser, also
-install the tvOS and watchOS simulator runtimes in Xcode. With either missing, Gradle still links
-that test binary and skips running it. Run `:html-parser:linuxX64Test` on Linux and
-`:html-parser:mingwX64Test` on Windows. WasmJS tests use Node and WASI tests use Wasmtime. Kotlin/JS runs tests in Node and
-Chrome, with JS tooling dependencies pinned in the Yarn lockfile.
+use macOS with Xcode and an Apple Silicon iOS simulator. For the standalone parser and Markdown,
+also install the tvOS and watchOS simulator runtimes in Xcode. With either missing, Gradle still links
+that test binary and skips running it. Run `:html-parser:linuxX64Test :markdown:linuxX64Test` on Linux
+and `:html-parser:mingwX64Test :markdown:mingwX64Test` on Windows. WasmJS tests use Node and WASI tests use Wasmtime.
+Kotlin/JS runs tests in Node and Chrome, with JS tooling dependencies pinned in the Yarn lockfile.
 
 WireMock runs on loopback with dynamic ports and starts only when a test uses it.
 The HTTPBin tests for POST bodies and basic authentication still require Docker.
@@ -91,10 +91,11 @@ projects need the same page. Keep browser actions and assertions with the caller
 
 ### Reviewing public API changes
 
-All 18 published modules enable [Kotlin ABI validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
-through the two library conventions. The eleven multiplatform modules each track separate JVM
-and Android signatures plus a KLIB dump covering JS and Native. The standalone parser and DSL also include Wasm.
-The seven JVM adapters and integrations each track JVM signatures. The aggregate artifact
+The 18 release modules and the snapshot-only Markdown and Blood Browser modules enable
+[Kotlin ABI validation](https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html)
+through the two library conventions. The twelve multiplatform modules in a snapshot build track separate JVM
+and Android signatures plus a KLIB dump covering JS and Native. The parser, DSL and Markdown also include Wasm.
+Seven JVM adapters and integrations track JVM signatures in releases, eight in snapshots. The aggregate artifact
 has a baseline of its own. Examples, test utilities and integration test projects have none.
 
 Run `./gradlew checkKotlinAbi` to compare compiled public signatures with the versioned
@@ -129,6 +130,22 @@ publication and checks JVM, Android host tests, iOS and Kotlin/JS.
 
 ### Publication checks in CI
 
+On pull requests to master, the Ubuntu `scope` job compares the merge commit with
+its first parent. Only [known documentation paths](.github/scripts/ci_scope.py)
+and the two browser comparison tables qualify for the shorter check.
+Run `python3 -B .github/scripts/check_reports.py` to check local links in tracked
+Markdown and verify completeness, expected outcomes and statistics in the tables.
+Reproducing the measurements still requires the raw reports. Run the CI unit
+tests with `python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'`.
+
+Other changes, including packaged Markdown, fixtures and mixed diffs, take the
+full path. Manual rehearsals always take that path. Windows builds on both JDKs
+and a JDK 25 parser and browser test run on Ubuntu start independently of the Mac.
+The full Ubuntu builds still wait for the staged workers and measure coverage.
+Changes to the library build workflow exercise `cli/release/test-history.sh`
+on Ubuntu. The CLI preview still tests the archive on both hosts when packaging
+inputs change.
+
 `staged_publications` builds the complete Maven repository on macOS, verifies its
 contents and uploads `staged-maven-repository`. All consumer jobs download this artifact
 from the same workflow run. They can start as soon as the upload finishes.
@@ -139,6 +156,12 @@ from the same workflow run. They can start as soon as the upload finishes.
 - `published_consumer (portable)` runs JVM, Android host, Node.js and Chrome tests on Linux.
 - `maven_consumer`, `android` and `playwright_container` check the Java 17 POM, the two
   emulator versions and the isolated container independently.
+
+If GitHub explicitly reports that a hosted Mac never picked up a job, the
+[retry workflow](.github/workflows/retry-macos.yml) can retry that job and its
+dependants once on a current, same-repository PR. It checks for required
+artifacts first. It leaves test failures, cancellations by users, superseded
+runs and release workflows alone.
 
 For a transient consumer failure, re-run the failed job in the original Actions run
 while its artifact is available. If staging failed or the artifact expired, re-run
@@ -185,6 +208,54 @@ repository for all [consumer jobs](#publication-checks-in-ci). Review the test r
 the staging summary and [migration guide](docs/2.0/migration.md). An earlier
 [rc.1 report](https://github.com/skrapeit/skrape.it/issues/315) illustrates the review.
 
+### Verify the signed Central upload offline
+
+The [release workflow](.github/workflows/release.yml) signs one fresh Maven repository.
+`verifyReleasePublication` checks the same publication model as `verifyPublication` and
+records the SHA-256 of every expected file and detached signature. The
+[bundle check](.github/scripts/central_bundle.py) omits artifact-level
+`maven-metadata-local.xml`, rejects other extra, missing or changed files, and generates
+MD5, SHA-1, SHA-256 and SHA-512 sidecars for payloads. GnuPG checks the files read
+back from the ZIP against the expected primary fingerprint. The upload step has no
+signing key. It checks the ZIP digest again and sends those exact bytes once.
+Only a matching `PUBLISHED` deployment allows tagging. After an interrupted upload,
+check the deployment in Central before retrying.
+
+Run the failure cases without credentials or network access.
+
+```sh
+python3 -B -m unittest discover -s .github/scripts -p 'test_central_bundle.py'
+```
+
+For a full rehearsal on macOS, use the same worker build as above, JDK 25 and
+GnuPG with `--assert-signer`. Run the following in a subshell with a disposable
+key. The temporary directory contains the test key and can be discarded after review.
+Only the release workflow uploads a bundle.
+
+```sh
+(
+  set -eu
+  export RUNNER_TEMP="$(mktemp -d)" RELEASE_VERSION=2.0.0-rc.3
+  export GNUPGHOME="$RUNNER_TEMP/keys" GITHUB_STEP_SUMMARY="$RUNNER_TEMP/summary"
+  mkdir -m 700 "$GNUPGHOME"
+  gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key \
+    'Local rehearsal <test@example.invalid>' rsa2048 sign 1d
+  gpg --armor --export > "$RUNNER_TEMP/test.asc"
+  export SIGNER="$(gpg --with-colons --list-keys | awk -F: '$1=="fpr"{print $10;exit}')"
+  repo="$RUNNER_TEMP/repository"
+  ORG_GRADLE_PROJECT_signingInMemoryKey="$(gpg --batch --armor --export-secret-keys)" \
+  ORG_GRADLE_PROJECT_signingInMemoryKeyPassword='' \
+    ./gradlew --no-daemon publishToMavenLocal "-PVERSION_NAME=$RELEASE_VERSION" \
+      "-Dmaven.repo.local=$repo" -PsignAllPublications=true --no-configuration-cache
+  ./gradlew :verification:verifyReleasePublication "-PskrapeitRepository=$repo" \
+    "-PskrapeitVersion=$RELEASE_VERSION"
+  python3 -B .github/scripts/central_bundle.py prepare "$repo" build/verified-release.json \
+    "$RUNNER_TEMP/central.zip" --public-key "$RUNNER_TEMP/test.asc"
+  cat "$GITHUB_STEP_SUMMARY"
+  echo "$RUNNER_TEMP"
+)
+```
+
 ### Publish a candidate or final release
 
 1. Confirm the [Central usage](https://central.sonatype.com/publishing/usage?org=skrape)
@@ -217,8 +288,9 @@ After locally staging all targets, run `./gradlew :verification:verifyPublicatio
 The checks default to `build/maven-smoke-test` and `VERSION_NAME`. Set `-PskrapeitRepository`
 and `-PskrapeitVersion` to verify a different repository or version.
 
-Publishing keeps using the existing GitHub repository secrets. The workflows map them to the
-property names expected by the Maven Central publishing plugin:
+Snapshot publishing uses the Gradle plugin. The release workflow uses the same
+signing properties during staging, then maps the two Sonatype token secrets to
+`CENTRAL_USERNAME` and `CENTRAL_PASSWORD` only for the verified ZIP upload.
 
 | Existing repository secret | Gradle environment variable |
 | --- | --- |
