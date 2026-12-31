@@ -1,7 +1,7 @@
 import java.io.File
 import java.nio.file.Files
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
+import strikt.api.expectThrows
 import org.junit.jupiter.api.io.TempDir
 import strikt.api.expectThat
 import strikt.assertions.*
@@ -14,16 +14,16 @@ class ReportsTest {
         val page = root.resolve("notes.md")
         page.writeText("[link](a%20b.md#test-first)\n```\n[fake](absent)\n```\n[remote]: https://example.org")
         fun check() = Links(root).check(page)
-        assertThrows<IllegalArgumentException> { check() }
+        expectThrows<IllegalArgumentException> { check() }
         val target = root.resolve("a b.md")
         target.writeText("# Other")
-        assertThrows<IllegalArgumentException> { check() }
+        expectThrows<IllegalArgumentException> { check() }
         target.writeText("# `Test` first!")
         check()
         target.delete()
-        assertThrows<IllegalArgumentException> { check() }
+        expectThrows<IllegalArgumentException> { check() }
         Files.createSymbolicLink(target.toPath(), root.parentFile.resolve("outside.md").toPath())
-        assertThrows<IllegalArgumentException> { check() }
+        expectThrows<IllegalArgumentException> { check() }
     }
 
     private fun tables(names: List<String>, legacy: Boolean = false) {
@@ -59,12 +59,12 @@ class ReportsTest {
         }
         for (invalid in listOf(series(5).take(4), series(27) + "repeatAA", series(5) + "repeatF")) {
             tables(invalid)
-            assertThrows<IllegalArgumentException> { reports.check() }
+            expectThrows<IllegalArgumentException> { reports.check() }
         }
         tables(series(7))
         val table = root.resolve("browser-comparison.csv")
         table.writeText(table.readText().replaceFirst(",30,30,30,30,30,30,30,30,", ",30,30,30,30,30,30,30,29,"))
-        assertThrows<IllegalArgumentException> { reports.check() }
+        expectThrows<IllegalArgumentException> { reports.check() }
     }
 
     @Test
@@ -79,7 +79,7 @@ class ReportsTest {
             rows.dropLast(1) + rows.last().replace("0".repeat(63), "f".repeat(63)),
         )) {
             file.writeText(invalid.joinToString("\n"))
-            assertThrows<IllegalArgumentException> { ComparisonTables(root).check() }
+            expectThrows<IllegalArgumentException> { ComparisonTables(root).check() }
         }
     }
 }

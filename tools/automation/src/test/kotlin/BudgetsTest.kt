@@ -1,7 +1,7 @@
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.node.ObjectNode
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
+import strikt.api.expectThrows
 import java.io.File
 import strikt.api.expectThat
 import strikt.assertions.*
@@ -52,7 +52,7 @@ class BudgetsTest {
     @Test
     fun rejectsDuplicateFieldsAndInvalidNumbers() {
         for (input in listOf("""{"raw":[{"status":"timeout","status":"pass"}]}""", """{"cpuMs": Infinity}""", """{"elapsedMs":NaN}""")) {
-            assertThrows<JsonProcessingException> { json.readTree(input) }
+            expectThrows<JsonProcessingException> { json.readTree(input) }
         }
     }
 
@@ -60,11 +60,11 @@ class BudgetsTest {
     fun rejectsIncompatibleRepeatedOrFailedReports() {
         val first = report(1)
         val next = report(2)
-        assertThrows<IllegalArgumentException> { compare(first, first) }
-        assertThrows<IllegalArgumentException> { compare(first, report(0)) }
+        expectThrows<IllegalArgumentException> { compare(first, first) }
+        expectThrows<IllegalArgumentException> { compare(first, report(0)) }
         fun invalid(modify: (ObjectNode) -> Unit) {
             val other = next.deepCopy().also(modify)
-            assertThrows<IllegalArgumentException> { compare(first, other) }
+            expectThrows<IllegalArgumentException> { compare(first, other) }
         }
         for (field in listOf("os", "jvm", "revision", "resourcePolicy", "started")) {
             invalid { (it["host"] as ObjectNode).put(field, "different") }

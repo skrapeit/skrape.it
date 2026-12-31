@@ -1,6 +1,6 @@
 import java.io.File
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
+import strikt.api.expectThrows
 import org.junit.jupiter.api.io.TempDir
 import strikt.api.expectThat
 import strikt.assertions.*
@@ -30,7 +30,7 @@ class HistoryTest {
         val history = History(root)
         git("init", "-q")
         commit("Initial library", "lib")
-        assertThrows<IllegalStateException> { history.previous() }
+        expectThrows<IllegalStateException> { history.previous() }
         git("tag", "2.0.0-rc.2")
         commit("feat(cli): preview", "cli/app", "skills/skrape-cli/SKILL.md")
         git("tag", "-a", "cli-v0.1.0", "-m", "Local preview")
@@ -78,10 +78,10 @@ class HistoryTest {
         fun candidate(ref: String = "refs/heads/master", commit: String = "abc", version: String = "2.0.0-rc.3") =
             checkCandidate(ref, "abc", commit, version, "abc")
         candidate()
-        assertThrows<IllegalArgumentException> { candidate(commit = "ab") }
-        assertThrows<IllegalArgumentException> { candidate(ref = "refs/tags/test") }
+        expectThrows<IllegalArgumentException> { candidate(commit = "ab") }
+        expectThrows<IllegalArgumentException> { candidate(ref = "refs/tags/test") }
         for (bad in listOf("v2.0.0", "2.0.0-SNAPSHOT", "", "2.0.0-rc..2")) {
-            assertThrows<IllegalArgumentException> { candidate(version = bad) }
+            expectThrows<IllegalArgumentException> { candidate(version = bad) }
         }
     }
 

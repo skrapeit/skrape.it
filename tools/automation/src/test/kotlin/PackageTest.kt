@@ -4,7 +4,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
+import strikt.api.expectThrows
 import org.junit.jupiter.api.io.TempDir
 import strikt.api.expectThat
 import strikt.assertions.*
@@ -40,9 +40,9 @@ class PackageTest {
 
     @Test
     fun refusesInvalidVersionsAndRequiresDevelopmentTagForLocalBuild() {
-        assertThrows<IllegalArgumentException> { assemble(version = "0.3.0") }
-        assertThrows<IllegalArgumentException> { CliPackage("linuxX64", "cli-v1.2." + "1".repeat(61), cli.source, false) }
-        assertThrows<IllegalArgumentException> { CliPackage("linuxX64", cli.tag, "local", true) }
+        expectThrows<IllegalArgumentException> { assemble(version = "0.3.0") }
+        expectThrows<IllegalArgumentException> { CliPackage("linuxX64", "cli-v1.2." + "1".repeat(61), cli.source, false) }
+        expectThrows<IllegalArgumentException> { CliPackage("linuxX64", cli.tag, "local", true) }
         expectThat(assets.exists()).isFalse()
         val dev = CliPackage("linuxX64", "cli-v0.3.0-dev", "local", true)
         assemble(dev, version = dev.version)
@@ -57,7 +57,7 @@ class PackageTest {
         expectThat(shopExamples(root).keys).isEqualTo(original.keys)
         val link = root.resolve("a.html").also { it.delete() }
         Files.createSymbolicLink(link.toPath(), privateFile.toPath())
-        assertThrows<IllegalArgumentException> { shopExamples(root) }
+        expectThrows<IllegalArgumentException> { shopExamples(root) }
     }
 
     @Test
@@ -67,7 +67,7 @@ class PackageTest {
             val file = assets.resolve(cli.base + suffix)
             val bytes = file.readBytes()
             file.appendText("changed")
-            assertThrows<IllegalArgumentException> { assemble(verify = output) }
+            expectThrows<IllegalArgumentException> { assemble(verify = output) }
             expectThat(output.exists()).isFalse()
             file.writeBytes(bytes)
         }
@@ -79,7 +79,7 @@ class PackageTest {
             files + ("skrape" to "forged".toByteArray())).withIndex()) {
             val archive = root.resolve("$index.tar.gz")
             packTar(archive, invalid)
-            assertThrows<IllegalArgumentException> { verifyTar(archive, files, output) }
+            expectThrows<IllegalArgumentException> { verifyTar(archive, files, output) }
             expectThat(output.exists()).isFalse()
         }
     }
@@ -98,7 +98,7 @@ class PackageTest {
         }
         ZipFile(file).use { jar ->
             expectThat(jar.worker("linuxX64").contentEquals(payload)).isTrue()
-            assertThrows<IllegalArgumentException> { jar.worker("macosArm64") }
+            expectThrows<IllegalArgumentException> { jar.worker("macosArm64") }
         }
     }
 }

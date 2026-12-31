@@ -211,7 +211,7 @@ the staging summary and [migration guide](docs/2.0/migration.md). An earlier
 ### Check the signing key without publishing
 
 Run [Check Maven signing](.github/workflows/check-signing.yml) on `master`.
-It signs a fixed test message in a temporary project using the Gradle wrapper
+It signs a run-specific test message in the isolated `tools/signing-check` build using the Gradle wrapper
 and the three signing secrets. A separate step verifies the signature against
 the published key and pinned primary fingerprint. The workflow has no Central
 credentials and uploads no files. After changing a key or its ID, repeat the
@@ -314,6 +314,7 @@ signing properties during staging, then maps the two Sonatype token secrets to
 
 The Sonatype username/password secrets must contain a **Central Portal user token**. Legacy
 OSSRH tokens do not work with the Central Portal. Use an ASCII-armored signing key and passphrase.
+Set the signing key ID to the signing-capable primary or a signing subkey. The check requires an explicit ID.
 For a [signing subkey](https://docs.gradle.org/current/userguide/signing_plugin.html#sec:in-memory-keys),
 set its ID and confirm that the published key lists signing capability (`S`).
 The release workflow pins the primary fingerprint. On rotation, set the repository variable

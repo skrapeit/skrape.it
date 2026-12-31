@@ -3,8 +3,8 @@ import java.util.zip.ZipFile
 
 internal const val STAGED = "0.0.0-native-contracts"
 internal val repository = File("build/native-contracts").absoluteFile
-internal val targets = listOf("macosArm64", "linuxX64", "linuxArm64")
-internal val cliTargets = targets.take(2)
+internal val cliTargets = listOf("macosArm64", "linuxX64")
+internal val targets = cliTargets + "linuxArm64"
 internal val consumer = File("examples/published-kmp")
 internal const val RESOURCES = "it/skrape/dom"
 internal const val FIXTURE = "tools/verification/http-fixture.py"

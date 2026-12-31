@@ -1,6 +1,6 @@
 import java.io.File
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
+import strikt.api.expectThrows
 import org.junit.jupiter.api.io.TempDir
 import strikt.api.expectThat
 import strikt.assertions.*
@@ -38,7 +38,7 @@ class WorkerTrialTest {
         for (invalid in listOf(bursts.toString().replaceFirst(",0,0\n", ",0,1\n"), bursts.lines().drop(2).joinToString("\n"),
             bursts.toString().replaceFirst("pass", "failed"))) {
             table.writeText(invalid)
-            assertThrows<IllegalArgumentException> { summary() }
+            expectThrows<IllegalArgumentException> { summary() }
         }
     }
 }

@@ -37,6 +37,10 @@ jobs:
             /gradle/wrapper/
             /gradle/libs.versions.toml
             /tools/automation/
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
       - name: Compile trusted default-branch code without the write token
         run: ./gradlew -p tools/automation installTools
       - name: Retry a confirmed runner allocation failure once

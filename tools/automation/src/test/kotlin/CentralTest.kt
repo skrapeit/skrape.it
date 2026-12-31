@@ -5,7 +5,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
+import strikt.api.expectThrows
 import org.junit.jupiter.api.io.TempDir
 import strikt.api.expectThat
 import strikt.assertions.*
@@ -61,11 +61,11 @@ class CentralTest {
         for (extra in listOf("$name.md5", "$name.sha1", "$name.sha256", "$name.sha512", "$name.asc.asc",
             name.replace("/skrapeit-iosarm64-", "/.hidden-"), "../outside", "$name/../file")) {
             val invalid = manifest + mapOf(extra to "abc", "$extra.asc" to "def")
-            assertThrows<IllegalArgumentException> { CentralBundle(invalid, version) }
+            expectThrows<IllegalArgumentException> { CentralBundle(invalid, version) }
         }
-        for (key in manifest.keys) assertThrows<IllegalArgumentException> { CentralBundle(manifest - key, version) }
+        for (key in manifest.keys) expectThrows<IllegalArgumentException> { CentralBundle(manifest - key, version) }
         for (value in listOf("2.0.0", "2.0.0-SNAPSHOT", "")) {
-            assertThrows<IllegalArgumentException> { CentralBundle(manifest, value) }
+            expectThrows<IllegalArgumentException> { CentralBundle(manifest, value) }
         }
     }
 
@@ -75,20 +75,20 @@ class CentralTest {
             val file = repository.resolve(path)
             val original = file.readBytes()
             file.delete()
-            assertThrows<IllegalArgumentException> { pack() }
+            expectThrows<IllegalArgumentException> { pack() }
             file.writeText("modified")
-            assertThrows<IllegalArgumentException> { pack() }
+            expectThrows<IllegalArgumentException> { pack() }
             file.writeBytes(original)
         }
         for (extra in listOf("extra.jar", "extra.jar.asc", ".hidden", "$name.sha1", "other/older.pom")) {
             val file = repository.resolve(extra)
             file.parentFile.mkdirs()
             file.writeText("unexpected")
-            assertThrows<IllegalArgumentException> { pack() }
+            expectThrows<IllegalArgumentException> { pack() }
             file.delete()
         }
         Files.createSymbolicLink(repository.resolve("link").toPath(), repository.resolve(name).toPath())
-        assertThrows<IllegalArgumentException> { pack() }
+        expectThrows<IllegalArgumentException> { pack() }
     }
 
     @Test
@@ -107,7 +107,7 @@ class CentralTest {
                 output.putNextEntry(ZipEntry(name + suffix))
                 output.write("modified".toByteArray())
             }
-            assertThrows<IllegalArgumentException> { bundle.verify(modified, root.resolve("check")) }
+            expectThrows<IllegalArgumentException> { bundle.verify(modified, root.resolve("check")) }
         }
     }
 
@@ -145,7 +145,7 @@ class CentralTest {
                 status(states.removeFirst())
             }
         }
-        assertThrows<IllegalArgumentException> { publish(bytes, "modified", fake) }
+        expectThrows<IllegalArgumentException> { publish(bytes, "modified", fake) }
         expectThat(submits).isEqualTo(0)
         publish(bytes, bytes.digest(), fake) { waits++ }
         expectThat(submits).isEqualTo(1)
@@ -159,7 +159,7 @@ class CentralTest {
         for (response in listOf(status("FAILED"), status("PUBLISHED", "other"), status("PENDING"))) {
             var submits = 0
             val fake = Portal { path, _, _ -> if (path.startsWith("upload")) id.also { submits++ } else response }
-            assertThrows<IllegalStateException> { publish(bytes, bytes.digest(), fake) {} }
+            expectThrows<IllegalStateException> { publish(bytes, bytes.digest(), fake) {} }
             expectThat(submits).isEqualTo(1)
         }
     }
