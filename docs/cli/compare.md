@@ -1,20 +1,26 @@
 # Compare four shops with the CLI
 
 Compare offers for the same product and destination using four saved pages.
-[Install the CLI and set `binary` and `examples`](first-job.md#install).
+[Install the CLI](first-job.md#install).
 The example runs offline and writes its evidence to your working directory.
 
 ## Check the job
 
-Use a fresh name for the output directory. Only retain HTML you have
+With Homebrew, copy the sample files into an empty working directory.
+
+```sh
+cp -R "$(brew --prefix skrape)/libexec/shops" .
+```
+
+With the Linux archive, work in the extracted directory. It already contains
+`shops/`. Save each run to a fresh directory and only retain HTML you have
 permission to store.
 
 ```sh
-job="$examples/shops/job.json"
-"$binary" validate "$job"
-"$binary" run "$job" --save offers --save-inputs
-"$binary" explain offers --source D
-"$binary" replay offers --offline
+skrape validate shops/job.json
+skrape run shops/job.json --save offers --save-inputs
+skrape explain offers --source D
+skrape replay offers --offline
 ```
 
 [See the decision rules and assertions](../../cli/examples/four-shops/README.md).

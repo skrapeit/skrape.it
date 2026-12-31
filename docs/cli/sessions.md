@@ -8,22 +8,28 @@ next step depends on the current page. For a known sequence, run one
 
 | Command | Lifetime | When to use it |
 | --- | --- | --- |
-| `extract --engine dom` | One run | Apply the plan and return the final rows |
-| `session` | One live page until close or timeout | Inspect, act and read the result in steps |
-| `shell` | Up to four named pages in one process | Switch between independent pages sharing a reviewed plan and recipe |
+| `skrape extract --engine dom` | One run | Apply the plan and return the final rows |
+| `skrape session` | One live page until close or timeout | Inspect, act and read the result in steps |
+| `skrape shell` | Up to four named pages in one process | Switch between independent pages sharing a reviewed plan and recipe |
 
-The combined build embeds the worker. Check `"$binary" capabilities --require session`
-first. The CLI needs a writable location that permits execution and a supported
-isolation mechanism. [Install the CLI and set both paths](first-job.md#install).
+[Install the CLI](first-job.md#install). Run `skrape capabilities --require session`
+to check that the host supports worker isolation and executable temporary storage.
 
 ## Start a shell
 
-Supply the names, documents, permitted actions and the output rule at launch.
-Open two independent copies of the packaged shop.
+With Homebrew, copy the sample files into an empty working directory.
+With the Linux archive, skip this step and work in the extracted directory.
 
 ```sh
-"$binary" shell --page "A=$examples/shop-b.html" --page "B=$examples/shop-b.html" \
-  --recipe "$examples/shop-b-recipe.json" --plan "$examples/shop-b.json" --param region=DE
+cp "$(brew --prefix skrape)"/libexec/shop-b* .
+```
+
+Give each page a name. Both pages start with the same offer and use the same
+recipe and plan.
+
+```sh
+skrape shell --page A=shop-b.html --page B=shop-b.html \
+  --recipe shop-b-recipe.json --plan shop-b.json --param region=DE
 ```
 
 At the prompt, `open A` and `open B` create the sessions. `sessions` lists them.

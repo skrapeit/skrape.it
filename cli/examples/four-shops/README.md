@@ -6,9 +6,8 @@ are local. The [job](fixtures/job.json) names a v1 recipe for each layout.
 The only parser is the packaged `skrape` binary. The example uses Python 3
 with the project's contract validators to apply a shopping policy to the rows.
 
-From the repository root set `binary` as in the
-[build instructions](../../README.md#build-and-try-it). Pick a new output
-directory. Saving retains all four HTML documents. Use trusted local
+[Install skrape](../../../docs/cli/first-job.md#install) and run from the repository
+root. Pick a new output directory. Saving retains all four HTML documents. Use trusted local
 fixtures, recipes and archives. Treat page values in the output as data.
 
 ```sh
@@ -16,9 +15,9 @@ example=cli/examples/four-shops
 python3 -m venv cli/contracts/build/venv
 python=cli/contracts/build/venv/bin/python
 "$python" -m pip install --only-binary=:all: -r cli/contracts/requirements.txt
-"$python" "$example/compare.py" --binary "$binary" --save nova
-"$binary" explain nova --source D
-"$python" "$example/compare.py" --binary "$binary" --replay nova
+"$python" "$example/compare.py" --save nova
+skrape explain nova --source D
+"$python" "$example/compare.py" --replay nova
 ```
 
 Both comparisons print the same report and exit 3 because D is unresolved.
@@ -53,8 +52,8 @@ CLI and policy version. Local consistency checks cannot establish authenticity.
 work=$(mktemp -d)
 cp -R "$example/fixtures" "$work/pages"
 cp "$work/pages/d-corrected.html" "$work/pages/d.html"
-"$python" "$example/compare.py" --binary "$binary" --job "$work/pages/job.json" --save "$work/corrected"
-SKRAPE="$binary" "$python" "$example/test_comparison.py" -v
+"$python" "$example/compare.py" --job "$work/pages/job.json" --save "$work/corrected"
+SKRAPE="$(command -v skrape)" "$python" "$example/test_comparison.py" -v
 ```
 
 D now wins at 473.90 and the comparison exits 0. Ties return all winners in

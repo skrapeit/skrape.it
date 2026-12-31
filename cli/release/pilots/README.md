@@ -61,15 +61,16 @@ for a changed price. Do not upload the temporary inputs or print page data.
 
 ```sh
 set -eu
-binary="$PWD/build/channel-test/linux-x64/payload/skrape"
+test -x build/channel-test/linux-x64/payload/skrape
+export PATH="$PWD/build/channel-test/linux-x64/payload:$PATH"
 work=$(mktemp -d)
 cp cli/contracts/regression/*.json cli/contracts/regression/*.html "$work/"
-"$binary" run "$work/job.json" --save "$work/baseline" --save-inputs >/dev/null
-"$binary" replay "$work/baseline" --offline >/dev/null
-"$binary" test "$work/job.json" --against "$work/baseline" --key id >/dev/null
+skrape run "$work/job.json" --save "$work/baseline" --save-inputs >/dev/null
+skrape replay "$work/baseline" --offline >/dev/null
+skrape test "$work/job.json" --against "$work/baseline" --key id >/dev/null
 cp cli/contracts/regression/amount.html "$work/offer.html"
 code=0
-"$binary" test "$work/job.json" --against "$work/baseline" --key id >/dev/null || code=$?
+skrape test "$work/job.json" --against "$work/baseline" --key id >/dev/null || code=$?
 test "$code" -eq 3
 ```
 

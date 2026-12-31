@@ -9,7 +9,7 @@ It ships with the examples, outside the native command.
 
 ## Try it locally
 
-From the repository root, set `binary` to the [local executable](../../README.md).
+[Install skrape](../../../docs/cli/first-job.md#install) and run from the repository root.
 Use a new private directory for the files.
 
 ```sh
@@ -20,7 +20,7 @@ fixtures=cli/contracts/studio
 "$python" "$profile" import < "$fixtures/request.json" > "$work/binding.json"
 "$python" -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["recipe"]))' \
   < "$work/binding.json" > "$work/recipe.json"
-"$binary" extract "$fixtures/page.html" --recipe "$work/recipe.json" > "$work/local.json"
+skrape extract "$fixtures/page.html" --recipe "$work/recipe.json" > "$work/local.json"
 "$python" "$profile" export < "$work/binding.json" > "$work/request.json"
 ```
 

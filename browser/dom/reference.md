@@ -647,9 +647,9 @@ requests. A timer updates the selected offer from 48,900 to 49,900 cents.
 Denying the module must stop at hop 3. Treat this as a failed acquisition.
 Never infer a deleted product or rewrite the baseline from that failure.
 
-To test a rule change separately, use the [CLI quickstart](../../cli/release/QUICKSTART.md)
-with its saved public HTML. Run `./skrape test job.json --against baseline --key variant`
-against the fixed input. Use `./skrape diff baseline candidate --key variant`
+To test a rule change separately, use the [CLI regression guide](../../cli/README.md#validate-and-regression-test-local-fixtures)
+with its saved public HTML. Run `skrape test job.json --against baseline --key id`
+against the fixed input. Use `skrape diff baseline candidate --key id`
 for two saved runs with the same rule. CLI replay reads the saved input without
 executing any of its scripts. If both input and rule changed, run both controls
 before drawing a conclusion.

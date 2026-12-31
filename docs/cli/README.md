@@ -6,22 +6,27 @@ the same parser and CSS selectors. The CLI and MCP share a JSON rule format.
 
 The **0.2.0 Developer Preview** includes HTTP, domBrowser, sessions and
 local MCP in one executable. It runs on Apple Silicon and glibc Linux x64
-without a JDK, browser or account. [Install the CLI](first-job.md) or
-[check host requirements](distribution.md).
+without a JDK, browser or account.
+
+```sh
+brew install skrape-it/tap/skrape
+```
+
+[Run your first command](first-job.md#extract-a-value) · [Linux archive and host requirements](distribution.md)
 
 ## Choose a command
 
 | Goal | Start with | What to check |
 | --- | --- | --- |
-| Discover supported features | `capabilities --json` | The actual binary and host |
-| Explore saved HTML | `inspect` | Candidate scopes and selectors |
-| Read one field or several rows | `extract` | Match counts and field types |
-| Check a rule before a run | `validate` | Validation diagnostics |
-| Evaluate named sources together | `run` | Each source and the final summary |
-| Understand a saved value | `explain` | Field references and competing matches |
-| Verify saved inputs again | `replay --offline` | Input availability and runtime compatibility |
-| Decide between browser actions | `session` or `shell` | The current page and revision |
-| Give tools to an agent | `mcp` | Documents, jobs or actions granted by the host |
+| Discover supported features | `skrape capabilities --json` | The actual binary and host |
+| Explore saved HTML | `skrape inspect` | Candidate scopes and selectors |
+| Read one field or several rows | `skrape extract` | Match counts and field types |
+| Check a rule before a run | `skrape validate` | Validation diagnostics |
+| Evaluate named sources together | `skrape run` | Each source and the final summary |
+| Understand a saved value | `skrape explain` | Field references and competing matches |
+| Verify saved inputs again | `skrape replay RUN --offline` | Input availability and runtime compatibility |
+| Decide between browser actions | `skrape session` or `skrape shell` | The current page and revision |
+| Give tools to an agent | `skrape mcp` | Documents, jobs or actions granted by the host |
 
 [Install and run](first-job.md) · [Session controls](sessions.md) · [Full command reference](../../cli/README.md)
 

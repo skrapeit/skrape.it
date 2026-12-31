@@ -1,14 +1,14 @@
 # Extract one public page
 
-The HTTP preview adds an explicit URL input to [extract](../README.md).
+Use [skrape](../../docs/cli/first-job.md#install) with `extract --url` for a fresh response.
 Use an inert file or stdin whenever a saved page answers the question. Use
 only public URLs you have permission to access. The caller grants the initial
 origin for this invocation. A recipe, job or page cannot grant network access.
 
 ```sh
-skrape-public capabilities --json
-skrape-public extract --url https://shop.example/offer --allow-network --css '#price'
-skrape-public extract --url https://shop.example/offer --allow-network --recipe offer.json --jsonl
+skrape capabilities --json
+skrape extract --url https://shop.example/offer --allow-network --css '#price'
+skrape extract --url https://shop.example/offer --allow-network --recipe offer.json --jsonl
 ```
 
 Replace the example origin with an authorized shop. Use a URL without credentials
@@ -93,7 +93,7 @@ TLS verification stays on and uses the original hostname. The CA file is
 on glibc Linux x64. Linux also needs the system zlib, libcrypt and compiler
 runtimes. Curl and its TLS dependencies come from Ktor 3.6.3. Recheck licenses
 and static dependency versions before distributing this development build.
-The normal offline executable links no HTTP client, network policy or worker.
+The static development build omits the HTTP client, network policy and worker.
 
 ## Build and verify
 

@@ -6,31 +6,31 @@ and local MCP. No JVM or installed browser is required.
 
 ## Install
 
-On Apple Silicon or glibc Linux x64 with Homebrew, run
+On macOS (Apple Silicon) or Linux (x86-64, glibc), install with Homebrew.
 
 ```sh
 brew install skrape-it/tap/skrape
-binary="$(command -v skrape)"
-examples="$(brew --prefix skrape)/libexec"
-"$binary" --version
-"$binary" capabilities --require session
 ```
 
-For Linux without Homebrew, [verify and extract the archive](distribution.md#linux-archive)
-and set both paths in the same shell.
+Homebrew adds the tap automatically. Run `skrape --version` to check the install.
 
-```sh
-examples="$PWD/skrape-0.2.0"
-binary="$examples/skrape"
-```
-
-To compile locally, see the [source build](../../cli/README.md#build-and-try-it).
+[Linux without Homebrew](distribution.md#linux-archive) · [Build from source](../../cli/README.md#build-and-try-it)
 
 ## Extract a value
 
+Read the headline on skrape.it. The flag `--allow-network` grants network
+access for this command.
+
+```sh
+skrape extract --url https://skrape.it/ --allow-network --css h1 --one
+```
+
+You can also pipe HTML into `skrape` offline. The selector below reads the
+price inside `main` and skips the accessory.
+
 ```sh
 printf '%s' '<aside>Case €9.99</aside><main><b>€499</b></main>' |
-  "$binary" extract - --css 'main b' --one
+  skrape extract - --css 'main b' --one
 ```
 
 Look for `{"value":"€499"}` in `results[0].rows`. With `--one` a
@@ -46,7 +46,7 @@ and repeat the extraction offline. Keep the executable used to save the run.
 
 | Need | Next step |
 | --- | --- |
-| A public URL | `"$binary" extract --url "$page" --allow-network --css h1` on an approved [HTTP origin](../../cli/http/README.md) |
+| A public URL | [Choose an HTTP origin and check the response](../../cli/http/README.md) |
 | The quote after a click | [Run a DOM plan](browser.md) |
 | Two pages in one terminal | [Browser sessions](sessions.md) · [Open named pages](../../cli/dom/session.md#two-sessions-in-one-terminal) |
 | A page already open in another browser | [Pass a capture](../../cli/handoff/README.md) |
