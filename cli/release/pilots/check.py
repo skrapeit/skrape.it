@@ -1,4 +1,4 @@
-"""Run against the fresh output of stage.py. Neither installs globally nor queries a registry."""
+"""Run against the fresh output of the stagePilots Gradle task. Neither installs globally nor queries a registry."""
 from pathlib import Path
 import hashlib
 import json
@@ -10,7 +10,11 @@ import sys
 import tempfile
 import zipfile
 
-from stage import TARGETS, digest
+TARGETS = (("darwin", "arm64"), ("linux", "x64"))
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def check(ok):
@@ -81,7 +85,7 @@ def npm_packages(root, target, work, manager, version):
         packages[metadata["name"]] = "file:" + archive.decode().strip()
     launcher = json.loads((root / "launcher/package.json").read_text())
     check(launcher["optionalDependencies"] == {f"@skrapeit/pilot-{os_name}-{arch}": version
-                                               for os_name, arch in TARGETS.values()})
+                                               for os_name, arch in TARGETS})
     check(set(packages) == {"@skrapeit/pilot", *launcher["optionalDependencies"]})
     app = {"name": "pilot-check", "private": True,
            "dependencies": {"@skrapeit/pilot": packages.pop("@skrapeit/pilot")},
@@ -127,7 +131,7 @@ def main(root):
     host = f"{sys.platform}-" + {"arm64": "arm64", "x86_64": "x64"}[platform.machine()]
     with tempfile.TemporaryDirectory(prefix="skrape pilot ") as temp:
         work = Path(temp)
-        for os_name, arch in TARGETS.values():
+        for os_name, arch in TARGETS:
             name = f"{os_name}-{arch}"
             mcpb(root, name, work if host == name else None, version)
         print("MCPB executable hashes, mode and local stdio passed")

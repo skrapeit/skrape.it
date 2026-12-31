@@ -1,0 +1,4 @@
+{
+  "macosArm64": {"platform": "macos-arm64", "qualificationHost": "macOS 26 on Apple Silicon"},
+  "linuxX64": {"platform": "linux-x64", "qualificationHost": "Ubuntu 24.04 x86_64 glibc"}
+}

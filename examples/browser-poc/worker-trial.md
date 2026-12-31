@@ -100,7 +100,7 @@ a new output directory.
 ./gradlew :browser:dom:bundleWorkerTrial
 bundle=browser/dom/build/worker-trial
 java -cp "$bundle:$bundle/*" it.skrape.browser.dom.WorkerBenchmarkKt 30 run-a
-python3 examples/browser-poc/worker-trial.py 30 run-a > summary.csv
+./gradlew -q -p tools/automation workerTrial --args='30 run-a' > summary.csv
 ```
 
 For the Linux measurements, mount the bundle and JRE read-only in a fresh
@@ -108,7 +108,7 @@ ARM64 container. Use `--init --network=none --cpus=4 --memory=3g --pids-limit=51
 with a read-only root, an executable 768 MiB tmpfs at `/tmp`, no added
 capabilities and a writable results mount. The worker SHA-256 was
 `8eef84e48ba5910e31be392b01d6278bb2659f023172f69b3384cd7c22c12837`.
-Pass the three output directories to the Python script in run order.
+Summarize on the build host with JDK 25. Pass directories in run order using `--args='30 run-a run-b run-c'`.
 
 ## Reading the CSVs
 

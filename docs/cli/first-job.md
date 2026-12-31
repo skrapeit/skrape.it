@@ -11,7 +11,7 @@ From the repository root on Apple Silicon with Xcode, build the CLI with HTTP,
 domBrowser, sessions and MCP.
 
 ```sh
-bash cli/build.sh
+./gradlew -p tools/automation buildCli
 binary="$PWD/cli/build/linked/macosArm64/skrape-embedded-public.kexe"
 "$binary" capabilities --require session
 ```

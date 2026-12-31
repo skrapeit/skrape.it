@@ -11,7 +11,7 @@ creates a tag or GitHub Release. Pull requests get no signing identity.
 Use [Native contracts](../../.github/workflows/native-contracts.yml) with
 `cli_version=0.2.0` and `source` set to the full reviewed master SHA.
 Leave both empty for a development run. The two hosts test the same
-archives as the local [combined build](../build.sh). Each runs the packaged
+archives as the local [combined build](../README.md#build-and-try-it). Each runs the packaged
 shop, replay, local MCP, named sessions and 1,000 worker cycles. Check the
 log for peak child RSS, isolation, rejected stale revisions and cleanup.
 

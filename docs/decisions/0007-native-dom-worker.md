@@ -85,8 +85,8 @@ Run both commands from the repository root on Apple Silicon with JDK 25,
 Xcode and the Android SDK configured.
 
 ```sh
-bash tools/verification/check-native-contracts.sh
-bash tools/verification/check-native-dom.sh
+./gradlew -p tools/automation stageNative
+./gradlew -p tools/automation checkNativeDom
 ```
 
 The first command checks the release ABI plus the [preview declarations](../../tools/verification/dom-desktop.klib.api)

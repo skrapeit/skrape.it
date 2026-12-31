@@ -102,8 +102,8 @@ Apple Silicon. Provide the repository and version explicitly. This example
 uses the local rehearsal coordinates and publishes nothing externally.
 
 ```sh
-bash tools/verification/check-native-contracts.sh
-bash tools/verification/check-cli-http.sh 0.0.0-native-contracts
+./gradlew -p tools/automation stageNative
+./gradlew -p tools/automation checkCliHttp
 ./gradlew -p cli -PcliHttp=public -PskrapeitVersion=0.0.0-native-contracts \
   "-PskrapeitRepository=$PWD/build/native-contracts" :app:linkReleaseExecutableMacosArm64
 cli/app/build/bin/macosArm64/releaseExecutable/skrape-public.kexe capabilities

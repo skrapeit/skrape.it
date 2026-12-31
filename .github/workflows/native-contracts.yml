@@ -28,7 +28,7 @@ on:
       - "browser/dom/protocol/**"
       - "browser/dom/src/**"
       - "skills/skrape-cli/**"
-      - "cli/build.sh"
+      - "tools/automation/**"
       - "cli/release/**"
       - "cli/contracts/v1/**"
       - "cli/examples/four-shops/**"
@@ -83,28 +83,18 @@ jobs:
       - name: Check host and worker cleanup assertions
         run: python3 -B cli/dom/test_qualification.py
       - name: Verify the desktop artifacts, ABI and macOS tests
-        run: bash tools/verification/check-native-contracts.sh
-      - name: Collect cross-compiled Linux tests
-        run: |
-          for target in linuxX64 linuxArm64; do
-            mkdir -p "build/tests/$target"
-            cp "examples/published-kmp/http/build/bin/$target/debugExecutable/http.kexe" "build/tests/$target/http"
-            cp tools/verification/http-fixture.py "build/tests/$target/"
-            for project in fetcher/base browser browser/dom examples/published-kmp/{parser,contracts}; do
-              cp "$project/build/bin/$target/debugTest/test.kexe" "build/tests/$target/${project##*/}"
-            done
-          done
+        run: ./gradlew -p tools/automation stageNative
       - name: Verify the offline DOM consumer and collect matching Linux workers
-        run: bash tools/verification/check-native-dom.sh
+        run: ./gradlew -p tools/automation checkNativeDom
       - name: Run the published JVM and macOS online consumers outside the checkout
-        run: bash tools/verification/check-native-online.sh 0.0.0-native-contracts
+        run: ./gradlew -p tools/automation checkNativeOnline
       - name: Check CLI grants and the HTTP provider against the staged library
-        run: bash tools/verification/check-cli-http.sh 0.0.0-native-contracts
+        run: ./gradlew -p tools/automation checkCliHttp
       - name: Verify the public CLI and worker layouts over 1000 sessions
         env:
           CLI_QUALIFY: "true"
           CLI_CANDIDATE: ${{ inputs.cli_version }}
-        run: bash tools/verification/check-cli-dom.sh 0.0.0-native-contracts
+        run: ./gradlew -p tools/automation checkCliDom
       - name: Check both archives and record the complete payload
         id: inventory
         working-directory: cli/build/packages

@@ -324,7 +324,9 @@ or the corresponding properties in `~/.gradle/gradle.properties`.
 The `it.skrape` namespace must be available in the Central Portal, with snapshots enabled.
 Snapshots use `https://central.sonatype.com/repository/maven-snapshots/`. Until 2.0.0, CI publishes
 `2.0.0-SNAPSHOT`. The CI job summary shows the version actually published. Consumer tests resolve
-locally staged artifacts and use local HTTP fixtures.
+locally staged artifacts and use local HTTP fixtures. For an opt-in experiment with
+no change to library artifacts, include `[no snapshot]` in the merge commit to
+run the checks without publishing a snapshot.
 
 ### install project into local maven repository
 

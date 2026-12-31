@@ -21,7 +21,6 @@ on:
       - "examples/browser-poc/browser-comparison-runs.csv"
       - "cli/**"
       - "skills/skrape-cli/**"
-      - "tools/verification/check-cli-*.sh"
       - ".github/workflows/cli-*.yml"
       - "docs/cli/**"
   pull_request:
@@ -525,7 +524,9 @@ jobs:
       - android
       - playwright_container
       - qodana
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+      !contains(github.event.head_commit.message, '[no snapshot]')
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7

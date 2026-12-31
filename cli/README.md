@@ -9,14 +9,14 @@ The complete build requires Apple Silicon and Xcode. It produces macOS
 ARM64 and Linux x64 executables with HTTP, domBrowser, sessions and MCP.
 
 ```sh
-bash cli/build.sh
+./gradlew -p tools/automation buildCli
 binary="$PWD/cli/build/linked/macosArm64/skrape-embedded-public.kexe"
 "$binary" capabilities --require session
 ```
 
 The [archives](../docs/cli/distribution.md) contain examples and component
 inventories. To rebuild with an existing [private library repository](dom/README.md#build-against-a-pinned-library),
-use `bash cli/build.sh --staged`. Rerun the full build after library changes.
+use `./gradlew -p tools/automation buildStagedCli`. Rerun the full build after library changes.
 
 For static extraction and offline MCP, choose the host and build only the local CLI.
 

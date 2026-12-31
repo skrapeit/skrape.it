@@ -9,8 +9,8 @@ private val exclusions = listOf(
 
 // Keep CI-only changes out of snapshots. A mixed push still includes every changed library path.
 private val automation = listOf(
-    ".github/scripts/**", ".github/workflows/*.yml", "CONTRIBUTE.md", "examples/browser-poc/benchmark.md",
-    "tools/verification/check-native-*.sh", "browser/dom/worker/self-host/**",
+    ".github/scripts/**", ".github/workflows/*.yml", "CONTRIBUTE.md", "examples/browser-poc/**",
+    "tools/verification/check-native-*.sh", "docs/decisions/*.md", "browser/dom/worker/self-host/**",
 )
 
 internal class History(private val directory: File) {
