@@ -82,9 +82,10 @@ Defer public npm and MCP Registry installation pending [#433](https://github.com
 [#434](https://github.com/skrapeit/skrape.it/issues/434) and the [distribution decision](https://github.com/skrapeit/skrape.it/issues/436).
 Keep the existing native channels until the following checks pass.
 
-1. Verify the npm organization and maintainer permissions for `@skrapeit/cli`,
-   `@skrapeit/cli-darwin-arm64` and `@skrapeit/cli-linux-x64`. Check the
-   independent GitHub publisher identity for `io.github.skrapeit/skrape`.
+1. The maintainer confirmed write access to the `@skrapeit` scope. Before
+   staging, check the signed-in publisher's permissions for `@skrapeit/cli`,
+   `@skrapeit/cli-darwin-arm64` and `@skrapeit/cli-linux-x64` in npm.
+   Check the independent GitHub publisher identity for `io.github.skrapeit/skrape`.
    A missing package or a local schema check proves no ownership.
 2. Review native redistribution, including the ad hoc macOS signature.
    Approve a specific release and recheck all three tarballs. Only `npm/`
