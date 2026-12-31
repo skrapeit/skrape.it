@@ -11,12 +11,18 @@ On Apple Silicon or glibc Linux x64 with Homebrew, run
 ```sh
 brew install skrape-it/tap/skrape
 binary="$(command -v skrape)"
+examples="$(brew --prefix skrape)/libexec"
 "$binary" --version
 "$binary" capabilities --require session
 ```
 
 For Linux without Homebrew, [verify and extract the archive](distribution.md#linux-archive)
-and set `binary` to the absolute path of the extracted `skrape` file.
+and set both paths in the same shell.
+
+```sh
+examples="$PWD/skrape-0.2.0"
+binary="$examples/skrape"
+```
 
 To compile locally, see the [source build](../../cli/README.md#build-and-try-it).
 

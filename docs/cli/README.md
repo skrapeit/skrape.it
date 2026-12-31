@@ -23,7 +23,7 @@ without a JDK, browser or account. [Install the CLI](first-job.md) or
 | Decide between browser actions | `session` or `shell` | The current page and revision |
 | Give tools to an agent | `mcp` | Documents, jobs or actions granted by the host |
 
-[Build and run](first-job.md) · [Session controls](sessions.md) · [Full command reference](../../cli/README.md)
+[Install and run](first-job.md) · [Session controls](sessions.md) · [Full command reference](../../cli/README.md)
 
 ## Choose the input
 
