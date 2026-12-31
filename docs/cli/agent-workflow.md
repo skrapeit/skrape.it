@@ -2,9 +2,9 @@
 
 [Roadmap](roadmap.md) · [Product vision](README.md) · [Live sessions](browser.md)
 
-The [source build](../../cli/README.md) includes an offline CLI and local MCP.
-Check [capabilities and limits](roadmap.md#what-works-from-source) on the
-chosen build. The examples below use v1 fixtures. Public distribution is pending.
+The [Developer Preview](first-job.md) includes the CLI and local MCP.
+Check `skrape capabilities --json` on the chosen host before selecting a tool.
+The examples below use v1 fixtures.
 
 ## Decide whether to use the tool
 

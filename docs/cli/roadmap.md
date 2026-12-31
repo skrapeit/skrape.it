@@ -2,7 +2,9 @@
 
 [Product goal](README.md) · [Epic #408](https://github.com/skrapeit/skrape.it/issues/408) · [Distribution](distribution.md)
 
-## What the preview includes
+## What works from source
+
+For the packaged CLI, see [0.2.0 installation and support](distribution.md).
 
 | Capability | Use it | Current scope |
 | --- | --- | --- |
