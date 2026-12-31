@@ -104,6 +104,8 @@ jobs:
         run: |
           test "$(shasum -a 256 SHA256SUMS | cut -d' ' -f1)" = "$EXPECTED"
           shasum -a 256 --check SHA256SUMS
+      - name: Use OpenSSL for the CMS signature test
+        run: echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
       - name: Install using the Linux lockfiles, then repeat from fresh metadata
         working-directory: cli/release/agents
         env:

@@ -35,6 +35,8 @@ would invalidate the reviewed package integrity.
 
 The tests use a private loopback registry on port 4873, fresh homes and
 disabled install scripts. No fallback to a global `skrape` is required.
+Copy the sample job directory to a workspace before running it. On Linux,
+pnpm can hard-link files to its store. The CLI rejects hard-linked job files.
 The Linux job passes both lockfiles to macOS. The private `baseline/` changes
 only the wrapper version to exercise upgrades, rollback and removal against
 identical native bytes. The separate native workflow tests cross-version replay.

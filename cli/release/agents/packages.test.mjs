@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -99,7 +99,15 @@ test('published native payloads through a private registry', async t => {
     await mcp(host, bin, ['mcp', '--document', 'shop=' + join(payload, 'page.html')],
       ['inspect_page', 'extract_rows', 'explain_result'], call =>
         documents(call, JSON.parse(readFileSync(join(payload, 'offer.json')))))
-    const first = await run(bin, ['run', join(payload, 'shops/job.json'), '--save', 'offers', '--save-inputs'])
+    // pnpm can hard-link package files to its shared store. Jobs must be private copies.
+    const shops = join(cwd, 'shops')
+    cpSync(join(payload, 'shops'), shops, { recursive: true })
+    const job = join(shops, 'job.json')
+    const alias = join(cwd, 'linked-job.json')
+    linkSync(job, alias)
+    await run(bin, ['run', job], { code: 2, diagnostic: /"code":"DENIED"/ })
+    rmSync(alias)
+    const first = await run(bin, ['run', job, '--save', 'offers', '--save-inputs'])
     await termination(host, bin, payload)
     await install(baseline)
     await exercise(host, bin)

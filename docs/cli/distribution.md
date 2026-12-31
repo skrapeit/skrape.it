@@ -37,7 +37,9 @@ Both work without Node.js.
 
 The [distribution tests](../../cli/release/agents/README.md) run the same native
 CLI through npm, npx and pnpm. The launcher checks the platform and executable
-before use. For agents, [connect the installed CLI over stdio](local-mcp.md).
+before use. When testing with pnpm, copy sample jobs to your workspace first.
+The CLI rejects job files hard-linked to a shared package store.
+For agents, [connect the installed CLI over stdio](local-mcp.md).
 
 ## Linux archive
 
