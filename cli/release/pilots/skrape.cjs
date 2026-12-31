@@ -3,18 +3,15 @@
 
 const { spawn } = require('node:child_process')
 const { createHash } = require('node:crypto')
-const { readFileSync } = require('node:fs')
+const { readFileSync, lstatSync } = require('node:fs')
 const { dirname, join } = require('node:path')
 const target = require('./targets.json')[process.platform + '-' + process.arch]
 
 function launch() {
-  if (!target || (process.platform === 'linux' && !process.report.getReport().header.glibcVersionRuntime)) {
-    throw Error('Unsupported platform. Check the native host matrix.')
-  }
   const metadata = require.resolve(target.name + '/package.json')
   const pkg = JSON.parse(readFileSync(metadata, 'utf8'))
   const binary = join(dirname(metadata), 'payload', 'skrape')
-  if (pkg.name !== target.name || pkg.version !== require('./package.json').version ||
+  if (!lstatSync(binary).isFile() || pkg.name !== target.name || pkg.version !== require('./package.json').version ||
       createHash('sha256').update(readFileSync(binary)).digest('hex') !== target.sha256) {
     throw Error('Wrong native payload.')
   }
@@ -31,12 +28,17 @@ function launch() {
 }
 
 function unavailable() {
-  console.error('skrape requires its matching verified native package. Check platform and optional dependencies.')
+  console.error('skrape needs its matching native package. Reinstall the pinned version with optional dependencies enabled.')
   process.exitCode = 2
 }
 
-try {
-  launch()
-} catch {
-  unavailable()
+if (!target || (process.platform === 'linux' && !process.report.getReport().header.glibcVersionRuntime)) {
+  console.error('skrape supports Apple Silicon macOS and x86-64 glibc Linux.')
+  process.exitCode = 2
+} else {
+  try {
+    launch()
+  } catch {
+    unavailable()
+  }
 }

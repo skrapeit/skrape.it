@@ -4,6 +4,8 @@ import java.io.File
 internal const val DOWNLOADS = "https://github.com/skrapeit/skrape.it/releases/download"
 private val bottleTags = mapOf("macosArm64" to "arm64_tahoe", "linuxX64" to "x86_64_linux")
 
+internal fun bottleName(version: String, target: String) = "skrape-$version.${bottleTags.getValue(target)}.bottle.tar.gz"
+
 internal class BrewPackage(val version: String, source: String) {
     init {
         require(version.matches(Regex("""[0-9]+\.[0-9]+\.[0-9]+(-dev)?""")))
@@ -24,7 +26,6 @@ internal class BrewPackage(val version: String, source: String) {
 
     // Only the keg wrapper is new. Never relink the executable or drop a notice.
     fun bottle(target: String, directory: File, files: Contents): File {
-        val tag = bottleTags.getValue(target)
         val keg = "skrape/$version"
         val receipt = mapOf(
             "source" to mapOf("tap" to "skrape-it/tap", "spec" to "stable",
@@ -41,7 +42,7 @@ internal class BrewPackage(val version: String, source: String) {
                 put("$keg/$path", data)
             }
         }
-        val archive = directory.resolve("skrape-$version.$tag.bottle.tar.gz")
+        val archive = directory.resolve(bottleName(version, target))
         packTar(archive, members) { if (it == "$keg/bin/skrape") "755" else "644" }
         return archive
     }
@@ -51,6 +52,12 @@ internal fun distributionChecksums(directory: File): String =
     directory.listFiles()!!.filter { it.name != "SHA256SUMS" }.sortedBy(File::getName)
         .joinToString("") { "${it.readBytes().digest()}  ${it.name}\n" }
 
+internal fun verifyDistribution(release: File, digest: String) {
+    val sums = distributionChecksums(release)
+    require(sums.toByteArray().digest() == digest && release.resolve("SHA256SUMS").readText() == sums) {
+        "Expected the reviewed public CLI distribution"
+    }
+}
 
 internal fun stageDistribution(root: File, destination: File, version: String, source: String, expected: String): String {
     val tag = "cli-v$version"

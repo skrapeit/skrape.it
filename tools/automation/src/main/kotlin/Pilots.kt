@@ -7,7 +7,7 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
 
 private val templates = File("cli/release/pilots")
-private val platforms = mapOf("macosArm64" to "darwin-arm64", "linuxX64" to "linux-x64")
+internal val platforms = mapOf("macosArm64" to "darwin-arm64", "linuxX64" to "linux-x64")
 
 internal fun unpackPilot(archive: File, directory: File): String {
     val root = Files.createDirectory(directory.toPath())
@@ -33,7 +33,7 @@ internal fun unpackPilot(archive: File, directory: File): String {
     return binary.readBytes().digest()
 }
 
-private fun mcpBundle(payload: File, output: File, platform: String, version: String) {
+internal fun mcpBundle(payload: Contents, output: File, platform: String, version: String) {
     val server = "\${__dirname}/server"
     val config = mapOf("command" to "$server/skrape", "args" to listOf(
         "session", "$server/shop-b.html", "--mcp", "--plan", "$server/shop-b.json", "--param", "region=DE",
@@ -48,16 +48,14 @@ private fun mcpBundle(payload: File, output: File, platform: String, version: St
     )
     ZipArchiveOutputStream(output).use { archive ->
         fun add(name: String, data: ByteArray) {
-            val entry = ZipArchiveEntry(name)
+            val entry = ZipArchiveEntry(name).apply { timeLocal = java.time.LocalDateTime.of(1980, 1, 1, 0, 0) }
             entry.unixMode = if (name == "server/skrape") "100755".toInt(8) else "100644".toInt(8)
             archive.putArchiveEntry(entry)
             archive.write(data)
             archive.closeArchiveEntry()
         }
         add("manifest.json", encode(manifest))
-        for (file in payload.walk().filter(File::isFile).sorted()) {
-            add("server/" + file.relativeTo(payload).invariantSeparatorsPath, file.readBytes())
-        }
+        for ((path, bytes) in payload.toSortedMap()) add("server/$path", bytes)
     }
 }
 
@@ -77,23 +75,19 @@ private fun stagePilots(archives: Map<String, File>, output: File) {
         version = built
         val name = "@skrapeit/pilot-$platform"
         packages[platform] = mapOf("name" to name, "sha256" to digest)
-        val (os, cpu) = platform.split('-')
-        val metadata = mutableMapOf<String, Any>("name" to name, "version" to built, "private" to true, "os" to listOf(os), "cpu" to listOf(cpu))
-        if (os == "linux") metadata["libc"] = listOf("glibc")
-        dir.resolve("package.json").writeBytes(encode(metadata))
+        dir.resolve("package.json").writeBytes(encode(platformPackage(name, platform, built) + ("private" to true)))
         val bundle = output.resolve("$platform.mcpb")
-        mcpBundle(payload, bundle, platform, built)
+        val files = payload.walk().filter(File::isFile).associate { it.relativeTo(payload).invariantSeparatorsPath to it.readBytes() }
+        mcpBundle(files, bundle, platform, built)
         checksums[bundle.name] = bundle.readBytes().digest()
         formula = formula.replace("@$target-url@", archive.toURI().toASCIIString().replace("#{", "%23%7B"))
             .replace("@$target-sha@", archive.readBytes().digest())
     }
     val launcher = output.resolve("launcher").apply { mkdir() }
-    launcher.resolve("package.json").writeBytes(encode(mapOf(
-        "name" to "@skrapeit/pilot", "private" to true, "version" to version, "bin" to mapOf("skrape" to "skrape.cjs"),
-        "optionalDependencies" to packages.values.associate { it.getValue("name") to version },
-    )))
-    launcher.resolve("targets.json").writeBytes(encode(packages))
-    check(templates.resolve("skrape.cjs").copyTo(launcher.resolve("skrape.cjs")).setExecutable(true, false))
+    for ((name, data) in launcherFiles("@skrapeit/pilot", requireNotNull(version), packages, pilot = true)) {
+        launcher.resolve(name).writeBytes(data)
+    }
+    check(launcher.resolve("skrape.cjs").setExecutable(true, false))
     output.resolve("skrape-pilot.rb").writeText(formula.replace("@version@", requireNotNull(version)))
     output.resolve("linux-x64").copyFrom(templates.resolve("Dockerfile"))
     output.resolve("checksums.json").writeBytes(encode(checksums))

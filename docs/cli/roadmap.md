@@ -28,6 +28,16 @@ CLI releases have their own tags and leave the Kotlin version unchanged.
 | [0.3.0 · Distribution](https://github.com/skrapeit/skrape.it/milestone/7) | Run [isolation and resource checks](https://github.com/skrapeit/skrape.it/issues/432), test upgrade and rollback, [decide which channels to support](https://github.com/skrapeit/skrape.it/issues/436). |
 | [1.0.0 · Stable](https://github.com/skrapeit/skrape.it/milestone/6) | Publish the [host matrix](https://github.com/skrapeit/skrape.it/issues/421), check [cross-version compatibility](https://github.com/skrapeit/skrape.it/issues/423) and [rehearse a release](https://github.com/skrapeit/skrape.it/issues/424). |
 
+## Node and agent distribution
+
+- [#433](https://github.com/skrapeit/skrape.it/issues/433) tests a scoped launcher
+  with native packages for both supported platforms. The [npm status](distribution.md#npm-and-npx)
+  tracks whether users can install it.
+- [#434](https://github.com/skrapeit/skrape.it/issues/434) covers skill discovery,
+  [installed MCP clients](local-mcp.md#codex-and-opencode), signed desktop
+  bundles and registry ownership. The [qualification guide](../../cli/release/agents/README.md)
+  distinguishes local tests from public installation.
+
 ## How to measure agent value
 
 Compare the existing browser alone, the browser with the task skill and

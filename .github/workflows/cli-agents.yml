@@ -1,0 +1,115 @@
+name: CLI agent distribution
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/cli-agents.yml"
+      - "cli/release/agents/**"
+      - "cli/release/pilots/skrape.cjs"
+      - "skills/**"
+      - "tools/automation/**"
+
+permissions:
+  contents: read
+  attestations: read
+
+concurrency:
+  group: cli-agents-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.inventory.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26.3.0"
+          package-manager-cache: false
+      - name: Verify the released CLI against the approved native build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pin=cli/release/agents/release.json
+          version=$(jq -er .version "$pin")
+          source=$(jq -er .source "$pin")
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $source =~ ^[a-f0-9]{40}$ ]]
+          repo=skrapeit/skrape.it
+          test "$(gh api "repos/$repo/commits/cli-v$version" --jq .sha)" = "$source"
+          gh release download "cli-v$version" --repo "$repo" --dir distribution
+          for file in distribution/*; do
+            gh attestation verify "$file" --repo "$repo" --source-digest "$source" \
+              --source-ref refs/heads/master --signer-workflow "$repo/.github/workflows/native-contracts.yml"
+          done
+      - name: Stage native packages without npm credentials
+        env:
+          CLI_DISTRIBUTION: distribution
+        run: ./gradlew -p tools/automation stageCliAgents
+      - name: Validate the proposed registry entry without logging in
+        run: |
+          curl -fsSLo publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.63/mcp-publisher_linux_amd64.tar.gz
+          echo "f941fe70294f400d98705b584c889d68172409eca22b392cc1e0a59eaf2ae043  publisher.tar.gz" | sha256sum --check
+          tar -xzf publisher.tar.gz mcp-publisher
+          ./mcp-publisher validate cli/build/agents/server.json --offline
+      - name: Verify the installed clients and create Linux lockfiles
+        working-directory: cli/release/agents
+        env:
+          CLI_LOCK_OUTPUT: ${{ github.workspace }}/cli/build/agents/locks
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm test
+      - id: inventory
+        working-directory: cli/build/agents
+        run: |
+          sha256sum --check SHA256SUMS
+          sha256sum locks/* >> SHA256SUMS
+          echo "digest=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent-rehearsal
+          path: cli/build/agents/
+          retention-days: 1
+          if-no-files-found: error
+
+  macos:
+    needs: linux
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26.3.0"
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: agent-rehearsal
+          path: cli/build/agents
+      - name: Verify packages and Linux lockfiles before installation
+        working-directory: cli/build/agents
+        env:
+          EXPECTED: ${{ needs.linux.outputs.digest }}
+        run: |
+          test "$(shasum -a 256 SHA256SUMS | cut -d' ' -f1)" = "$EXPECTED"
+          shasum -a 256 --check SHA256SUMS
+      - name: Use OpenSSL for the CMS signature test
+        run: echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+      - name: Install using the Linux lockfiles, then repeat from fresh metadata
+        working-directory: cli/release/agents
+        env:
+          CLI_LOCK_INPUT: ${{ github.workspace }}/cli/build/agents/locks
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm test

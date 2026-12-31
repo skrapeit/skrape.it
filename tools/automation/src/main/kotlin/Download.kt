@@ -26,7 +26,7 @@ internal fun downloadDigest(root: File, tag: String, withDisk: Boolean = false):
 
 // Never extract an arbitrary path from an artifact. Only materialize the one
 // executable after verifying all members and the independently supplied build digest.
-private fun downloadContents(archive: File, manifest: JsonNode, sbom: ByteArray): Contents {
+private fun downloadContents(archive: File, manifest: JsonNode, sbom: ByteArray, keg: String?): Contents {
     val bytes = archive.readBytes()
     require(manifest.required("bytes").asLong() == bytes.size.toLong())
     require(manifest.required("sha256").asText() == bytes.digest())
@@ -34,25 +34,33 @@ private fun downloadContents(archive: File, manifest: JsonNode, sbom: ByteArray)
     val names = mutableSetOf<String>()
     val files = mutableMapOf<String, ByteArray>()
     var remaining = 64L * 1024 * 1024
+    val executable = if (keg == null) "skrape" else "${keg}bin/skrape"
     TarArchiveInputStream(GZIPInputStream(bytes.inputStream())).use { tar ->
         while (true) {
             val entry = tar.nextEntry ?: break
             val name = entry.name
             require(names.size < 512 && names.add(name) && name.split('/').none { it in setOf("", ".", "..") })
             require(entry.isFile && !entry.isLink && !entry.isSymbolicLink && !entry.isSparse && entry.isCheckSumOK)
-            val mode = if (name == "skrape") "755" else "644"
+            val mode = if (name == executable) "755" else "644"
             require(entry.size in 0..remaining && entry.mode == mode.toInt(8))
             remaining -= entry.size
             val data = tar.readNBytes(entry.size.toInt())
             require(data.size.toLong() == entry.size)
-            if (name == "sbom.cdx.json") require(data.contentEquals(sbom))
-            files[name] = data
+            val path = when {
+                keg == null -> name
+                name == executable -> "skrape"
+                name.startsWith("${keg}libexec/") -> name.removePrefix("${keg}libexec/")
+                name == "${keg}INSTALL_RECEIPT.json" || name == "${keg}.brew/skrape.rb" -> continue
+                else -> error("Unexpected bottle entry $name")
+            }
+            require(files.put(path, data) == null) { "Duplicate payload entry $path" }
         }
     }
     val required = listOf("sbom.cdx.json", "README.md", "LICENSE", "SKILL.md", "CLI-NOTICES.txt",
         "kotlin-native-licenses/LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "native.sb", "lockdown.c",
         "notices/openssl.txt", "notices/curl.txt", "notices/nghttp2.txt")
-    require(names.containsAll(required + notices.map { "notices/$it" })) { "Missing runtime notices or isolation policy" }
+    require(files.keys.containsAll(required + notices.map { "notices/$it" })) { "Missing runtime notices or isolation policy" }
+    require(files.getValue("sbom.cdx.json").contentEquals(sbom))
     require(requireNotNull(files["skrape"]).digest() == manifest.required("executableSha256").asText())
     return files
 }
@@ -64,6 +72,11 @@ internal fun validatedPackage(root: File, cli: CliPackage): ValidatedPackage {
     fun asset(suffix: String) = directory.resolve("${cli.base}.$suffix")
     val manifest = json.readTree(asset("json"))
     val archive = asset("tar.gz")
+    require(asset("sha256").readText() == "${manifest.required("sha256").asText()}  ${archive.name}\n")
+    return validatedPayload(cli, manifest, archive, asset("cdx.json").readBytes())
+}
+
+internal fun validatedPayload(cli: CliPackage, manifest: JsonNode, archive: File, inventory: ByteArray): ValidatedPackage {
     val platform = hosts.required(cli.target).required("platform").asText()
     val download = "https://github.com/skrapeit/skrape.it/releases/download/${cli.tag}/${archive.name}"
     require(manifest.required("manifestVersion").asInt() == 1)
@@ -75,8 +88,7 @@ internal fun validatedPackage(root: File, cli: CliPackage): ValidatedPackage {
     require(manifest.required("platform").asText() == platform && manifest.required("tag").asText() == cli.tag)
     require(manifest.required("source").asText() == cli.source && manifest.required("version").asText() == cli.version)
     require(if (cli.source == "local") manifest.required("download").isNull else manifest.required("download").asText() == download)
-    require(asset("sha256").readText() == "${manifest.required("sha256").asText()}  ${archive.name}\n")
-    val inventory = asset("cdx.json").readBytes()
+
     val sbom = json.readTree(inventory)
     require(sbom.path("bomFormat").asText() == "CycloneDX")
     require(sbom.at("/metadata/component/version").asText() == cli.version)
@@ -88,7 +100,8 @@ internal fun validatedPackage(root: File, cli: CliPackage): ValidatedPackage {
     val worker = components.single { it.path("name").asText() == "skrape-worker" }
     require(worker.at("/hashes/0/alg").asText() == "SHA-256")
     require(worker.at("/hashes/0/content") == manifest.required("workerSha256"))
-    return ValidatedPackage(manifest, downloadContents(archive, manifest, inventory))
+    val keg = if (archive.name.endsWith(".bottle.tar.gz")) "skrape/${cli.version}/" else null
+    return ValidatedPackage(manifest, downloadContents(archive, manifest, inventory, keg))
 }
 
 internal fun checkDownload(root: File, cli: CliPackage, executable: File): JsonNode {
