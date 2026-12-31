@@ -28,8 +28,11 @@ internal class DeveloperId(private val team: String) {
         verify(file)
     }
 
+    // Without the leading '=' both codesign and csreq treat the expression as a file name.
+    internal val requirement = "=anchor apple generic and certificate leaf[subject.OU] = \"$team\" " +
+        "and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
+
     fun verify(file: File) {
-        runTool("codesign", "--verify", "--strict", "-R",
-            "anchor apple generic and certificate leaf[subject.OU] = \"$team\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists", file.path)
+        runTool("codesign", "--verify", "--strict", "-R", requirement, file.path)
     }
 }

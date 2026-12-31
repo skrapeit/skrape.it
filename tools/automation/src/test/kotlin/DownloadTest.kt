@@ -1,6 +1,8 @@
 import java.io.File
 import java.nio.file.Files
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import strikt.api.expectThat
 import strikt.api.expectThrows
@@ -118,6 +120,18 @@ class DownloadTest {
         expectThat(signer.selectIdentity("$installer\n$valid\n$other")).isEqualTo(fingerprint)
         expectThrows<IllegalStateException> { signer.selectIdentity("$installer\n$other") }
         expectThrows<IllegalStateException> { signer.selectIdentity("$valid\n$valid") }
+    }
+
+    @Test
+    @EnabledOnOs(OS.MAC)
+    suspend fun appleParsesTheDeveloperIdRuleWithoutAnInstalledIdentity() {
+        val signer = DeveloperId("ABCDE12345")
+        val requirement = execute("csreq", "-r", signer.requirement, "-t")
+        expectThat(requirement)
+            .contains("anchor apple generic")
+            .contains("subject.OU")
+            .contains("ABCDE12345")
+            .contains("1.2.840.113635.100.6.1.13")
     }
 
     @Test
