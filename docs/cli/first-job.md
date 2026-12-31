@@ -35,22 +35,8 @@ missing or ambiguous price is an error. For several fields use a
 
 ## Compare four shops
 
-From the repository root, run the supplied job over four saved pages.
-Use a fresh name for the output directory. Only retain HTML you have
-permission to store.
-
-```sh
-job=cli/examples/four-shops/fixtures/job.json
-"$binary" validate "$job"
-"$binary" run "$job" --save offers --save-inputs
-"$binary" explain offers --source D
-"$binary" replay offers --offline
-```
-
-All four pages can be read. Shop C has the wrong model and shop D lists
-two prices. The lowest confirmed total is **€499 at shop A**. Shop B
-charges €489 plus €12.90 shipping. An agent should flag D as unresolved.
-[See the decision rules and assertions](../../cli/examples/four-shops/README.md).
+[Run the four-source recipe](compare.md) to validate a job, inspect field evidence
+and repeat the extraction offline. Keep the executable used to save the run.
 
 ## Change the source
 
@@ -58,7 +44,7 @@ charges €489 plus €12.90 shipping. An agent should flag D as unresolved.
 | --- | --- |
 | A public URL | `"$binary" extract --url "$page" --allow-network --css h1` on an approved [HTTP origin](../../cli/http/README.md) |
 | The quote after a click | [Run a DOM plan](browser.md) |
-| Two pages in one terminal | [Browser sessions](../../cli/dom/session.md) · [Open named pages](../../cli/dom/session.md#two-sessions-in-one-terminal) |
+| Two pages in one terminal | [Browser sessions](sessions.md) · [Open named pages](../../cli/dom/session.md#two-sessions-in-one-terminal) |
 | A page already open in another browser | [Pass a capture](../../cli/handoff/README.md) |
 | A scheduled regression check | [Compare a new page with a baseline](../../cli/README.md#validate-and-regression-test-local-fixtures) |
 

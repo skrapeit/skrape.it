@@ -3,17 +3,17 @@
 # skrape{it}
 
 Extract structured data from HTML in Kotlin, a shell or an AI agent.
-Start with a saved page or an HTTP response. When a price depends on a
-click, use **domBrowser** to select the variant and wait for its quote.
+Read a saved document or an HTTP response directly. When a page needs
+JavaScript, use **domBrowser** or supply a snapshot from your browser.
 
 | Use | Start here |
 | --- | --- |
-| Kotlin Multiplatform | [Install](docs/2.0/install.md) · [Typed extractors](docs/2.0/extractors.md) · [Test an HTML response](docs/2.0/recipes/webtests.md) |
-| Native CLI | [Build and compare four shops](docs/cli/first-job.md) · [Command reference](cli/README.md) |
+| Kotlin Multiplatform | [Install](docs/2.0/install.md) · [Kotlin DSL](docs/2.0/dsl.md) · [Typed extractors](docs/2.0/extractors.md) · [Test an HTML response](docs/2.0/recipes/webtests.md) |
+| Native CLI | [Get started](docs/cli/README.md) · [Command reference](cli/README.md) |
 | Local MCP server | [Connect an agent](docs/cli/local-mcp.md) · [Extraction skill](skills/skrape-cli/SKILL.md) |
 | Interactive pages | [Run a DOM plan](docs/cli/browser.md) · [Keep several pages open](cli/dom/session.md) |
 
-The [Kotlin 2.0 guides](docs/2.0/README.md) target the upcoming RC.3.
+The [Kotlin 2.0 guides](docs/2.0/README.md) use [RC.3 on Maven Central](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.3).
 CLI and MCP are source previews for Apple Silicon and glibc Linux x64.
 The [combined executable](cli/README.md#build-and-try-it) runs without
 a JVM, an installed browser or an account.

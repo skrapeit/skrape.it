@@ -4,6 +4,10 @@ Use the [native CLI](first-job.md) as a local Model Context Protocol server.
 The host chooses the files and starts a process. The agent gets named
 handles and typed tools over standard input and output.
 
+This server runs on your machine. It needs no Cloud account. Use the
+[CLI](README.md) directly for a script or the stdio server when an MCP host
+should choose among approved operations.
+
 ## Bind one saved page
 
 In an MCP client that supports stdio, replace both absolute paths.
@@ -46,7 +50,7 @@ A successful tool call can still contain an incomplete extraction.
 
 ## Compare four shops
 
-Bind a [reviewed job](../../cli/mcp/README.md#refresh-a-reviewed-local-job)
+Try the [four-source recipe](compare.md) first. Bind a [reviewed job](../../cli/mcp/README.md#refresh-a-reviewed-local-job)
 with `mcp --job` instead of binding a document. The agent can refresh all
 sources with one `run_job` call, then retry a failed source. Two prices
 on the same variant need a decision. A complete extraction alone gives

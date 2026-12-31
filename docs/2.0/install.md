@@ -8,6 +8,13 @@ adapter for JavaScript.
 
 ## Packages and targets
 
+**A published target and a browser runtime answer different questions.**
+The table covers Kotlin dependencies. The [native CLI](../cli/README.md) is a
+separate executable. Its [desktop HTTP and DOM modules](../decisions/0008-native-online.md)
+are built from source and are outside the RC.3 Maven matrix. The experimental
+[portable renderer](../../browser/dom/portable/README.md) covers 17 targets
+for trusted offline fixtures.
+
 The table lists Gradle artifacts. **JVM** requires Java 17+, **Android** API 26+,
 **iOS** covers `iosArm64` and `iosSimulatorArm64`, and **JS** runs on Node and in browsers.
 The [standalone parser and DSL](../../html-parser/README.md#platforms) add 12 more targets.
@@ -101,8 +108,8 @@ JVM consumers use `-jvm` for multiplatform artifacts, including `skrapeit-jvm` a
 
 ## Test a local candidate
 
-Before the candidate reaches [Maven Central](https://central.sonatype.com/artifact/it.skrape/skrapeit),
-use a [staged repository](../../CONTRIBUTE.md#rehearse-a-release). Pass its absolute path as
+To test an unpublished build, [stage it locally](../../CONTRIBUTE.md#rehearse-a-release).
+Pass the absolute path of the staged repository as
 `-PskrapeitRepository=/path/to/repository` to the [quickstart](README.md) or
 [consumer projects](../../examples/README.md). For development builds see the
 [separate snapshot instructions](../releases/snapshot.md).

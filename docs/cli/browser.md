@@ -1,11 +1,11 @@
-# Choose how to read a page
+# Read an interactive page with the CLI
 
 | You have | Use | Check |
 | --- | --- | --- |
 | HTML from a file, response or tab | `extract` from a file or stdin | Is the target row present? |
 | A public URL | `extract --url URL --allow-network` | Is the initial response enough? |
 | A price that changes after a click | `extract --engine dom` with a [plan](../../cli/dom/README.md#run-a-plan-on-one-offline-document) | Does the updated row match the selected variant? |
-| A decision that depends on the previous result | [`session` or `shell`](../../cli/dom/session.md) | Are the page handle and revision current? |
+| A decision that depends on the previous result | [`session` or `shell`](sessions.md) | Are the page handle and revision current? |
 | A page requiring browser layout, a signed-in tab or an unsupported API | [Hand over a capture](../../cli/handoff/README.md) | Who supplied it, and is it complete? |
 
 ## Try a scripted shop offline

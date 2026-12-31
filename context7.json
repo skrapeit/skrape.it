@@ -1,10 +1,10 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "skrape{it}",
-  "description": "Kotlin Multiplatform web scraping with a standalone HTML/XML parser, typed extractors, HTTP, assertions and pluggable headless browsers including skrape{it} Browser (domBrowser).",
-  "folders": ["docs/2.0", "html-parser", "browser", "extension"],
+  "description": "Kotlin Multiplatform web scraping with a standalone HTML/XML parser, typed extractors, HTTP, assertions and pluggable headless browsers including skrape{it} Browser (domBrowser). Native CLI and local MCP source previews.",
+  "folders": ["docs/2.0", "docs/cli", "html-parser", "browser", "extension"],
   "rules": [
-    "These guides follow 2.0.0-rc.3. Check availability on Maven Central before using it. Match examples and imports to the installed skrape{it} version and target. Keep all skrape{it} artifacts on the same version.",
+    "These guides follow 2.0.0-rc.3. CLI and local MCP have an independent preview version. Check capabilities before using browser actions. Match examples and imports to the installed skrape{it} version and target. Keep all skrape{it} artifacts on the same version.",
     "Use it.skrape:skrapeit for 2.0 Gradle consumers and it.skrape:skrapeit-jvm for 2.0 JVM Maven consumers.",
     "Use the 2.0 migration guide for BrowserFetcher, the relaxed flag, and changed artifact coordinates."
   ],

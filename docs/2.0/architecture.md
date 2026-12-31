@@ -1,8 +1,8 @@
 # How skrape{it} works
 
-You need tomorrow’s cinema schedule. Getting the right page and extracting
-the available times are separate steps. You can change one without rewriting
-the other.
+skrape{it} separates how you obtain a document from how you read it.
+The same selector can run on a test fixture, an HTTP response or a browser snapshot.
+Choose the execution environment first, then the least expensive way to obtain the data.
 
 ## Choose the lightest way to get the page
 
@@ -17,24 +17,14 @@ the other.
 
 ## From a page to Kotlin
 
-The [parser](../../html-parser/README.md) builds a document. A CSS selector
-picks the relevant nodes. An extractor maps each match to a value.
+The [parser](../../html-parser/README.md) builds a document. The [Kotlin DSL](dsl.md)
+selects nodes, controls the number of matches and maps their values into your types.
+A named extractor can accept a document or a single row. HTTP and browser adapters
+supply the document. A saved fixture lets you test the mapping independently.
 
-```kotlin
-import it.skrape.core.extract
-import it.skrape.core.extractor
-import it.skrape.core.htmlDocument
-import it.skrape.fetcher.skrape
-import it.skrape.selects.html5.time
-
-val available = extractor { "#shows li:not(.sold-out)" { time { eachText } } }
-
-fun fromFile(html: String) = htmlDocument(html).extract(available)
-suspend fun fromWebsite(url: String) = skrape(url, available)
-```
-
-Test the mapping on a saved listing. If the page needs a click, apply
-the same `available` extractor to the [updated HTML](recipes/javascript.md).
+> 1. [Document](parse.md)
+> 2. [Scoped selectors](dsl.md)
+> 3. [Kotlin objects](extractors.md)
 
 ## What the clients share
 
@@ -75,11 +65,17 @@ a worker for the target platform. Both run supported page scripts in an
 isolated process. An action can change the DOM, so wait for a condition
 that proves the expected change before reading the result.
 
+The [portable build](../../browser/dom/portable/README.md) runs inline scripts
+and actions on trusted offline fixtures across 17 targets. It runs in process
+and has no network access or live sessions. The combined CLI instead uses the
+[Native desktop modules](../decisions/0008-native-online.md) and an isolated
+worker. These source builds are separate from the [Maven packages](install.md).
+
 ## What Kotlin Multiplatform buys you
 
 Keep the data model, extractor and fixture tests in shared code.
 A server can fetch the HTML while a mobile app gets its page from a
-WebView. When the cinema changes its markup, fix the shared mapping and
+WebView. When the markup changes, update the shared mapping and
 run the same tests. [See the Android and iOS example](recipes/mobile.md).
 
 ## If you already use other tools

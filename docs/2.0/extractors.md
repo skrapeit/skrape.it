@@ -1,8 +1,11 @@
 # From HTML to Kotlin objects
 
-Build a reading list from [Hacker News](https://news.ycombinator.com/). Each headline can
-have a second link that filters by site. Discussions may have only a relative link. Selecting
-every anchor would mix those links with votes, navigation and comments.
+An extractor maps a document or an element to a value. Start with the
+[Kotlin DSL](dsl.md) for selectors, receivers and match counts. This chapter
+covers composing those rules into typed results and reusing them across inputs.
+
+The examples use the [Hacker News recipe](README.md). Each headline can have
+a second link that filters by site. Discussions may have only a relative link.
 
 [Run the JVM project](README.md) with `2.0.0-rc.3` or use the [parser alone](install.md)
 for the offline examples. The [portable test](../../html-parser/src/commonTest/kotlin/it/skrape/examples/FrontPageTest.kt)

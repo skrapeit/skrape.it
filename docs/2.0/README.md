@@ -1,6 +1,6 @@
 # Scrape Hacker News with Kotlin
 
-[Choose a client](clients.md) · [Native CLI](../cli/first-job.md) · [MCP for agents](../cli/local-mcp.md)
+[Choose a client](architecture.md#what-the-clients-share) · [Kotlin DSL](dsl.md) · [Native CLI](../cli/first-job.md) · [MCP for agents](../cli/local-mcp.md)
 
 Get five headlines, their source sites and links in a single request. The [example project](quickstart)
 uses **2.0.0-rc.3**. It also runs against saved HTML so you can change selectors without
@@ -27,7 +27,6 @@ gradle run
 gradle run --args=sample
 ```
 
-For a candidate awaiting publication, [use the staged repository](install.md#test-a-local-candidate).
 In a checkout of the library, use `./gradlew -p docs/2.0/quickstart run` from the root.
 The first run downloads dependencies. The sample then works offline and prints these two stories.
 
