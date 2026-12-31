@@ -2,7 +2,7 @@
 
 [Issue #437](https://github.com/skrapeit/skrape.it/issues/437) ·
 [Release targets](0001-kmp-first-release.md) ·
-[Local check](../../tools/verification/check-native-contracts.sh)
+[Local check](../../tools/automation/src/main/kotlin/NativeContracts.kt)
 
 ## Decision
 
@@ -46,7 +46,7 @@ The aggregate, Android, parser and CLI builds retain their existing graphs.
 
 ## Reproduce the check
 
-Run `bash tools/verification/check-native-contracts.sh` from the checkout
+Run `./gradlew -p tools/automation stageNative` from the checkout
 on Apple Silicon. Use JDK 25, the Gradle wrapper (9.9.4), Kotlin 2.5.0,
 Android SDK 37.0 and Xcode 26.4 or newer in the 26.x series. These are
 the qualification toolchains. Shared metadata and Dokka use the Android

@@ -26,9 +26,9 @@ Use [the desktop toolchain](0005-desktop-contracts.md#reproduce-the-check)
 on Apple Silicon with Python 3 and OpenSSL 3. Run these commands from the root.
 
 ```sh
-bash tools/verification/check-native-contracts.sh
-bash tools/verification/check-native-dom.sh
-bash tools/verification/check-native-online.sh 0.0.0-native-contracts
+./gradlew -p tools/automation stageNative
+./gradlew -p tools/automation checkNativeDom
+./gradlew -p tools/automation checkNativeOnline
 ```
 
 Resolve `it.skrape` exclusively from `build/native-contracts` through Gradle
@@ -147,7 +147,7 @@ only the [reviewed desktop additions](../../tools/verification/dom-desktop.klib.
 Regular CI continues checking the release ABI, existing targets and published
 consumer imports.
 
-The [external test](../../tools/verification/check-native-online.sh) copies the
+The [external test](../../tools/automation/src/main/kotlin/NativeOnline.kt) copies the
 Maven repository, standalone consumer and the shared CLI recipe engine to a
 temporary directory. The application compares both the Kotlin selector result
 and the CLI recipe field on [static HTML](../../examples/published-kmp/online/quote.html)

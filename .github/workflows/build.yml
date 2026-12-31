@@ -21,7 +21,6 @@ on:
       - "examples/browser-poc/browser-comparison-runs.csv"
       - "cli/**"
       - "skills/skrape-cli/**"
-      - "tools/verification/check-cli-*.sh"
       - ".github/workflows/cli-*.yml"
       - "docs/cli/**"
   pull_request:
@@ -39,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 5
+    timeout-minutes: 12
     outputs:
       reports_only: ${{ steps.scope.outputs.reports_only }}
     steps:
@@ -47,19 +46,19 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Test CI decisions
-        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
-      - name: Check local links and benchmark tables
-        run: python3 -B .github/scripts/check_reports.py
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Test automation and check links and benchmark tables
+        run: ./gradlew -p tools/automation test checkReports
       - name: Identify documentation and report changes in the PR merge tree
         id: scope
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python3 -B .github/scripts/ci_scope.py
-      - name: Verify the library and CLI version boundaries
-        if: steps.scope.outputs.reports_only != 'true'
-        run: bash cli/release/test-history.sh
+        run: ./gradlew -p tools/automation ciScope
 
   jvm:
     needs: scope
@@ -195,13 +194,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Verify the selected candidate before staging
-        if: inputs.candidate_commit != '' || inputs.candidate_version != ''
-        env:
-          CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
-          CANDIDATE_VERSION: ${{ inputs.candidate_version }}
-        run: bash .github/scripts/check-candidate.sh
-
       - name: Set up build JDK
         uses: actions/setup-java@v6
         with:
@@ -209,6 +201,13 @@ jobs:
           distribution: liberica
 
       - uses: gradle/actions/setup-gradle@v6
+
+      - name: Verify the selected candidate before staging
+        if: inputs.candidate_commit != '' || inputs.candidate_version != ''
+        env:
+          CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
+          CANDIDATE_VERSION: ${{ inputs.candidate_version }}
+        run: ./gradlew -p tools/automation checkCandidate
 
       - name: Set up Android compile SDK
         uses: android-actions/setup-android@v4
@@ -525,33 +524,14 @@ jobs:
       - android
       - playwright_container
       - qodana
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+      !contains(github.event.head_commit.message, '[no snapshot]')
     runs-on: macos-26
-    env:
-      ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEUSERNAME }}
-      ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEPASSWORD }}
-      ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEY }}
-      ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEYID }}
-      ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGPASSWORD }}
-
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Find the previous library release on master
-        id: previous_tag
-        env:
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: bash .github/scripts/library-base.sh >> "$GITHUB_OUTPUT"
-
-      - name: Create snapshot version
-        if: steps.previous_tag.outputs.changed == 'true'
-        id: version_by_fragment
-        uses: christian-draeger/increment-semantic-version@1.2.3
-        with:
-          current-version: ${{ steps.previous_tag.outputs.tag }}
-          version-fragment: minor
 
       - name: Set up JDK
         uses: actions/setup-java@v6
@@ -562,17 +542,38 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Find the previous library release on master
+        id: previous_tag
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: ./gradlew -p tools/automation libraryBase
+
+      - name: Create snapshot version
+        if: steps.previous_tag.outputs.changed == 'true'
+        id: version_by_fragment
+        uses: christian-draeger/increment-semantic-version@1.2.3
+        with:
+          current-version: ${{ steps.previous_tag.outputs.tag }}
+          version-fragment: minor
+
       - name: Set up Android compile SDK
+        if: steps.previous_tag.outputs.changed == 'true'
         uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-37.0"
 
       - name: Cross-compile bundled renderers and test scripted tree construction
+        if: steps.previous_tag.outputs.changed == 'true'
         run: ./gradlew -p browser/dom/worker bundleWorkers
 
       - name: Publish snapshot to Maven Central
         if: steps.previous_tag.outputs.changed == 'true'
         env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEUSERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEPASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEYID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGPASSWORD }}
           PREVIOUS_TAG: ${{ steps.previous_tag.outputs.tag }}
           NEXT_MINOR: ${{ steps.version_by_fragment.outputs.next-version }}
         run: |

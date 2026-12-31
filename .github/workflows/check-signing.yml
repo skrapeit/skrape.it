@@ -1,0 +1,49 @@
+name: Check Maven signing
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'skrapeit/skrape.it' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /gradlew
+            /gradle/wrapper/
+            /gradle/libs.versions.toml
+            /tools/signing-check/
+            /tools/automation/
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - name: Compile the verifier without secrets
+        run: ./gradlew -p tools/automation installTools
+      - name: Prepare an isolated Gradle home
+        env:
+          GRADLE_USER_HOME: ${{ runner.temp }}/signature-probe
+        run: ./gradlew --version
+      - name: Sign the test message offline
+        env:
+          GRADLE_USER_HOME: ${{ runner.temp }}/signature-probe
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEYID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGPASSWORD }}
+        run: >-
+          ./gradlew -p tools/signing-check --offline --no-daemon --no-build-cache
+          --no-configuration-cache signChallenge >/dev/null 2>&1
+      - name: Verify the signature against the published primary fingerprint
+        env:
+          SIGNER: ${{ vars.SIGNING_KEY_FINGERPRINT || 'FFD161FE197E526DBA8701A52B56C3778A9834C7' }}
+        run: java -cp 'tools/automation/build/runtime:tools/automation/build/runtime/lib/*' SignaturesKt
+      - name: Remove the isolated signing home
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/signature-probe"

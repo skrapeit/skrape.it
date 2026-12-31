@@ -11,7 +11,7 @@ creates a tag or GitHub Release. Pull requests get no signing identity.
 Use [Native contracts](../../.github/workflows/native-contracts.yml) with
 `cli_version=0.2.0` and `source` set to the full reviewed master SHA.
 Leave both empty for a development run. The two hosts test the same
-archives as the local [combined build](../build.sh). Each runs the packaged
+archives as the local [combined build](../README.md#build-and-try-it). Each runs the packaged
 shop, replay, local MCP, named sessions and 1,000 worker cycles. Check the
 log for peak child RSS, isolation, rejected stale revisions and cleanup.
 
@@ -48,7 +48,7 @@ layouts are separate experiments. The local package needs neither of them.
    footers. A range containing only CLI changes, including the agent
    evaluation, skips the bump. Changes confined to the version selector
    still run CI but skip snapshot publishing. Run
-   `bash cli/release/test-history.sh` before considering a CLI tag. It creates
+   `./gradlew -p tools/automation test --tests '*HistoryTest'` before considering a CLI tag. It creates
    local test tags only inside a temporary repository.
 2. Each platform links the application at that version from source, records
    the external KLIB coordinates resolved by Gradle plus the runtime and

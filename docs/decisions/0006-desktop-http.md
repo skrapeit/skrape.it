@@ -101,7 +101,7 @@ plugins propagate unchanged. Recheck these diagnostics when upgrading Ktor.
 
 On Apple Silicon follow the [toolchain requirements](0005-desktop-contracts.md#reproduce-the-check)
 and have Python 3 and OpenSSL 3 available. Run
-`bash tools/verification/check-native-contracts.sh`. The script stages and
+`./gradlew -p tools/automation stageNative`. The task stages and
 verifies the desktop artifacts and the JVM reference, checks the KLIB ABI,
 runs the JVM and macOS binaries and links the Linux executables.
 The [workflow](../../.github/workflows/native-contracts.yml) runs them on

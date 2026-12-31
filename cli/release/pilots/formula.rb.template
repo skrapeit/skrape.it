@@ -1,0 +1,27 @@
+class SkrapePilot < Formula
+  desc "Local extraction CLI protocol pilot"
+  homepage "https://skrape.it/"
+  version "@version@"
+
+  on_macos do
+    depends_on arch: :arm64
+    url "@macosArm64-url@"
+    sha256 "@macosArm64-sha@"
+  end
+
+  on_linux do
+    depends_on arch: :x86_64
+    url "@linuxX64-url@"
+    sha256 "@linuxX64-sha@"
+  end
+
+  def install
+    libexec.install Dir["*"]
+    bin.install_symlink libexec/"skrape"
+  end
+
+  test do
+    result = shell_output("#{bin}/skrape extract #{libexec}/shop-b.html --css '#offer' --attr data-eur-cents")
+    assert_match "39900", result
+  end
+end

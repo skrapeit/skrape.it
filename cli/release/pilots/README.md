@@ -2,7 +2,7 @@
 
 These local pilots consume the same two archives as the DOM tests. They do
 not publish, install globally, reserve names or establish publisher identity.
-Keep the generated output private. Use an empty destination, Python 3.12+
+Keep the generated output private. Use an empty destination, JDK 25, Python 3 for the independent consumer checks
 and the [combined build](../../dom/README.md) from a trusted checkout.
 
 ## Stage the files
@@ -14,8 +14,8 @@ a rehearsal from that build. Never treat a key delivered by a download as
 evidence of who made the download.
 
 ```sh
-python3 -B cli/release/pilots/stage.py build/tests build/channel-test \
-  --key "$reviewed_key" --macos "$mac_digest" --linux "$linux_digest"
+REVIEWED_KEY="$reviewed_key" MAC_DIGEST="$mac_digest" LINUX_DIGEST="$linux_digest" \
+  ./gradlew -p tools/automation stagePilots
 python3 -B cli/release/pilots/check.py build/channel-test
 ```
 
