@@ -6,6 +6,7 @@ dependencies {
     // Strict duplicate detection and exact decimal measurements in the benchmark reports.
     implementation("com.fasterxml.jackson.core:jackson-databind:2.22.4")
     implementation(libs.commons.compress)
+    testImplementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.strikt.core)
     testRuntimeOnly(libs.junit.platform.launcher)
@@ -16,6 +17,19 @@ tasks.test {
     useJUnitPlatform()
     workingDir(checkout)
     // Includes checks on tracked files and workflow wiring outside this build.
+    outputs.upToDateWhen { false }
+    exclude("SelfHostTest*")
+}
+
+tasks.register<Test>("testSelfHost") {
+    group = "verification"
+    description = "Run the self-host experiment against a standalone native executable."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    include("SelfHostTest*")
+    workingDir(checkout)
+    inputs.file(providers.environmentVariable("SELF_HOST_BINARY").map { checkout.resolve(it) })
     outputs.upToDateWhen { false }
 }
 

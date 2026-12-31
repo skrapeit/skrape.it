@@ -8,8 +8,8 @@ import strikt.assertions.*
 class HistoryTest {
     @TempDir lateinit var root: File
 
-    private val author = execute("git", "log", "-1", "--format=%an")
-    private val email = execute("git", "log", "-1", "--format=%ae")
+    private val author by lazy { execute("git", "log", "-1", "--format=%an") }
+    private val email by lazy { execute("git", "log", "-1", "--format=%ae") }
 
     private fun git(vararg args: String) = execute(
         "git", "-c", "user.name=$author", "-c", "user.email=$email",
@@ -26,7 +26,7 @@ class HistoryTest {
     }
 
     @Test
-    fun separatesCliTagsAndSubjectsFromLibraryHistory() {
+    suspend fun separatesCliTagsAndSubjectsFromLibraryHistory() {
         val history = History(root)
         git("init", "-q")
         commit("Initial library", "lib")

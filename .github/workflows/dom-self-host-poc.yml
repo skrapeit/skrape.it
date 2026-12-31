@@ -1,0 +1,79 @@
+name: Single executable DOM experiment
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/dom-self-host-poc.yml"
+      - "browser/dom/worker/self-host/**"
+      - "tools/automation/src/test/kotlin/SelfHostTest.kt"
+      - "tools/automation/build.gradle.kts"
+      - "browser/dom/worker/build.gradle.kts"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build opt-in binaries with the existing worker toolchain
+        run: >-
+          ./gradlew -p browser/dom/worker -PselfHostPoc=true
+          linkSelfHostReleaseExecutableMacosArm64
+          linkSelfHostReleaseExecutableLinuxX64
+          linkSelfHostReleaseExecutableLinuxArm64
+          nativeNotices
+      - name: Run outside the checkout on Apple Silicon
+        env:
+          SELF_HOST_BINARY: browser/dom/worker/build/bin/macosArm64/selfHostReleaseExecutable/skrape.kexe
+        run: ./gradlew -p tools/automation testSelfHost
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dom-probe
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            browser/dom/worker/build/bin/linux*/selfHostReleaseExecutable/skrape.kexe
+            browser/dom/worker/build/notices/NATIVE-NOTICES.txt
+            browser/dom/worker/*-LICENSE
+            html-parser/src/commonMain/resources/META-INF/skrapeit-html-parser/THIRD-PARTY-NOTICES.txt
+            LICENSE
+
+  linux:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linuxX64
+          - os: ubuntu-24.04-arm
+            target: linuxArm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: dom-probe
+          path: probe
+      - name: Run unchanged binary with the worker's own isolation
+        env:
+          SELF_HOST_BINARY: probe/browser/dom/worker/build/bin/${{ matrix.target }}/selfHostReleaseExecutable/skrape.kexe
+        run: ./gradlew -p tools/automation testSelfHost

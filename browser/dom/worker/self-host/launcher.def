@@ -1,0 +1,4 @@
+headers = launcher.h
+headerFilter = launcher.h
+package = it.skrape.poc.launcher
+compilerOpts.linux = -D_GNU_SOURCE
