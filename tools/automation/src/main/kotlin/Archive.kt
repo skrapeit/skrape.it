@@ -32,13 +32,13 @@ internal fun packTar(archive: File, files: Contents) {
     }
 }
 
-internal fun verifyTar(archive: File, files: Contents, destination: File) {
+internal fun verifyTarContents(archive: File, files: Contents) {
     val pending = files.keys.toMutableSet()
     TarArchiveInputStream(GZIPInputStream(archive.inputStream().buffered())).use { tar ->
         while (true) {
             val entry = tar.nextEntry ?: break
             val name = entry.name
-            require(entry.isFile && !entry.isLink && !entry.isSymbolicLink && entry.isCheckSumOK &&
+            require(entry.isFile && !entry.isLink && !entry.isSymbolicLink && !entry.isSparse && entry.isCheckSumOK &&
                 pending.remove(name) && entry.mode == mode(name).toInt(8)) { "Unexpected archive member $name" }
             val expected = files.getValue(name)
             require(entry.size == expected.size.toLong() && tar.readNBytes(expected.size).contentEquals(expected)) {
@@ -47,6 +47,10 @@ internal fun verifyTar(archive: File, files: Contents, destination: File) {
         }
         require(pending.isEmpty()) { "Missing entries $pending" }
     }
+}
+
+internal fun verifyTar(archive: File, files: Contents, destination: File) {
+    verifyTarContents(archive, files)
     // Write only known, byte-identical build inputs after verifying every archive member.
     val root = Files.createDirectory(destination.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
     for ((name, data) in files) {

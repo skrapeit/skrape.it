@@ -32,7 +32,7 @@ previous version live outside the release assets.
 | --- | --- |
 | macOS 26 ARM64 and Ubuntu 24.04 x64 glibc | Archive and executable hashes, cold extraction, 1,000 opens across 125 owners, up to four live pages, stale revisions, expiry, cancellation, worker loss, directory and child cleanup. Child peak RSS must stay below 256 MiB. |
 | Fresh download on each runner | Original eight-file digest, manifest, archive members, worker inventory, renamed executable, empty search path and fresh home. Verify saved runs survive upgrade, rollback and removal. |
-| Failure cases | Broken worker frame rejects DOM within eight seconds. Static extraction still works. Reject ungranted access and sensitive output. Check page, recipe, source, row, scalar and action limits below, at and above each maximum. |
+| Failure cases | Reject a broken worker frame within four seconds, before the worker exchange timeout. Static extraction still works. Reject ungranted access and sensitive output. Check page, recipe, source, row, scalar and action limits below, at and above each maximum. |
 | Public network | Only release branches in this repo and versioned master runs test HTTPS against our docs with explicit grants. Verify status, URL, heading and coverage through HTTP and DOM. |
 | Component inventory | Match the four [static archive hashes](static-libraries.json) against Ktor's resolved cinterop inputs. Review versions and [license texts](licenses) on each change. Check the worker digest, QuickJS-NG, polywasm, runtime and resolved KLIBs in CycloneDX. |
 
@@ -88,8 +88,8 @@ make the disk image the offline first-launch path. Test the final archive,
 the mounted image and 1,000 cycles on the copied executable.
 
 `stageCliDraft` checks the approved CI run, Linux provenance, matching
-parser, Apple identity and ticket, then compares the executable in the
-archive and DMG. Review the ten files in `cli/build/draft/cli-v0.2.0`
+parser, Apple identity and ticket, then compares every archive member with
+the signed DMG. Review the ten files in `cli/build/draft/cli-v0.2.0`
 and record the printed `CLI_PAYLOAD_DIGEST` independently.
 
 ## Promotion gates

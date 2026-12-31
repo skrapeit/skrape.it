@@ -27,7 +27,7 @@ private fun verifyRelease(root: File, source: String, team: DeveloperId, expecte
         team.verify(image)
         runTool("xcrun", "stapler", "validate", image.path)
         runTool("spctl", "--assess", "--type", "open", "--context", "context:primary-signature", image.path)
-        readDisk(image, work)
+        readDisk(image, work, files.resolve("${mac.base}.tar.gz"))
         check(Files.mismatch(executable.toPath(), work.resolve("copied tool").toPath()) == -1L)
     }
     return digest
@@ -37,9 +37,8 @@ private fun verifyRelease(root: File, source: String, team: DeveloperId, expecte
 // creation or publish calls. A rehearsal output is never a release input on macOS.
 fun main(args: Array<String>) {
     checkMac()
-    val source = env("CLI_APPROVED_SHA")
+    val source = reviewedCheckout()
     val team = DeveloperId(env("APPLE_TEAM_ID"))
-    reviewedSource(source, execute("git", "rev-parse", "HEAD"), execute("git", "status", "--porcelain").isNotEmpty())
     if (args.contentEquals(arrayOf("verify"))) {
         val root = File(env("CLI_ASSETS"))
         val digest = verifyRelease(root, source, team, env("CLI_PAYLOAD_DIGEST"))

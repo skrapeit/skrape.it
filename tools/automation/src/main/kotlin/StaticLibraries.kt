@@ -8,7 +8,11 @@ internal fun staticInventory(target: String, archives: List<String>): List<Map<S
     require(archives.sorted() == expected.sorted()) {
         "Unreviewed native HTTP libraries for $target. Check static versions, licenses and SHA-256."
     }
-    return pins.properties().map { (name, item) ->
+    return pinnedInventory(target)
+}
+
+internal fun pinnedInventory(target: String): List<Map<String, Any>> =
+    staticLibraries.required(target).properties().map { (name, item) ->
         val license = when (item.required("license").asText()) {
             "curl" -> "curl"
             "nghttp2" -> "MIT"
@@ -21,7 +25,6 @@ internal fun staticInventory(target: String, archives: List<String>): List<Map<S
             "licenses" to listOf(mapOf("license" to mapOf("id" to license))),
         )
     }
-}
 
 internal fun staticNotices(target: String): Contents {
     val files = mutableMapOf<String, ByteArray>()

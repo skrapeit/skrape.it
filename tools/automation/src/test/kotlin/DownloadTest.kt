@@ -13,23 +13,25 @@ class DownloadTest {
     private val tag = "cli-v0.2.0"
     private val mac = CliPackage("macosArm64", tag, "a".repeat(40), true)
     private val worker = "2".repeat(64)
-    private val inventory = encode(mapOf(
+    private fun inventory(target: String) = encode(mapOf(
         "bomFormat" to "CycloneDX",
         "metadata" to mapOf("component" to mapOf("version" to "0.2.0")),
-        "components" to listOf(mapOf(
+        "components" to pinnedInventory(target) + listOf(mapOf(
             "name" to "skrape-worker", "hashes" to listOf(mapOf("alg" to "SHA-256", "content" to worker)),
         )),
     ))
     private val binary = "candidate".toByteArray()
 
-    private fun assets() {
+    private fun assets(change: (Contents) -> Contents = { it }) {
         val identity = root.resolve("identity").apply { writeText("0.2.0\n" + "1".repeat(64)) }
         for (target in cliTargets) {
             val cli = CliPackage(target, tag, mac.source, true)
             val files = listOf("README.md", "LICENSE", "SKILL.md", "CLI-NOTICES.txt",
-                "notices/QUICKJS-LICENSE", "notices/POLYWASM-LICENSE").associateWith { it.toByteArray() } +
-                staticNotices(target) + mapOf("skrape" to binary, "sbom.cdx.json" to inventory)
-            cli.assemble(root.resolve("assets/$tag"), identity = identity) { files to worker }
+                "native.sb", "lockdown.c", "kotlin-native-licenses/LICENSE.txt", "THIRD-PARTY-NOTICES.txt",
+                "notices/QUICKJS-LICENSE", "notices/POLYWASM-LICENSE", "notices/NATIVE-NOTICES.txt",
+                "notices/THIRD-PARTY-NOTICES.txt").associateWith { it.toByteArray() } +
+                staticNotices(target) + mapOf("skrape" to binary, "sbom.cdx.json" to inventory(target))
+            cli.assemble(root.resolve("assets/$tag"), identity = identity) { change(files) to worker }
         }
     }
 
@@ -52,6 +54,46 @@ class DownloadTest {
         expectThrows<IllegalArgumentException> { downloadDigest(directory, tag) }
         Files.createSymbolicLink(file.toPath(), output.toPath())
         expectThrows<IllegalArgumentException> { downloadDigest(directory, tag) }
+    }
+
+    @Test
+    fun rejectsMissingIsolationPolicyEvenWhenAllHashesMatch() {
+        assets { it - "native.sb" }
+        val output = root.resolve("skrape")
+        expectThrows<IllegalArgumentException> { checkDownload(root.resolve("assets"), mac, output) }
+        expectThat(output.exists()).isFalse()
+    }
+
+    @Test
+    fun rejectsAnInventoryForTheOtherPlatformEvenWhenHashesMatch() {
+        assets { it + ("sbom.cdx.json" to inventory("linuxX64")) }
+        val output = root.resolve("skrape")
+        expectThrows<IllegalArgumentException> { checkDownload(root.resolve("assets"), mac, output) }
+        expectThat(output.exists()).isFalse()
+    }
+
+    @Test
+    fun diskAndArchiveMustMatchBeyondTheExecutable() {
+        val mount = root.resolve("volume").apply { mkdir() }
+        val files = mapOf("skrape" to binary, "SKILL.md" to "reviewed".toByteArray(), "notices/lib.txt" to "license".toByteArray())
+        for ((path, bytes) in files) {
+            mount.resolve(path).apply { parentFile.mkdirs(); writeBytes(bytes) }
+        }
+        val archive = root.resolve("package.tar.gz")
+        packTar(archive, files)
+        verifyDiskPayload(mount, archive)
+        val skill = mount.resolve("SKILL.md")
+        skill.writeText("modified")
+        expectThrows<IllegalArgumentException> { verifyDiskPayload(mount, archive) }
+        skill.delete()
+        expectThrows<IllegalArgumentException> { verifyDiskPayload(mount, archive) }
+        skill.writeBytes(files.getValue("SKILL.md"))
+        val extra = mount.resolve("extra")
+        extra.writeText("unexpected")
+        expectThrows<IllegalArgumentException> { verifyDiskPayload(mount, archive) }
+        extra.delete()
+        Files.createSymbolicLink(extra.toPath(), skill.toPath())
+        expectThrows<IllegalArgumentException> { verifyDiskPayload(mount, archive) }
     }
 
     @Test

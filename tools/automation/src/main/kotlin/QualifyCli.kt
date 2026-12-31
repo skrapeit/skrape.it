@@ -146,9 +146,12 @@ private class Install(val root: File) {
     }
 
     fun malformedWorker() {
-        val info = run("capabilities", timeout = 8)
+        // A silent worker also reports ISOLATION_UNAVAILABLE after the five-second exchange deadline.
+        // Require an explicit rejection before that fallback can fire.
+        val beforeExchangeTimeout = 4L
+        val info = run("capabilities", timeout = beforeExchangeTimeout)
         check(!info.required("browser").asBoolean() && info.at("/dom/reason").asText() == "ISOLATION_UNAVAILABLE")
-        val rejected = run("extract", "limits.html", "--engine", "dom", "--css", "h1", status = 2, timeout = 8)
+        val rejected = run("extract", "limits.html", "--engine", "dom", "--css", "h1", status = 2, timeout = beforeExchangeTimeout)
         check(rejected["code"].asText() == "CAPABILITY_UNAVAILABLE")
         check(run("extract", "limits.html", "--css", "h1").at("/results/0/rows/0/value").asText() == "ok")
     }

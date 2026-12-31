@@ -49,8 +49,10 @@ internal fun downloadBinary(archive: File, manifest: JsonNode, sbom: ByteArray):
             }
         }
     }
-    require(names.containsAll(listOf("sbom.cdx.json", "README.md", "LICENSE", "SKILL.md", "CLI-NOTICES.txt",
-        "notices/QUICKJS-LICENSE", "notices/POLYWASM-LICENSE", "notices/openssl.txt", "notices/curl.txt", "notices/nghttp2.txt")))
+    val required = listOf("sbom.cdx.json", "README.md", "LICENSE", "SKILL.md", "CLI-NOTICES.txt",
+        "kotlin-native-licenses/LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "native.sb", "lockdown.c",
+        "notices/openssl.txt", "notices/curl.txt", "notices/nghttp2.txt")
+    require(names.containsAll(required + notices.map { "notices/$it" })) { "Missing runtime notices or isolation policy" }
     return requireNotNull(binary).also { require(it.digest() == manifest.required("executableSha256").asText()) }
 }
 
@@ -76,6 +78,10 @@ internal fun checkDownload(root: File, cli: CliPackage, executable: File): JsonN
     require(sbom.path("bomFormat").asText() == "CycloneDX")
     require(sbom.at("/metadata/component/version").asText() == cli.version)
     val components = sbom.required("components")
+    for (expected in pinnedInventory(cli.target)) {
+        val matches = components.filter { it.path("name").asText() == expected["name"] }
+        require(matches.singleOrNull() == json.valueToTree<JsonNode>(expected)) { "Unexpected native component ${expected["name"]}" }
+    }
     val worker = components.single { it.path("name").asText() == "skrape-worker" }
     require(worker.at("/hashes/0/alg").asText() == "SHA-256")
     require(worker.at("/hashes/0/content") == manifest.required("workerSha256"))

@@ -57,6 +57,8 @@ command("checkNativeOnline", "NativeOnlineKt")
 command("checkCliHttp", "CliHttpKt")
 command("checkCliDom", "CliDomKt")
 val prepareCliProbes = command("prepareCliProbes", "ProbesKt")
+// Signing starts from a clean checkout. CI may already have staged the native modules in an earlier step.
+prepareCliProbes.configure { mustRunAfter(stageNative) }
 command("checkCliDownload", "QualifyCliKt")
 command("stageCliDraft", "CliDraftKt")
 command("verifyCliDraft", "CliDraftKt").configure { args("verify") }
