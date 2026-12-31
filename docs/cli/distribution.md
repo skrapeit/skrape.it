@@ -1,24 +1,67 @@
 # Run and maintain the native CLI
 
-Build from a [reviewed source revision](../../cli/README.md#build-and-try-it).
-There is no approved public binary yet. The [0.2.0 Developer Preview](../../cli/release/README.md)
-targets macOS 26 on Apple Silicon and Ubuntu 24.04 on x86-64. Each archive
-contains one executable, examples, the task skill and notices. macOS also
-gets a notarized disk image for offline first launch. A development checksum
-detects changed bytes. Verify the publisher separately.
+The [0.2.0 Developer Preview](https://github.com/skrapeit/skrape.it/releases/tag/cli-v0.2.0)
+includes the CLI and the local MCP server. Each package includes the
+executable, examples, extraction skill, component inventory and notices.
 
-## Platform decisions
+| Qualified host | Install |
+| --- | --- |
+| macOS 26 on Apple Silicon | [Homebrew](#homebrew) |
+| Ubuntu 24.04 on x86-64 glibc | [Linux archive](#linux-archive) or [Homebrew](#homebrew) |
 
-| Host | Available for testing | Limits |
-| --- | --- | --- |
-| macOS ARM64 | Offline and combined | Build with Xcode. Test signed and notarized downloads before public distribution. |
-| Linux x64, glibc | Offline and combined | Build the offline app on Linux or copy the combined Linux archive from the Apple Silicon build. Check [runtime libraries](../../cli/http/README.md#limits-and-connection-policy). |
-| Linux ARM64 | Library tests | No qualified CLI package. |
-| Windows, Intel Mac, musl, other targets | Deferred | Parser support alone does not establish executable support. |
+Windows, Intel Mac, Linux ARM64 and musl have no qualified CLI download.
+The DOM worker needs isolation and executable temporary storage. If
+`capabilities` reports unavailable isolation, use static extraction.
 
-The combined build includes HTTP, domBrowser, sessions and local MCP.
-The worker needs [executable temporary storage and isolation](../../cli/dom/README.md#layout-and-isolation).
-All network access requires a grant. Try the packaged shop without one.
+## Homebrew
+
+```sh
+brew install skrape-it/tap/skrape
+skrape --version
+skrape capabilities --require session
+```
+
+The [tap](https://github.com/skrape-it/homebrew-tap) pins the SHA-256 of
+each prebuilt package. On macOS this preview has an ad hoc signature and
+no Apple notarization. Keep Gatekeeper enabled. A standalone macOS installer
+is outside this preview.
+
+The examples live in `$(brew --prefix skrape)/libexec`. Run the offline
+shop example from any directory.
+
+```sh
+examples="$(brew --prefix skrape)/libexec"
+skrape extract "$examples/shop-b.html" --engine dom \
+  --recipe "$examples/shop-b-recipe.json" --plan "$examples/shop-b.json" --param region=DE
+```
+
+Expect `BLACK-256-X1`, region `DE` and 48900 cents.
+
+## Linux archive
+
+In an empty directory on x86-64 glibc Linux, download and verify both files.
+Use the [GitHub CLI](https://cli.github.com/) for the publisher check.
+You can verify on a separate machine before copying the archive.
+
+```sh
+set -e
+base=https://github.com/skrapeit/skrape.it/releases/download/cli-v0.2.0
+name=skrape-cli-v0.2.0-linux-x64
+curl -fLO "$base/$name.tar.gz"
+curl -fLO "$base/$name.sha256"
+sha256sum -c "$name.sha256"
+source_sha="$(gh api repos/skrapeit/skrape.it/commits/cli-v0.2.0 --jq .sha)"
+gh attestation verify "$name.tar.gz" --repo skrapeit/skrape.it \
+  --source-digest "$source_sha" --source-ref refs/heads/master \
+  --signer-workflow skrapeit/skrape.it/.github/workflows/native-contracts.yml
+mkdir skrape-0.2.0
+tar -xzf "$name.tar.gz" -C skrape-0.2.0
+binary="$PWD/skrape-0.2.0/skrape"
+"$binary" capabilities --require session
+```
+
+A checksum detects changed bytes. The attestation identifies the build
+workflow and source commit. Stop if either check fails.
 
 ## Verify and run a local build
 
@@ -38,21 +81,16 @@ On Linux, `sha256sum -c` also works.
 
 ## Upgrade and replay
 
-1. Keep the current binary, manifest and saved runs together. Unpack a new
-   build into a fresh directory. Confirm `--version` and `capabilities`.
-2. Run the same fixtures, then `replay RUN --offline --check`. On
-   `INCOMPATIBLE_REPLAY`, use the original binary. Private builds now fingerprint
-   the parser and DSL sources. Old runs with `0.0.0-native-contracts` need
-   their original executable. Never rewrite a manifest to bypass the check.
-3. Switch the command path in the shell or MCP configuration after the
-   tests pass. Restore the previous path to roll back. To uninstall, remove
-   the registration and extracted directory. Saved inputs remain separate.
+Keep a copy of the current executable with your saved runs **outside**
+the installation directory. Run `brew upgrade skrape-it/tap/skrape` or
+unpack a new archive in a fresh directory. Check `skrape --version` and
+`skrape replay RUN --offline --check` before changing the MCP path.
+If the new binary reports `INCOMPATIBLE_REPLAY`, select the saved executable
+to replay that run. Never edit its manifest to bypass the version check.
 
-## Promote the same build
+To remove the CLI, unregister it from your MCP host and run
+`brew uninstall skrape-it/tap/skrape` or remove the extracted directory.
+Saved runs outside that directory remain available.
 
-[Release checks](../../cli/release/README.md) cover versioned assets,
-checksums, component inventories and provenance. Direct archives are the
-first channel. [npm, pnpm, Homebrew, MCPB and container pilots](../../cli/release/pilots/README.md)
-remain private until their installation and rollback tests pass. Use the
-[issue tracker](https://github.com/skrapeit/skrape.it/issues/408) for support
-with a redacted diagnostic. Never post page contents, credentials or private URLs.
+For support, share a redacted diagnostic in the [issue tracker](https://github.com/skrapeit/skrape.it/issues/408).
+Keep page contents, credentials and private URLs out of reports.

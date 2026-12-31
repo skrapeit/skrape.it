@@ -46,7 +46,7 @@ fun main() {
 Use the [CLI preview](../cli/first-job.md) to return JSON, save a run or
 check a changed page in CI. From the repository root, run the checked-in
 [recipe](../../cli/contracts/v1/examples/offer.json) on the same offer.
-Use the path to your built executable in place of `skrape`.
+With the Linux archive, use the absolute executable path in place of `skrape`.
 
 ```sh
 skrape extract cli/contracts/v1/examples/a.html --source shop --recipe cli/contracts/v1/examples/offer.json

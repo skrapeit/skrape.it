@@ -14,9 +14,15 @@ JavaScript, use **domBrowser** or supply a snapshot from your browser.
 | Interactive pages | [Run a DOM plan](docs/cli/browser.md) · [Keep several pages open](cli/dom/session.md) |
 
 The [Kotlin 2.0 guides](docs/2.0/architecture.md) use [RC.3 on Maven Central](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.3).
-CLI and MCP are source previews for Apple Silicon and glibc Linux x64.
-The [combined executable](cli/README.md#build-and-try-it) runs without
-a JVM, an installed browser or an account.
+The [CLI 0.2.0 Developer Preview](https://github.com/skrapeit/skrape.it/releases/tag/cli-v0.2.0)
+includes HTTP, domBrowser, sessions and local MCP. Install it on Apple Silicon
+or glibc Linux x64 with Homebrew, or [download the Linux archive](docs/cli/distribution.md#linux-archive).
+No JVM, browser or account is required.
+
+```sh
+brew install skrape-it/tap/skrape
+skrape capabilities --require session
+```
 
 ## Pick the phone price, skip the accessory
 

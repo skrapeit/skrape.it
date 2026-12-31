@@ -11,6 +11,8 @@ should choose among approved operations.
 ## Bind one saved page
 
 In an MCP client that supports stdio, replace both absolute paths.
+After a Homebrew installation, `command -v skrape` prints the executable path.
+For the Linux archive use the absolute path to the unpacked executable.
 Use the [example phone offer](../../cli/contracts/v1/examples/a.html)
 as the input. The document mode reads only the approved captures.
 

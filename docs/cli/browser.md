@@ -10,14 +10,14 @@
 
 ## Try a scripted shop offline
 
-Use the [combined build](../../cli/README.md#build-and-try-it) from the repository root.
+[Install the CLI and set `binary` and `examples`](first-job.md#install).
 The page starts with a 39900-cent offer for the wrong phone. The plan enters
 a region, submits it, selects the black phone and waits for its quote.
 
 ```sh
 "$binary" capabilities --require dom
-"$binary" extract cli/dom/shop-b.html --engine dom \
-  --recipe cli/dom/shop-b-recipe.json --plan cli/dom/shop-b.json --param region=DE
+"$binary" extract "$examples/shop-b.html" --engine dom \
+  --recipe "$examples/shop-b-recipe.json" --plan "$examples/shop-b.json" --param region=DE
 ```
 
 Check the whole row. It should contain `BLACK-256-X1`, `DE` and `48900`.

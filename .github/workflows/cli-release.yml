@@ -1,0 +1,80 @@
+name: Publish CLI Developer Preview
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Reviewed master commit already tagged cli-v0.2.0
+        type: string
+        required: true
+      run_id:
+        description: Successful versioned Native contracts run on that commit
+        type: string
+        required: true
+      digest:
+        description: SHA-256 of SHA256SUMS from the reviewed distribution
+        type: string
+        required: true
+
+concurrency: cli-0.2.0-draft
+permissions: {}
+
+jobs:
+  publish:
+    if: github.repository == 'skrapeit/skrape.it' && github.ref == 'refs/heads/master' && inputs.source == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: skrapeit/skrape.it
+      RUN_ID: ${{ inputs.run_id }}
+      EXPECTED: ${{ inputs.digest }}
+      TAG: cli-v0.2.0
+    steps:
+      # No source checkout, build tool, package manager or execution of downloaded code.
+      - name: Require an approved build and pre-existing tag
+        shell: bash
+        run: |
+          [[ $RUN_ID =~ ^[1-9][0-9]{0,18}$ && $EXPECTED =~ ^[a-f0-9]{64}$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" |
+            jq -e --arg sha "$GITHUB_SHA" '.path == ".github/workflows/native-contracts.yml" and
+              .head_branch == "master" and .head_sha == $sha and .event == "workflow_dispatch" and .conclusion == "success"'
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          gh run download "$RUN_ID" --name cli-distribution --dir verified
+          gh api "repos/$GH_REPO/contents/cli/release/0.2.0.md?ref=$GITHUB_SHA" --jq .content | base64 --decode > notes.md
+          test -s notes.md
+
+      - name: Require all ten approved assets and their workflow provenance
+        working-directory: verified
+        shell: bash
+        run: |
+          export LC_ALL=C
+          test "$(sha256sum SHA256SUMS | cut -d' ' -f1)" = "$EXPECTED"
+          sha256sum skrape-0.2.0.{arm64_tahoe,x86_64_linux}.bottle.tar.gz skrape.rb \
+            skrape-cli-v0.2.0-{linux-x64,macos-arm64}.{json,cdx.json} skrape-cli-v0.2.0-linux-x64.{tar.gz,sha256} |
+            sort -k2 | cmp - SHA256SUMS
+          test "$(find . -mindepth 1 | wc -l)" = 10
+          for file in *; do
+            gh attestation verify "$file" --repo "$GH_REPO" --source-digest "$GITHUB_SHA" \
+              --source-ref refs/heads/master --signer-workflow "$GH_REPO/.github/workflows/native-contracts.yml"
+          done
+
+      - name: Create a new draft and verify the remote assets before publication
+        shell: bash
+        run: |
+          gh release create "$TAG" --verify-tag --draft --prerelease --latest=false \
+            --title "skrape 0.2.0 Developer Preview" --notes-file notes.md verified/*
+          gh release view "$TAG" --json isDraft,isPrerelease,assets |
+            jq -e '.isDraft and .isPrerelease and (.assets | length == 10)'
+          gh release download "$TAG" --dir draft
+          diff -qr verified draft
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/commits/master" --jq .sha)" = "$GITHUB_SHA"
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
+          gh release download "$TAG" --dir published
+          diff -qr verified published
+          gh release view "$TAG" --json isDraft,isPrerelease,assets |
+            jq -e '(.isDraft | not) and .isPrerelease and (.assets | length == 10)'

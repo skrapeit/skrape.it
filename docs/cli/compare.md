@@ -1,17 +1,16 @@
 # Compare four shops with the CLI
 
-Compare offers for the same product and destination. Use the
-[combined CLI build](first-job.md#build-from-source) or the local executable.
-Set `binary` to its path. This recipe reads only the checked-in fixtures.
+Compare offers for the same product and destination using four saved pages.
+[Install the CLI and set `binary` and `examples`](first-job.md#install).
+The example runs offline and writes its evidence to your working directory.
 
 ## Check the job
 
-From the repository root, run the supplied job over four saved pages.
 Use a fresh name for the output directory. Only retain HTML you have
 permission to store.
 
 ```sh
-job=cli/examples/four-shops/fixtures/job.json
+job="$examples/shops/job.json"
 "$binary" validate "$job"
 "$binary" run "$job" --save offers --save-inputs
 "$binary" explain offers --source D

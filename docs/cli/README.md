@@ -4,11 +4,10 @@
 test suite or as a local [MCP server](local-mcp.md). Kotlin and the CLI use
 the same parser and CSS selectors. The CLI and MCP share a JSON rule format.
 
-The CLI is a **source preview** with its own version. The [build guide](first-job.md)
-shows how to build a standalone executable for Apple Silicon or glibc Linux x64. Once built,
-the combined executable includes HTTP, domBrowser and sessions. No JDK, browser
-installation or account is required to run it. Check [host requirements](distribution.md)
-before moving the binary to another machine.
+The **0.2.0 Developer Preview** includes HTTP, domBrowser, sessions and
+local MCP in one executable. It runs on Apple Silicon and glibc Linux x64
+without a JDK, browser or account. [Install the CLI](first-job.md) or
+[check host requirements](distribution.md).
 
 ## Choose a command
 
@@ -24,7 +23,7 @@ before moving the binary to another machine.
 | Decide between browser actions | `session` or `shell` | The current page and revision |
 | Give tools to an agent | `mcp` | Documents, jobs or actions granted by the host |
 
-[Build and run](first-job.md) · [Session controls](sessions.md) · [Full command reference](../../cli/README.md)
+[Install and run](first-job.md) · [Session controls](sessions.md) · [Full command reference](../../cli/README.md)
 
 ## Choose the input
 

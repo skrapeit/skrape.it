@@ -36,6 +36,51 @@ class DownloadTest {
     }
 
     @Test
+    suspend fun distributionUsesTheSameBinariesAndPinsBothBottles() {
+        assets()
+        val inputs = root.resolve("assets")
+        val dist = root.resolve("distribution")
+        val digest = stageDistribution(inputs, dist, mac.version, mac.source, downloadDigest(inputs, tag))
+        val sums = dist.resolve("SHA256SUMS")
+        expectThat(sums.readBytes().digest()).isEqualTo(digest)
+        expectThat(sums.readLines()).hasSize(9)
+        val linux = "skrape-$tag-linux-x64.tar.gz"
+        expectThat(dist.resolve(linux).readBytes().digest()).isEqualTo(inputs.resolve("$tag/$linux").readBytes().digest())
+        expectThat(dist.resolve("${mac.base}.tar.gz").exists()).isFalse()
+        val formula = dist.resolve("skrape.rb").readText()
+        expectThat(formula).contains(mac.source).contains("$DOWNLOADS/$tag")
+        for (platform in listOf("arm64_tahoe", "x86_64_linux")) {
+            val archive = dist.resolve("skrape-0.2.0.$platform.bottle.tar.gz")
+            val hash = archive.readBytes().digest()
+            expectThat(formula).contains("$platform: \"$hash\"")
+            if (platform == "arm64_tahoe") {
+                val manifest = json.readTree(dist.resolve("${mac.base}.json"))
+                expectThat(manifest["sha256"].asText()).isEqualTo(hash)
+                expectThat(manifest["download"].asText()).isEqualTo("$DOWNLOADS/$tag/${archive.name}")
+            }
+            val files = execute("tar", "-tzf", archive.path).lines()
+            expectThat(files).contains("skrape/0.2.0/bin/skrape", "skrape/0.2.0/libexec/native.sb",
+                "skrape/0.2.0/libexec/sbom.cdx.json", "skrape/0.2.0/INSTALL_RECEIPT.json")
+            expectThat(execute("tar", "-xOzf", archive.path, "skrape/0.2.0/bin/skrape")).isEqualTo("candidate")
+        }
+        dist.resolve("skrape.rb").appendText("# changed")
+        expectThat(distributionChecksums(dist).toByteArray().digest()).isNotEqualTo(digest)
+    }
+
+    @Test
+    fun distributionRejectsAnUnreviewedBuildAndCannotOverwriteAStage() {
+        assets()
+        val inputs = root.resolve("assets")
+        val dest = root.resolve("distribution")
+        val expected = downloadDigest(inputs, tag)
+        expectThrows<IllegalArgumentException> { stageDistribution(inputs, dest, mac.version, mac.source, "0".repeat(64)) }
+        expectThrows<IllegalArgumentException> { stageDistribution(inputs, dest, mac.version, "b".repeat(40), expected) }
+        expectThat(dest.exists()).isFalse()
+        dest.mkdir()
+        expectThrows<IllegalArgumentException> { stageDistribution(inputs, dest, mac.version, mac.source, expected) }
+    }
+
+    @Test
     fun acceptsOnlyTheExpectedDownloadAndWritesOneExecutable() {
         assets()
         val directory = root.resolve("assets")

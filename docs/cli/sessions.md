@@ -14,16 +14,16 @@ next step depends on the current page. For a known sequence, run one
 
 The combined build embeds the worker. Check `"$binary" capabilities --require session`
 first. The CLI needs a writable location that permits execution and a supported
-isolation mechanism. [Build the executable](first-job.md#build-from-source).
+isolation mechanism. [Install the CLI and set both paths](first-job.md#install).
 
 ## Start a shell
 
 Supply the names, documents, permitted actions and the output rule at launch.
-From the repository root, open two independent copies of the same offline fixture.
+Open two independent copies of the packaged shop.
 
 ```sh
-"$binary" shell --page A=cli/dom/shop-b.html --page B=cli/dom/shop-b.html \
-  --recipe cli/dom/shop-b-recipe.json --plan cli/dom/shop-b.json --param region=DE
+"$binary" shell --page "A=$examples/shop-b.html" --page "B=$examples/shop-b.html" \
+  --recipe "$examples/shop-b-recipe.json" --plan "$examples/shop-b.json" --param region=DE
 ```
 
 At the prompt, `open A` and `open B` create the sessions. `sessions` lists them.

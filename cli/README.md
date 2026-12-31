@@ -2,6 +2,15 @@
 
 [First job](../docs/cli/first-job.md) · [Local MCP](../docs/cli/local-mcp.md) · [Browser sessions](dom/session.md) · [Distribution](../docs/cli/distribution.md)
 
+## Install 0.2.0 Developer Preview
+
+```sh
+brew install skrape-it/tap/skrape
+skrape capabilities --require session
+```
+
+See [supported hosts, the Linux archive and upgrade instructions](../docs/cli/distribution.md).
+
 ## Build and try it
 
 Use the [repository prerequisites](../CONTRIBUTE.md) and run from its root.
