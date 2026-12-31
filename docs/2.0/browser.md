@@ -1,7 +1,7 @@
 # Choose a browser engine
 
 Use [HTTP](fetch.md) if the initial HTML already contains the data.
-For a price calculated after you select a variant, try
+For JavaScript and DOM interactions, try
 [skrape{it} Browser](../../browser/dom/README.md). Its Kotlin entry point
 is `domBrowser()`. The bundled worker runs JavaScript and updates the DOM
 in an isolated local process. It needs no separate Chromium installation.
@@ -12,7 +12,7 @@ in an isolated local process. It needs no separate Chromium installation.
   run your extractor against the snapshot.
 - **CLI** — run a [reviewed action plan](../../cli/dom/README.md#run-a-plan-on-one-offline-document).
   Save the final HTML to test the rule again without repeating the action.
-- **Agent** — [keep the page open](../../cli/dom/session.md) while choosing
+- **Agent** — [keep the page open](../cli/sessions.md) while choosing
   among approved steps. Inspect the result after each change. If an
   existing browser has already loaded the page, [reuse its capture](../../cli/handoff/README.md).
 

@@ -13,6 +13,15 @@ Start with the result you want. Each recipe shows the input, the extraction and 
 | [A price alert](recipes/prices.md) | Compare two prices for the same item and detect a threshold crossing. |
 | [A job aggregator](recipes/jobs.md) | Combine postings from different page layouts and remove duplicate links. |
 
+## Work across clients
+
+| Build | What you’ll learn |
+| --- | --- |
+| [Read the same offer in Kotlin, CLI and MCP](clients.md) | Compare selector scope, match counts and output types on one saved page. |
+| [Compare four shops](../cli/compare.md) | Run a checked-in job, investigate a conflicting value and replay the evidence. |
+| [Choose a variant with domBrowser](../cli/browser.md#try-a-scripted-shop-offline) | Run an action plan and verify the resulting row. |
+| [Control two pages from one terminal](../cli/sessions.md#start-a-shell) | Choose actions per page without sharing state. |
+
 ## Use the data
 
 | Build | What you’ll learn |
