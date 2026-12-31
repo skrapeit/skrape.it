@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import test from 'node:test'
 import { documents, mcp } from './mcp.mjs'
@@ -56,7 +57,6 @@ test('published native payloads through a private registry', async t => {
     const lock = npm ? 'package-lock.json' : 'pnpm-lock.yaml'
     const bin = join(cwd, 'node_modules/.bin/skrape')
     const pkg = join(cwd, 'node_modules', launcher)
-    const payload = join(cwd, 'node_modules', native, 'payload')
     const manifest = join(cwd, 'package.json')
     writeFileSync(manifest, JSON.stringify({ name: 'consumer', private: true }))
     const install = async release => {
@@ -86,40 +86,41 @@ test('published native payloads through a private registry', async t => {
     await clean()
     await exercise(host, bin)
     assert.equal(readFileSync(join(cwd, lock), 'utf8'), locked)
+    for (const [platform, arch] of [['win32', 'x64'], ['darwin', 'x64'], ['linux', 'arm64'], ['linux', 'x64']]) {
+      const mock = `Object.defineProperties(process, { platform: { value: '${platform}' }, arch: { value: '${arch}' } })
+        process.report.getReport = () => ({ header: {} })
+        require('./node_modules/@skrapeit/cli/skrape.cjs')`
+      await run(process.execPath, ['-e', mock], { code: 2, diagnostic: /supports Apple Silicon/ })
+    }
+    const metadata = createRequire(realpathSync(join(pkg, 'package.json'))).resolve(native + '/package.json')
+    const payload = join(dirname(metadata), 'payload')
+    const targets = JSON.parse(readFileSync(join(pkg, 'targets.json')))
+    assert.equal(checksum(readFileSync(join(payload, 'skrape'))), targets[platform].sha256)
+    await mcp(host, bin, ['mcp', '--document', 'shop=' + join(payload, 'page.html')],
+      ['inspect_page', 'extract_rows', 'explain_result'], call =>
+        documents(call, JSON.parse(readFileSync(join(payload, 'offer.json')))))
+    const first = await run(bin, ['run', join(payload, 'shops/job.json'), '--save', 'offers', '--save-inputs'])
+    await termination(host, bin, payload)
+    await install(baseline)
+    await exercise(host, bin)
+    await install(version)
+    assert.equal(await run(bin, ['replay', 'offers', '--offline']), first)
+    const unavailable = { code: 2, diagnostic: /matching native package/ }
+    // Never edit a hard-linked file in pnpm's content-addressed store.
     if (npm) {
-      for (const [platform, arch] of [['win32', 'x64'], ['darwin', 'x64'], ['linux', 'arm64']]) {
-        const mock = `Object.defineProperties(process, { platform: { value: '${platform}' }, arch: { value: '${arch}' } })`
-        await run(process.execPath, ['-e', mock + ";require('./node_modules/@skrapeit/cli/skrape.cjs')"], { code: 2 })
-      }
-      const targets = JSON.parse(readFileSync(join(pkg, 'targets.json')))
-      assert.equal(checksum(readFileSync(join(payload, 'skrape'))), targets[platform].sha256)
-      await mcp(host, bin, ['mcp', '--document', 'shop=' + join(payload, 'page.html')],
-        ['inspect_page', 'extract_rows', 'explain_result'], call =>
-          documents(call, JSON.parse(readFileSync(join(payload, 'offer.json')))))
-      const job = join(payload, 'shops/job.json')
-      const first = await run(bin, ['run', job, '--save', 'offers', '--save-inputs'])
-      await termination(host, bin, payload)
-      const metadata = join(payload, '../package.json')
       const original = readFileSync(metadata)
       writeFileSync(metadata, JSON.stringify({ ...JSON.parse(original), version: '0.0.0' }))
-      await run(bin, ['--version'], { code: 2 })
+      await run(bin, ['--version'], unavailable)
       writeFileSync(metadata, original)
-      await install(baseline)
-      await install(version)
-      assert.equal(await run(bin, ['replay', 'offers', '--offline']), first)
       appendFileSync(join(payload, 'skrape'), 'changed')
-      await run(bin, ['--version'], { code: 2 })
-      await run(tool, ['ci', '--omit=optional'])
-      await run(bin, ['--version'], { code: 2 })
-    } else {
-      await install(baseline)
-      await exercise(host, bin)
-      await install(version)
-      await exercise(host, bin)
+      await run(bin, ['--version'], unavailable)
     }
+    rmSync(join(cwd, 'node_modules'), { recursive: true })
+    await run(tool, npm ? ['ci', '--omit=optional'] : ['install', '--frozen-lockfile', '--no-optional'])
+    await run(bin, ['--version'], unavailable)
     await run(tool, ['uninstall', launcher])
     assert.ok(!existsSync(bin) && !existsSync(pkg))
-    if (npm) assert.ok(existsSync(join(cwd, 'offers')))
+    assert.ok(existsSync(join(cwd, 'offers')))
   })
   await t.test('cold npx without a project or global install', async t => {
     const { run, env, cwd } = sandbox(t)

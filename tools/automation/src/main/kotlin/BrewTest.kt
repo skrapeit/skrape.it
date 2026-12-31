@@ -47,8 +47,7 @@ private class TestTap(val work: File) {
 fun main() {
     val cli = hostCli()
     val release = File(env("CLI_DISTRIBUTION")).canonicalFile
-    val sums = distributionChecksums(release)
-    require(sums.toByteArray().digest() == env("CLI_DISTRIBUTION_DIGEST") && release.resolve("SHA256SUMS").readText() == sums)
+    verifyDistribution(release, env("CLI_DISTRIBUTION_DIGEST"))
     val root = File(env("CLI_ASSETS"))
     require(downloadDigest(root, cli.tag) == env("CLI_PAYLOAD_DIGEST"))
     val (manifest, _) = validatedPackage(root, cli)

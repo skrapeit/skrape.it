@@ -59,8 +59,8 @@ private fun downloadContents(archive: File, manifest: JsonNode, sbom: ByteArray,
     val required = listOf("sbom.cdx.json", "README.md", "LICENSE", "SKILL.md", "CLI-NOTICES.txt",
         "kotlin-native-licenses/LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "native.sb", "lockdown.c",
         "notices/openssl.txt", "notices/curl.txt", "notices/nghttp2.txt")
-    require(files.getValue("sbom.cdx.json").contentEquals(sbom))
     require(files.keys.containsAll(required + notices.map { "notices/$it" })) { "Missing runtime notices or isolation policy" }
+    require(files.getValue("sbom.cdx.json").contentEquals(sbom))
     require(requireNotNull(files["skrape"]).digest() == manifest.required("executableSha256").asText())
     return files
 }

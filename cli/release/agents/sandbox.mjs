@@ -21,7 +21,7 @@ export function sandbox(t) {
     npm_config_userconfig: join(cwd, '.npmrc'), npm_config_cache: join(cwd, 'npm-cache'),
     npm_config_fetch_retries: '0', npm_config_update_notifier: 'false',
   }
-  async function run(command, args, { input = '', code = 0, directory = cwd } = {}) {
+  async function run(command, args, { input = '', code = 0, diagnostic, directory = cwd } = {}) {
     const child = spawn(command, args, { cwd: directory, env, timeout: 60000 })
     let stdout = '', stderr = ''
     child.stdout.on('data', data => { stdout += data })
@@ -33,6 +33,7 @@ export function sandbox(t) {
     child.stdin.end(input)
     const result = await exit
     assert.equal(result, code, `${command} ${args[0]}: ${stderr.slice(-900)} ${stdout.slice(-400)}`)
+    if (diagnostic) assert.match(stderr, diagnostic)
     return stdout.trim()
   }
   return { cwd, env, run }

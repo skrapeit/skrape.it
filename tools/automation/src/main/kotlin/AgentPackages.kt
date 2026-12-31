@@ -71,14 +71,11 @@ private fun nodePackages(directory: File, version: String, payloads: Map<String,
 }
 
 internal fun stageAgents(release: File, output: File, version: String, source: String, digest: String) {
-    val sums = distributionChecksums(release)
-    require(sums.toByteArray().digest() == digest && release.resolve("SHA256SUMS").readText() == sums) {
-        "Expected the reviewed public CLI distribution"
-    }
+    verifyDistribution(release, digest)
     val payloads = platforms.map { (target, platform) ->
         val cli = CliPackage(target, "cli-v$version", source, true)
         val manifest = json.readTree(release.resolve("${cli.base}.json"))
-        val archive = if (target == "macosArm64") "skrape-$version.arm64_tahoe.bottle.tar.gz" else "${cli.base}.tar.gz"
+        val archive = if (target == "macosArm64") bottleName(version, target) else "${cli.base}.tar.gz"
         val sbom = release.resolve("${cli.base}.cdx.json").readBytes()
         val files = validatedPayload(cli, manifest, release.resolve(archive), sbom).files
         require(files.keys.containsAll(shopB + listOf("page.html", "offer.json", "shops/job.json")))

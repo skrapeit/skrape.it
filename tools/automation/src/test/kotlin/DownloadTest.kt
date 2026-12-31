@@ -136,6 +136,18 @@ class DownloadTest {
     }
 
     @Test
+    fun rejectsAnArchiveWithoutTheEmbeddedInventoryEvenWhenTheSidecarIsValid() {
+        assets()
+        val archive = root.resolve("${mac.base}.tar.gz")
+        val payload = validatedPackage(root.resolve("assets"), mac)
+        packTar(archive, payload.files - "sbom.cdx.json")
+        val manifest = payload.manifest as com.fasterxml.jackson.databind.node.ObjectNode
+        manifest.put("bytes", archive.length())
+        manifest.put("sha256", archive.readBytes().digest())
+        expectThrows<IllegalArgumentException> { validatedPayload(mac, manifest, archive, inventory(mac.target)) }
+    }
+
+    @Test
     fun rejectsMissingIsolationPolicyEvenWhenAllHashesMatch() {
         assets { it - "native.sb" }
         val output = root.resolve("skrape")
