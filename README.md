@@ -13,7 +13,7 @@ JavaScript, use **domBrowser** or supply a snapshot from your browser.
 | Local MCP server | [Connect an agent](docs/cli/local-mcp.md) · [Extraction skill](skills/skrape-cli/SKILL.md) |
 | Interactive pages | [Run a DOM plan](docs/cli/browser.md) · [Keep several pages open](cli/dom/session.md) |
 
-The [Kotlin 2.0 guides](docs/2.0/README.md) use [RC.3 on Maven Central](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.3).
+The [Kotlin 2.0 guides](docs/2.0/architecture.md) use [RC.3 on Maven Central](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.3).
 CLI and MCP are source previews for Apple Silicon and glibc Linux x64.
 The [combined executable](cli/README.md#build-and-try-it) runs without
 a JVM, an installed browser or an account.
