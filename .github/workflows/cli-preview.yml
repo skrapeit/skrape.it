@@ -56,7 +56,7 @@ jobs:
           java-version: "25"
           distribution: liberica
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew -p tools/automation test --tests '*HistoryTest' --tests '*PackageTest'
+      - run: ./gradlew -p tools/automation test --tests '*HistoryTest' --tests '*PackageTest' --tests '*DownloadTest'
       - uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-37.0"

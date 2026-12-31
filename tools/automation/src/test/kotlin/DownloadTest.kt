@@ -1,0 +1,136 @@
+import java.io.File
+import java.nio.file.Files
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import strikt.api.expectThat
+import strikt.api.expectThrows
+import strikt.assertions.*
+
+class DownloadTest {
+    @TempDir lateinit var root: File
+    private val tag = "cli-v0.2.0"
+    private val mac = CliPackage("macosArm64", tag, "a".repeat(40), true)
+    private val worker = "2".repeat(64)
+    private val inventory = encode(mapOf(
+        "bomFormat" to "CycloneDX",
+        "metadata" to mapOf("component" to mapOf("version" to "0.2.0")),
+        "components" to listOf(mapOf(
+            "name" to "skrape-worker", "hashes" to listOf(mapOf("alg" to "SHA-256", "content" to worker)),
+        )),
+    ))
+    private val binary = "candidate".toByteArray()
+
+    private fun assets() {
+        val identity = root.resolve("identity").apply { writeText("0.2.0\n" + "1".repeat(64)) }
+        for (target in cliTargets) {
+            val cli = CliPackage(target, tag, mac.source, true)
+            val files = listOf("README.md", "LICENSE", "SKILL.md", "CLI-NOTICES.txt",
+                "notices/QUICKJS-LICENSE", "notices/POLYWASM-LICENSE").associateWith { it.toByteArray() } +
+                staticNotices(target) + mapOf("skrape" to binary, "sbom.cdx.json" to inventory)
+            cli.assemble(root.resolve("assets/$tag"), identity = identity) { files to worker }
+        }
+    }
+
+    @Test
+    fun acceptsOnlyTheExpectedDownloadAndWritesOneExecutable() {
+        assets()
+        val directory = root.resolve("assets")
+        val digest = downloadDigest(directory, tag)
+        val output = root.resolve("skrape")
+        val manifest = checkDownload(directory, mac, output)
+        expectThat(manifest["version"].asText()).isEqualTo("0.2.0")
+        expectThat(output.canExecute()).isTrue()
+        expectThat(output.readBytes().contentEquals(binary)).isTrue()
+        val file = directory.resolve("$tag/${mac.base}.cdx.json")
+        file.appendText(" ")
+        expectThat(downloadDigest(directory, tag)).isNotEqualTo(digest)
+        expectThrows<IllegalArgumentException> { checkDownload(directory, mac, root.resolve("changed")) }
+        expectThat(root.resolve("changed").exists()).isFalse()
+        file.delete()
+        expectThrows<IllegalArgumentException> { downloadDigest(directory, tag) }
+        Files.createSymbolicLink(file.toPath(), output.toPath())
+        expectThrows<IllegalArgumentException> { downloadDigest(directory, tag) }
+    }
+
+    @Test
+    fun reportExcludesUntrustedMetadataAndRejectsDataInADigest() {
+        assets()
+        val path = root.resolve("assets/$tag/${mac.base}.json")
+        val manifest = json.readTree(path) as com.fasterxml.jackson.databind.node.ObjectNode
+        manifest.put("private", "secret")
+        val report = downloadReport(mac, manifest, false).decodeToString()
+        expectThat("secret" in report || "https://" in report).isFalse()
+        expectThat(json.readTree(report).path("publicHttps").asText()).isEqualTo("not run")
+        manifest.put("sha256", "secret")
+        expectThrows<IllegalArgumentException> { downloadReport(mac, manifest, true) }
+    }
+
+    @Test
+    fun refusesOtherRevisionsWrongTargetsAndUnexpectedFiles() {
+        assets()
+        val directory = root.resolve("assets")
+        val output = root.resolve("skrape")
+        val different = CliPackage(mac.target, tag, "b".repeat(40), true)
+        expectThrows<IllegalArgumentException> { checkDownload(directory, different, output) }
+        val manifest = directory.resolve("$tag/${mac.base}.json")
+        val original = manifest.readText()
+        for (invalid in listOf(
+            original.replace("macos-arm64", "linux-x64"),
+            original.replace("dom", "fixture"),
+            original.replace("savedRun", "unknown"),
+            original.replace(worker, "b".repeat(64)),
+        )) {
+            manifest.writeText(invalid)
+            expectThrows<IllegalArgumentException> { checkDownload(directory, mac, output) }
+        }
+        expectThat(output.exists()).isFalse()
+        directory.resolve("$tag/.extra").writeText("extra")
+        expectThrows<IllegalArgumentException> { downloadDigest(directory, tag) }
+    }
+
+    @Test
+    fun draftRequiresTheDiskAndBothArchivesAndBindsAllTenFiles() {
+        assets()
+        val directory = root.resolve("assets")
+        expectThrows<IllegalArgumentException> { downloadDigest(directory, tag, withDisk = true) }
+        val disk = directory.resolve("$tag/${mac.base}.dmg")
+        disk.writeText("disk")
+        directory.resolve("$tag/${mac.base}.dmg.sha256").writeText("digest")
+        val digest = downloadDigest(directory, tag, withDisk = true)
+        disk.appendText("change")
+        expectThat(downloadDigest(directory, tag, withDisk = true)).isNotEqualTo(digest)
+        expectThrows<IllegalArgumentException> { downloadDigest(directory, tag) }
+    }
+
+    @Test
+    fun requiresAnExactReviewedCommitAndDeveloperIdForTheSpecifiedTeam() {
+        val commit = "d".repeat(40)
+        reviewedSource(commit, commit, false)
+        expectThrows<IllegalArgumentException> { reviewedSource(commit, commit, true) }
+        expectThrows<IllegalArgumentException> { reviewedSource("a".repeat(40), commit, false) }
+        expectThrows<IllegalArgumentException> { reviewedSource("HEAD", "HEAD", false) }
+        expectThrows<IllegalArgumentException> { DeveloperId("any") }
+        val signer = DeveloperId("ABCDE12345")
+        val fingerprint = "C".repeat(40)
+        val valid = """  1) $fingerprint "Developer ID Application: Example (ABCDE12345)""""
+        val installer = valid.replace("Application", "Installer")
+        val other = valid.replace("ABCDE12345", "ABCDE54321")
+        expectThat(signer.selectIdentity("$installer\n$valid\n$other")).isEqualTo(fingerprint)
+        expectThrows<IllegalStateException> { signer.selectIdentity("$installer\n$other") }
+        expectThrows<IllegalStateException> { signer.selectIdentity("$valid\n$valid") }
+    }
+
+    @Test
+    fun verifiesAllNativePinsAndRejectsUnreviewedChanges() {
+        val pins = json.readTree(File("cli/release/static-libraries.json"))
+        for (target in cliTargets) {
+            val lines = pins[target].properties().map { (name, entry) -> "$name ${entry["sha256"].asText()}" }
+            val components = staticInventory(target, lines)
+            expectThat(components.map { it["name"] }.toSet()).isEqualTo(setOf("libcurl", "libnghttp2", "libssl", "libcrypto"))
+            expectThat(staticNotices(target).size).isEqualTo(3)
+            expectThrows<IllegalArgumentException> { staticInventory(target, lines.drop(1)) }
+            expectThrows<IllegalArgumentException> { staticInventory(target, lines + lines.first()) }
+            expectThrows<IllegalArgumentException> { staticInventory(target, lines.map { it + "0" }) }
+        }
+    }
+}

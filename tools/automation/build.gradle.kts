@@ -56,6 +56,15 @@ command("checkNativeDom", "NativeDomKt")
 command("checkNativeOnline", "NativeOnlineKt")
 command("checkCliHttp", "CliHttpKt")
 command("checkCliDom", "CliDomKt")
+val prepareCliProbes = command("prepareCliProbes", "ProbesKt")
+command("checkCliDownload", "QualifyCliKt")
+command("stageCliDraft", "CliDraftKt")
+command("verifyCliDraft", "CliDraftKt").configure { args("verify") }
+command("rehearseMacDisk", "MacDiskKt")
+command("signMacPreview", "MacDiskKt").configure {
+    args("sign")
+    dependsOn(stageNative, prepareCliProbes)
+}
 command("buildStagedCli", "BuildCliKt")
 command("buildCli", "BuildCliKt").configure { dependsOn(stageNative) }
 command("stagePilots", "PilotsKt")

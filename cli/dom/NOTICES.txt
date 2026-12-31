@@ -1,5 +1,9 @@
-
 kotlinx.coroutines by JetBrains
 https://github.com/Kotlin/kotlinx.coroutines
 Ktor HTTP by JetBrains
 https://github.com/ktorio/ktor
+
+The native HTTP engine includes curl, nghttp2 and OpenSSL (libssl and libcrypto).
+See notices/curl.txt, notices/nghttp2.txt and notices/openssl.txt for the license
+terms and sbom.cdx.json for the versions and archive hashes for this platform.
+https://curl.se/ · https://nghttp2.org/ · https://openssl-library.org/
