@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/dom-self-host-poc.yml"
       - "browser/dom/worker/self-host/**"
+      - "tools/automation/src/test/kotlin/SelfHostTest.kt"
+      - "tools/automation/build.gradle.kts"
       - "browser/dom/worker/build.gradle.kts"
 
 permissions:
@@ -31,9 +33,9 @@ jobs:
           linkSelfHostReleaseExecutableLinuxArm64
           nativeNotices
       - name: Run outside the checkout on Apple Silicon
-        run: >-
-          python3 browser/dom/worker/self-host/smoke.py
-          browser/dom/worker/build/bin/macosArm64/selfHostReleaseExecutable/skrape.kexe
+        env:
+          SELF_HOST_BINARY: browser/dom/worker/build/bin/macosArm64/selfHostReleaseExecutable/skrape.kexe
+        run: ./gradlew -p tools/automation testSelfHost
       - uses: actions/upload-artifact@v7
         with:
           name: dom-probe
@@ -57,16 +59,21 @@ jobs:
           - os: ubuntu-24.04-arm
             target: linuxArm64
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - uses: gradle/actions/setup-gradle@v6
       - uses: actions/download-artifact@v8
         with:
           name: dom-probe
           path: probe
       - name: Run unchanged binary with the worker's own isolation
-        run: >-
-          python3 browser/dom/worker/self-host/smoke.py
-          probe/browser/dom/worker/build/bin/${{ matrix.target }}/selfHostReleaseExecutable/skrape.kexe
+        env:
+          SELF_HOST_BINARY: probe/browser/dom/worker/build/bin/${{ matrix.target }}/selfHostReleaseExecutable/skrape.kexe
+        run: ./gradlew -p tools/automation testSelfHost

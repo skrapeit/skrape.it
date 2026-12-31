@@ -17,6 +17,19 @@ tasks.test {
     workingDir(checkout)
     // Includes checks on tracked files and workflow wiring outside this build.
     outputs.upToDateWhen { false }
+    exclude("SelfHostTest*")
+}
+
+tasks.register<Test>("testSelfHost") {
+    group = "verification"
+    description = "Run the self-host experiment against a standalone native executable."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    include("SelfHostTest*")
+    workingDir(checkout)
+    inputs.file(providers.environmentVariable("SELF_HOST_BINARY").map { checkout.resolve(it) })
+    outputs.upToDateWhen { false }
 }
 
 fun command(name: String, entry: String) = tasks.register<JavaExec>(name) {

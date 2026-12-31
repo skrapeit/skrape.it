@@ -18,7 +18,7 @@ use JDK 25 and Xcode. The bytecode compiler runs on the Mac even for Linux targe
 
 binary=browser/dom/worker/build/bin/macosArm64/selfHostReleaseExecutable/skrape.kexe
 "$binary" demo 01067
-python3 browser/dom/worker/self-host/smoke.py "$binary"
+SELF_HOST_BINARY="$binary" ./gradlew -p tools/automation testSelfHost
 ```
 
 Copy just the executable for the selected target to the execution host.
