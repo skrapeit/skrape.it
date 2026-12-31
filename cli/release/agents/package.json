@@ -1,0 +1,20 @@
+{
+  "name": "skrape-agent-qualification",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 *.test.mjs hosts.integration.mjs"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
+    "@openai/codex": "0.166.0",
+    "opencode-ai": "1.18.30",
+    "pnpm": "12.31.0"
+  },
+  "overrides": {
+    "@anthropic-ai/mcpb": {
+      "@inquirer/prompts": "7.10.1",
+      "zod": "4.6.7"
+    }
+  }
+}

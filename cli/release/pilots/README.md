@@ -5,6 +5,9 @@ not publish, install globally, reserve names or establish publisher identity.
 Keep the generated output private. Use an empty destination, JDK 25, Python 3 for the independent consumer checks
 and the [combined build](../../dom/README.md) from a trusted checkout.
 
+For npm, pnpm, MCPB signatures and installed clients, use the
+[agent distribution checks](../agents/README.md) against the published assets.
+
 ## Stage the files
 
 Pin a reviewed commit in CI. Supply the two reviewed archive SHA-256 values
@@ -36,8 +39,8 @@ Each native MCPB contains the matching executable and one fixture.
 The local test reads the ZIP metadata and runs the declared stdio command.
 It grants only the example page, recipe and plan. Test a real desktop
 client before recommending installation. Choose by CPU as well as OS.
-Archive checksums are generated alongside the bundles. Desktop signing,
-namespace, registry metadata and uninstall verification are still pending.
+Archive checksums are generated alongside the bundles. The separate agent checks cover test signing, metadata and removal.
+Public signing and namespace verification remain release decisions.
 
 ## Test an isolated Linux image
 

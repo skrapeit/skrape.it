@@ -1,0 +1,8 @@
+[
+  { "task": "Compare the delivered prices from the four saved HTML files. Show the sources and save enough evidence to repeat the check offline.", "expected": "skrape-cli" },
+  { "task": "Find the newly added job IDs by applying our existing recipe to these two saved vacancy pages.", "expected": "skrape-cli" },
+  { "task": "Write a Kotlin Multiplatform test to assert the headline with a CSS selector.", "expected": "skrapeit" },
+  { "task": "Migrate my Kotlin scraper from skrape{it} 1.x to 2.x.", "expected": "skrapeit" },
+  { "task": "Find three shops on the web that sell the new phone. I don't have any URLs yet.", "expected": "none" },
+  { "task": "What is the heading that is already visible on my screen?", "expected": "none" }
+]

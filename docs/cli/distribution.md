@@ -29,6 +29,16 @@ The [DOM plan](browser.md), [sessions](sessions.md) and [four-shop comparison](c
 use sample files from `$(brew --prefix skrape)/libexec`. You can run
 `skrape` from any directory.
 
+## npm and npx
+
+The Node launcher is under test. There is no public npm package for this
+preview. [Install skrape with Homebrew](#homebrew) or use the [Linux archive](#linux-archive).
+Both work without Node.js.
+
+The [distribution tests](../../cli/release/agents/README.md) run the same native
+CLI through npm, npx and pnpm. The launcher checks the platform and executable
+before use. For agents, [connect the installed CLI over stdio](local-mcp.md).
+
 ## Linux archive
 
 In an empty directory on x86-64 glibc Linux, download and verify both files.

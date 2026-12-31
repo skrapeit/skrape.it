@@ -68,6 +68,40 @@ class DownloadTest {
     }
 
     @Test
+    suspend fun wrapsOnlyVerifiedReleaseBytesAndSeparatesTheRollbackFixture() {
+        assets { it + (shopB + listOf("page.html", "offer.json", "shops/job.json")).associateWith(String::toByteArray) }
+        val dist = root.resolve("distribution")
+        val inputs = root.resolve("assets")
+        val digest = stageDistribution(inputs, dist, mac.version, mac.source, downloadDigest(inputs, tag))
+        val agents = root.resolve("agents")
+        fun stage(source: String = mac.source) = stageAgents(dist, agents, mac.version, source, digest)
+        expectThrows<IllegalArgumentException> { stage("b".repeat(40)) }
+        expectThat(agents.exists()).isFalse()
+        stage()
+        fun entry(path: String, name: String) = execute("tar", "-xOzf", agents.resolve(path).path, "package/$name")
+        val manifest = json.readTree(entry("npm/launcher.tgz", "package.json"))
+        val server = json.readTree(agents.resolve("server.json"))
+        val launch = server.at("/packages/0")
+        expectThat(manifest["mcpName"]).isEqualTo(server["name"])
+        expectThat(manifest["name"]).isEqualTo(launch["identifier"])
+        expectThat(launch["version"].asText()).isEqualTo(mac.version)
+        expectThat(manifest.has("scripts")).isFalse()
+        expectThat(json.readTree(entry("baseline/launcher.tgz", "package.json"))["private"].asBoolean()).isTrue()
+        for (platform in platforms.values) {
+            val archive = "npm/$platform.tgz"
+            expectThat(entry(archive, "payload/skrape")).isEqualTo("candidate")
+            expectThat(entry(archive, "payload/LICENSE")).isEqualTo("LICENSE")
+            val pkg = json.readTree(entry(archive, "package.json"))
+            expectThat(manifest["optionalDependencies"][pkg["name"].asText()].asText()).isEqualTo(mac.version)
+            expectThat(pkg.has("libc")).isEqualTo(platform == "linux-x64")
+        }
+        expectThrows<IllegalArgumentException> { stage() }
+        dist.resolve("skrape.rb").appendText("# modified")
+        expectThrows<IllegalArgumentException> { stageAgents(dist, root.resolve("changed"), mac.version, mac.source, digest) }
+        expectThat(root.resolve("changed").exists()).isFalse()
+    }
+
+    @Test
     fun distributionRejectsAnUnreviewedBuildAndCannotOverwriteAStage() {
         assets()
         val inputs = root.resolve("assets")

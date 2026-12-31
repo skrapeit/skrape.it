@@ -72,6 +72,7 @@ command("signMacPreview", "MacDiskKt").configure {
 command("buildStagedCli", "BuildCliKt")
 command("buildCli", "BuildCliKt").configure { dependsOn(stageNative) }
 command("stagePilots", "PilotsKt")
+command("stageCliAgents", "AgentPackagesKt")
 command("packagePreview", "PreviewKt")
 command("verifyPreview", "PreviewKt").configure { args("verify") }
 
