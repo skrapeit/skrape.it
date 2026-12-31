@@ -58,33 +58,33 @@ class SelfHostTest {
     }
 
     @Test
-    fun freshStateWithOnlyTheRenamedExecutable() {
+    suspend fun freshStateWithOnlyTheRenamedExecutable() {
         invoke("demo")
         invoke("demo", "01067")
         expectThat(directory.listFiles()?.toList()).isEqualTo(listOf(binary))
     }
 
     @Test
-    fun symlinkFromAnUnrelatedWorkingDirectory() {
+    suspend fun symlinkFromAnUnrelatedWorkingDirectory() {
         val shortcut = directory.resolve("shortcut")
         Files.createSymbolicLink(shortcut.toPath(), binary.toPath().fileName)
         invoke("demo", "20095", via = shortcut)
     }
 
     @Test
-    fun missingPostconditionRejectsStalePrice() {
+    suspend fun missingPostconditionRejectsStalePrice() {
         expectThat(invoke("missing", status = 1)).contains("worker rejected action")
     }
 
     @Test
-    fun invalidInputIsRejected() {
+    suspend fun invalidInputIsRejected() {
         for (args in listOf(emptyArray(), arrayOf("demo", "12'34"), arrayOf("demo", "01067", "extra"))) {
             expectThat(invoke(*args, status = 2)).contains("usage:")
         }
     }
 
     @Test
-    fun directWorkerInvocationIsRefused() {
+    suspend fun directWorkerInvocationIsRefused() {
         invoke("--dom-worker", status = 71)
     }
 }

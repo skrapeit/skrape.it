@@ -22,8 +22,8 @@ SELF_HOST_BINARY="$binary" ./gradlew -p tools/automation testSelfHost
 ```
 
 Copy just the executable for the selected target to the execution host.
-Use `linuxX64` or `linuxArm64` in the path for Linux. The checks use Python
-as a test harness. The executable itself launches no interpreter or JVM.
+Use `linuxX64` or `linuxArm64` in the path for Linux. The Kotlin tests run
+on JDK 25. The executable itself launches no interpreter or JVM.
 Keep the [license](../../../../LICENSE), worker licenses, generated native
 notices and parser notices with any copy you distribute.
 

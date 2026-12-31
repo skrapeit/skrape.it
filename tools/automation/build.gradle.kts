@@ -6,6 +6,7 @@ dependencies {
     // Strict duplicate detection and exact decimal measurements in the benchmark reports.
     implementation("com.fasterxml.jackson.core:jackson-databind:2.22.4")
     implementation(libs.commons.compress)
+    testImplementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.strikt.core)
     testRuntimeOnly(libs.junit.platform.launcher)
