@@ -177,8 +177,7 @@ After the Android tests, remove the port forwarding with `adb reverse --remove t
 On macOS, boot an arm64 iOS simulator. The smoke test runs the Kotlin backend inside a small UIKit app. Its visible host view is empty while WKWebView renders independently in the same app.
 
     export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-    ./gradlew -PbrowserPoc=true :examples:browser-poc:linkDebugFrameworkIosSimulatorArm64
-    sh examples/browser-poc/ios-smoke/run.sh booted
+    ./gradlew -p tools/automation iosSmoke
 
 ## Try the remote backend from Kotlin/JS
 

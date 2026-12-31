@@ -5,7 +5,7 @@ import re
 import subprocess
 import sys
 
-from stage import digest
+from check import digest
 
 
 def check(image, payload):

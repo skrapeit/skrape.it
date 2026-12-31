@@ -19,7 +19,7 @@ jobs:
       github.event.workflow_run.run_attempt == 1 &&
       github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       actions: write
       checks: read
@@ -31,10 +31,20 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          sparse-checkout: .github/scripts/retry_macos.py
           sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /gradlew
+            /gradle/wrapper/
+            /gradle/libs.versions.toml
+            /tools/automation/
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - name: Compile trusted default-branch code without the write token
+        run: ./gradlew -p tools/automation installTools
       - name: Retry a confirmed runner allocation failure once
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
-        run: python3 -I .github/scripts/retry_macos.py
+        run: java -cp 'tools/automation/build/runtime:tools/automation/build/runtime/lib/*' RetryKt
