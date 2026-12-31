@@ -7,7 +7,7 @@ in extraction. Never pass a browser profile, tokens, private form values or
 an unreviewed full page to a model.
 
 ```sh
-"$binary" extract - --css 'main .now' --attr data-eur-cents --type uint < rendered.html
+skrape extract - --css 'main .now' --attr data-eur-cents --type uint < rendered.html
 ```
 
 A plain pipe cannot tell the CLI whether an upstream tool exited early.
@@ -33,9 +33,9 @@ any final newline.
 ```
 
 ```sh
-"$binary" extract rendered.html --handoff capture.json --css 'main .now' \
+skrape extract rendered.html --handoff capture.json --css 'main .now' \
   --attr data-eur-cents --type uint --save received --save-inputs
-"$binary" replay received --offline
+skrape replay received --offline
 ```
 
 Use a new private directory for each run. Saving full HTML is opt-in.
@@ -54,7 +54,7 @@ HTML. Check the source status and summary before using rows.
 ## Reproduce the browser checks
 
 Run the following from the repository root with the
-[local CLI build](../README.md#build-and-try-it). Supply an explicit path
+[CLI installed](../../docs/cli/first-job.md#install). Supply an explicit path
 to each browser you want to test. No browser is installed, bundled or
 downloaded by this harness. Each invocation verifies the selected version,
 serves a synthetic HTML document on loopback and requests rendered HTML
@@ -63,9 +63,9 @@ Obscura's private-network flag is scoped to this disposable process and
 the local test URL. Never enable it for untrusted pages.
 
 ```sh
-python3 cli/handoff/check.py "$binary" moli "$MOLI"
-python3 cli/handoff/check.py "$binary" lightpanda "$LIGHTPANDA"
-python3 cli/handoff/check.py "$binary" obscura "$OBSCURA"
+python3 cli/handoff/check.py "$(command -v skrape)" moli "$MOLI"
+python3 cli/handoff/check.py "$(command -v skrape)" lightpanda "$LIGHTPANDA"
+python3 cli/handoff/check.py "$(command -v skrape)" obscura "$OBSCURA"
 ```
 
 | Browser | Tested host | Result with the supplied fixture |

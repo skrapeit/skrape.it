@@ -83,16 +83,16 @@ The [Shop B fixture](shop-b.html) starts with 39900 cents for the wrong
 variant. In one worker, enter the region, confirm with Enter and click the
 black 256 GB variant. The page schedules its update on a timer. Wait for
 the readiness marker and check both the SKU and the delivery region before
-projecting the final price. From the repository root, set `binary` to a
-packaged DOM executable and try either form.
+projecting the final price. With [skrape installed](../../docs/cli/first-job.md#install),
+try either form from the repository root.
 
 ```sh
-"$binary" extract cli/dom/shop-b.html --engine dom --css '#offer' --attr data-eur-cents --type uint \
+skrape extract cli/dom/shop-b.html --engine dom --css '#offer' --attr data-eur-cents --type uint \
   --step 'fill:#region=region' --param region=DE --step enter --step 'click:#black' \
   --step 'wait:#offer[data-ready=yes]' --step 'assert:#offer[data-sku=BLACK-256-X1][data-region=DE]'
-"$binary" extract cli/dom/shop-b.html --engine dom --css '#offer' --attr data-eur-cents --type uint \
+skrape extract cli/dom/shop-b.html --engine dom --css '#offer' --attr data-eur-cents --type uint \
   --plan cli/dom/shop-b.json --param region=DE --save shop-b --save-inputs
-"$binary" replay shop-b --offline
+skrape replay shop-b --offline
 ```
 
 Both plans yield 48900. The fixture models the phone price in the
@@ -132,17 +132,15 @@ wholesale replacement of the archive.
 
 The single executable uses the [Native HTTP destination grant](../http/README.md).
 Only the separate test binary maps a reserved name to loopback. The archive
-excludes that resolver. From the repository root on Apple Silicon try
+excludes that resolver. From the repository root, set `approved_offer`
+to a permitted public URL with the same controls as Shop B.
 
 ```sh
-mkdir -p single
-tar -xzf build/tests/macosArm64/dom-cli/skrape-single-macosArm64.tar.gz -C single
-binary=single/skrape
-"$binary" capabilities
-"$binary" extract --engine dom --url "$approved_offer" --allow-network \
+skrape capabilities
+skrape extract --engine dom --url "$approved_offer" --allow-network \
   --plan cli/dom/shop-b.json --param region=DE \
   --css '#offer' --attr data-eur-cents --type uint --save selected --save-inputs
-"$binary" replay selected --offline
+skrape replay selected --offline
 ```
 
 Check `dom.network` first. Use the sample plan only on an equivalent page.

@@ -10,13 +10,14 @@ find sources, or an approved browser to capture dynamic state, before
 starting the server.
 
 For example, configure an MCP client with the following command and
-arguments. Replace the two paths with absolute paths on the host.
+arguments. Set the document path on the host. If the client cannot find
+`skrape` on its `PATH`, use the absolute path from `command -v skrape`.
 
 ```json
 {
   "mcpServers": {
     "skrape": {
-      "command": "/approved/bin/skrape",
+      "command": "skrape",
       "args": ["mcp", "--document", "shop=/approved/fixtures/a.html"]
     }
   }
@@ -54,9 +55,9 @@ native executable from the repository root.
 
 ```sh
 job=cli/examples/four-shops/fixtures/job.json
-"$binary" run "$job" --compact --require-field B/region=DE
-"$binary" run "$job" --compact --require-field B/region=DE --jsonl
-"$binary" mcp --job "$job"
+skrape run "$job" --compact --require-field B/region=DE
+skrape run "$job" --compact --require-field B/region=DE --jsonl
+skrape mcp --job "$job"
 ```
 
 The last command starts the foreground stdio peer. For a tool call, use
@@ -74,7 +75,7 @@ The recipe for D keeps every displayed price. Reading both prices succeeds.
 Before comparing offers, check that each price list contains one candidate.
 
 ```sh
-"$binary" run "$job" --compact --require-field B/region=DE \
+skrape run "$job" --compact --require-field B/region=DE \
   --require-one A/prices --require-one B/prices --require-one C/prices --require-one D/prices
 ```
 
@@ -171,8 +172,8 @@ the separate fixture build for a working example without public traffic.
 ```
 
 ```sh
-"$binary" run job.json --compact --sources public.json --allow-network --require-field B/region=DE
-"$binary" mcp --job job.json --sources public.json --allow-network
+skrape run job.json --compact --sources public.json --allow-network --require-field B/region=DE
+skrape mcp --job job.json --sources public.json --allow-network
 ```
 
 Bind every source ID exactly once to a distinct starting URL without
@@ -244,13 +245,12 @@ background tasks, remote sessions or incremental progress are advertised.
 The packaged command tests drive the protocol, validate schemas, compare
 against CLI results and test stale handles and bad frames. For an optional
 second check with the official Python SDK in a disposable virtual environment,
-run the following from the repository root after setting `binary` via the
-[build instructions](../README.md#build-and-try-it).
+[install skrape](../../docs/cli/first-job.md#install) and run from the repository root.
 
 ```sh
 python3 -m venv cli/build/client
 cli/build/client/bin/python -m pip install 'mcp==1.30.0'
-cli/build/client/bin/python cli/mcp/client.py "$binary"
+cli/build/client/bin/python cli/mcp/client.py "$(command -v skrape)"
 ```
 
 The client test uses only the local sample fixtures. The SDK is unnecessary

@@ -6,54 +6,24 @@
 
 ```sh
 brew install skrape-it/tap/skrape
-skrape capabilities --require session
 ```
 
 See [supported hosts, the Linux archive and upgrade instructions](../docs/cli/distribution.md).
 
-## Build and try it
-
-Use the [repository prerequisites](../CONTRIBUTE.md) and run from its root.
-The complete build requires Apple Silicon and Xcode. It produces macOS
-ARM64 and Linux x64 executables with HTTP, domBrowser, sessions and MCP.
-
-```sh
-./gradlew -p tools/automation buildCli
-binary="$PWD/cli/build/linked/macosArm64/skrape-embedded-public.kexe"
-"$binary" capabilities --require session
-```
-
-The [archives](../docs/cli/distribution.md) contain examples and component
-inventories. See [0.2.0 qualification](release/README.md) for the download tests.
-To rebuild with an existing [private library repository](dom/README.md#build-against-a-pinned-library),
-use `./gradlew -p tools/automation buildStagedCli`. Rerun the full build after library changes.
-
-For static extraction and offline MCP, choose the host and build only the local CLI.
-
-```sh
-# On Apple Silicon
-./gradlew -p cli :app:linkReleaseExecutableMacosArm64
-binary="$PWD/cli/app/build/bin/macosArm64/releaseExecutable/skrape.kexe"
-
-# On glibc Linux x64
-./gradlew -p cli :app:linkReleaseExecutableLinuxX64
-binary="$PWD/cli/app/build/bin/linuxX64/releaseExecutable/skrape.kexe"
-```
-
-`capabilities --require html|http|dom|session` checks one feature. An
-unavailable feature exits 2 with a diagnostic on stderr. HTTP availability
-describes the build. The probe makes no web request and grants no access.
-
 ## Run the local CLI
 
 ```sh
-"$binary" --help
-"$binary" --version
-"$binary" capabilities --json
-printf '<h1>Offer</h1>' | "$binary" extract - --css h1 --one
-"$binary" extract cli/smoke/offer.html --css 'main .now' --attr data-eur-cents --type uint --key price
-"$binary" extract --recipe cli/contracts/v1/examples/offer.json --table < cli/contracts/v1/examples/a.html
-"$binary" run cli/contracts/v1/examples/job.json --jsonl
+skrape --help
+skrape --version
+skrape capabilities --json
+printf '<h1>Offer</h1>' | skrape extract - --css h1 --one
+```
+
+Run the remaining examples from the repository root to use the checked-in fixtures.
+
+```sh
+skrape extract cli/smoke/offer.html --css 'main .now' --attr data-eur-cents --type uint --key price
+skrape extract --recipe cli/contracts/v1/examples/offer.json --table < cli/contracts/v1/examples/a.html
 ```
 
 The one-field shortcut requires exactly one match. It compiles the selector
@@ -77,8 +47,14 @@ Use `--source ID` to replace the default ID `input` for one document. Pass
 `--base-url https://shop.example/path/` to either command for relative
 `url` conversions. It applies to all inputs of the command. No URL is fetched.
 
-The [example job](contracts/v1/examples/job.json) names a recipe and a file
-per source. Each name must be a [simple ID](contracts/README.md#reading-the-contracts)
+The [example job](contracts/v1/examples/job.json) includes one offer with
+two prices and one without a price. Expect a partial result and exit code 3.
+
+```sh
+skrape run cli/contracts/v1/examples/job.json --jsonl
+```
+
+The job names a recipe and a file per source. Each name must be a [simple ID](contracts/README.md#reading-the-contracts)
 in the job's directory. Only use directories you approve for reading. The
 process holds that directory open and refuses symbolic links and special files.
 It validates all recipes before reading a page. An invalid rule rejects the
@@ -107,10 +83,10 @@ compare delivered prices, handle ambiguous offers and replay a decision.
 ## Save and verify a run
 
 ```sh
-"$binary" run cli/contracts/v1/examples/job.json --save offers --save-inputs
-"$binary" replay offers --check
-"$binary" replay offers --offline
-"$binary" explain offers --source D
+skrape run cli/contracts/v1/examples/job.json --save offers --save-inputs
+skrape replay offers --check
+skrape replay offers --offline
+skrape explain offers --source D
 ```
 
 The example intentionally exits 3 on run and replay. Shop D has two prices.
@@ -155,7 +131,7 @@ Exact replay reproduces the original run ID, results and exit status. To
 test the effect of a different rule on the very same pages, run
 
 ```sh
-"$binary" replay offers --recipe cli/contracts/v1/examples/first-price.json
+skrape replay offers --recipe cli/contracts/v1/examples/first-price.json
 ```
 
 This control selects the first price on D and produces 46900. The saved
@@ -172,13 +148,13 @@ for the two baselines.
 ```sh
 fixtures=$(mktemp -d)
 cp cli/contracts/regression/* "$fixtures/"
-"$binary" validate "$fixtures/job.json"
-"$binary" run "$fixtures/job.json" --save "$fixtures/old" --save-inputs
-"$binary" test "$fixtures/job.json" --against "$fixtures/old" --key id
+skrape validate "$fixtures/job.json"
+skrape run "$fixtures/job.json" --save "$fixtures/old" --save-inputs
+skrape test "$fixtures/job.json" --against "$fixtures/old" --key id
 cp "$fixtures/amount.html" "$fixtures/offer.html"
-"$binary" run "$fixtures/job.json" --save "$fixtures/new" --save-inputs
-"$binary" diff "$fixtures/old" "$fixtures/new" --key id
-"$binary" test "$fixtures/job.json" --against "$fixtures/old" --key id
+skrape run "$fixtures/job.json" --save "$fixtures/new" --save-inputs
+skrape diff "$fixtures/old" "$fixtures/new" --key id
+skrape test "$fixtures/job.json" --against "$fixtures/old" --key id
 ```
 
 The last test exits 3 because the same SKU changed from 49900 to 50190.
@@ -214,8 +190,8 @@ For clients with a local process transport, see the
 ## Inspect a page before writing a rule
 
 ```sh
-"$binary" inspect cli/contracts/v1/examples/a.html --sku NX1-256-BK
-"$binary" inspect - --limit 6 --max-bytes 2048 < cli/smoke/offer.html
+skrape inspect cli/contracts/v1/examples/a.html --sku NX1-256-BK
+skrape inspect - --limit 6 --max-bytes 2048 < cli/smoke/offer.html
 ```
 
 `inspect` reads a local file or stdin as inert HTML. It returns untrusted
@@ -292,15 +268,45 @@ repeated scans of following siblings. These checks include literal text. A run t
 `LIMIT_REACHED` and `complete == false`. Completed fields remain available.
 The engine never clips a scalar or returns half a list.
 
-Run the [shared tests](engine/src/commonTest/kotlin/it/skrape/cli) with
-the commands below. Gradle embeds the checked-in contract examples in
-the test binaries so the native targets and JVM compare the same inputs
-with both the Kotlin API and the expected v1 rows and diagnostics.
+## Build and try it
+
+Use the [repository prerequisites](../CONTRIBUTE.md) and run from its root.
+The complete build requires Apple Silicon and Xcode. It produces macOS
+ARM64 and Linux x64 executables with HTTP, domBrowser, sessions and MCP.
+
+```sh
+./gradlew -p tools/automation buildCli
+cli/build/linked/macosArm64/skrape-embedded-public.kexe capabilities --require session
+```
+
+The [archives](../docs/cli/distribution.md) contain examples and component
+inventories. See [0.2.0 qualification](release/README.md) for the download tests.
+To rebuild with an existing [private library repository](dom/README.md#build-against-a-pinned-library),
+use `./gradlew -p tools/automation buildStagedCli`. Rerun the full build after library changes.
+
+For static extraction and offline MCP, choose the host and build only the local CLI.
+
+```sh
+# On Apple Silicon
+./gradlew -p cli :app:linkReleaseExecutableMacosArm64
+cli/app/build/bin/macosArm64/releaseExecutable/skrape.kexe --version
+
+# On glibc Linux x64
+./gradlew -p cli :app:linkReleaseExecutableLinuxX64
+cli/app/build/bin/linuxX64/releaseExecutable/skrape.kexe --version
+```
+
+`capabilities --require html|http|dom|session` checks one feature. An
+unavailable feature exits 2 with a diagnostic on stderr. HTTP availability
+describes the build. The probe makes no web request and grants no access.
 
 ## Test an executable
 
+Run the [shared tests](engine/src/commonTest/kotlin/it/skrape/cli) with
+`./gradlew -p cli :engine:jvmTest`. To check the installed executable, run
+
 ```sh
-bash cli/smoke/check.sh "$binary"
+bash cli/smoke/check.sh "$(command -v skrape)"
 ```
 
 This offline check measures the real `extract` command with a UTF-8 product

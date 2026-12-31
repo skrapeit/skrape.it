@@ -6,7 +6,7 @@ Use `extract` for one document. Neither command infers page numbers or clicks a 
 
 ## Try it offline
 
-Set `binary` to an absolute path to the [local build](../README.md#build-and-try-it).
+[Install skrape](../../docs/cli/first-job.md#install).
 In a new directory, save a v1 recipe and the two capture manifests beside their pages.
 
 ```sh
@@ -30,7 +30,7 @@ EOF
 echo '<article data-id="10">Editor</article><article data-id="11">Engineer</article><span id="end"></span>' > old.html
 echo '<article data-id="12">Designer</article><article data-id="11">Engineer</article><a rel="next" href="/jobs?page=2">More</a>' > one.html
 echo '<article data-id="11">Engineer</article><span id="end"></span>' > two.html
-"$binary" listing --recipe jobs.json --key id --next 'a[rel=next]' --end '#end' \
+skrape listing --recipe jobs.json --key id --next 'a[rel=next]' --end '#end' \
     --against old.json --captures now.json
 ```
 

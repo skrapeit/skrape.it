@@ -18,7 +18,6 @@ The DOM worker needs isolation and executable temporary storage. If
 ```sh
 brew install skrape-it/tap/skrape
 skrape --version
-skrape capabilities --require session
 ```
 
 The [tap](https://github.com/skrape-it/homebrew-tap) pins the SHA-256 of
@@ -26,16 +25,9 @@ each prebuilt package. On macOS this preview has an ad hoc signature and
 no Apple notarization. Keep Gatekeeper enabled. A standalone macOS installer
 is outside this preview.
 
-The examples live in `$(brew --prefix skrape)/libexec`. Run the offline
-shop example from any directory.
-
-```sh
-examples="$(brew --prefix skrape)/libexec"
-skrape extract "$examples/shop-b.html" --engine dom \
-  --recipe "$examples/shop-b-recipe.json" --plan "$examples/shop-b.json" --param region=DE
-```
-
-Expect `BLACK-256-X1`, region `DE` and 48900 cents.
+The [DOM plan](browser.md), [sessions](sessions.md) and [four-shop comparison](compare.md)
+use sample files from `$(brew --prefix skrape)/libexec`. You can run
+`skrape` from any directory.
 
 ## Linux archive
 
@@ -56,9 +48,13 @@ gh attestation verify "$name.tar.gz" --repo skrapeit/skrape.it \
   --signer-workflow skrapeit/skrape.it/.github/workflows/native-contracts.yml
 mkdir skrape-0.2.0
 tar -xzf "$name.tar.gz" -C skrape-0.2.0
-binary="$PWD/skrape-0.2.0/skrape"
-"$binary" capabilities --require session
+export PATH="$PWD/skrape-0.2.0:$PATH"
+skrape --version
 ```
+
+The `export` makes `skrape` available in this terminal. To use it in future
+shells, put the verified executable in a directory on your `PATH`. Keep the
+extracted folder for the sample files.
 
 A checksum detects changed bytes. The attestation identifies the build
 workflow and source commit. Stop if either check fails.

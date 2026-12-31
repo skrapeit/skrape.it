@@ -10,15 +10,12 @@ Both paths use the same isolated DOM worker, plan validator and evaluator.
 
 ## Try Shop B
 
-[Build the DOM package](README.md) and unpack it. This experimental
-command needs the DOM worker. The default CLI build omits it.
-From the repository root, set `binary` to the [single executable](SINGLE.md)
-or an offline DOM build. Check that `dom.session` is true.
+[Install skrape](../../docs/cli/first-job.md#install) and run these commands
+from the repository root. The preview includes the DOM worker.
 
 ```sh
-binary=/path/to/unpacked/skrape
-"$binary" capabilities --json
-"$binary" session cli/dom/shop-b.html --recipe cli/dom/shop-b-recipe.json \
+skrape capabilities --require session
+skrape session cli/dom/shop-b.html --recipe cli/dom/shop-b-recipe.json \
   --plan cli/dom/shop-b.json --param region=DE
 ```
 
@@ -64,7 +61,7 @@ the steps. To decide between steps on several pages, keep one `shell` open.
 Try it with two independent copies of the fixture.
 
 ```sh
-"$binary" shell --page A=cli/dom/shop-b.html --page B=cli/dom/shop-b.html \
+skrape shell --page A=cli/dom/shop-b.html --page B=cli/dom/shop-b.html \
   --recipe cli/dom/shop-b-recipe.json --plan cli/dom/shop-b.json --param region=DE
 ```
 
@@ -102,7 +99,7 @@ The owner accepts eight opens including failed attempts on approved pages,
 page’s idle period. A late open inherits the remaining total. Commands
 are serialized. A slow action can delay the next command.
 
-For separate owners, run `python3 cli/dom/two_sessions.py "$binary"`
+For separate owners, run `python3 cli/dom/two_sessions.py "$(command -v skrape)"`
 from the repository root or `python3 two_sessions.py` from the unpacked
 combined archive. The [example](two_sessions.py) needs only Python 3 and
 the DOM build. It opens two pipes, selects the phone in A, then closes
@@ -174,11 +171,11 @@ No CLI command or tool attaches to a previous process.
 ## Save the steps as files
 
 Pass `--export-dir` at launch to grant one fresh directory in a trusted
-parent. Run from the repository root with the DOM executable in `binary`.
+parent. Run from the repository root.
 
 ```sh
 printf '%s\n' 'act 1' 'act 2' 'act 3' 'act 4' 'act 5' export close |
-  "$binary" session cli/dom/shop-b.html --recipe cli/dom/shop-b-recipe.json \
+  skrape session cli/dom/shop-b.html --recipe cli/dom/shop-b-recipe.json \
     --plan cli/dom/shop-b.json --param region=DE --export-dir phone
 ```
 
@@ -195,8 +192,8 @@ region cannot obtain a ready quote. [The test](live.py) exercises both paths
 with the actual export. Keep real form state out of shared fixtures.
 
 ```sh
-"$binary" extract --engine dom cli/dom/shop-b.html --plan phone/plan.json --recipe phone/recipe.json --param region=DE
-"$binary" extract --engine dom cli/dom/shop-b.html --plan phone/plan.json --recipe phone/recipe.json --param region=XX
+skrape extract --engine dom cli/dom/shop-b.html --plan phone/plan.json --recipe phone/recipe.json --param region=DE
+skrape extract --engine dom cli/dom/shop-b.html --plan phone/plan.json --recipe phone/recipe.json --param region=XX
 ```
 
 ## Repeat a verified job
@@ -208,12 +205,12 @@ that can safely be retained in full. From the repository root run
 ```sh
 cp cli/dom/shop-b.html phone/page.html
 printf '%s\n' '{"jobVersion":1,"id":"phone","sources":[{"id":"shop","file":"page.html","recipe":"recipe.json"}]}' > phone/job.json
-"$binary" run phone/job.json --plan phone/plan.json --param region=DE \
+skrape run phone/job.json --plan phone/plan.json --param region=DE \
   --compact --require-field shop/region=DE
-"$binary" run phone/job.json --plan phone/plan.json --param region=DE \
+skrape run phone/job.json --plan phone/plan.json --param region=DE \
   --save baseline --save-inputs
-"$binary" replay baseline --offline
-"$binary" test phone/job.json --plan phone/plan.json --param region=DE \
+skrape replay baseline --offline
+skrape test phone/job.json --plan phone/plan.json --param region=DE \
   --against baseline --key sku
 ```
 

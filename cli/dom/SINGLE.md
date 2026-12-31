@@ -1,13 +1,19 @@
 # skrape · HTTP and DOM preview
 
-Verify the package origin and checksum before first use. Run the commands
-from the unpacked folder. With Homebrew, copy the examples and command into
-a fresh directory first. This keeps saved runs outside the installation.
+Install with Homebrew on Apple Silicon or glibc Linux x64.
 
 ```sh
-mkdir demo && cp -R "$(brew --prefix skrape)/libexec/." demo/ &&
-  cp "$(brew --prefix skrape)/bin/skrape" demo/skrape && cd demo
+brew install skrape-it/tap/skrape
 ```
+
+For the exercises, copy the samples to a new directory.
+
+```sh
+cp -R "$(brew --prefix skrape)/libexec" demo && cd demo
+```
+
+With the Linux archive, [verify and extract the package](https://docs.skrape.it/distribution#linux-archive)
+and follow the `PATH` step. Run the examples in the extracted directory.
 
 The executable can also run on its own.
 HTTP needs a loopback socket and HTTPS needs the system CA file. Linux
@@ -16,9 +22,9 @@ x64 requires glibc, zlib, libcrypt and compiler runtimes. See the
 Keep the license notices if you redistribute the package.
 
 ```sh
-./skrape capabilities --json
-./skrape extract shop-b.html --css '#offer' --attr data-eur-cents
-./skrape extract shop-b.html --engine dom --recipe shop-b-recipe.json \
+skrape capabilities --json
+skrape extract shop-b.html --css '#offer' --attr data-eur-cents
+skrape extract shop-b.html --engine dom --recipe shop-b-recipe.json \
   --plan shop-b.json --param region=DE
 ```
 
@@ -29,10 +35,10 @@ checks the variant and region. Expect `BLACK-256-X1`, `DE` and 48900 cents.
 ## Compare four saved offers
 
 ```sh
-./skrape capabilities --require session
-./skrape run shops/job.json --save offers --save-inputs
-./skrape explain offers --source D
-./skrape replay offers --offline
+skrape capabilities --require session
+skrape run shops/job.json --save offers --save-inputs
+skrape explain offers --source D
+skrape replay offers --offline
 ```
 
 Shop A has a confirmed total of €499. Shop B costs €501.90 with delivery.
@@ -43,7 +49,7 @@ before claiming an overall winner. Use a new directory for each run.
 
 ```sh
 printf '%s\n' 'act 1' 'act 2' 'act 3' 'act 4' 'act 5' extract close |
-  ./skrape session shop-b.html --recipe shop-b-recipe.json --plan shop-b.json --param region=DE
+  skrape session shop-b.html --recipe shop-b-recipe.json --plan shop-b.json --param region=DE
 ```
 
 Omit the pipe for the interactive prompt. Use `inspect` to see the available
@@ -55,10 +61,10 @@ It needs private, executable temporary space and the OS sandbox. If
 
 ## Drive two sessions from one terminal
 
-From the unpacked folder run
+In the same directory, run
 
 ```sh
-./skrape shell --page A=shop-b.html --page B=shop-b.html \
+skrape shell --page A=shop-b.html --page B=shop-b.html \
   --recipe shop-b-recipe.json --plan shop-b.json --param region=DE
 ```
 
@@ -66,8 +72,8 @@ Try `open A`, `open B`, `sessions`, `use A`, `act 1`, `@B status`, `close A`
 and `quit`. With `--jsonl` or `--mcp`, open by name and supply the handle
 and revision on every page command.
 
-For separate processes, run `python3 two_sessions.py` from the unpacked folder. Only the example
-needs Python. Both processes read the same local page. The first selects a
+For separate processes, run `python3 two_sessions.py "$(command -v skrape)"`.
+Only the example needs Python. Both processes read the same local page. The first selects a
 phone for 48900 cents while the second still sees 39900. After the first
 closes, the second makes its own selection. No network access is required.
 
@@ -76,7 +82,7 @@ closes, the second makes its own selection. No network access is required.
 Only grant a public origin you are authorized to read. Set `page` to that URL.
 
 ```sh
-./skrape extract --url "$page" --allow-network --css h1
+skrape extract --url "$page" --allow-network --css h1
 ```
 
 HTTP is opt-in. The host checks robots rules and limits destinations and

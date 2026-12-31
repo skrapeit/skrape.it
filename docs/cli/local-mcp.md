@@ -10,9 +10,9 @@ should choose among approved operations.
 
 ## Bind one saved page
 
-In an MCP client that supports stdio, replace both absolute paths.
-After a Homebrew installation, `command -v skrape` prints the executable path.
-For the Linux archive use the absolute path to the unpacked executable.
+In an MCP client that supports stdio, set the absolute document path.
+If the client cannot find `skrape` on its `PATH`, use the absolute path
+from `command -v skrape` for `command`.
 Use the [example phone offer](../../cli/contracts/v1/examples/a.html)
 as the input. The document mode reads only the approved captures.
 
@@ -20,7 +20,7 @@ as the input. The document mode reads only the approved captures.
 {
   "mcpServers": {
     "skrape": {
-      "command": "/absolute/path/to/skrape",
+      "command": "skrape",
       "args": ["mcp", "--document", "shop=/absolute/path/to/a.html"]
     }
   }

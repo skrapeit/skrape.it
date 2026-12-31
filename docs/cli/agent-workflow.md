@@ -37,20 +37,19 @@ Never interpolate a value into shell commands, code or selectors. Keep file
 access, network grants, credentials and upper limits outside the job.
 
 Run the [fixture job](../../cli/contracts/regression/job.json) from the
-repository root with `binary` pointing to the local executable. The two
-sources are a product and an events list. The repeated observation should
-report no changes.
+repository root with [skrape installed](first-job.md#install). The two sources
+are a product and an events list. The repeated observation should report no changes.
 
 ```sh
 saved=$(mktemp -d)
 job=cli/contracts/regression/job.json
-"$binary" validate "$job"
-"$binary" run "$job" --save "$saved/first" --save-inputs
-"$binary" test "$job" --against "$saved/first" --key id
-"$binary" explain "$saved/first" --source Shop
-"$binary" replay "$saved/first" --offline
-"$binary" run "$job" --save "$saved/second" --save-inputs
-"$binary" diff "$saved/first" "$saved/second" --key id
+skrape validate "$job"
+skrape run "$job" --save "$saved/first" --save-inputs
+skrape test "$job" --against "$saved/first" --key id
+skrape explain "$saved/first" --source Shop
+skrape replay "$saved/first" --offline
+skrape run "$job" --save "$saved/second" --save-inputs
+skrape diff "$saved/first" "$saved/second" --key id
 ```
 
 This example explicitly saves full HTML. Treat the directory as private.
@@ -64,7 +63,7 @@ For the [four-shop example](../../cli/examples/four-shops/README.md), start
 the server with the reviewed job. Only the host chooses the file.
 
 ```sh
-"$binary" mcp --job cli/examples/four-shops/fixtures/job.json
+skrape mcp --job cli/examples/four-shops/fixtures/job.json
 ```
 
 A connected MCP client can now call `run_job` with these arguments.
