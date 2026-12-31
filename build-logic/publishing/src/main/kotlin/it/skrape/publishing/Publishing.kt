@@ -10,31 +10,38 @@ import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.kotlin.dsl.register
 
-abstract class Homebrew {
-    abstract val tap: Property<String>
+/** The tap identity recorded in the bottle and used by the disposable install test. */
+public abstract class Homebrew {
+    public abstract val tap: Property<String>
 }
 
-abstract class Npm {
-    abstract val scope: Property<String>
+/** Namespace of the launcher and both exact-version optional packages. */
+public abstract class Npm {
+    public abstract val scope: Property<String>
 }
 
-abstract class Mcp {
-    abstract val name: Property<String>
+/** Registry identity shared by server.json and the npm launcher. */
+public abstract class Mcp {
+    public abstract val name: Property<String>
 }
 
-abstract class SkrapePublishing {
-    abstract val executable: Property<String>
-    abstract val release: RegularFileProperty
-    @get:Nested abstract val homebrew: Homebrew
-    @get:Nested abstract val npm: Npm
-    @get:Nested abstract val mcp: Mcp
+/**
+ * Release inputs supplied by the CLI project. The npm and MCP tasks need both
+ * identities because each manifest refers to the other distribution channel.
+ */
+public abstract class SkrapePublishing {
+    public abstract val executable: Property<String>
+    public abstract val release: RegularFileProperty
+    @get:Nested public abstract val homebrew: Homebrew
+    @get:Nested public abstract val npm: Npm
+    @get:Nested public abstract val mcp: Mcp
 
-    fun homebrew(configure: Action<Homebrew>) = configure.execute(homebrew)
-    fun npm(configure: Action<Npm>) = configure.execute(npm)
-    fun mcp(configure: Action<Mcp>) = configure.execute(mcp)
+    public fun homebrew(configure: Action<Homebrew>): Unit = configure.execute(homebrew)
+    public fun npm(configure: Action<Npm>): Unit = configure.execute(npm)
+    public fun mcp(configure: Action<Mcp>): Unit = configure.execute(mcp)
 }
 
-fun Project.releaseCommand(
+internal fun Project.releaseCommand(
     name: String,
     entry: String,
     runtime: FileCollection = configurations.getByName("releaseRuntime"),

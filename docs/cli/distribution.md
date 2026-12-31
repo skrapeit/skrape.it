@@ -43,8 +43,9 @@ npx @skrapeit/cli@0.2.0 --version
 
 For a persistent `skrape` command use `npm install --global @skrapeit/cli@0.2.0`.
 In a project, use `pnpm add -D -E @skrapeit/cli@0.2.0` and `pnpm exec skrape --help`.
-Keep your lockfile. Upgrades and rollbacks use the same commands with the
-desired version. Remove a global installation with `npm uninstall --global @skrapeit/cli`.
+Keep your lockfile. For an existing pnpm dependency use
+`pnpm update --save-exact @skrapeit/cli@0.2.0` with the desired version.
+Remove a global installation with `npm uninstall --global @skrapeit/cli`.
 
 The launcher checks the platform and executable digest. Keep optional
 dependencies enabled. Copy sample jobs into your workspace because the

@@ -8,14 +8,14 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.process.CommandLineArgumentProvider
 
-class TapArguments(settings: SkrapePublishing) : CommandLineArgumentProvider {
+internal class TapArguments(settings: SkrapePublishing) : CommandLineArgumentProvider {
     @get:Input val tap = settings.homebrew.tap
     @get:Input val executable = settings.executable
 
     override fun asArguments() = listOf(tap.get(), executable.get())
 }
 
-class AgentArguments(settings: SkrapePublishing, @get:Input val channel: String) : CommandLineArgumentProvider {
+internal class AgentArguments(settings: SkrapePublishing, @get:Input val channel: String) : CommandLineArgumentProvider {
     @get:Input val executable = settings.executable
     @get:Input val scope = settings.npm.scope
     @get:Input val server = settings.mcp.name
@@ -27,7 +27,7 @@ class AgentArguments(settings: SkrapePublishing, @get:Input val channel: String)
     override fun asArguments() = listOf(channel, pin.get().asFile.absolutePath, executable.get(), scope.get(), server.get())
 }
 
-fun Project.stageAgentChannel(task: String, channel: String) {
+internal fun Project.stageAgentChannel(task: String, channel: String) {
     val settings = extensions.getByType<SkrapePublishing>()
     releaseCommand(task, "AgentPackagesKt") {
         argumentProviders.add(AgentArguments(settings, channel))

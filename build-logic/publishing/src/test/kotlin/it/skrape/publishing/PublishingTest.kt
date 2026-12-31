@@ -2,11 +2,13 @@ package it.skrape.publishing
 
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import strikt.api.expectThat
+import strikt.assertions.contains
+import strikt.assertions.isEqualTo
+import strikt.assertions.isFalse
+import strikt.assertions.isTrue
 import java.io.File
 
 class PublishingTest {
@@ -36,7 +38,7 @@ class PublishingTest {
             skrapePublishing {
                 executable = "skrape"
                 release = layout.projectDirectory.file("pin.json")
-                homebrew { tap = "example/tap" }
+                ${if ("homebrew" in channels) "homebrew { tap = \"example/tap\" }" else ""}
                 npm { scope = "@example" }
                 mcp { name = "io.github.example/skrape" }
             }
@@ -55,28 +57,28 @@ class PublishingTest {
     }
 
     @Test
-    fun pluginsShareTheRuntimeAndUseTheConfiguredReleaseIdentity() {
+    suspend fun pluginsShareTheRuntimeAndUseTheConfiguredReleaseIdentity() {
         val runner = fixture(listOf("native", "homebrew", "mcp", "npm")).withArguments(
             "--offline", "--configuration-cache", "stageCliAgents", "checkCliBrew", "prepareCentral", "installTools",
         )
         val result = runner.build()
         val pin = checkout.resolve("cli/release/pin.json").canonicalPath
-        assertTrue(result.output.contains("AgentPackagesKt(agents,$pin,skrape,@example,io.github.example/skrape)"))
-        assertTrue(result.output.contains("BrewTestKt(example/tap,skrape)"))
-        assertTrue(result.output.contains("CentralBundleKt()"))
-        assertTrue(checkout.resolve("tools/automation/build/runtime/CentralBundleKt.class").isFile)
-        assertFalse(result.tasks.any { it.path.contains("publish", ignoreCase = true) })
-        assertTrue(runner.build().output.contains("Reusing configuration cache"))
+        expectThat(result.output).contains("AgentPackagesKt(agents,$pin,skrape,@example,io.github.example/skrape)")
+        expectThat(result.output).contains("BrewTestKt(example/tap,skrape)")
+        expectThat(result.output).contains("CentralBundleKt()")
+        expectThat(checkout.resolve("tools/automation/build/runtime/CentralBundleKt.class").isFile).isTrue()
+        expectThat(result.tasks.any { it.path.contains("publish", ignoreCase = true) }).isFalse()
+        expectThat(runner.build().output).contains("Reusing configuration cache")
     }
 
     @Test
-    fun individualChannelsDoNotEnableEachOtherOrPublish() {
+    suspend fun individualChannelsDoNotEnableEachOtherOrPublish() {
         val runner = fixture(listOf("npm"))
         val result = runner.withArguments("--offline", "stageCliNpm").build()
-        assertEquals(TaskOutcome.SUCCESS, result.task(":distribution:stageCliNpm")?.outcome)
+        expectThat(result.task(":distribution:stageCliNpm")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
         val tasks = runner.withArguments("--offline", ":distribution:tasks", "--all").build().output
         for (other in listOf("stageCliAgents", "stageCliMcp", "checkCliBrew", "publishToMavenLocal", "packagePreview")) {
-            assertFalse(tasks.contains(other), other)
+            expectThat(tasks.contains(other)).isFalse()
         }
     }
 }
