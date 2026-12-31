@@ -4,6 +4,7 @@ on:
     paths:
       - ".github/workflows/cli-preview.yml"
       - ".github/workflows/release.yml"
+      - "build-logic/**"
       - "tools/automation/**"
       - "cli/release/**"
       - "!cli/release/README.md"

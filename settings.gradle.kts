@@ -1,9 +1,11 @@
 import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         mavenCentral()
         gradlePluginPortal()
+        google()
     }
 }
 

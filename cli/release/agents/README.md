@@ -2,8 +2,8 @@
 
 The [agent workflow](../../../.github/workflows/cli-agents.yml) rehearses distribution
 of the [published CLI](../../../docs/cli/distribution.md). It never publishes or
-logs in to npm or the MCP Registry. The proposed npm names are **unpublished**.
-Use Homebrew or the verified Linux archive for normal installations.
+logs in to npm or the MCP Registry. The [npm workflow](../../../.github/workflows/cli-npm.yml) requests approval
+only after both hosts pass. Homebrew and the Linux archive remain available.
 
 ## Reproduce the checks
 
@@ -98,27 +98,53 @@ The tools were scripted after selection. These checks do not measure
 the default model of either client. [#420](https://github.com/skrapeit/skrape.it/issues/420)
 tracks first results from cold installations and end-to-end choice on unseen tasks.
 
-## Publication decision
+## Publish the npm preview
 
-Defer public npm and MCP Registry installation pending [#433](https://github.com/skrapeit/skrape.it/issues/433),
-[#434](https://github.com/skrapeit/skrape.it/issues/434) and the [distribution decision](https://github.com/skrapeit/skrape.it/issues/436).
-Keep the existing native channels until the following checks pass.
+Use the approved [native release](../README.md) and its reviewed
+[pin](release.json). The [release build](../build.gradle.kts) supplies the npm
+scope, binary, tap and MCP name. With the verified distribution from above,
+`stageCliNpm` produces only the three tarballs and checksums in `cli/build/npm`.
+`stageCliMcp` produces only metadata and desktop bundles in `cli/build/mcp`.
+`stageCliAgents` creates both plus a **private** upgrade fixture for CI.
+Start each task in a fresh output directory. Never upload the fixture.
 
-1. The maintainer confirmed write access to the `@skrapeit` scope. Before
-   staging, check the signed-in publisher's permissions for `@skrapeit/cli`,
-   `@skrapeit/cli-darwin-arm64` and `@skrapeit/cli-linux-x64` in npm.
-   Check the independent GitHub publisher identity for `io.github.skrapeit/skrape`.
-   A missing package or a local schema check proves no ownership.
-2. Review native redistribution, including the ad hoc macOS signature.
-   Approve a specific release and recheck all three tarballs. Only `npm/`
-   contains candidates. Never promote `baseline/` or a test-signed MCPB.
-3. With explicit release approval, bootstrap scoped public packages using
-   [staged publishing](https://docs.npmjs.com/staged-publishing/). Even staging
-   a new name creates a public placeholder. Release the two platform packages
-   first, verify them from clean caches, then approve the launcher. Use 2FA and
-   [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for future
-   releases. Do not store an npm token in the workflow.
-4. Verify the npm `mcpName` and the registry namespace, run online registry
-   validation against that exact version, and test the signed desktop bundle
-   with a trusted publisher identity. Keep installation opt-in. Repeat the
-   [host checks](../../../docs/cli/local-mcp.md) after installation and removal.
+### First release
+
+Check scope access and enable npm 2FA. Bootstrap the three names from a
+maintainer session outside CI. Use only a reviewed commit with successful
+[agent distribution checks](../../../.github/workflows/cli-agents.yml).
+Compare the tarballs with the checksums in that run's artifact. The first
+[staging](https://docs.npmjs.com/staged-publishing/) creates a public placeholder.
+
+```sh
+CLI_DISTRIBUTION=distribution ./gradlew -p tools/automation stageCliNpm
+node cli/release/agents/publish.mjs rehearse cli/build/npm
+node cli/release/agents/publish.mjs platforms cli/build/npm
+```
+
+Review and approve both native packages on npm with 2FA. Wait for registry
+propagation. The launcher step checks the integrity and downloaded bytes
+of both platforms before staging. Approve the launcher on npm, then verify.
+
+```sh
+node cli/release/agents/publish.mjs launcher cli/build/npm
+node cli/release/agents/publish.mjs verify cli/build/npm
+```
+
+### Subsequent releases
+
+Configure an [npm trusted publisher](https://docs.npmjs.com/cli/v11/commands/npm-trust/)
+for each of `@skrapeit/cli-darwin-arm64`, `@skrapeit/cli-linux-x64` and
+`@skrapeit/cli`. Grant **stage publish only** to `skrapeit/skrape.it` and
+`cli-npm.yml`. No npm token belongs in GitHub or this repository.
+
+Dispatch [Stage CLI packages for npm](../../../.github/workflows/cli-npm.yml)
+from master with the pinned CLI version. Run `platforms`, approve both packages,
+then run `launcher`, approve it and run `verify`. Each dispatch requalifies
+both hosts. A published version with different bytes stops the release.
+Inspect pending stages before retrying and reject incorrect ones on npm.
+Never replace a released version. Use a new version for corrections.
+
+The MCP Registry and desktop bundles remain deferred pending
+[#434](https://github.com/skrapeit/skrape.it/issues/434). Verify namespace
+ownership and a trusted signing identity independently before publication.

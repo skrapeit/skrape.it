@@ -2,7 +2,7 @@ import dev.detekt.gradle.Detekt
 
 plugins {
     id("version-management-convention")
-    id("kotlin-multiplatform-library-convention")
+    id("skrapeit.kotlin-multiplatform")
 }
 
 kotlin {

@@ -4,7 +4,7 @@ import java.util.UUID
 private val exclusions = listOf(
     "cli/**", "skills/skrape-cli/**", "tools/verification/check-cli-*.sh", "tools/verification/check-native-contracts.sh",
     ".github/workflows/native-contracts.yml", ".github/workflows/cli-*.yml", "README.md", "docs/2.0/*.md",
-    "docs/cli/**", "tools/cli-evaluation/**", "tools/automation/**", "tools/signing-check/**",
+    "build-logic/publishing/**", "docs/cli/**", "tools/cli-evaluation/**", "tools/automation/**", "tools/signing-check/**",
 )
 
 // Keep CI-only changes out of snapshots. A mixed push still includes every changed library path.

@@ -48,7 +48,7 @@ class HistoryTest {
         commit("fix: library\n\nBREAKING CHANGE: remove an old format", "lib")
         git("tag", "cli-v0.2.0")
         expectThat(history.subjects(history.previous())).isEqualTo(listOf("feat!: breaking library change"))
-        commit("ci: tooling", "tools/automation/build.gradle.kts", ".github/workflows/build.yml",
+        commit("ci: tooling", "build-logic/publishing/build.gradle.kts", "tools/automation/build.gradle.kts", ".github/workflows/build.yml",
             ".github/scripts/library-base.sh", "CONTRIBUTE.md", ".github/workflows/check-signing.yml")
         expectThat(history.changed(history.previous(), "HEAD^")).isFalse()
         expectThat(history.changed(history.previous())).isTrue()

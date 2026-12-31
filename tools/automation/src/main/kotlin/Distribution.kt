@@ -6,7 +6,17 @@ private val bottleTags = mapOf("macosArm64" to "arm64_tahoe", "linuxX64" to "x86
 
 internal fun bottleName(version: String, target: String) = "skrape-$version.${bottleTags.getValue(target)}.bottle.tar.gz"
 
-internal class BrewPackage(val version: String, source: String) {
+internal data class Tap(val id: String, val executable: String) {
+    init {
+        require(id.matches(Regex("[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*")))
+        require(executable == "skrape") { "The native package must supply skrape" }
+    }
+
+    val directory = id.replace("/", "/homebrew-")
+    val formula = "$id/$executable"
+}
+
+internal class BrewPackage(val version: String, source: String, private val tap: Tap) {
     init {
         require(version.matches(Regex("""[0-9]+\.[0-9]+\.[0-9]+(-dev)?""")))
         require(source.matches(Regex("[a-f0-9]{40}")))
@@ -28,7 +38,7 @@ internal class BrewPackage(val version: String, source: String) {
     fun bottle(target: String, directory: File, files: Contents): File {
         val keg = "skrape/$version"
         val receipt = mapOf(
-            "source" to mapOf("tap" to "skrape-it/tap", "spec" to "stable",
+            "source" to mapOf("tap" to tap.id, "spec" to "stable",
                 "versions" to mapOf("stable" to version, "version_scheme" to 0)),
             "arch" to if (target == "macosArm64") "arm64" else "x86_64",
             "runtime_dependencies" to emptyList<String>(), "built_as_bottle" to true,
@@ -59,10 +69,10 @@ internal fun verifyDistribution(release: File, digest: String) {
     }
 }
 
-internal fun stageDistribution(root: File, destination: File, version: String, source: String, expected: String): String {
+internal fun stageDistribution(tap: Tap, root: File, destination: File, version: String, source: String, expected: String): String {
     val tag = "cli-v$version"
     require(downloadDigest(root, tag) == expected)
-    val brew = BrewPackage(version, if (source == "local") "0".repeat(40) else source)
+    val brew = BrewPackage(version, if (source == "local") "0".repeat(40) else source, tap)
     val packages = cliTargets.associateWith { validatedPackage(root, CliPackage(it, tag, source, true)) }
     require(packages.values.map { it.manifest["parserSha256"] }.distinct().size == 1)
     require(destination.mkdirs()) { "Use a new distribution directory" }
@@ -93,10 +103,11 @@ internal fun stageDistribution(root: File, destination: File, version: String, s
     return sums.toByteArray().digest()
 }
 
-fun main() {
+fun main(args: Array<String>) {
+    val tap = Tap(args[0], args[1])
     val candidate = System.getenv("CLI_CANDIDATE").orEmpty()
     val source = if (candidate.isEmpty()) "local" else execute("git", "rev-parse", "HEAD")
-    val digest = stageDistribution(File(env("CLI_ASSETS")), File("cli/build/distribution"),
+    val digest = stageDistribution(tap, File(env("CLI_ASSETS")), File("cli/build/distribution"),
         candidate.ifEmpty { "0.2.0-dev" }, source, env("CLI_PAYLOAD_DIGEST"))
     output("digest", digest)
     summary("Linux and Homebrew · SHA256SUMS digest `$digest`")

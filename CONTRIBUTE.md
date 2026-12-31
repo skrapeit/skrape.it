@@ -182,6 +182,27 @@ staging and its dependent jobs. Snapshot publication waits for all these checks.
 
 ## Release
 
+### Publishing conventions
+
+The root and automation builds include [build-logic](build-logic/settings.gradle.kts).
+Library modules use [conventions](build-logic/conventions/src/main/kotlin) for
+Kotlin, Android, Maven coordinates and target documentation. The lightweight
+[publishing plugins](build-logic/publishing/src/main/kotlin) register local packaging
+and verification tasks in [tools/automation](tools/automation/build.gradle.kts)
+and its [CLI release project](cli/release/build.gradle.kts). The CLI app and
+library consumers do not resolve the release tools.
+
+```sh
+./gradlew -p build-logic :publishing:check
+./gradlew -p tools/automation test checkReports
+./gradlew -p tools/automation :distribution:tasks --group distribution
+```
+
+Keep credentialed uploads separate from Gradle. Central receives the verified
+bundle, the [tap](cli/release/README.md) receives the attested formula and
+[npm staging](cli/release/agents/README.md#publish-the-npm-preview) uses the
+three reviewed tarballs. No packaging task changes a public registry.
+
 ### Rehearse a release
 
 Use the exact intended version for the worker build, staged repository and consumers.

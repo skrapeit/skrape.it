@@ -12,6 +12,7 @@ class DownloadTest {
     @TempDir lateinit var root: File
     private val tag = "cli-v0.2.0"
     private val mac = CliPackage("macosArm64", tag, "a".repeat(40), true)
+    private val tap = Tap("skrape-it/tap", "skrape")
     private val worker = "2".repeat(64)
     private fun inventory(target: String) = encode(mapOf(
         "bomFormat" to "CycloneDX",
@@ -40,7 +41,7 @@ class DownloadTest {
         assets()
         val inputs = root.resolve("assets")
         val dist = root.resolve("distribution")
-        val digest = stageDistribution(inputs, dist, mac.version, mac.source, downloadDigest(inputs, tag))
+        val digest = stageDistribution(tap, inputs, dist, mac.version, mac.source, downloadDigest(inputs, tag))
         val sums = dist.resolve("SHA256SUMS")
         expectThat(sums.readBytes().digest()).isEqualTo(digest)
         expectThat(sums.readLines()).hasSize(9)
@@ -72,9 +73,10 @@ class DownloadTest {
         assets { it + (shopB + listOf("page.html", "offer.json", "shops/job.json")).associateWith(String::toByteArray) }
         val dist = root.resolve("distribution")
         val inputs = root.resolve("assets")
-        val digest = stageDistribution(inputs, dist, mac.version, mac.source, downloadDigest(inputs, tag))
+        val digest = stageDistribution(tap, inputs, dist, mac.version, mac.source, downloadDigest(inputs, tag))
         val agents = root.resolve("agents")
-        fun stage(source: String = mac.source) = stageAgents(dist, agents, mac.version, source, digest)
+        val publication = AgentPublication("skrape", "@skrapeit", "io.github.skrapeit/skrape")
+        fun stage(source: String = mac.source) = publication.stageAgents(dist, agents, mac.version, source, digest, Channel.AGENTS)
         expectThrows<IllegalArgumentException> { stage("b".repeat(40)) }
         expectThat(agents.exists()).isFalse()
         stage()
@@ -95,9 +97,21 @@ class DownloadTest {
             expectThat(manifest["optionalDependencies"][pkg["name"].asText()].asText()).isEqualTo(mac.version)
             expectThat(pkg.has("libc")).isEqualTo(platform == "linux-x64")
         }
+        for ((channel, paths) in mapOf(
+            Channel.NPM to listOf("npm"),
+            Channel.MCP to listOf("bundles", "server.json"),
+        )) {
+            val directory = root.resolve(channel.name)
+            publication.stageAgents(dist, directory, mac.version, mac.source, digest, channel)
+            expectThat(directory.list()!!.toSet()).isEqualTo((paths + "SHA256SUMS").toSet())
+            for (file in directory.walk().filter { it.isFile && it.name != "SHA256SUMS" }) {
+                val combined = agents.resolve(file.relativeTo(directory))
+                expectThat(file.readBytes().digest()).isEqualTo(combined.readBytes().digest())
+            }
+        }
         expectThrows<IllegalArgumentException> { stage() }
         dist.resolve("skrape.rb").appendText("# modified")
-        expectThrows<IllegalArgumentException> { stageAgents(dist, root.resolve("changed"), mac.version, mac.source, digest) }
+        expectThrows<IllegalArgumentException> { publication.stageAgents(dist, root.resolve("changed"), mac.version, mac.source, digest, Channel.AGENTS) }
         expectThat(root.resolve("changed").exists()).isFalse()
     }
 
@@ -107,11 +121,11 @@ class DownloadTest {
         val inputs = root.resolve("assets")
         val dest = root.resolve("distribution")
         val expected = downloadDigest(inputs, tag)
-        expectThrows<IllegalArgumentException> { stageDistribution(inputs, dest, mac.version, mac.source, "0".repeat(64)) }
-        expectThrows<IllegalArgumentException> { stageDistribution(inputs, dest, mac.version, "b".repeat(40), expected) }
+        expectThrows<IllegalArgumentException> { stageDistribution(tap, inputs, dest, mac.version, mac.source, "0".repeat(64)) }
+        expectThrows<IllegalArgumentException> { stageDistribution(tap, inputs, dest, mac.version, "b".repeat(40), expected) }
         expectThat(dest.exists()).isFalse()
         dest.mkdir()
-        expectThrows<IllegalArgumentException> { stageDistribution(inputs, dest, mac.version, mac.source, expected) }
+        expectThrows<IllegalArgumentException> { stageDistribution(tap, inputs, dest, mac.version, mac.source, expected) }
     }
 
     @Test

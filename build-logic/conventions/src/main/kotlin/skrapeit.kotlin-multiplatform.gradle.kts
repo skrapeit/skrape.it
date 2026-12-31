@@ -9,7 +9,7 @@ plugins {
     id("com.android.kotlin.multiplatform.library")
     id("detekt-convention")
     id("test-logger-convention")
-    id("maven-publish-convention")
+    id("skrapeit.publishing.maven")
 }
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
@@ -19,7 +19,7 @@ group = providers.gradleProperty("GROUP").get()
 version = providers.gradleProperty("VERSION_NAME").get()
 
 dependencies {
-    // Lint resolves its own tools separately from AGP's buildSrc classpath.
+    // Lint resolves its own tools separately from AGP's plugin classpath.
     add("androidLintTool", platform(libs.findLibrary("bouncycastle-bom").get()))
 }
 

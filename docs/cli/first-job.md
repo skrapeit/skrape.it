@@ -14,7 +14,7 @@ brew install skrape-it/tap/skrape
 
 Homebrew adds the tap automatically. Run `skrape --version` to check the install.
 
-[Linux without Homebrew](distribution.md#linux-archive) · [Build from source](../../cli/README.md#build-and-try-it)
+[npm and npx](distribution.md#npm-and-npx) · [Linux without Homebrew](distribution.md#linux-archive) · [Build from source](../../cli/README.md#build-and-try-it)
 
 ## Extract a value
 

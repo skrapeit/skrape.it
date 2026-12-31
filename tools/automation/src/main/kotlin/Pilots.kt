@@ -84,7 +84,7 @@ private fun stagePilots(archives: Map<String, File>, output: File) {
             .replace("@$target-sha@", archive.readBytes().digest())
     }
     val launcher = output.resolve("launcher").apply { mkdir() }
-    for ((name, data) in launcherFiles("@skrapeit/pilot", requireNotNull(version), packages, pilot = true)) {
+    for ((name, data) in launcherFiles("@skrapeit/pilot", requireNotNull(version), packages)) {
         launcher.resolve(name).writeBytes(data)
     }
     check(launcher.resolve("skrape.cjs").setExecutable(true, false))

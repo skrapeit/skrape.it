@@ -13,7 +13,7 @@ on:
     paths:
       - ".github/workflows/native-contracts.yml"
       - ".github/workflows/cli-release.yml"
-      - "buildSrc/**"
+      - "build-logic/**"
       - "gradle/**"
       - "gradle.properties"
       - "build.gradle.kts"
