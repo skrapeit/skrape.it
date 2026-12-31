@@ -1,6 +1,6 @@
 # CLI 0.2.0 Developer Preview
 
-The first public candidate is `cli-v0.2.0`. It ships the public HTTP client,
+The Developer Preview tag is `cli-v0.2.0`. It ships the public HTTP client,
 embedded domBrowser worker, sessions and local MCP. The [offline 0.1.0 workflow](../../.github/workflows/cli-preview.yml)
 is a comparison build. The [agent study](../../tools/cli-evaluation/README.md)
 has a separate decision. CLI tags do not change the Maven version.
@@ -54,11 +54,48 @@ export CLI_APPROVED_SHA='<reviewed full master SHA>'
 gh workflow run native-contracts.yml --ref master -f cli_version=0.2.0 -f source="$CLI_APPROVED_SHA"
 ```
 
-This manual run attests eight rehearsal files. Keep the four **Linux** files
-from this run unchanged. The Mac build has to change when the worker is
-signed. Neither the workflow nor the Gradle tasks create tags or releases.
+This run checks the two native archives, builds the Homebrew bottles and
+installs them on fresh macOS and Linux runners. Both exercise install,
+upgrade, rollback, replay, DOM and removal. The attestation job signs
+the original archives and the separate ten-file `cli-distribution` set.
+Review the job summaries and compare the reported SHA-256 of `SHA256SUMS`
+with the manifest downloaded independently.
 
-## Sign on a trusted Mac
+## Publish Linux and Homebrew
+
+This is the 0.2.0 distribution path. The tag is immutable. Keep the GitHub
+release a prerelease and never select it as the library's latest release.
+
+```sh
+gh run download "$CLI_RUN_ID" --name cli-distribution --dir reviewed
+(cd reviewed && shasum -a 256 -c SHA256SUMS && shasum -a 256 SHA256SUMS)
+export CLI_DISTRIBUTION_DIGEST='<reviewed SHA-256 of SHA256SUMS>'
+git tag -a cli-v0.2.0 "$CLI_APPROVED_SHA" -m 'skrape 0.2.0 Developer Preview'
+git push origin refs/tags/cli-v0.2.0
+gh workflow run cli-release.yml --ref master -f source="$CLI_APPROVED_SHA" \
+  -f run_id="$CLI_RUN_ID" -f digest="$CLI_DISTRIBUTION_DIGEST"
+```
+
+[Publication](../../.github/workflows/cli-release.yml) verifies the successful
+workflow, revision, tag, exact filenames, hashes and attestations. It creates
+a draft, compares the downloaded files and publishes only matching bytes.
+An existing release causes creation to stop. Inspect any existing draft
+before retrying. Do not move the tag or overwrite public assets.
+
+After successful public verification, copy the attested `skrape.rb` unchanged
+into `Formula/skrape.rb` in [the tap](https://github.com/skrape-it/homebrew-tap).
+Review and test that change in the tap. The release job has no write access
+there. Keep the two repositories' credentials separate. Verify a fresh
+installation using the [public instructions](../../docs/cli/distribution.md).
+
+## Future Apple distribution
+
+The following procedure is a rehearsal for an Apple-signed channel.
+It uses the original 0.2.0 test inputs. Before offering a DMG, assign
+a **new** version to the Apple tasks and draft workflow. Never execute
+its tag or promotion steps for the Homebrew preview.
+
+### Sign on a trusted Mac
 
 Use a [Developer ID Application](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)
 certificate and private key in the local login keychain. Check that the team
@@ -92,32 +129,13 @@ parser, Apple identity and ticket, then compares every archive member with
 the signed DMG. Review the ten files in `cli/build/draft/cli-v0.2.0`
 and record the printed `CLI_PAYLOAD_DIGEST` independently.
 
-## Promotion gates
+### Apple promotion gates
 
-After explicit tag and draft approval, bind a new tag to the approved SHA.
-Never move an existing tag. Keep the library as the default GitHub release.
-
-```sh
-tag=cli-v0.2.0
-export CLI_PAYLOAD_DIGEST='<reviewed ten-file digest>'
-git tag -a "$tag" "$CLI_APPROVED_SHA" -m 'skrape 0.2.0 Developer Preview'
-git push origin "refs/tags/$tag"
-gh release create "$tag" --verify-tag --draft --prerelease --latest=false \
-  --title 'skrape 0.2.0 Developer Preview' --notes-file cli/release/0.2.0.md cli/build/draft/"$tag"/*
-gh workflow run cli-draft.yml --ref master -f source="$CLI_APPROVED_SHA" -f digest="$CLI_PAYLOAD_DIGEST"
-```
-
-Wait for [draft verification](../../.github/workflows/cli-draft.yml).
-The workflow compares all ten remote files to the approved digest and attests
-that comparison. The Linux build has separate build provenance. The macOS
-publisher is identified by the Apple certificate. The draft job never
-checks out code, executes a downloaded program or publishes a release.
-
-```sh
-export CLI_ASSETS="$(mktemp -d)"
-gh release download "$tag" --dir "$CLI_ASSETS/$tag"
-./gradlew -p tools/automation verifyCliDraft
-```
+Use the [separate Apple draft verification](../../.github/workflows/cli-draft.yml)
+for the signed channel. It expects two complete archives plus the DMG and
+its checksum. Compare the ten remote files to the independent digest using
+`verifyCliDraft`. Keep the Mac identity, notarization and offline checks
+independent of the Homebrew workflow.
 
 On fresh target machines, download through a browser and verify the exact
 hashes on a separate machine. For the Mac, confirm the DMG has the quarantine

@@ -16,13 +16,13 @@ private fun mode(name: String) = when (name) {
 
 internal typealias Contents = Map<String, ByteArray>
 
-internal fun packTar(archive: File, files: Contents) {
+internal fun packTar(archive: File, files: Contents, permissions: (String) -> String = ::mode) {
     TarArchiveOutputStream(GZIPOutputStream(Files.newOutputStream(archive.toPath(), CREATE_NEW).buffered())).use { tar ->
         tar.setLongFileMode(TarArchiveOutputStream.LONGFILE_POSIX)
         for ((path, bytes) in files.toSortedMap()) {
             val entry = TarArchiveEntry(path).apply {
                 size = bytes.size.toLong()
-                mode = mode(path).toInt(8)
+                mode = permissions(path).toInt(8)
                 setModTime(0L)
             }
             tar.putArchiveEntry(entry)

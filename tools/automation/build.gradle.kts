@@ -60,6 +60,8 @@ val prepareCliProbes = command("prepareCliProbes", "ProbesKt")
 // Signing starts from a clean checkout. CI may already have staged the native modules in an earlier step.
 prepareCliProbes.configure { mustRunAfter(stageNative) }
 command("checkCliDownload", "QualifyCliKt")
+command("stageCliDistribution", "DistributionKt")
+command("checkCliBrew", "BrewTestKt")
 command("stageCliDraft", "CliDraftKt")
 command("verifyCliDraft", "CliDraftKt").configure { args("verify") }
 command("rehearseMacDisk", "MacDiskKt")

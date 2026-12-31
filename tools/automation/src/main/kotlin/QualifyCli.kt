@@ -9,7 +9,7 @@ private const val LIVE_PAGE = "https://docs.skrape.it/dsl"
 
 // The child gets no inherited credentials or executable search path. Do not log
 // process output on a failure: the tests intentionally put canaries into the page.
-private class Install(val root: File) {
+internal class Install(val root: File) {
     private val current = root.resolve("skrape")
     private val data = root.resolve("user data").apply { mkdir() }
 
@@ -64,20 +64,20 @@ private class Install(val root: File) {
         return record
     }
 
-    fun lifecycle(previous: File, candidate: File, manifest: JsonNode) {
-        select(previous)
+    fun lifecycle(manifest: JsonNode, previous: () -> File, candidate: () -> File) {
+        select(previous())
         check(run("capabilities")["cliVersion"].asText() == "0.1.0")
         val old = save("before")
-        select(candidate)
+        select(candidate())
         val info = run("capabilities", "--require", "session")
         check(info["cliVersion"] == manifest["version"] && info["parserVersion"] == manifest["parserSha256"])
         check(info.at("/dom/workerSha256") == manifest["workerSha256"] && info.at("/dom/reason").asText() == "READY")
         rejectForeignRun("before")
         val upgraded = save("after")
-        select(previous)
+        select(previous())
         rejectForeignRun("after")
         check(run("replay", "before", "--offline") == old)
-        select(candidate)
+        select(candidate())
         check(run("replay", "after", "--offline") == upgraded)
         check(current.delete() && data.resolve("after/manifest.json").isFile)
     }
@@ -182,7 +182,7 @@ internal fun qualifyInstall(binary: File, manifest: JsonNode, probes: File, onli
         if (online) install.publicHttps()
         install.select(broken)
         install.malformedWorker()
-        install.lifecycle(previous, candidate, manifest)
+        install.lifecycle(manifest, { previous }, { candidate })
         check(candidate.delete() && previous.delete() && broken.delete())
         check(root.resolve("user data/before/manifest.json").isFile)
     }
@@ -202,14 +202,18 @@ internal fun downloadReport(cli: CliPackage, manifest: JsonNode, online: Boolean
     ))
 }
 
-fun main() {
+internal fun hostCli(): CliPackage {
     val target = when {
         System.getProperty("os.name") == "Linux" && System.getProperty("os.arch") == "amd64" -> "linuxX64"
         else -> { checkMac(); "macosArm64" }
     }
     val version = System.getenv("CLI_CANDIDATE").orEmpty()
-    val cli = CliPackage(target, "cli-v${version.ifEmpty { "0.2.0-dev" }}",
+    return CliPackage(target, "cli-v${version.ifEmpty { "0.2.0-dev" }}",
         if (version.isEmpty()) "local" else execute("git", "rev-parse", "HEAD"), true)
+}
+
+fun main() {
+    val cli = hostCli()
     val root = File(env("CLI_ASSETS"))
     val online = System.getenv("CLI_PUBLIC_HTTPS") == "true"
     val hash = downloadDigest(root, cli.tag)

@@ -26,13 +26,13 @@ internal fun downloadDigest(root: File, tag: String, withDisk: Boolean = false):
 
 // Never extract an arbitrary path from an artifact. Only materialize the one
 // executable after verifying all members and the independently supplied build digest.
-internal fun downloadBinary(archive: File, manifest: JsonNode, sbom: ByteArray): ByteArray {
+private fun downloadContents(archive: File, manifest: JsonNode, sbom: ByteArray): Contents {
     val bytes = archive.readBytes()
     require(manifest.required("bytes").asLong() == bytes.size.toLong())
     require(manifest.required("sha256").asText() == bytes.digest())
     require(manifest.required("sbomSha256").asText() == sbom.digest())
     val names = mutableSetOf<String>()
-    var binary: ByteArray? = null
+    val files = mutableMapOf<String, ByteArray>()
     var remaining = 64L * 1024 * 1024
     TarArchiveInputStream(GZIPInputStream(bytes.inputStream())).use { tar ->
         while (true) {
@@ -43,20 +43,23 @@ internal fun downloadBinary(archive: File, manifest: JsonNode, sbom: ByteArray):
             val mode = if (name == "skrape") "755" else "644"
             require(entry.size in 0..remaining && entry.mode == mode.toInt(8))
             remaining -= entry.size
-            when (name) {
-                "skrape" -> binary = tar.readNBytes(entry.size.toInt())
-                "sbom.cdx.json" -> require(tar.readNBytes(entry.size.toInt()).contentEquals(sbom))
-            }
+            val data = tar.readNBytes(entry.size.toInt())
+            require(data.size.toLong() == entry.size)
+            if (name == "sbom.cdx.json") require(data.contentEquals(sbom))
+            files[name] = data
         }
     }
     val required = listOf("sbom.cdx.json", "README.md", "LICENSE", "SKILL.md", "CLI-NOTICES.txt",
         "kotlin-native-licenses/LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "native.sb", "lockdown.c",
         "notices/openssl.txt", "notices/curl.txt", "notices/nghttp2.txt")
     require(names.containsAll(required + notices.map { "notices/$it" })) { "Missing runtime notices or isolation policy" }
-    return requireNotNull(binary).also { require(it.digest() == manifest.required("executableSha256").asText()) }
+    require(requireNotNull(files["skrape"]).digest() == manifest.required("executableSha256").asText())
+    return files
 }
 
-internal fun checkDownload(root: File, cli: CliPackage, executable: File): JsonNode {
+internal data class ValidatedPackage(val manifest: JsonNode, val files: Contents)
+
+internal fun validatedPackage(root: File, cli: CliPackage): ValidatedPackage {
     val directory = root.resolve(cli.tag)
     fun asset(suffix: String) = directory.resolve("${cli.base}.$suffix")
     val manifest = json.readTree(asset("json"))
@@ -85,7 +88,12 @@ internal fun checkDownload(root: File, cli: CliPackage, executable: File): JsonN
     val worker = components.single { it.path("name").asText() == "skrape-worker" }
     require(worker.at("/hashes/0/alg").asText() == "SHA-256")
     require(worker.at("/hashes/0/content") == manifest.required("workerSha256"))
-    val bytes = downloadBinary(archive, manifest, inventory)
+    return ValidatedPackage(manifest, downloadContents(archive, manifest, inventory))
+}
+
+internal fun checkDownload(root: File, cli: CliPackage, executable: File): JsonNode {
+    val (manifest, files) = validatedPackage(root, cli)
+    val bytes = files.getValue("skrape")
     Files.write(executable.toPath(), bytes, java.nio.file.StandardOpenOption.CREATE_NEW)
     check(executable.setExecutable(true, true))
     return manifest

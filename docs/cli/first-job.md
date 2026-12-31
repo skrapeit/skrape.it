@@ -1,26 +1,22 @@
 # Run the native CLI
 
 Use `skrape` to extract JSON from HTML, keep the evidence and check the same
-rule later. The source preview runs on Apple Silicon and glibc Linux x64.
-The executable needs no JVM or installed browser.
+rule later. The 0.2.0 Developer Preview includes HTTP, domBrowser, sessions
+and local MCP. No JVM or installed browser is required.
 
-## Build from source
+## Install
 
-Use JDK 25 and the [build prerequisites](../../CONTRIBUTE.md).
-From the repository root on Apple Silicon with Xcode, build the CLI with HTTP,
-domBrowser, sessions and MCP.
+On Apple Silicon or glibc Linux x64 with Homebrew, run
 
 ```sh
-./gradlew -p tools/automation buildCli
-binary="$PWD/cli/build/linked/macosArm64/skrape-embedded-public.kexe"
+brew install skrape-it/tap/skrape
+binary="$(command -v skrape)"
+"$binary" --version
 "$binary" capabilities --require session
 ```
 
-The build also creates the Linux x64 archive.
-For a smaller static build on either platform, see the
-[build commands](../../cli/README.md#build-and-try-it).
-[Verify and unpack an archive](distribution.md#verify-and-run-a-local-build)
-before using it outside the checkout.
+For Linux without Homebrew, [verify and extract the archive](distribution.md#linux-archive)
+and set `binary` to the absolute path of the extracted `skrape` file.
 
 ## Extract a value
 
