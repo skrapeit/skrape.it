@@ -1,7 +1,15 @@
 # skrape · HTTP and DOM preview
 
 Verify the package origin and checksum before first use. Run the commands
-from the unpacked folder. Copy just the `skrape` executable to run it.
+from the unpacked folder. With Homebrew, copy the examples and command into
+a fresh directory first. This keeps saved runs outside the installation.
+
+```sh
+mkdir demo && cp -R "$(brew --prefix skrape)/libexec/." demo/ &&
+  cp "$(brew --prefix skrape)/bin/skrape" demo/skrape && cd demo
+```
+
+The executable can also run on its own.
 HTTP needs a loopback socket and HTTPS needs the system CA file. Linux
 x64 requires glibc, zlib, libcrypt and compiler runtimes. See the
 [host requirements](https://github.com/skrapeit/skrape.it/blob/master/cli/http/README.md#limits-and-connection-policy).

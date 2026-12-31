@@ -1,7 +1,7 @@
 # Compare four shops with the CLI
 
 Compare offers for the same product and destination. Use the
-[combined CLI build](first-job.md#build-from-source) or the local executable.
+[CLI preview](first-job.md#install) or the local executable.
 Set `binary` to its path. This recipe reads only the checked-in fixtures.
 
 ## Check the job

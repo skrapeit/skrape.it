@@ -72,6 +72,7 @@ jobs:
           gh release download "$TAG" --dir draft
           diff -qr verified draft
           test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/commits/master" --jq .sha)" = "$GITHUB_SHA"
           gh release edit "$TAG" --draft=false --prerelease --latest=false
           gh release download "$TAG" --dir published
           diff -qr verified published

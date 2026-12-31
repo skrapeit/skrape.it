@@ -36,7 +36,7 @@ class DownloadTest {
     }
 
     @Test
-    fun distributionUsesTheSameBinariesAndPinsBothBottles() {
+    suspend fun distributionUsesTheSameBinariesAndPinsBothBottles() {
         assets()
         val inputs = root.resolve("assets")
         val dist = root.resolve("distribution")

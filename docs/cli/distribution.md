@@ -50,8 +50,9 @@ name=skrape-cli-v0.2.0-linux-x64
 curl -fLO "$base/$name.tar.gz"
 curl -fLO "$base/$name.sha256"
 sha256sum -c "$name.sha256"
+source_sha="$(gh api repos/skrapeit/skrape.it/commits/cli-v0.2.0 --jq .sha)"
 gh attestation verify "$name.tar.gz" --repo skrapeit/skrape.it \
-  --source-ref refs/heads/master \
+  --source-digest "$source_sha" --source-ref refs/heads/master \
   --signer-workflow skrapeit/skrape.it/.github/workflows/native-contracts.yml
 mkdir skrape-0.2.0
 tar -xzf "$name.tar.gz" -C skrape-0.2.0

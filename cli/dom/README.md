@@ -1,7 +1,7 @@
 # DOM packages and the single executable
 
-This is a development build for [#426](https://github.com/skrapeit/skrape.it/issues/426).
-There is no approved public download. On Apple Silicon with the project's
+To install the [Developer Preview](../../docs/cli/distribution.md), use Homebrew
+or the Linux archive. To build on Apple Silicon with the project's
 [build prerequisites](../../CONTRIBUTE.md), rehearse the worker and both CLI layouts.
 
 ```sh

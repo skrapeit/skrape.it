@@ -14,7 +14,7 @@ next step depends on the current page. For a known sequence, run one
 
 The combined build embeds the worker. Check `"$binary" capabilities --require session`
 first. The CLI needs a writable location that permits execution and a supported
-isolation mechanism. [Build the executable](first-job.md#build-from-source).
+isolation mechanism. [Install the CLI](first-job.md#install).
 
 ## Start a shell
 

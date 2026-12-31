@@ -18,6 +18,8 @@ binary="$(command -v skrape)"
 For Linux without Homebrew, [verify and extract the archive](distribution.md#linux-archive)
 and set `binary` to the absolute path of the extracted `skrape` file.
 
+To compile locally, see the [source build](../../cli/README.md#build-and-try-it).
+
 ## Extract a value
 
 ```sh

@@ -2,7 +2,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode
 import java.io.File
 
 internal const val DOWNLOADS = "https://github.com/skrapeit/skrape.it/releases/download"
-internal val tags = mapOf("macosArm64" to "arm64_tahoe", "linuxX64" to "x86_64_linux")
+private val bottleTags = mapOf("macosArm64" to "arm64_tahoe", "linuxX64" to "x86_64_linux")
 
 internal class BrewPackage(val version: String, source: String) {
     init {
@@ -16,7 +16,7 @@ internal class BrewPackage(val version: String, source: String) {
     fun formula(root: String, bottles: Map<String, File>): String {
         val checksums = bottles.map { (target, file) ->
             val sha = file.readBytes().digest()
-            "    sha256 cellar: :any_skip_relocation, ${tags.getValue(target)}: \"$sha\""
+            "    sha256 cellar: :any_skip_relocation, ${bottleTags.getValue(target)}: \"$sha\""
         }
         val block = listOf("  bottle do", "    root_url \"$root\"") + checksums + "  end"
         return template.replace("@bottles@", block.joinToString("\n"))
@@ -24,7 +24,7 @@ internal class BrewPackage(val version: String, source: String) {
 
     // Only the keg wrapper is new. Never relink the executable or drop a notice.
     fun bottle(target: String, directory: File, files: Contents): File {
-        val tag = tags.getValue(target)
+        val tag = bottleTags.getValue(target)
         val keg = "skrape/$version"
         val receipt = mapOf(
             "source" to mapOf("tap" to "skrape-it/tap", "spec" to "stable",
