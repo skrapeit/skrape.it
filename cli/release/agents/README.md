@@ -74,7 +74,27 @@ discovery. After clarifying the CLI prerequisites and allowing an explicit
 `none` choice for ordinary search and reading, each catalog yielded two CLI
 choices, two Kotlin choices and two abstentions as expected.
 
-These were development prompts and a separate local model. They do not measure
+We repeated the six tasks in fresh profiles on macOS 27.2.1 using each
+client's local provider configuration. Both requests contained the two
+descriptions without the full skill instructions. A loopback adapter checked
+these entries and sent only the two descriptions, names and task to the
+on-device selector. All 12 choices matched the development cases.
+
+For a separate cold CLI check, we downloaded the pinned 0.2.0 Apple Silicon
+bottle afresh for each installed client, verified its SHA-256, extracted the
+files and configured a fresh profile. After the same local selection step,
+a scripted driver called the document and session tools through the client
+(Codex app server or OpenCode with local tool-call responses). We used the
+offline files, no network grants, 14 calls and a 48-second client timeout.
+Times below are cumulative seconds from starting the CLI download.
+
+| Installed client | Verified download | Selection | First verified field evidence | Session closed |
+| --- | ---: | ---: | ---: | ---: |
+| Codex 0.166.0 | 1.27 | 2.16 | 3.34 | 3.71 |
+| OpenCode 1.18.30 | 1.75 | 4.58 | 4.68 | 5.03 |
+
+One run per client with different download times cannot rank their speed.
+The tools were scripted after selection. These checks do not measure
 the default model of either client. [#420](https://github.com/skrapeit/skrape.it/issues/420)
 tracks first results from cold installations and end-to-end choice on unseen tasks.
 
