@@ -1,0 +1,46 @@
+{
+  "linuxX64": {
+    "libcurl.a": {
+      "version": "8.20.0",
+      "sha256": "884972c852d419dbb50981a4e98282e03dac99b347a8f917020cf84024d2738d",
+      "license": "curl"
+    },
+    "libnghttp2.a": {
+      "version": "1.69.0",
+      "sha256": "6c9cbcbc18217504608390b3ec00232d2dd24914fd27b04fb44561b31aed22fb",
+      "license": "nghttp2"
+    },
+    "libcrypto.a": {
+      "version": "3.6.3",
+      "sha256": "94c0cdf64f9880beca10da517f94d7d452d7760c2be1366dbb5377ffa04439c0",
+      "license": "openssl"
+    },
+    "libssl.a": {
+      "version": "3.6.3",
+      "sha256": "b7ddc29bb764ea1725a71c9b3d43ab1940f68e7f30306c19d259d536e6b87146",
+      "license": "openssl"
+    }
+  },
+  "macosArm64": {
+    "libcurl.a": {
+      "version": "8.20.0",
+      "sha256": "f402b700648b929e46d7939c6d807a55408afdd2b342353c33c993686d8ac59c",
+      "license": "curl"
+    },
+    "libnghttp2.a": {
+      "version": "1.69.0",
+      "sha256": "b4a6822c5bd2ad51b5056b8d48f800d31359ef1a5c25490e29b10ff8690746d1",
+      "license": "nghttp2"
+    },
+    "libcrypto.a": {
+      "version": "3.6.2",
+      "sha256": "113dabe2c34a4095f97cbf3a9b7d3dcef63b5c94f538d8817a4403e17ca0a034",
+      "license": "openssl"
+    },
+    "libssl.a": {
+      "version": "3.6.2",
+      "sha256": "3990b8f1c91ec15bb9671c388d74319e34959a04d9be926f31857fa0c1e00710",
+      "license": "openssl"
+    }
+  }
+}

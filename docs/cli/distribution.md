@@ -1,8 +1,11 @@
 # Run and maintain the native CLI
 
 Build from a [reviewed source revision](../../cli/README.md#build-and-try-it).
-There is no approved public binary yet. A development checksum detects
-changed bytes. It does not identify a publisher.
+There is no approved public binary yet. The [0.2.0 Developer Preview](../../cli/release/README.md)
+targets macOS 26 on Apple Silicon and Ubuntu 24.04 on x86-64. Each archive
+contains one executable, examples, the task skill and notices. macOS also
+gets a notarized disk image for offline first launch. A development checksum
+detects changed bytes. Verify the publisher separately.
 
 ## Platform decisions
 

@@ -1,0 +1,74 @@
+name: Verify CLI Developer Preview draft
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Reviewed master SHA used by both builds
+        type: string
+        required: true
+      digest:
+        description: Ten-file CLI_PAYLOAD_DIGEST from the local stageCliDraft check
+        type: string
+        required: true
+
+permissions: {}
+concurrency: cli-0.2.0-draft
+
+jobs:
+  # Drafts are visible to maintainers with push access. Never check out or run
+  # project code, execute a download, or make draft files public as CI artifacts.
+  download:
+    if: github.repository == 'skrapeit/skrape.it' && github.ref == 'refs/heads/master' && inputs.source == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      checksums: ${{ steps.check.outputs.checksums }}
+    steps:
+      - name: Require a pre-existing tag, draft prerelease and the approved bytes
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: skrapeit/skrape.it
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          export LC_ALL=C
+          tag=cli-v0.2.0
+          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          gh release view "$tag" --json isDraft,isPrerelease,assets |
+            jq -e '.isDraft and .isPrerelease and (.assets | length == 10)'
+          gh release download "$tag" --dir "$tag"
+          sha256sum "$tag/skrape-$tag-"{macos-arm64,linux-x64}.{tar.gz,sha256,json,cdx.json} \
+            "$tag/skrape-$tag-macos-arm64.dmg"{,.sha256} | sort > checksums
+          test "$(sha256sum checksums | cut -d' ' -f1)" = "$EXPECTED"
+          {
+            echo 'checksums<<END'
+            cat checksums
+            echo END
+          } >> "$GITHUB_OUTPUT"
+
+  attest:
+    needs: download
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Verify the reviewed hash list
+        env:
+          EXPECTED: ${{ inputs.digest }}
+          CHECKSUMS: ${{ needs.download.outputs.checksums }}
+        run: |
+          printf '%s\n' "$CHECKSUMS" > checksums
+          test "$(sha256sum checksums | cut -d' ' -f1)" = "$EXPECTED"
+          sed 's@  cli-v0.2.0/@  @' checksums > SHA256SUMS
+      - uses: actions/attest@v4
+        with:
+          subject-checksums: SHA256SUMS
+          predicate-type: https://skrape.it/attestations/cli-draft/v1
+          predicate: |
+            {"tag":"cli-v0.2.0","source":"${{ github.sha }}","payloadSha256":"${{ inputs.digest }}","draft":true}

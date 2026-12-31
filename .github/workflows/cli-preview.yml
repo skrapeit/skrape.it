@@ -56,7 +56,6 @@ jobs:
           java-version: "25"
           distribution: liberica
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew -p tools/automation test --tests '*HistoryTest' --tests '*PackageTest'
       - uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-37.0"
@@ -67,13 +66,18 @@ jobs:
       - name: Exercise the exact archive outside the checkout
         run: ./gradlew -p tools/automation packagePreview
       - uses: actions/upload-artifact@v7
+        id: upload
         with:
           name: preview-${{ matrix.target }}
           path: ${{ runner.temp }}/package/
           if-no-files-found: error
+      # The upload can finish before the artifact is visible to the download action.
+      # Use that interval for the independent checks and bind the download to this attempt.
+      - name: Check release history, packaging and download verification
+        run: ./gradlew -p tools/automation test --tests '*HistoryTest' --tests '*PackageTest' --tests '*DownloadTest'
       - uses: actions/download-artifact@v8
         with:
-          name: preview-${{ matrix.target }}
+          artifact-ids: ${{ steps.upload.outputs.artifact-id }}
           path: ${{ runner.temp }}/download/
       - name: Verify the round trip, inventories and offline behavior
         run: ./gradlew -p tools/automation verifyPreview

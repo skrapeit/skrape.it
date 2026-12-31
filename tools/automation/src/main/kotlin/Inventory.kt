@@ -16,6 +16,12 @@ private fun inventory(cli: CliPackage, worker: String?): ByteArray {
     val sources = mutableListOf("skrape-cli-engine")
     if (worker != null) {
         required.addAll(listOf("skrapeit-html-parser", "skrapeit-dsl", "skrapeit-browser-dom", "skrapeit-fetcher-async", "ktor-client-curl"))
+        components.addAll(staticInventory(cli.target, File(APP, "components/${cli.target}.native").readLines()))
+        val polywasm = json.readTree(File("browser/dom/worker/package.json")).required("devDependencies").required("polywasm")
+        components.add(mapOf("type" to "library", "name" to "polywasm", "version" to polywasm.asText()))
+        val sdk = File("cli/build/dom/payload/${cli.target}/NATIVE-NOTICES.txt").readLines()
+            .single { it.startsWith("QuickJS-NG ") }.substringAfter("QuickJS-NG ")
+        components.add(mapOf("type" to "library", "name" to "QuickJS-NG", "version" to sdk))
         components.add(mapOf("type" to "application", "name" to "skrape-worker", "version" to cli.source,
             "hashes" to listOf(mapOf("alg" to "SHA-256", "content" to worker))))
     } else {
@@ -47,6 +53,7 @@ private fun MutableMap<String, ByteArray>.combined(target: String): String {
     val dom = File("cli/dom")
     val worker = File("cli/build/dom/payload/$target")
     for (name in shopB + "two_sessions.py") put(name, dom.resolve(name).readBytes())
+    putAll(staticNotices(target))
     putAll(shopExamples(File("cli/examples/four-shops/fixtures")))
     for (name in notices) put("notices/$name", worker.resolve(name).readBytes())
     for (name in listOf("native.sb", "lockdown.c", "THIRD-PARTY-NOTICES.txt")) {

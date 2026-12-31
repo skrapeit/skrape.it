@@ -1,3 +1,5 @@
+import java.io.OutputStream
+import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.zip.ZipFile
@@ -5,7 +7,7 @@ import java.util.zip.ZipFile
 plugins { alias(libs.plugins.kotlinMultiplatform) }
 
 val dom = providers.gradleProperty("cliDom").orNull
-require(dom == null || dom in setOf("companion", "embedded"))
+require(dom == null || dom in setOf("companion", "embedded", "malformed"))
 val http = providers.gradleProperty("cliHttp").orNull
 require(http == null || http in listOf("public", "fixture"))
 val staged = providers.gradleProperty("skrapeitVersion")
@@ -110,7 +112,8 @@ kotlin {
     for (platform in listOf(macosArm64(), linuxX64())) {
         val target = platform.name
         val compile = platform.compilations.getByName("main").compileDependencyConfigurationName
-        val external = configurations.getByName(compile).incoming.artifacts.resolvedArtifacts.map { artifacts ->
+        val resolved = configurations.getByName(compile).incoming.artifacts.resolvedArtifacts
+        val external = resolved.map { artifacts ->
             artifacts.mapNotNull { artifact ->
                 val module = artifact.id.componentIdentifier as? ModuleComponentIdentifier
                 module?.let { "${it.group}:${it.module}:${it.version}" }
@@ -118,10 +121,29 @@ kotlin {
         }
         tasks.register("${target}Components") {
             val components = layout.buildDirectory.file("components/$target.txt")
+            val nativeLibraries = resolved.map { artifacts ->
+                artifacts.map { it.file }.filter { it.name.contains("Cinterop-libcurlMain") }
+            }
+            val libraries = layout.buildDirectory.file("components/$target.native")
+            inputs.files(nativeLibraries).withPathSensitivity(PathSensitivity.NAME_ONLY)
+            outputs.file(libraries)
             inputs.property("external", external)
             outputs.file(components)
             doLast {
                 components.get().asFile.writeText(external.get().joinToString("\n", postfix = "\n"))
+                // Capture actual static inputs, not just the enclosing Ktor module version.
+                val archives = nativeLibraries.get().flatMap { klib ->
+                    ZipFile(klib).use { zip ->
+                        zip.entries().asSequence().filter { it.name.endsWith(".a") }.map { entry ->
+                            val digest = MessageDigest.getInstance("SHA-256")
+                            zip.getInputStream(entry).use { stream ->
+                                DigestInputStream(stream, digest).transferTo(OutputStream.nullOutputStream())
+                            }
+                            "${entry.name.substringAfterLast('/')} ${HexFormat.of().formatHex(digest.digest())}"
+                        }.toList()
+                    }
+                }
+                libraries.get().asFile.writeText(archives.sorted().joinToString("\n"))
             }
         }
         platform.compilations.getByName("main").cinterops.create("localFiles")

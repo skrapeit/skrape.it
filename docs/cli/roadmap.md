@@ -14,14 +14,15 @@
 
 ## Release decisions
 
-The Kotlin and CLI versions are independent. Each milestone below requires
-a decision on its own evidence. A successful development build alone does
-not qualify a download.
+The first planned public download is the [0.2.0 Developer Preview](../../cli/release/README.md).
+It combines HTTP, domBrowser, sessions and local MCP in one executable per
+host. Use the offline 0.1.0 build only for comparison and rollback tests.
+CLI releases have their own tags and leave the Kotlin version unchanged.
 
 | Milestone | Before promotion |
 | --- | --- |
-| [0.1.0 · Local](https://github.com/skrapeit/skrape.it/milestone/4) | [Verify signed downloads](https://github.com/skrapeit/skrape.it/issues/414) on both hosts, including first launch and removal. |
-| [0.2.0 · Agents](https://github.com/skrapeit/skrape.it/milestone/5) | [Qualify the embedded worker](https://github.com/skrapeit/skrape.it/issues/426) and [measure agent outcomes](https://github.com/skrapeit/skrape.it/issues/420). |
+| [0.2.0 · Developer Preview](https://github.com/skrapeit/skrape.it/milestone/5) | [Verify signed downloads](https://github.com/skrapeit/skrape.it/issues/414), [qualify the embedded worker](https://github.com/skrapeit/skrape.it/issues/426) and check first launch, upgrade, rollback and removal. |
+| [Agent evaluation](https://github.com/skrapeit/skrape.it/issues/420) | Measure real agent choice separately before making claims about adoption, accuracy or savings. |
 | [0.3.0 · Distribution](https://github.com/skrapeit/skrape.it/milestone/7) | Run [isolation and resource checks](https://github.com/skrapeit/skrape.it/issues/432), test upgrade and rollback, [decide which channels to support](https://github.com/skrapeit/skrape.it/issues/436). |
 | [1.0.0 · Stable](https://github.com/skrapeit/skrape.it/milestone/6) | Publish the [host matrix](https://github.com/skrapeit/skrape.it/issues/421), check [cross-version compatibility](https://github.com/skrapeit/skrape.it/issues/423) and [rehearse a release](https://github.com/skrapeit/skrape.it/issues/424). |
 

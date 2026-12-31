@@ -1,6 +1,6 @@
 # skrape · HTTP and DOM preview
 
-Use this development build after verifying its origin. Run the commands
+Verify the package origin and checksum before first use. Run the commands
 from the unpacked folder. Copy just the `skrape` executable to run it.
 HTTP needs a loopback socket and HTTPS needs the system CA file. Linux
 x64 requires glibc, zlib, libcrypt and compiler runtimes. See the
@@ -75,6 +75,15 @@ HTTP is opt-in. The host checks robots rules and limits destinations and
 requests. With `--engine dom`, page scripts can initiate same-origin GETs.
 Use a plan and recipe reviewed for that page. Avoid secrets and actions
 with side effects. Keep the executable and saved runs together for replay.
+
+## If a renderer fails
+
+Stop sessions and disable the affected MCP registration. Use a known-good
+version with saved local HTML and no network grant. Never disable the sandbox.
+For a suspected vulnerability, contact the [maintainer](https://github.com/christian-draeger)
+privately at the email on the profile. Include the CLI version, platform,
+archive SHA-256, error code and a synthetic reproducer. Omit real pages,
+URLs, cookies, tokens, saved runs and raw logs.
 
 [HTTP limits](https://github.com/skrapeit/skrape.it/blob/master/cli/http/README.md) ·
 [Session protocol](https://github.com/skrapeit/skrape.it/blob/master/cli/dom/session.md) ·

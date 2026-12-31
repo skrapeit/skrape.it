@@ -1,99 +1,136 @@
-# CLI release rehearsals
+# CLI 0.2.0 Developer Preview
 
-**Candidate rehearsal only.** The tag for a CLI release has the form
-`cli-vX.Y.Z`. Library versions and Maven Central are independent. There is
-no public preview download in this change. The
-[CLI preview workflow](../../.github/workflows/cli-preview.yml) never
-creates a tag or GitHub Release. Pull requests get no signing identity.
+The first public candidate is `cli-v0.2.0`. It ships the public HTTP client,
+embedded domBrowser worker, sessions and local MCP. The [offline 0.1.0 workflow](../../.github/workflows/cli-preview.yml)
+is a comparison build. The [agent study](../../tools/cli-evaluation/README.md)
+has a separate decision. CLI tags do not change the Maven version.
 
-## Combined HTTP and DOM candidate
+## Rehearse without Apple credentials
 
-Use [Native contracts](../../.github/workflows/native-contracts.yml) with
-`cli_version=0.2.0` and `source` set to the full reviewed master SHA.
-Leave both empty for a development run. The two hosts test the same
-archives as the local [combined build](../README.md#build-and-try-it). Each runs the packaged
-shop, replay, local MCP, named sessions and 1,000 worker cycles. Check the
-log for peak child RSS, isolation, rejected stale revisions and cleanup.
-
-For a versioned master run, only after both hosts pass, the workflow
-compares all eight files with the original build digest and attests their
-origin. Download the `combined-cli` artifact into a fresh directory and
-enter its `cli-v0.2.0` subdirectory. Use the verification loop below
-with `tag=cli-v0.2.0` and `workflow=native-contracts.yml`. Confirm the
-manifest’s parser digest and worker SHA-256 against `skrape capabilities`.
-A disposable test signature or GitHub provenance cannot replace Apple
-signing and notarization. This workflow has no release or Maven permissions.
-
-## Release notes for the 0.1.0 candidate
-
-Extract local HTML from files or stdin and run multiple reviewed v1 recipes.
-Validate fixtures, explain field evidence and compare or replay approved
-snapshots offline. See the [package quickstart](QUICKSTART.md) and the
-[separate task skill](../../skills/skrape-cli/SKILL.md). Preserve earlier CLI
-versions and their saved runs together. Manifests reject version mismatches.
-
-Qualification targets are macOS 26 on Apple Silicon and Ubuntu 24.04 on
-x86-64 glibc. A passing job qualifies only its exact archive and host. No
-support claim for older hosts, Windows, musl or emulation. HTTP and DOM
-layouts are separate experiments. The local package needs neither of them.
-
-## Rehearse a candidate
-
-1. Require both CLI checks and the library checks on the reviewed PR. In the
-   workflow select master, enter the full reviewed SHA and the proposed CLI
-   tag. Keep the matching workflow run ID with the review. The previous tag
-   script selects library releases on the first-parent history. Both
-   increments start there. Automatic increments use the subjects of
-   non-merge commits affecting library paths, including breaking-change
-   footers. A range containing only CLI changes, including the agent
-   evaluation, skips the bump. Changes confined to the version selector
-   still run CI but skip snapshot publishing. Run
-   `./gradlew -p tools/automation test --tests '*HistoryTest'` before considering a CLI tag. It creates
-   local test tags only inside a temporary repository.
-2. Each platform links the application at that version from source, records
-   the external KLIB coordinates resolved by Gradle plus the runtime and
-   source modules, and packages license texts, the CycloneDX inventory,
-   skill, quickstart and examples. The runner verifies a detached signature
-   with a disposable key and rejects tampering. That key is never distributed.
-   The runner downloads the artifact again, compares every file to its build
-   and repeats the commands outside the checkout with network access denied.
-3. Only a manual master run in the upstream repository can attest to the
-   files after both hosts pass. Download the two `preview-*` artifacts from
-   that run into an empty directory and check the archive and all sidecars.
-   Use the approved commit from review, independent of the downloaded files.
+Start from a fresh checkout on Apple Silicon with [JDK 25 and Xcode](../../CONTRIBUTE.md).
+Use empty output directories so files from different builds cannot mix.
 
 ```sh
-tag=cli-v0.1.0
-workflow=cli-preview.yml
-: "${approved_sha:?set the reviewed full master SHA}"
-for host in macos-arm64 linux-x64; do
-  name=skrape-$tag-$host
-  for suffix in tar.gz json cdx.json sha256; do
-    gh attestation verify "$name.$suffix" --repo skrapeit/skrape.it \
-      --source-digest "$approved_sha" --source-ref refs/heads/master \
-      --signer-workflow "skrapeit/skrape.it/.github/workflows/$workflow" || exit 1
-  done
-  shasum -a 256 -c "$name.sha256" || exit 1
-done
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+./gradlew -p tools/automation test buildCli
+./gradlew -p tools/automation prepareCliProbes
+./gradlew -p tools/automation rehearseMacDisk
 ```
 
-These provenance checks require online access. The extracted command runs
-offline. The per-host manifest pins a versioned download URL, byte length,
-archive, executable and inventory digests, source identity and supported
-contracts. It describes the intended URL before promotion.
+The development DMG in `cli/build/disks/cli-v0.2.0-dev` is for testing only.
+The check mounts it read-only, compares the payload, copies the executable,
+ejects the volume and exercises the copy. Never ship this image or its test keys.
+
+[Native contracts](../../.github/workflows/native-contracts.yml) compares the
+companion and embedded layouts. Only the single executable with the embedded
+worker and public transport can be distributed. Keep the existing library
+worker protocol and isolation boundary. The self-launch prototype handles
+a narrower offline fixture. The loopback transport, malformed worker and
+previous version live outside the release assets.
+
+| Check | Evidence to keep |
+| --- | --- |
+| macOS 26 ARM64 and Ubuntu 24.04 x64 glibc | Archive and executable hashes, cold extraction, 1,000 opens across 125 owners, up to four live pages, stale revisions, expiry, cancellation, worker loss, directory and child cleanup. Child peak RSS must stay below 256 MiB. |
+| Fresh download on each runner | Original eight-file digest, manifest, archive members, worker inventory, renamed executable, empty search path and fresh home. Verify saved runs survive upgrade, rollback and removal. |
+| Failure cases | Reject a broken worker frame within four seconds, before the worker exchange timeout. Static extraction still works. Reject ungranted access and sensitive output. Check page, recipe, source, row, scalar and action limits below, at and above each maximum. |
+| Public network | Only release branches in this repo and versioned master runs test HTTPS against our docs with explicit grants. Verify status, URL, heading and coverage through HTTP and DOM. |
+| Component inventory | Match the four [static archive hashes](static-libraries.json) against Ktor's resolved cinterop inputs. Review versions and [license texts](licenses) on each change. Check the worker digest, QuickJS-NG, polywasm, runtime and resolved KLIBs in CycloneDX. |
+
+Keep both `cli-checks-*` JSON reports with the run ID and the lifecycle summaries.
+The reports include only versions, hashes, thresholds and test outcomes. Inspect
+the reports within 30 days and retrieve build artifacts within seven days.
+The wider [resource matrix](https://github.com/skrapeit/skrape.it/issues/432)
+remains tracked separately. Stop promotion on isolation failures, leaks,
+unexpected dependencies or unresolved high-impact findings.
+
+## Build the reviewed revision
+
+After review and merge, use the full approved master SHA from review.
+Keep a clean checkout at that exact revision. Record the successful run ID
+as `CLI_RUN_ID`. If master moves, review the new revision and restart.
+
+```sh
+export CLI_APPROVED_SHA='<reviewed full master SHA>'
+gh workflow run native-contracts.yml --ref master -f cli_version=0.2.0 -f source="$CLI_APPROVED_SHA"
+```
+
+This manual run attests eight rehearsal files. Keep the four **Linux** files
+from this run unchanged. The Mac build has to change when the worker is
+signed. Neither the workflow nor the Gradle tasks create tags or releases.
+
+## Sign on a trusted Mac
+
+Use a [Developer ID Application](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)
+certificate and private key in the local login keychain. Check that the team
+has one valid matching identity. Store the [app-specific password](https://support.apple.com/en-us/102654)
+at the interactive prompt. No Apple secret belongs in Git, CI or Gradle.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+export APPLE_TEAM_ID='<ten-character team ID>'
+security find-identity -v -p codesigning
+xcrun notarytool store-credentials skrape-cli --apple-id '<Apple Account email>' --team-id "$APPLE_TEAM_ID"
+```
+
+The next task sends the signed executables and disk image to Apple.
+Run it only with release authorization.
+
+```sh
+export CLI_RUN_ID='<successful Native contracts run ID>'
+./gradlew -p tools/automation signMacPreview
+./gradlew -p tools/automation stageCliDraft
+```
+
+Sign the worker with hardened runtime and timestamp before hashing and
+embedding it. Sign the host and submit both executables together. Sign,
+notarize and staple the DMG. [Apple's stapling rules](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
+make the disk image the offline first-launch path. Test the final archive,
+the mounted image and 1,000 cycles on the copied executable.
+
+`stageCliDraft` checks the approved CI run, Linux provenance, matching
+parser, Apple identity and ticket, then compares every archive member with
+the signed DMG. Review the ten files in `cli/build/draft/cli-v0.2.0`
+and record the printed `CLI_PAYLOAD_DIGEST` independently.
 
 ## Promotion gates
 
-The macOS linker signature is a development check. Before distribution,
-require the approved Developer ID, notarization and an offline first launch
-of the quarantined payload. Any change to the executable requires repackaging,
-new checksums, a new full rehearsal and new attestations. Confirm the
-downloaded files after staging. Stop on a missing or inconsistent result.
+After explicit tag and draft approval, bind a new tag to the approved SHA.
+Never move an existing tag. Keep the library as the default GitHub release.
 
-After separate release approval, the maintainer must bind the exact
-`cli-vX.Y.Z` tag to the approved SHA. Create a GitHub **draft prerelease**
-with `gh release create "$tag" --verify-tag --draft --prerelease --latest=false`
-and only the eight verified files and reviewed release notes. Keep the
-prerelease flag and `--latest=false` on publication to preserve the default
-library release. Repeat the checks above for the downloaded assets. Never
-select a CLI artifact through the repository's latest-release URL.
+```sh
+tag=cli-v0.2.0
+export CLI_PAYLOAD_DIGEST='<reviewed ten-file digest>'
+git tag -a "$tag" "$CLI_APPROVED_SHA" -m 'skrape 0.2.0 Developer Preview'
+git push origin "refs/tags/$tag"
+gh release create "$tag" --verify-tag --draft --prerelease --latest=false \
+  --title 'skrape 0.2.0 Developer Preview' --notes-file cli/release/0.2.0.md cli/build/draft/"$tag"/*
+gh workflow run cli-draft.yml --ref master -f source="$CLI_APPROVED_SHA" -f digest="$CLI_PAYLOAD_DIGEST"
+```
+
+Wait for [draft verification](../../.github/workflows/cli-draft.yml).
+The workflow compares all ten remote files to the approved digest and attests
+that comparison. The Linux build has separate build provenance. The macOS
+publisher is identified by the Apple certificate. The draft job never
+checks out code, executes a downloaded program or publishes a release.
+
+```sh
+export CLI_ASSETS="$(mktemp -d)"
+gh release download "$tag" --dir "$CLI_ASSETS/$tag"
+./gradlew -p tools/automation verifyCliDraft
+```
+
+On fresh target machines, download through a browser and verify the exact
+hashes on a separate machine. For the Mac, confirm the DMG has the quarantine
+attribute before disconnecting. Open it offline with Gatekeeper enabled,
+copy the executable, eject the disk and run the [quickstart](../dom/SINGLE.md)
+without a browser, JVM or toolchain. Test the archive separately with network
+available for Gatekeeper. Never clear quarantine to make a test pass.
+Repeat the [lifecycle test](../dom/qualify.py) on the final bytes on each
+[specified host](hosts.json). Record results and OS versions with the review.
+
+Any byte change invalidates the approval. Rebuild, sign, retest and attest
+again. Only publish the verified draft after a separate release decision.
+Keep the prerelease flag and `--latest=false`. Download and verify again
+after publication. For suspected renderer failures stop distribution,
+disable affected registrations, advise rollback and follow the
+[private reporting instructions](../dom/SINGLE.md#if-a-renderer-fails).

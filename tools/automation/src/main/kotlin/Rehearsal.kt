@@ -27,11 +27,31 @@ internal class RehearsalKey {
     }
 }
 
+private fun prepareHarness(output: File, key: RehearsalKey) {
+    output.mkdirs()
+    key.writePublic(output.resolve("rehearsal.pub"))
+    for (name in shopB + listOf("check.py", "live.py", "online.py", "qualify.py")) output.copyFrom(File("cli/dom", name))
+}
+
+private fun signForHarness(archive: File, key: RehearsalKey) {
+    val bytes = archive.readBytes()
+    archive.resolveSibling("${archive.name}.sig").writeBytes(key.sign(bytes))
+    archive.resolveSibling(archive.name.removeSuffix(".tar.gz") + ".sha256").writeText("${bytes.digest()}  ${archive.name}\n")
+}
+
+internal fun checkMacArchive(cli: CliPackage, assets: File, output: File) {
+    val key = RehearsalKey()
+    prepareHarness(output, key)
+    assets.resolve("${cli.base}.json").copyTo(output.resolve("manifest.json"))
+    val archive = assets.resolve("${cli.base}.tar.gz").copyTo(output.resolve("skrape-single-${cli.target}.tar.gz"))
+    signForHarness(archive, key)
+    runTool("python3", "-B", "check.py", cli.target, "--single", directory = output)
+}
+
 internal fun packageDom(cli: CliPackage, single: Boolean, temp: File, key: RehearsalKey) {
     val target = cli.target
     val output = testDir(target, "dom-cli")
-    key.writePublic(output.resolve("rehearsal.pub"))
-    for (name in shopB + listOf("check.py", "live.py", "online.py", "qualify.py")) output.copyFrom(File("cli/dom", name))
+    prepareHarness(output, key)
     val assets = temp.resolve(target)
     val stage = temp.resolve("$target-single")
     cli.assemble(assets)
@@ -57,8 +77,6 @@ internal fun packageDom(cli: CliPackage, single: Boolean, temp: File, key: Rehea
             packTar(local, files)
             local.copyTo(archive, overwrite = true)
         }
-        val bytes = archive.readBytes()
-        output.resolve("${archive.name}.sig").writeBytes(key.sign(bytes))
-        output.resolve("skrape-$kind-$target.sha256").writeText("${bytes.digest()}  ${archive.name}\n")
+        signForHarness(archive, key)
     }
 }
