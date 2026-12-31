@@ -18,62 +18,32 @@ jobs:
           sparse-checkout: |
             /gradlew
             /gradle/wrapper/
-      - name: Prepare the Gradle wrapper and a fixed test message
-        run: |
-          set -euo pipefail
-          umask 077
-          root="$RUNNER_TEMP/signing-check"
-          mkdir "$root"
-          GRADLE_USER_HOME="$root/gradle" ./gradlew --version
-          cd "$root"
-          printf 'skrape.it signing test only\nRun %s, attempt %s, commit %s\n' \
-            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" > challenge.txt
-          echo "rootProject.name = 'signature-probe'" > settings.gradle
-          # Match signAllPublications() in the Maven Publish plugin without loading any project plugins.
-          cat > build.gradle <<'GRADLE'
-          plugins { id 'signing' }
-          signing {
-              useInMemoryPgpKeys(project.findProperty('signingInMemoryKeyId') as String,
-                  project.property('signingInMemoryKey') as String,
-                  project.findProperty('signingInMemoryKeyPassword') ?: '')
-          }
-          tasks.register('signChallenge', Sign) {
-              sign file('challenge.txt')
-          }
-          GRADLE
+            /gradle/libs.versions.toml
+            /tools/signing-check/
+            /tools/automation/
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - name: Compile the verifier without secrets
+        run: ./gradlew -p tools/automation installTools
+      - name: Prepare an isolated Gradle home
+        env:
+          GRADLE_USER_HOME: ${{ runner.temp }}/signature-probe
+        run: ./gradlew --version
       - name: Sign the test message offline
         env:
+          GRADLE_USER_HOME: ${{ runner.temp }}/signature-probe
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEYID }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGPASSWORD }}
-        run: |
-          set -euo pipefail
-          if [[ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]]; then unset ORG_GRADLE_PROJECT_signingInMemoryKeyId; fi
-          root="$RUNNER_TEMP/signing-check"
-          export GRADLE_USER_HOME="$root/gradle"
-          if ! ./gradlew -p "$root" --offline --no-daemon --no-build-cache --no-configuration-cache signChallenge >/dev/null 2>&1; then
-            echo "Gradle could not sign the test message. Check the key export, selected key ID and passphrase." >&2
-            exit 1
-          fi
+        run: >-
+          ./gradlew -p tools/signing-check --offline --no-daemon --no-build-cache
+          --no-configuration-cache signChallenge >/dev/null 2>&1
       - name: Verify the signature against the published primary fingerprint
         env:
           SIGNER: ${{ vars.SIGNING_KEY_FINGERPRINT || 'FFD161FE197E526DBA8701A52B56C3778A9834C7' }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/signing-check"
-          [[ "$SIGNER" =~ ^[[:xdigit:]]{40}$ ]]
-          export GNUPGHOME="$PWD/public-keys"
-          mkdir -m 700 "$GNUPGHOME"
-          curl -fsS --max-time 30 "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$SIGNER" -o public.asc ||
-            curl -fsS --max-time 30 "https://keys.openpgp.org/vks/v1/by-fingerprint/$SIGNER" -o public.asc
-          gpg --batch --quiet --import public.asc
-          # VALIDSIG ends with the full primary fingerprint, including for a signing subkey.
-          if ! gpg --batch --no-auto-key-retrieve --status-fd 1 --verify challenge.txt.asc challenge.txt 2>diagnostics |
-            awk -v expected="$SIGNER" '$2=="VALIDSIG" && $NF==toupper(expected) {ok++} END {exit ok!=1}'; then
-            echo "Signature rejected. Check signing capability and the public primary fingerprint." >&2
-            exit 1
-          fi
-          echo "GnuPG verified a Gradle test signature against the published key. No artifacts uploaded." >> "$GITHUB_STEP_SUMMARY"
-      - name: Remove the isolated signing project
+        run: java -cp 'tools/automation/build/runtime:tools/automation/build/runtime/lib/*' SignaturesKt
+      - name: Remove the isolated signing home
         if: always()
-        run: rm -rf -- "$RUNNER_TEMP/signing-check"
+        run: rm -rf -- "$RUNNER_TEMP/signature-probe"

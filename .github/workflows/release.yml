@@ -42,9 +42,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: liberica
+      - uses: gradle/actions/setup-gradle@v6
+
       - name: Find the previous library release on master
         id: previous_tag
-        run: bash .github/scripts/library-base.sh --subjects >> "$GITHUB_OUTPUT"
+        run: ./gradlew -p tools/automation libraryBase
 
       - name: Get next version from conventional commits
         if: steps.previous_tag.outputs.changed == 'true' && inputs.release_type == 'automatic'
@@ -91,30 +97,24 @@ jobs:
           echo "version=$NEXT_VERSION" >> "$GITHUB_OUTPUT"
           echo "Release $NEXT_VERSION from commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify the candidate
+        if: steps.release_version.outputs.version != ''
+        env:
+          CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
+          CANDIDATE_VERSION: ${{ steps.release_version.outputs.version }}
+        run: ./gradlew -p tools/automation checkCandidate installTools
+
       - name: Require a successful rehearsal for exactly this candidate
         if: steps.release_version.outputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
           CANDIDATE_VERSION: ${{ steps.release_version.outputs.version }}
         run: |
-          bash .github/scripts/check-candidate.sh
           set -o pipefail
           title="Rehearse $CANDIDATE_VERSION at $GITHUB_SHA"
           gh run list --workflow build.yml --event workflow_dispatch --branch master --limit 100 --commit "$GITHUB_SHA" \
             --json displayTitle,conclusion | jq -e --arg title "$title" \
             '[.[] | select(.displayTitle == $title)][0].conclusion == "success"'
-
-      - name: Set up JDK
-        if: steps.release_version.outputs.version != ''
-        uses: actions/setup-java@v6
-        with:
-          java-version: "25"
-          distribution: liberica
-
-      - name: Set up Gradle
-        if: steps.release_version.outputs.version != ''
-        uses: gradle/actions/setup-gradle@v6
 
       - name: Set up Android compile SDK
         if: steps.release_version.outputs.version != ''
@@ -136,7 +136,7 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGKEYID }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_SIGNINGPASSWORD }}
         run: |
-          if [[ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]]; then unset ORG_GRADLE_PROJECT_signingInMemoryKeyId; fi
+          test -n "$ORG_GRADLE_PROJECT_signingInMemoryKeyId"
           ./gradlew publishToMavenLocal "-PVERSION_NAME=$RELEASE_VERSION" -PsignAllPublications=true \
             -Dmaven.repo.local="$RUNNER_TEMP/skrapeit-release-repository" --no-configuration-cache --stacktrace
 
@@ -149,8 +149,7 @@ jobs:
         run: |
           ./gradlew :verification:verifyReleasePublication "-PskrapeitVersion=$RELEASE_VERSION" \
             "-PskrapeitRepository=$RUNNER_TEMP/skrapeit-release-repository"
-          python3 -B .github/scripts/central_bundle.py prepare "$RUNNER_TEMP/skrapeit-release-repository" \
-            build/verified-release.json "$RUNNER_TEMP/central.zip"
+          ./gradlew -p tools/automation prepareCentral
 
       - name: Confirm master still points at the rehearsed commit
         if: steps.release_version.outputs.version != ''
@@ -168,7 +167,7 @@ jobs:
           CENTRAL_USERNAME: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEUSERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.ORG_GRADLE_PROJECT_SONATYPEPASSWORD }}
           VERIFIED_SHA256: ${{ steps.bundle.outputs.sha256 }}
-        run: python3 -B .github/scripts/central_bundle.py publish "$RUNNER_TEMP/central.zip"
+        run: java -cp 'tools/automation/build/runtime:tools/automation/build/runtime/lib/*' PublisherKt
 
       - name: Tag the published commit
         if: steps.release_version.outputs.version != ''

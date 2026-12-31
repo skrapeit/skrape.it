@@ -131,18 +131,18 @@ publication and checks JVM, Android host tests, iOS and Kotlin/JS.
 ### Publication checks in CI
 
 On pull requests to master, the Ubuntu `scope` job compares the merge commit with
-its first parent. Only [known documentation paths](.github/scripts/ci_scope.py)
+its first parent. Only [known documentation paths](tools/automation/src/main/kotlin/Scope.kt)
 and the two browser comparison tables qualify for the shorter check.
-Run `python3 -B .github/scripts/check_reports.py` to check local links in tracked
+Run `./gradlew -p tools/automation checkReports` to check local links in tracked
 Markdown and verify completeness, expected outcomes and statistics in the tables.
 Reproducing the measurements still requires the raw reports. Run the CI unit
-tests with `python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'`.
+tests with `./gradlew -p tools/automation test`.
 
 Other changes, including packaged Markdown, fixtures and mixed diffs, take the
 full path. Manual rehearsals always take that path. Windows builds on both JDKs
 and a JDK 25 parser and browser test run on Ubuntu start independently of the Mac.
 The full Ubuntu builds still wait for the staged workers and measure coverage.
-Changes to the library build workflow exercise `cli/release/test-history.sh`
+Changes to the library build workflow exercise `HistoryTest`
 on Ubuntu. The CLI preview still tests the archive on both hosts when packaging
 inputs change.
 
@@ -222,7 +222,7 @@ check before releasing. An encryption-only subkey cannot sign a release.
 The [release workflow](.github/workflows/release.yml) signs one fresh Maven repository.
 `verifyReleasePublication` checks the same publication model as `verifyPublication` and
 records the SHA-256 of every expected file and detached signature. The
-[bundle check](.github/scripts/central_bundle.py) omits artifact-level
+[bundle check](tools/automation/src/main/kotlin/CentralBundle.kt) omits artifact-level
 `maven-metadata-local.xml`, rejects other extra, missing or changed files, and generates
 only the [required MD5 and SHA-1 sidecars](https://central.sonatype.org/publish/requirements/)
 for payloads. Each payload adds four ZIP entries including its signature.
@@ -237,11 +237,11 @@ check the deployment in Central before retrying.
 Run the failure cases without credentials or network access.
 
 ```sh
-python3 -B -m unittest discover -s .github/scripts -p 'test_central_bundle.py'
+./gradlew -p tools/automation test --tests '*CentralTest'
 ```
 
 For a full rehearsal on macOS, use the same worker build as above, JDK 25 and
-GnuPG with `--assert-signer`. Run the following in a subshell with a disposable
+GnuPG. Run the following in a subshell with a disposable
 key. The temporary directory contains the test key and can be discarded after review.
 Only the release workflow uploads a bundle.
 
@@ -255,15 +255,14 @@ Only the release workflow uploads a bundle.
     'Local rehearsal <test@example.invalid>' rsa2048 sign 1d
   gpg --armor --export > "$RUNNER_TEMP/test.asc"
   export SIGNER="$(gpg --with-colons --list-keys | awk -F: '$1=="fpr"{print $10;exit}')"
-  repo="$RUNNER_TEMP/repository"
+  repo="$RUNNER_TEMP/skrapeit-release-repository"
   ORG_GRADLE_PROJECT_signingInMemoryKey="$(gpg --batch --armor --export-secret-keys)" \
   ORG_GRADLE_PROJECT_signingInMemoryKeyPassword='' \
     ./gradlew --no-daemon publishToMavenLocal "-PVERSION_NAME=$RELEASE_VERSION" \
       "-Dmaven.repo.local=$repo" -PsignAllPublications=true --no-configuration-cache
   ./gradlew :verification:verifyReleasePublication "-PskrapeitRepository=$repo" \
     "-PskrapeitVersion=$RELEASE_VERSION"
-  python3 -B .github/scripts/central_bundle.py prepare "$repo" build/verified-release.json \
-    "$RUNNER_TEMP/central.zip" --public-key "$RUNNER_TEMP/test.asc"
+  PUBLIC_KEY="$RUNNER_TEMP/test.asc" ./gradlew -p tools/automation prepareCentral
   cat "$GITHUB_STEP_SUMMARY"
   echo "$RUNNER_TEMP"
 )

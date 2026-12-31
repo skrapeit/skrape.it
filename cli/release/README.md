@@ -48,7 +48,7 @@ layouts are separate experiments. The local package needs neither of them.
    footers. A range containing only CLI changes, including the agent
    evaluation, skips the bump. Changes confined to the version selector
    still run CI but skip snapshot publishing. Run
-   `bash cli/release/test-history.sh` before considering a CLI tag. It creates
+   `./gradlew -p tools/automation test --tests '*HistoryTest'` before considering a CLI tag. It creates
    local test tags only inside a temporary repository.
 2. Each platform links the application at that version from source, records
    the external KLIB coordinates resolved by Gradle plus the runtime and

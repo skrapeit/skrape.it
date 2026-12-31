@@ -134,11 +134,11 @@ A short run with three or six samples reports the maximum as p95.
 
 The [seven runs](browser-comparison.md) from 28–30 December 2026 define the
 reference for this host. Compare two consecutive, complete runs of the **same
-candidate**. Run the [checker](../../.github/scripts/browser_budgets.py) from
+candidate**. Run the [checker](../../tools/automation/src/main/kotlin/Budgets.kt) from
 the repository root after collecting both JSON files.
 
 ```sh
-python3 -B .github/scripts/browser_budgets.py build/first.json build/second.json
+FIRST=build/first.json SECOND=build/second.json ./gradlew -p tools/automation browserBudgets
 ```
 
 1. Follow the [pinned comparison setup](browser-comparison.md#repeat-this-comparison)
