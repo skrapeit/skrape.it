@@ -91,6 +91,32 @@ or [try an offline page](../../browser/dom/README.md#run-javascript-offline).
 Each adapter includes the shared browser API and parser. For browser-only extraction, the
 adapter is the only skrape{it} dependency you need.
 
+### Kotlin/JS with Yarn
+
+When using the HTTP client, pin `ws` in the root `build.gradle.kts`.
+Ktor 3.6.2 and 3.6.3 request an older copy in their own npm workspace.
+The [Yarn resolution](https://classic.yarnpkg.com/en/docs/selective-version-resolutions/)
+also covers that copy. For Kotlin 2.5 tests, update Mocha's `glob` without
+changing the callback API used by Karma. Put the imports at the top of
+the file and the configuration after the plugins block.
+
+```kotlin
+import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin
+import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension
+
+plugins.withType<YarnPlugin> {
+    extensions.configure<YarnRootExtension> {
+        resolution("ws", "8.23.4")
+        resolution("**/mocha/glob", "15.0.14")
+    }
+}
+```
+
+Run `./gradlew kotlinUpgradeYarnLock --rerun-tasks` to regenerate the npm
+manifest as well as the lockfile. In `kotlin-js-store/yarn.lock`, check
+the resolved `version` under each `ws@` entry. An older requested version
+can still appear in the entry heading. Commit the reviewed lockfile.
+
 ## Maven
 
 JVM consumers use `-jvm` for multiplatform artifacts, including `skrapeit-jvm` and

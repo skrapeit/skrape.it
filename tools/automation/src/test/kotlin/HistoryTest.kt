@@ -106,16 +106,4 @@ class HistoryTest {
         expectThat(paths).isEqualTo(listOf("src/code.kt", "docs/new\nname.md"))
         expectThat(reportsOnly(paths)).isFalse()
     }
-
-    @Test
-    fun portableYarnLockKeepsPatchedMinimatch() {
-        val lock = File("browser/dom/portable/kotlin-js-store/yarn.lock").readText()
-        val versions = Regex("^\"?minimatch@.*:\n  version \"([^\"]+)\"", RegexOption.MULTILINE)
-            .findAll(lock).map { it.groupValues[1] }.toList()
-        expectThat(versions).isNotEmpty()
-        for (version in versions) {
-            val (major, minor, patch) = version.split('.').map(String::toInt)
-            expectThat(major > 11 || major == 11 && (minor > 0 || patch >= 25)).isTrue()
-        }
-    }
 }

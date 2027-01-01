@@ -27,6 +27,7 @@ tasks.test {
             rootProject.file("browser/dom/worker/POLYWASM-LICENSE"),
         )
         systemProperty("stagedVersion", version)
+        systemProperty("expectedWsVersion", libs.versions.npmWs.get())
         systemProperty("stagedRepository", stagedRepository.get())
     }
 }
