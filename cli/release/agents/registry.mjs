@@ -3,13 +3,41 @@ import { once } from 'node:events'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { checksum, stage, version } from './sandbox.mjs'
 
 // A stable loopback URL lets another OS consume the same integrity-pinned lockfile.
 export const registry = 'http://127.0.0.1:4873/'
 export const launcher = '@skrapeit/cli'
 export const baseline = version + '-rehearsal.0'
+
+export const listing = JSON.parse(readFileSync(join(stage, 'server.json')))
+
+// Only bind the reviewed local job. Never execute arbitrary arguments from registry metadata.
+export function jobCommand(server, job) {
+  assert.ok(isAbsolute(job))
+  assert.equal(server.name, 'io.github.skrapeit/skrape')
+  assert.equal(server.remotes, undefined)
+  assert.equal(server.packages.length, 1)
+  const [entry] = server.packages
+  assert.equal(entry.registryType, 'npm')
+  assert.equal(entry.identifier, launcher)
+  assert.equal(entry.version, version)
+  assert.equal(entry.runtimeHint, 'npx')
+  assert.deepEqual(entry.transport, { type: 'stdio' })
+  assert.equal(entry.runtimeArguments, undefined)
+  assert.equal(entry.environmentVariables, undefined)
+  const [mode, input] = entry.packageArguments
+  assert.equal(entry.packageArguments.length, 2)
+  assert.deepEqual(mode, { type: 'positional', value: 'mcp' })
+  assert.equal(input.type, 'named')
+  assert.equal(input.name, '--job')
+  assert.equal(input.format, 'filepath')
+  assert.equal(input.isRequired, true)
+  assert.equal(input.value, undefined)
+  assert.equal(input.default, undefined)
+  return [entry.runtimeHint, '--yes', entry.identifier + '@' + entry.version, mode.value, input.name, job]
+}
 
 export async function servePackages(t, run) {
   const files = new Map()

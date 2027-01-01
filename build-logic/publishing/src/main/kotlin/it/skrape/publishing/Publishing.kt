@@ -23,6 +23,9 @@ public abstract class Npm {
 /** Registry identity shared by server.json and the npm launcher. */
 public abstract class Mcp {
     public abstract val name: Property<String>
+
+    /** Optional listing revision. The underlying npm package always uses the pinned release. */
+    public abstract val registryVersion: Property<String>
 }
 
 /**

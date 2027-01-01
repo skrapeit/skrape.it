@@ -69,6 +69,23 @@ class DownloadTest {
     }
 
     @Test
+    fun registryRevisionsKeepTheSamePinnedPackageAndLocalJobBoundary() {
+        val publication = AgentPublication("skrape", "@skrapeit", "io.github.skrapeit/skrape")
+        val original = json.readTree(publication.registryEntry("0.2.0"))
+        val revision = json.readTree(publication.copy(registryVersion = "0.2.0-2").registryEntry("0.2.0"))
+        expectThat(original["version"].asText()).isEqualTo("0.2.0")
+        expectThat(revision["version"].asText()).isEqualTo("0.2.0-2")
+        expectThat(revision["packages"]).isEqualTo(original["packages"])
+        expectThat(revision.at("/packages/0/version").asText()).isEqualTo("0.2.0")
+        expectThat(revision.at("/packages/0/runtimeHint").asText()).isEqualTo("npx")
+        expectThat(revision.at("/packages/0/packageArguments/1/isRequired").asBoolean()).isTrue()
+        expectThat(revision.has("remotes")).isFalse()
+        for (invalid in listOf("", "latest", "^0.2.0", "0.2.0-01", "0.2.0/other")) {
+            expectThrows<IllegalArgumentException> { publication.copy(registryVersion = invalid) }
+        }
+    }
+
+    @Test
     suspend fun wrapsOnlyVerifiedReleaseBytesAndSeparatesTheRollbackFixture() {
         assets { it + (shopB + listOf("page.html", "offer.json", "shops/job.json")).associateWith(String::toByteArray) }
         val dist = root.resolve("distribution")

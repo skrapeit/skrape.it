@@ -1,12 +1,19 @@
 name: CLI agent distribution
 on:
   workflow_call:
+    inputs:
+      require_public_npm:
+        description: Run the MCP job with an empty cache against the released npm packages
+        type: boolean
+        default: false
     outputs:
       digest:
         value: ${{ jobs.linux.outputs.digest }}
   workflow_dispatch:
   pull_request:
     paths:
+      - ".github/actions/mcp-publisher/**"
+      - ".github/workflows/cli-mcp.yml"
       - ".github/workflows/cli-agents.yml"
       - ".github/workflows/cli-npm.yml"
       - "build-logic/**"
@@ -63,17 +70,19 @@ jobs:
           CLI_DISTRIBUTION: distribution
         run: ./gradlew -p tools/automation stageCliAgents
       - name: Rehearse all three npm tarballs without credentials
+        if: ${{ !inputs.require_public_npm }}
         run: node cli/release/agents/publish.mjs rehearse cli/build/agents
+      - name: Require all three public npm packages to match the tested tarballs
+        if: inputs.require_public_npm
+        run: node cli/release/agents/publish.mjs verify cli/build/agents
+      - uses: ./.github/actions/mcp-publisher
       - name: Validate the proposed registry entry without logging in
-        run: |
-          curl -fsSLo publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.63/mcp-publisher_linux_amd64.tar.gz
-          echo "f941fe70294f400d98705b584c889d68172409eca22b392cc1e0a59eaf2ae043  publisher.tar.gz" | sha256sum --check
-          tar -xzf publisher.tar.gz mcp-publisher
-          ./mcp-publisher validate cli/build/agents/server.json --offline
+        run: ./mcp-publisher validate cli/build/agents/server.json --offline
       - name: Verify the installed clients and create Linux lockfiles
         working-directory: cli/release/agents
         env:
           CLI_LOCK_OUTPUT: ${{ github.workspace }}/cli/build/agents/locks
+          MCP_PUBLIC_NPM: ${{ inputs.require_public_npm }}
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           npm test
@@ -119,6 +128,7 @@ jobs:
         working-directory: cli/release/agents
         env:
           CLI_LOCK_INPUT: ${{ github.workspace }}/cli/build/agents/locks
+          MCP_PUBLIC_NPM: ${{ inputs.require_public_npm }}
         run: |
           npm ci --ignore-scripts --no-fund --no-audit
           npm test

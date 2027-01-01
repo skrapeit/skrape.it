@@ -6,8 +6,8 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import test from 'node:test'
-import { documents, mcp } from './mcp.mjs'
-import { baseline, launcher, registry, servePackages } from './registry.mjs'
+import { documents, mcp, savedOffers } from './mcp.mjs'
+import { baseline, jobCommand, launcher, listing, registry, servePackages } from './registry.mjs'
 import { checksum, platform, sandbox, stage, version } from './sandbox.mjs'
 
 const native = launcher + '-' + platform
@@ -136,23 +136,12 @@ test('published native payloads through a private registry', async t => {
     env.npm_config_registry = registry
     assert.equal(await run('npx', ['--yes', spec, '--version']), expected)
     assert.ok(!existsSync(join(cwd, 'node_modules')))
-    const server = JSON.parse(readFileSync(join(stage, 'server.json')))
-    const [entry] = server.packages
-    assert.equal(entry.identifier + '@' + entry.version, spec)
-    assert.equal(entry.transport.type, 'stdio')
     const manifest = JSON.parse(await run('tar', ['-xOzf', join(stage, 'npm/launcher.tgz'), 'package/package.json']))
-    assert.equal(manifest.mcpName, server.name)
+    assert.equal(manifest.mcpName, listing.name)
     await run('tar', ['-xzf', join(stage, 'npm', platform + '.tgz')])
     const job = join(cwd, 'package/payload/shops/job.json')
-    const args = entry.packageArguments.map(arg => arg.value || arg.name)
-    assert.deepEqual(args, ['mcp', '--job'])
-    await mcp({ cwd, env }, 'npx', ['--offline', '--yes', spec, ...args, job],
-      ['run_job', 'explain_result'], async call => {
-        const result = await call('run_job', { job: 'nova-x1', jobVersion: 1 })
-        const offers = result.structuredContent.refresh.results
-        assert.equal(offers.length, 4)
-        assert.equal(offers[1].rows[0].region, 'DE')
-        console.log('Cold local npx cache to first verified job (ms)', Math.round(performance.now() - start))
-      })
+    const [command, ...args] = jobCommand(listing, job)
+    await mcp({ cwd, env }, command, ['--offline', ...args], ['run_job', 'explain_result'], savedOffers)
+    console.log('Cold local npx cache to first verified job (ms)', Math.round(performance.now() - start))
   })
 })

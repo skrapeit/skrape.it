@@ -2,11 +2,19 @@ import java.io.File
 
 internal enum class Channel { NPM, MCP, AGENTS }
 
-internal data class AgentPublication(val executable: String, val scope: String, val server: String) {
+internal data class AgentPublication(
+    val executable: String,
+    val scope: String,
+    val server: String,
+    val registryVersion: String? = null,
+) {
     init {
         require(executable == "skrape")
         require(scope.matches(Regex("@[a-z0-9][a-z0-9-]*")))
         require(server.matches(Regex("io[.]github[.][a-z0-9-]+/$executable")))
+        require(registryVersion == null || registryVersion.matches(Regex("""(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}(-[1-9]\d*)?"""))) {
+            "Use an exact registry version such as 0.2.0 or 0.2.0-1"
+        }
     }
 
     val launcher = "$scope/cli"
@@ -47,18 +55,24 @@ internal fun launcherFiles(
     )
 }
 
-private fun AgentPublication.registryEntry(version: String): ByteArray = encode(mapOf(
+internal fun AgentPublication.registryEntry(version: String): ByteArray = encode(mapOf(
     "\$schema" to "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-    "name" to server, "version" to version,
-    "description" to "Extract and explain rows from one host-approved local skrape job.",
+    "name" to server, "version" to (registryVersion ?: version),
+    "title" to "skrape{it}",
+    "description" to "Extract structured data from saved web pages and trace each field to its source in a local job.",
+    "websiteUrl" to "https://docs.skrape.it/localmcp",
+    "icons" to listOf(mapOf(
+        "src" to "https://docs.skrape.it/logo.webp", "mimeType" to "image/webp", "sizes" to listOf("180x180"),
+    )),
     "repository" to mapOf("url" to REPO, "source" to "github"),
     "packages" to listOf(mapOf(
         "registryType" to "npm", "identifier" to launcher, "version" to version,
-        "transport" to mapOf("type" to "stdio"),
+        "runtimeHint" to "npx", "transport" to mapOf("type" to "stdio"),
         "packageArguments" to listOf(
             mapOf("type" to "positional", "value" to "mcp"),
             mapOf("type" to "named", "name" to "--job", "valueHint" to "job.json",
-                "description" to "Absolute path to a reviewed local job manifest", "isRequired" to true, "format" to "filepath"),
+                "description" to "Absolute path to the job.json you reviewed. Only its local inputs are available.",
+                "isRequired" to true, "format" to "filepath"),
         ),
     )),
 ))
@@ -115,7 +129,7 @@ internal fun AgentPublication.stageAgents(
 fun main(args: Array<String>) {
     val channel = Channel.valueOf(args[0].uppercase())
     val pin = json.readTree(File(args[1]))
-    val publication = AgentPublication(args[2], args[3], args[4])
+    val publication = AgentPublication(args[2], args[3], args[4], args.getOrNull(5))
     val destination = File(System.getenv("CLI_AGENT_DIR") ?: "cli/build/${channel.name.lowercase()}")
     publication.stageAgents(File(env("CLI_DISTRIBUTION")), destination, pin.required("version").asText(),
         pin.required("source").asText(), pin.required("sha256sums").asText(), channel)

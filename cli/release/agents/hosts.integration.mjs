@@ -4,7 +4,8 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import test from 'node:test'
-import { connect, documents, session } from './mcp.mjs'
+import { connect, documents, savedOffers, session } from './mcp.mjs'
+import { jobCommand, listing, registry, servePackages } from './registry.mjs'
 import { platform, sandbox, stage } from './sandbox.mjs'
 
 async function setup(t) {
@@ -19,12 +20,18 @@ async function setup(t) {
   await run('tar', ['-xzf', join(stage, 'npm', platform + '.tgz')])
   const payload = join(cwd, 'package/payload')
   const command = join(payload, 'skrape')
+  await servePackages(t, run)
+  env.npm_config_registry = registry
+  // Populate the isolated npm cache before starting the host, which may filter env vars.
+  const job = jobCommand(listing, join(payload, 'shops/job.json'))
+  await run('npx', ['--yes', job[2], '--version'])
   const servers = {
-    offers: ['mcp', '--document', 'shop=' + join(payload, 'page.html')],
-    quote: ['session', join(payload, 'shop-b.html'), '--mcp', '--recipe', join(payload, 'shop-b-recipe.json'),
+    jobs: ['npx', '--offline', '--cache', env.npm_config_cache, '--registry', registry, ...job.slice(1)],
+    offers: [command, 'mcp', '--document', 'shop=' + join(payload, 'page.html')],
+    quote: [command, 'session', join(payload, 'shop-b.html'), '--mcp', '--recipe', join(payload, 'shop-b-recipe.json'),
       '--plan', join(payload, 'shop-b.json'), '--param', 'region=DE'],
   }
-  return { ...host, skills, command, servers, recipe: JSON.parse(readFileSync(join(payload, 'offer.json'))) }
+  return { ...host, skills, servers, recipe: JSON.parse(readFileSync(join(payload, 'offer.json'))) }
 }
 
 function discovery(skills, present, client) {
@@ -41,14 +48,14 @@ function discovery(skills, present, client) {
   }
 }
 
-test('OpenCode discovers both skills and connects to document and session servers', async t => {
-  const { cwd, run, skills, command, servers } = await setup(t)
+test('OpenCode discovers both skills and connects to job, document and session servers', async t => {
+  const { cwd, run, skills, servers } = await setup(t)
   // Use the locked platform package directly. The generic bin needs a postinstall script.
   const opencode = join(import.meta.dirname, 'node_modules/opencode-' + platform, 'bin/opencode')
   console.log('OpenCode', await run(opencode, ['--version']))
   const config = join(cwd, 'opencode.json')
-  const mcp = Object.fromEntries(Object.entries(servers).map(([id, args]) =>
-    [id, { type: 'local', command: [command, ...args] }]))
+  const mcp = Object.fromEntries(Object.entries(servers).map(([id, command]) =>
+    [id, { type: 'local', command }]))
   writeFileSync(config, JSON.stringify({ mcp }))
   discovery(JSON.parse(await run(opencode, ['debug', 'skill'])), true, 'opencode')
   const list = async () => stripVTControlCharacters(await run(opencode, ['mcp', 'list']))
@@ -57,16 +64,16 @@ test('OpenCode discovers both skills and connects to document and session server
   rmSync(config)
   rmSync(skills, { recursive: true })
   discovery(JSON.parse(await run(opencode, ['debug', 'skill'])), false)
-  assert.doesNotMatch(await list(), /offers|quote/)
+  assert.doesNotMatch(await list(), /offers|quote|jobs/)
 })
 
-test('Codex discovers both skills and runs the two local MCP modes without a model', async t => {
+test('Codex discovers both skills and runs all three local MCP modes without a model', async t => {
   const start = performance.now()
   const host = await setup(t)
-  const { cwd, env, run, skills, command, servers, recipe } = host
+  const { cwd, env, run, skills, servers, recipe } = host
   console.log(await run('codex', ['--version']))
   const config = join(env.CODEX_HOME, 'config.toml')
-  const toml = Object.entries(servers).map(([id, args]) =>
+  const toml = Object.entries(servers).map(([id, [command, ...args]]) =>
     `[mcp_servers.${id}]\ncommand = ${JSON.stringify(command)}\nargs = ${JSON.stringify(args)}\n`).join('')
   writeFileSync(config, toml)
   async function check(installed) {
@@ -85,6 +92,7 @@ test('Codex discovers both skills and runs the two local MCP modes without a mod
       await documents(call('offers'), recipe)
       console.log('Installed Codex client to first verified evidence (ms)', Math.round(performance.now() - start))
       await session(call('quote'))
+      await savedOffers(call('jobs'))
     })
   }
   await check(true)

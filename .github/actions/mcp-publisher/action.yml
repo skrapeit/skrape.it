@@ -1,0 +1,10 @@
+name: Install the pinned MCP publisher
+description: Verify the Linux x64 CLI before using it for schema or registry checks.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        curl -fsSLo publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.63/mcp-publisher_linux_amd64.tar.gz
+        echo "f941fe70294f400d98705b584c889d68172409eca22b392cc1e0a59eaf2ae043  publisher.tar.gz" | sha256sum --check
+        tar -xzf publisher.tar.gz mcp-publisher

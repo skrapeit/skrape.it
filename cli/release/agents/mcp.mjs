@@ -58,6 +58,17 @@ export async function documents(call, recipe) {
   assert.deepEqual(proof.structuredContent.explanation.evidence, row.evidence)
 }
 
+export async function savedOffers(call) {
+  const result = await call('run_job', { job: 'nova-x1', jobVersion: 1 })
+  const { results, summary } = result.structuredContent.refresh
+  assert.equal(results.length, 4)
+  assert.equal(results[1].rows[0].region, 'DE')
+  const proof = await call('explain_result', { run: summary.run, source: 'D' })
+  assert.ok(proof.structuredContent.explanation)
+  const denied = await call('run_job', { job: 'not-approved', jobVersion: 1 })
+  assert.equal(denied.isError, true)
+}
+
 export async function session(call) {
   const handle = {}
   const invoke = (op, args = {}) => call('browser_session', { op, ...handle, ...args })
