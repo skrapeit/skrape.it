@@ -20,15 +20,34 @@ test('only the exact three candidate archives can enter npm staging', t => {
   assert.throws(() => candidates(cwd, version))
 })
 
-test('rehearsal is offline and staging requires platform approval before launcher', async () => {
+function registryFixture() {
   const packages = candidates(stage, version)
   const [mac, linux, cli] = packages
   const available = new Map()
   const sent = []
   const run = mode => publish(packages, mode, pkg => available.get(pkg) ?? null,
     (pkg, dryRun) => sent.push([pkg.name, dryRun]))
-  await publish(packages, 'rehearse', () => assert.fail('unexpected registry lookup'),
-    (_, dryRun) => assert.equal(dryRun, true))
+  return { mac, linux, cli, available, sent, run }
+}
+
+test('rehearsal verifies published tarballs and dry-runs only missing versions', async () => {
+  const { mac, linux, cli, available, sent, run } = registryFixture()
+  await run('rehearse')
+  assert.deepEqual(sent.splice(0), [mac, linux, cli].map(pkg => [pkg.name, true]))
+  available.set(linux, 'modified')
+  await assert.rejects(run('rehearse'), /Remote bytes differ/)
+  assert.deepEqual(sent, [])
+  available.set(linux, linux.integrity)
+  available.set(mac, mac.integrity)
+  await run('rehearse')
+  assert.deepEqual(sent.splice(0), [[cli.name, true]])
+  available.set(cli, cli.integrity)
+  await run('rehearse')
+  assert.deepEqual(sent, [])
+})
+
+test('staging requires platform approval before launcher', async () => {
+  const { mac, linux, cli, available, sent, run } = registryFixture()
   await assert.rejects(run('live'))
   await assert.rejects(run('verify'))
   await assert.rejects(run('launcher'), /Approve/)
