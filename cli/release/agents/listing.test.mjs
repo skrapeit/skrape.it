@@ -20,23 +20,35 @@ test('listing requests exactly one local file and pins the npm release', () => {
   }
 })
 
-async function publicListing() {
+async function publicListing(lookup = fetch) {
   const name = encodeURIComponent(listing.name)
   const url = 'https://registry.modelcontextprotocol.io/v0.1/servers/' + name + '/versions/' + encodeURIComponent(listing.version)
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10000) })
+    const response = await lookup(url, { redirect: 'error', signal: AbortSignal.timeout(10000) })
     if (response.status === 404 && attempt < 6) {
       await delay(5000)
       continue
     }
     assert.equal(response.status, 200)
     const { server } = await response.json()
-    for (const key of ['name', 'version', 'description', 'title', 'icons', 'websiteUrl', 'packages']) {
+    for (const key of ['name', 'version', 'description', 'title', 'icons', 'websiteUrl', 'packages', 'repository']) {
       assert.deepEqual(server[key], listing[key], key)
     }
     return server
   }
 }
+
+test('read-back checks the approved listing version even when latest differs', async () => {
+  const expected = 'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.skrapeit%2Fskrape/versions/'
+  const read = server => publicListing(async url => {
+    assert.equal(url, expected + listing.version)
+    return Response.json({ server })
+  })
+  assert.deepEqual(await read(listing), listing)
+  await assert.rejects(read({ ...listing, version: 'latest' }), /version/)
+  await assert.rejects(read({ ...listing, packages: [] }), /packages/)
+  await assert.rejects(publicListing(async () => new Response(null, { status: 403 })), /403/)
+})
 
 // Public network checks run only in the manual registry workflow.
 if (process.env.MCP_PUBLIC_NPM === 'true' || process.env.MCP_PUBLIC_LISTING === 'true') {

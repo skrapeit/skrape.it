@@ -23,10 +23,10 @@ async function setup(t) {
   await servePackages(t, run)
   env.npm_config_registry = registry
   // Populate the isolated npm cache before starting the host, which may filter env vars.
-  const job = jobCommand(listing, join(payload, 'shops/job.json'))
-  await run('npx', ['--yes', job[2], '--version'])
+  const [runner, yes, spec, ...job] = jobCommand(listing, join(payload, 'shops/job.json'))
+  await run(runner, [yes, spec, '--version'])
   const servers = {
-    jobs: ['npx', '--offline', '--cache', env.npm_config_cache, '--registry', registry, ...job.slice(1)],
+    jobs: [runner, '--offline', '--cache', env.npm_config_cache, '--registry', registry, yes, spec, ...job],
     offers: [command, 'mcp', '--document', 'shop=' + join(payload, 'page.html')],
     quote: [command, 'session', join(payload, 'shop-b.html'), '--mcp', '--recipe', join(payload, 'shop-b-recipe.json'),
       '--plan', join(payload, 'shop-b.json'), '--param', 'region=DE'],
