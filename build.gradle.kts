@@ -1,8 +1,18 @@
 import dev.detekt.gradle.Detekt
+import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin
+import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension
 
 plugins {
     id("version-management-convention")
     id("skrapeit.kotlin-multiplatform")
+}
+
+plugins.withType<YarnPlugin> {
+    extensions.configure<YarnRootExtension> {
+        // Karma and rimraf still use the callback API from glob 7.
+        resolution("**/mocha/glob", libs.versions.npmGlob.get())
+        resolution("ws", libs.versions.npmWs.get())
+    }
 }
 
 kotlin {

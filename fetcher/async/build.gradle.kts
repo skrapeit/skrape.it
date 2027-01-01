@@ -25,6 +25,10 @@ kotlin {
             api(libs.ktor.client.core)
             implementation(libs.ktor.client.engine.defaults)
         }
+        jsMain.dependencies {
+            // Ktor 3.6.3 still declares ws 8.20.1. Export the patched version to Kotlin/JS consumers.
+            npm("ws", libs.versions.npmWs.get())
+        }
         jvmTest.dependencies {
             implementation(projects.testUtils)
         }

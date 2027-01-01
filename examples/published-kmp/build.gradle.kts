@@ -20,6 +20,8 @@ dependencies {
 plugins.withType<YarnPlugin> {
     extensions.configure<YarnRootExtension> {
         lockFileDirectoryProperty.set(layout.projectDirectory.dir("../../kotlin-js-store"))
+        resolution("**/mocha/glob", libs.versions.npmGlob.get())
+        resolution("ws", libs.versions.npmWs.get())
     }
 }
 
