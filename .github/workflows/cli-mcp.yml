@@ -1,0 +1,94 @@
+name: MCP Registry
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Validate first. Publication creates a permanent version.
+        type: choice
+        options: [validate, publish]
+        default: validate
+        required: true
+      approved_sha256:
+        description: For publication only, enter the reviewed server.json SHA-256 from validation
+        type: string
+        required: false
+
+permissions: {}
+concurrency: cli-mcp-registry
+
+jobs:
+  qualify:
+    if: github.repository == 'skrapeit/skrape.it'
+    uses: ./.github/workflows/cli-agents.yml
+    with:
+      require_public_npm: true
+    permissions:
+      contents: read
+      attestations: read
+
+  registry:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/actions/mcp-publisher
+            cli/release/agents
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26.3.0"
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: agent-rehearsal
+          path: approved
+      - name: Verify the inventory consumed on both hosts
+        working-directory: approved
+        env:
+          EXPECTED: ${{ needs.qualify.outputs.digest }}
+        run: |
+          test "$(sha256sum SHA256SUMS | cut -d' ' -f1)" = "$EXPECTED"
+          sha256sum --check SHA256SUMS
+      - uses: ./.github/actions/mcp-publisher
+      - name: Validate publisher ownership and the npm listing online
+        run: |
+          umask 077
+          export HOME=$(mktemp -d)
+          trap './mcp-publisher logout >/dev/null 2>&1 || true' EXIT
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher validate approved/server.json --online
+          sha256sum approved/server.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mcp-registry-manifest
+          path: approved/server.json
+          if-no-files-found: error
+      - name: Require the reviewed manifest and current master commit
+        if: inputs.operation == 'publish'
+        env:
+          APPROVED: ${{ inputs.approved_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/master
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" = "$GITHUB_SHA"
+          test "$(sha256sum approved/server.json | cut -d' ' -f1)" = "$APPROVED"
+      - name: Publish the approved version
+        if: inputs.operation == 'publish' && github.ref == 'refs/heads/master'
+        run: |
+          umask 077
+          export HOME=$(mktemp -d)
+          trap './mcp-publisher logout >/dev/null 2>&1 || true' EXIT
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish --skip-existing approved/server.json
+      - name: Read back the public listing and run the pinned npm package
+        if: inputs.operation == 'publish'
+        env:
+          CLI_AGENT_DIR: ${{ github.workspace }}/approved
+          MCP_PUBLIC_LISTING: "true"
+        run: node --test cli/release/agents/listing.test.mjs

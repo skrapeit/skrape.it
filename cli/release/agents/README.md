@@ -1,8 +1,7 @@
 # Qualify Node packages and local agent hosts
 
 The [agent workflow](../../../.github/workflows/cli-agents.yml) rehearses distribution
-of the [published CLI](../../../docs/cli/distribution.md). It never publishes or
-logs in to npm or the MCP Registry. The [npm workflow](../../../.github/workflows/cli-npm.yml) requests approval
+of the [published CLI](../../../docs/cli/distribution.md). The [npm workflow](../../../.github/workflows/cli-npm.yml) requests approval
 only after both hosts pass. Homebrew and the Linux archive remain available.
 
 ## Reproduce the checks
@@ -47,12 +46,15 @@ npm overrides. These development dependencies never ship in the launcher.
 ## What the clients prove
 
 The lockfile pins OpenCode 1.18.30, Codex CLI 0.166.0 and MCPB 2.1.2.
-Each test registers two servers and both skills in a fresh directory, then
-removes them. No model request, user configuration or registry login is needed.
+Each client test registers servers for jobs, saved documents, one session
+and named pages alongside both skills in a fresh directory, then removes
+them. No model request, user configuration or registry login is needed.
 
-- OpenCode checks discovery, local connections and removal. Codex also calls
-  the tools, checks an unapproved handle, traces a price and runs a five-step
-  session with a stale revision check. The two servers receive no network grants.
+- OpenCode checks discovery, local connections and removal. Codex also runs the
+  job from the registry command, checks an unapproved job, traces a price
+  and runs a five-step session with a stale revision check. It verifies
+  that actions on one named page leave the other unchanged. The servers
+  receive no network grants.
 - The MCPB demo opens only the bundled offline shop. The test verifies an
   ephemeral signature against its own certificate and rejects modified content.
   No test key is distributed or installed as a system trust anchor.
@@ -122,6 +124,10 @@ node cli/release/agents/publish.mjs rehearse cli/build/npm
 node cli/release/agents/publish.mjs platforms cli/build/npm
 ```
 
+The rehearsal checks the public registry without credentials. It verifies
+the integrity and downloaded bytes of existing versions before running
+`npm stage publish --dry-run` for missing versions. A mismatch stops the run.
+
 Review and approve both native packages on npm with 2FA. Wait for registry
 propagation. The launcher step checks the integrity and downloaded bytes
 of both platforms before staging. Approve the launcher on npm, then verify.
@@ -145,6 +151,33 @@ both hosts. A published version with different bytes stops the release.
 Inspect pending stages before retrying and reject incorrect ones on npm.
 Never replace a released version. Use a new version for corrections.
 
-The MCP Registry and desktop bundles remain deferred pending
-[#434](https://github.com/skrapeit/skrape.it/issues/434). Verify namespace
-ownership and a trusted signing identity independently before publication.
+## Review an MCP Registry version
+
+The [MCP workflow](../../../.github/workflows/cli-mcp.yml) uses GitHub OIDC for
+`io.github.skrapeit/skrape`. The client binds a local job. For one source, it
+can also bind a reviewed domBrowser plan and public inputs. Online jobs and
+interactive sessions require separate [host configuration](../../../docs/cli/local-mcp.md).
+Desktop bundles need a separate signing identity and remain private under
+[#434](https://github.com/skrapeit/skrape.it/issues/434).
+
+1. Select **validate** and leave the approval field empty. The workflow qualifies
+   the native release, verifies all three public npm tarballs and runs a saved
+   job through npx on Linux and macOS. The publisher checks ownership and
+   validates the manifest online. Validation creates no public version.
+2. Download `mcp-registry-manifest` from the run. Review the title, icon, links,
+   version and exact npm command in `server.json`. Compare its SHA-256 with the
+   run summary. Check the [client instructions](../../../docs/cli/local-mcp.md)
+   before approving publication.
+3. After maintainer approval, select **publish** on the current master commit
+   and supply the reviewed SHA-256. The workflow repeats validation and refuses
+   a changed manifest. It checks that the exact server version is active and exercises
+   the public npm package. If the read-back fails, check the registry before
+   retrying. An identical active version can be retried with `--skip-existing`.
+
+The [registry version](https://modelcontextprotocol.io/registry/versioning)
+identifies an immutable listing. Set `mcp.registryVersion` in
+[the release project](../build.gradle.kts) for metadata revisions such as
+`0.2.0-1` and `0.2.0-2` referencing the same npm package. Remove the override
+to use the pinned CLI version. Prereleases sort below the corresponding final
+version. To correct a final listing, choose a higher version. Deleting a version
+hides it from normal searches and does not free the number.
