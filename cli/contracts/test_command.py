@@ -908,11 +908,17 @@ class Command(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         guide = (root / "docs/cli/local-mcp.md").read_text()
         examples = [decode(block) for block in re.findall(r"```json\n(.*?)\n```", guide, re.S)]
-        server = next(item["mcpServers"]["skrape"] for item in examples if "mcpServers" in item)
+        servers = [item["mcpServers"]["skrape"] for item in examples if "mcpServers" in item]
+        self.assertCountEqual(["skrape", "npx"], [item["command"] for item in servers])
+        commands = {item["command"]: item["args"] for item in servers}
         opencode = next(item["mcp"]["offers"] for item in examples if "mcp" in item)
         arguments = next(item for item in examples if "recipe" in item)
-        self.assertEqual("skrape", server["command"])
-        self.assertEqual(["mcp", "--document", "shop=/absolute/path/to/a.html"], server["args"])
+        self.assertEqual(["mcp", "--document", "shop=/absolute/path/to/a.html"], commands["skrape"])
+        version = read(root / "cli/release/agents/release.json")["version"]
+        self.assertEqual(
+            ["--yes", f"@skrapeit/cli@{version}", "mcp", "--job", "/absolute/path/to/shops/job.json"],
+            commands["npx"],
+        )
         self.assertEqual("local", opencode["type"])
         self.assertEqual(["skrape", "mcp", "--document", "shop=/absolute/path/to/offer.html"], opencode["command"])
         self.assertEqual(read(self.files / "offer.json"), arguments["recipe"])
