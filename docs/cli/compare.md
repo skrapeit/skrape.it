@@ -13,8 +13,17 @@ cp -R "$(brew --prefix skrape)/libexec/shops" .
 ```
 
 With the Linux archive, work in the extracted directory. It already contains
-`shops/`. Save each run to a fresh directory and only retain HTML you have
-permission to store.
+`shops/`. For an [npx MCP client](local-mcp.md#run-a-local-job), you can
+get the same sample from npm in an empty directory.
+
+```sh
+npm install --no-save --ignore-scripts @skrapeit/cli@0.2.0
+cp -R node_modules/@skrapeit/cli-*/payload/shops .
+```
+
+Run `pwd` and append `/shops/job.json` to get the absolute path for MCP.
+For the CLI commands below, save each run to a fresh directory and only
+retain HTML you have permission to store.
 
 ```sh
 skrape validate shops/job.json

@@ -15,5 +15,8 @@ skrapePublishing {
     release = layout.projectDirectory.file("agents/release.json")
     homebrew { tap = "skrape-it/tap" }
     npm { scope = "@skrapeit" }
-    mcp { name = "io.github.skrapeit/skrape" }
+    mcp {
+        name = "io.github.skrapeit/skrape"
+        registryVersion = "0.2.0-1"
+    }
 }

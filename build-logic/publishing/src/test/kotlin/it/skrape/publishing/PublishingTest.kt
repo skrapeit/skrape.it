@@ -72,6 +72,17 @@ class PublishingTest {
     }
 
     @Test
+    suspend fun registryVersionAppliesOnlyToTasksThatGenerateServerMetadata() {
+        val runner = fixture(listOf("npm", "mcp"))
+        checkout.resolve("cli/release/build.gradle.kts").appendText("\nskrapePublishing.mcp.registryVersion.set(\"0.2.0-2\")\n")
+        val result = runner.withArguments("--offline", "stageCliMcp", "stageCliAgents", "stageCliNpm").build()
+        val identity = checkout.resolve("cli/release/pin.json").canonicalPath + ",skrape,@example,io.github.example/skrape"
+        expectThat(result.output).contains("AgentPackagesKt(mcp,$identity,0.2.0-2)")
+        expectThat(result.output).contains("AgentPackagesKt(agents,$identity,0.2.0-2)")
+        expectThat(result.output).contains("AgentPackagesKt(npm,$identity)")
+    }
+
+    @Test
     suspend fun individualChannelsDoNotEnableEachOtherOrPublish() {
         val runner = fixture(listOf("npm"))
         val result = runner.withArguments("--offline", "stageCliNpm").build()
