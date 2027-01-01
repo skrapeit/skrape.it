@@ -75,7 +75,9 @@ a shared `.mcp.json`.
 Check for `Connected`, start Claude Code in this project and open `/mcp`.
 Try the [comparison prompt](#run-a-local-job) and review tool calls before
 approving them. To disconnect, run `claude mcp remove --scope local skrape`
-in the same project and check `claude mcp list`.
+in the same project and check `claude mcp list`. For other modes, use the
+name from the registration command in both `get` and `remove`. For example,
+to disconnect live sessions, run `claude mcp remove --scope local skrape_live`.
 
 ## Claude Desktop
 
@@ -91,7 +93,8 @@ The macOS configuration file is
    `command -v skrape`. Keep each argument separate.
 3. Quit Claude Desktop completely and reopen it. Check the tools menu for
    `run_job` and `explain_result`, then try the [comparison prompt](#run-a-local-job).
-4. To disconnect, remove the `skrape` entry and restart the app.
+4. To disconnect, remove only the entry you added (`skrape` for this job)
+   and restart the app.
 
 The server runs on your Mac. Tool results enter the conversation, so use
 only inputs you are comfortable sharing with Claude.
