@@ -59,7 +59,7 @@ internal fun AgentPublication.registryEntry(version: String): ByteArray = encode
     "\$schema" to "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
     "name" to server, "version" to (registryVersion ?: version),
     "title" to "skrape{it}",
-    "description" to "Extract structured data from saved web pages and trace each field to its source in a local job.",
+    "description" to "Extract data from saved pages, replay browser actions and trace each field to its source.",
     "websiteUrl" to "https://docs.skrape.it/localmcp",
     "icons" to listOf(mapOf(
         "src" to "https://docs.skrape.it/logo.webp", "mimeType" to "image/webp", "sizes" to listOf("180x180"),
@@ -73,6 +73,12 @@ internal fun AgentPublication.registryEntry(version: String): ByteArray = encode
             mapOf("type" to "named", "name" to "--job", "valueHint" to "job.json",
                 "description" to "Absolute path to the job.json you reviewed. Only its local inputs are available.",
                 "isRequired" to true, "format" to "filepath"),
+            mapOf("type" to "named", "name" to "--plan", "valueHint" to "plan.json",
+                "description" to "Optional absolute path to a reviewed domBrowser plan for a single-source job.",
+                "format" to "filepath"),
+            mapOf("type" to "named", "name" to "--param", "valueHint" to "region=DE",
+                "description" to "Only with a plan. Supply each public input as key=value. Never include secrets.",
+                "format" to "string", "isRepeated" to true),
         ),
     )),
 ))

@@ -14,7 +14,7 @@ export const baseline = version + '-rehearsal.0'
 export const listing = JSON.parse(readFileSync(join(stage, 'server.json')))
 
 // Only bind the reviewed local job. Never execute arbitrary arguments from registry metadata.
-export function jobCommand(server, job) {
+export function jobCommand(server, job, plan, parameters = []) {
   assert.ok(isAbsolute(job))
   assert.equal(server.name, 'io.github.skrapeit/skrape')
   assert.equal(server.remotes, undefined)
@@ -27,16 +27,24 @@ export function jobCommand(server, job) {
   assert.deepEqual(entry.transport, { type: 'stdio' })
   assert.equal(entry.runtimeArguments, undefined)
   assert.equal(entry.environmentVariables, undefined)
-  const [mode, input] = entry.packageArguments
-  assert.equal(entry.packageArguments.length, 2)
-  assert.deepEqual(mode, { type: 'positional', value: 'mcp' })
-  assert.equal(input.type, 'named')
-  assert.equal(input.name, '--job')
-  assert.equal(input.format, 'filepath')
-  assert.equal(input.isRequired, true)
-  assert.equal(input.value, undefined)
-  assert.equal(input.default, undefined)
-  return [entry.runtimeHint, '--yes', entry.identifier + '@' + entry.version, mode.value, input.name, job]
+  const [mode, input, actions, param] = entry.packageArguments
+  assert.deepEqual(entry.packageArguments.map(({ description, valueHint, ...arg }) => arg), [
+    { type: 'positional', value: 'mcp' },
+    { type: 'named', name: '--job', format: 'filepath', isRequired: true },
+    { type: 'named', name: '--plan', format: 'filepath' },
+    { type: 'named', name: '--param', format: 'string', isRepeated: true },
+  ])
+  const args = [entry.runtimeHint, '--yes', entry.identifier + '@' + entry.version, mode.value, input.name, job]
+  if (plan !== undefined) {
+    assert.ok(isAbsolute(plan))
+    args.push(actions.name, plan)
+  }
+  for (const value of parameters) {
+    assert.ok(plan)
+    assert.match(value, /^[A-Za-z][A-Za-z0-9._-]{0,63}=/)
+    args.push(param.name, value)
+  }
+  return args
 }
 
 export async function servePackages(t, run) {

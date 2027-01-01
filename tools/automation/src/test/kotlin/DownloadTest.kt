@@ -78,7 +78,10 @@ class DownloadTest {
         expectThat(revision["packages"]).isEqualTo(original["packages"])
         expectThat(revision.at("/packages/0/version").asText()).isEqualTo("0.2.0")
         expectThat(revision.at("/packages/0/runtimeHint").asText()).isEqualTo("npx")
-        expectThat(revision.at("/packages/0/packageArguments/1/isRequired").asBoolean()).isTrue()
+        val arguments = revision.at("/packages/0/packageArguments")
+        expectThat(arguments.map { it.path("name").asText() }).isEqualTo(listOf("", "--job", "--plan", "--param"))
+        expectThat(arguments.filter { it.path("isRequired").asBoolean() }.map { it["name"].asText() }).isEqualTo(listOf("--job"))
+        expectThat(arguments[3]["isRepeated"].asBoolean()).isTrue()
         expectThat(revision.has("remotes")).isFalse()
         for (invalid in listOf("", "latest", "^0.2.0", "0.2.0-01", "0.2.0/other")) {
             expectThrows<IllegalArgumentException> { publication.copy(registryVersion = invalid) }

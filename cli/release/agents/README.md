@@ -152,7 +152,9 @@ Never replace a released version. Use a new version for corrections.
 ## Review an MCP Registry version
 
 The [MCP workflow](../../../.github/workflows/cli-mcp.yml) uses GitHub OIDC for
-`io.github.skrapeit/skrape`. It submits metadata for the local job server only.
+`io.github.skrapeit/skrape`. The client binds a local job. For one source, it
+can also bind a reviewed domBrowser plan and public inputs. Online jobs and
+interactive sessions require separate [host configuration](../../../docs/cli/local-mcp.md).
 Desktop bundles need a separate signing identity and remain private under
 [#434](https://github.com/skrapeit/skrape.it/issues/434).
 

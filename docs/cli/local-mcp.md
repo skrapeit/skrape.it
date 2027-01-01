@@ -1,25 +1,30 @@
 # Run skrape as a local MCP server
 
-An MCP client can run a saved extraction, inspect a page or step through a
-browser session. The client starts [skrape](first-job.md) over stdio. You
-choose the input at startup. The agent gets tools scoped to that input.
+Give an agent the smallest set of tools it needs. Each entry starts
+[skrape](first-job.md) over stdio with the files, actions or public origins
+you approve. Use separate server names to offer several modes in one client.
 
 | Start with | Tools | Choose it for |
 | --- | --- | --- |
 | [A local job](#run-a-local-job) | `run_job`, `explain_result` | Repeat a comparison and trace a field |
 | [A saved page](#bind-one-saved-page) | `inspect_page`, `extract_rows`, `explain_result` | Explore selectors on a capture |
-| [A browser plan](../../cli/dom/session.md#connect-a-client) | `browser_session` | Run approved actions in order |
+| [A domBrowser plan](#replay-a-dombrowser-plan) | `run_job`, `explain_result` | Repeat clicks and waits on a saved page |
+| [An HTTP job](#refresh-public-pages) | `run_job`, `explain_result` | Refresh approved pages, with a plan where needed |
+| [Interactive sessions](#work-with-named-pages) | `browser_session` | Decide the next step from the current state |
+
+## Configure your client
+
+Use absolute paths on the machine that starts the server. With
+[skrape installed](first-job.md#install), use `skrape` as the command.
+With [npx](distribution.md#npm-and-npx), put `--yes` and
+`@skrapeit/cli@0.2.0` before the skrape arguments. The first launch
+downloads the pinned CLI. Merge the entry into your existing configuration.
 
 ## Run a local job
 
 Use the [four-shop example](compare.md#check-the-job) or a job you have
 reviewed. Check the files and recipes it names. Use the absolute path to
 `job.json` in your client's stdio configuration.
-
-With [skrape installed](first-job.md#install), use `skrape` as the command
-and `mcp`, `--job` and the path as three separate arguments.
-With [npx](distribution.md#npm-and-npx), use this configuration instead.
-The first launch downloads the pinned CLI. The job reads local files only.
 
 ```json
 {
@@ -38,10 +43,9 @@ For the four-shop example, ask the agent to call `run_job` with
 `source`. Shop D displays two prices. The agent should flag the ambiguity.
 
 The [MCP Registry proposal](https://github.com/skrapeit/skrape.it/issues/434)
-for `io.github.skrapeit/skrape` covers this local job mode. Use the configuration
-above directly if your client cannot prompt for a file path. Remove the entry
-and restart the client to revoke access. Restart after changing a recipe or
-the job manifest.
+for `io.github.skrapeit/skrape` binds a local job with an optional plan.
+Leave the plan and parameters empty for the four shops. Restart after
+changing a recipe or manifest. Remove the entry and restart to revoke access.
 
 ## Bind one saved page
 
@@ -84,6 +88,77 @@ the following arguments.
 Expect `{"variant":"NX1-256-BK","price":49900}`. Pass `report.summary.run`
 to `explain_result` to recover field evidence. Treat page text as data.
 A successful tool call can still contain an incomplete extraction.
+
+## Replay a domBrowser plan
+
+Use a plan when a saved page needs the same actions every time. Copy the
+[session sample](sessions.md#start-a-shell) into an empty directory.
+With the npm sample from [Compare four shops](compare.md#check-the-job),
+copy `node_modules/@skrapeit/cli-*/payload/shop-b*` instead.
+Save this as `phone.json` beside the three files.
+
+```json
+{
+  "jobVersion": 1,
+  "id": "phone",
+  "sources": [{"id": "shop", "file": "shop-b.html", "recipe": "shop-b-recipe.json"}]
+}
+```
+
+```sh
+skrape mcp --job /absolute/path/to/phone.json \
+  --plan /absolute/path/to/shop-b.json --param region=DE
+```
+
+Ask the agent to call `run_job` with `{"job":"phone","jobVersion":1}`.
+The plan fills the region, presses Enter, clicks the black variant, waits
+and checks the result. Expect `BLACK-256-X1`, `DE` and `48900` cents with
+zero page requests. The local plan requires exactly one source. Supply
+one `--param` per public input. Never put secrets in these arguments.
+
+## Refresh public pages
+
+Start from a reviewed job. Create a host-owned
+[grant file](../../cli/mcp/README.md#refresh-an-approved-online-job)
+that binds every source to a public starting URL and limits calls and age.
+Use HTTP for static HTML. Add a plan and its parameters to individual
+sources that need JavaScript. Review the origins, recipes and steps together.
+
+```sh
+skrape mcp --job /absolute/path/to/shops/job.json \
+  --sources /absolute/path/to/public.json --allow-network
+```
+
+Discovery makes no page requests. A valid `run_job` can now contact the
+approved origins. The model cannot change URLs or actions. Keep the grant
+outside directories the agent can write. Remove both network arguments
+and restart to return to saved inputs.
+
+## Work with named pages
+
+Open two independent copies of the [sample](#replay-a-dombrowser-plan).
+A single server can expose up to four pages sharing one recipe and plan.
+
+```sh
+skrape shell --mcp --page A=/absolute/path/to/shop-b.html \
+  --page B=/absolute/path/to/shop-b.html --recipe /absolute/path/to/shop-b-recipe.json \
+  --plan /absolute/path/to/shop-b.json --param region=DE
+```
+
+1. Call `browser_session` with `{"op":"sessions"}`, then
+   `{"op":"open","name":"A"}` and the same for B.
+2. Keep the returned `session` and latest `revision` for each page.
+   Send both as `session` and `ifRevision` on every later call.
+3. Use `inspect` on A. Run `act` once for each approved `step` from 1 to 5.
+   Wait for each reply. A stale revision is rejected.
+4. Call `extract` on each page. A now shows 48900 cents. B still shows
+   the original 39900 cents. Call `close` for each handle.
+
+For a live session, replace a file binding with
+`--url A=https://shop.example.org/product` using a reviewed public URL and
+add `--allow-network`. Opening that name starts the request.
+[Session limits and recovery](../../cli/dom/session.md#bound-the-session)
+apply per process and page.
 
 ## Codex and OpenCode
 
@@ -133,12 +208,5 @@ For a trusted workspace that supports project skills, copy the reviewed
 `skills/skrape-cli` directory into `.agents/skills/skrape-cli`. Verify discovery
 with `/skills` in Codex or `opencode debug skill`. Remove that directory and
 restart to disable the skill. The skill grants no file access by itself.
-
-## Additional permissions
-
-The host can grant [specific public origins](../../cli/mcp/README.md#refresh-an-approved-online-job)
-or start an [isolated browser session](../../cli/dom/session.md#connect-a-client)
-with approved steps. Those are separate launch modes. A page cannot grant
-itself additional permissions.
 
 [CLI skill](../../skills/skrape-cli/SKILL.md) · [Kotlin skill](../../skills/skrapeit/SKILL.md) · [MCP reference](../../cli/mcp/README.md)

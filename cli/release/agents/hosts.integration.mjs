@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import test from 'node:test'
-import { connect, documents, savedOffers, session } from './mcp.mjs'
+import { connect, documents, namedPages, savedOffers, session } from './mcp.mjs'
 import { jobCommand, listing, registry, servePackages } from './registry.mjs'
 import { platform, sandbox, stage } from './sandbox.mjs'
 
@@ -25,11 +25,13 @@ async function setup(t) {
   // Populate the isolated npm cache before starting the host, which may filter env vars.
   const [runner, yes, spec, ...job] = jobCommand(listing, join(payload, 'shops/job.json'))
   await run(runner, [yes, spec, '--version'])
+  const page = join(payload, 'shop-b.html')
+  const rules = ['--recipe', join(payload, 'shop-b-recipe.json'), '--plan', join(payload, 'shop-b.json'), '--param', 'region=DE']
   const servers = {
     jobs: [runner, '--offline', '--cache', env.npm_config_cache, '--registry', registry, yes, spec, ...job],
     offers: [command, 'mcp', '--document', 'shop=' + join(payload, 'page.html')],
-    quote: [command, 'session', join(payload, 'shop-b.html'), '--mcp', '--recipe', join(payload, 'shop-b-recipe.json'),
-      '--plan', join(payload, 'shop-b.json'), '--param', 'region=DE'],
+    quote: [command, 'session', page, '--mcp', ...rules],
+    pages: [command, 'shell', '--mcp', '--page', 'A=' + page, '--page', 'B=' + page, ...rules],
   }
   return { ...host, skills, servers, recipe: JSON.parse(readFileSync(join(payload, 'offer.json'))) }
 }
@@ -64,10 +66,10 @@ test('OpenCode discovers both skills and connects to job, document and session s
   rmSync(config)
   rmSync(skills, { recursive: true })
   discovery(JSON.parse(await run(opencode, ['debug', 'skill'])), false)
-  assert.doesNotMatch(await list(), /offers|quote|jobs/)
+  assert.doesNotMatch(await list(), /offers|quote|jobs|pages/)
 })
 
-test('Codex discovers both skills and runs all three local MCP modes without a model', async t => {
+test('Codex discovers both skills and runs local jobs, documents and independent pages without a model', async t => {
   const start = performance.now()
   const host = await setup(t)
   const { cwd, env, run, skills, servers, recipe } = host
@@ -92,6 +94,7 @@ test('Codex discovers both skills and runs all three local MCP modes without a m
       await documents(call('offers'), recipe)
       console.log('Installed Codex client to first verified evidence (ms)', Math.round(performance.now() - start))
       await session(call('quote'))
+      await namedPages(call('pages'))
       await savedOffers(call('jobs'))
     })
   }
