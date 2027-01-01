@@ -1,15 +1,17 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "skrape{it}",
-  "description": "Kotlin Multiplatform web scraping with a standalone HTML/XML parser, typed extractors, HTTP, assertions and pluggable headless browsers including skrape{it} Browser (domBrowser). Native CLI and local MCP source previews.",
-  "folders": ["docs/2.0", "docs/cli", "html-parser", "browser", "extension"],
+  "description": "Extract structured data from HTML with Kotlin Multiplatform, the native CLI or a local MCP server. Fetch pages over HTTP, run JavaScript with domBrowser, check field matches and replay saved CLI jobs offline.",
+  "folders": [
+    "docs/2.0",
+    "docs/cli",
+    "html-parser",
+    "browser",
+    "extension"
+  ],
   "rules": [
     "These guides follow 2.0.0-rc.3. CLI and local MCP have an independent preview version. Check capabilities before using browser actions. Match examples and imports to the installed skrape{it} version and target. Keep all skrape{it} artifacts on the same version.",
     "Use it.skrape:skrapeit for 2.0 Gradle consumers and it.skrape:skrapeit-jvm for 2.0 JVM Maven consumers.",
-    "Use the 2.0 migration guide for BrowserFetcher, the relaxed flag, and changed artifact coordinates."
-  ],
-  "previousVersions": [
-    { "tag": "1.2.1" },
-    { "tag": "1.3.0-alpha.2" }
+    "Start with docs/2.0/introduction.md and first-value.md. For the CLI or local MCP, follow docs/cli/first-job.md or docs/cli/local-mcp.md. Use docs/2.0/install.md to check published targets separately from browser host support."
   ]
 }

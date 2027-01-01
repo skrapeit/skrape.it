@@ -30,7 +30,7 @@ The wider suite included 20 cases and 12,600 measured attempts, including
 are **local fixtures on one machine** with pinned builds. Live network delays,
 browser reuse and different page APIs can change the ranking.
 
-[Raw measurements](../../examples/browser-poc/browser-comparison-runs.csv) · [Results by case](../../examples/browser-poc/browser-comparison.csv) · [Environment and reproduction](../../examples/browser-poc/browser-comparison.md)
+[Results by run](../../examples/browser-poc/browser-comparison-runs.csv) · [Results by case](../../examples/browser-poc/browser-comparison.csv) · [Environment and reproduction](../../examples/browser-poc/browser-comparison.md)
 
 ## Choose for your workload
 

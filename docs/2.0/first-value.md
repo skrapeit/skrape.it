@@ -22,7 +22,7 @@ printf '%s' '<article><h1>First light</h1></article>' | skrape extract - --css '
 
 The dash tells skrape to read from the pipe. Look for `{"value":"First light"}`
 in `results[0].rows`. The rest of the report describes what matched.
-[Read a URL next](../cli/first-job.md#extract-a-value).
+[Read a URL next](../cli/first-job.md#read-a-url).
 
 ## In Kotlin
 
