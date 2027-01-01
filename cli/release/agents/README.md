@@ -122,6 +122,10 @@ node cli/release/agents/publish.mjs rehearse cli/build/npm
 node cli/release/agents/publish.mjs platforms cli/build/npm
 ```
 
+The rehearsal checks the public registry without credentials. It verifies
+the integrity and downloaded bytes of existing versions before running
+`npm stage publish --dry-run` for missing versions. A mismatch stops the run.
+
 Review and approve both native packages on npm with 2FA. Wait for registry
 propagation. The launcher step checks the integrity and downloaded bytes
 of both platforms before staging. Approve the launcher on npm, then verify.

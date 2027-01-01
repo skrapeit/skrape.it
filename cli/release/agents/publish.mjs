@@ -71,10 +71,6 @@ function stage(pkg, dryRun) {
 
 export async function publish(packages, mode, lookup = published, submit = stage) {
   assert.ok(['rehearse', 'platforms', 'launcher', 'verify'].includes(mode), 'Unknown release step')
-  if (mode === 'rehearse') {
-    for (const pkg of packages) await submit(pkg, true)
-    return
-  }
   const missing = []
   for (const pkg of packages) {
     const actual = await lookup(pkg)
@@ -88,7 +84,7 @@ export async function publish(packages, mode, lookup = published, submit = stage
   const platforms = missing.filter(p => p.name !== launcher)
   if (mode === 'launcher') assert.equal(platforms.length, 0, 'Approve and verify both platform packages first')
   const pending = mode === 'platforms' ? platforms : missing
-  for (const pkg of pending) await submit(pkg, false)
+  for (const pkg of pending) await submit(pkg, mode === 'rehearse')
 }
 
 if (import.meta.main) {
