@@ -46,13 +46,15 @@ npm overrides. These development dependencies never ship in the launcher.
 ## What the clients prove
 
 The lockfile pins OpenCode 1.18.30, Codex CLI 0.166.0 and MCPB 2.1.2.
-Each test registers three servers and both skills in a fresh directory, then
-removes them. No model request, user configuration or registry login is needed.
+Each client test registers servers for jobs, saved documents, one session
+and named pages alongside both skills in a fresh directory, then removes
+them. No model request, user configuration or registry login is needed.
 
 - OpenCode checks discovery, local connections and removal. Codex also runs the
-  job from the proposed registry command, checks an unapproved job, traces a price
-  and runs a five-step session with a stale revision check. The servers receive
-  no network grants.
+  job from the registry command, checks an unapproved job, traces a price
+  and runs a five-step session with a stale revision check. It verifies
+  that actions on one named page leave the other unchanged. The servers
+  receive no network grants.
 - The MCPB demo opens only the bundled offline shop. The test verifies an
   ephemeral signature against its own certificate and rejects modified content.
   No test key is distributed or installed as a system trust anchor.
@@ -168,7 +170,7 @@ Desktop bundles need a separate signing identity and remain private under
    before approving publication.
 3. After maintainer approval, select **publish** on the current master commit
    and supply the reviewed SHA-256. The workflow repeats validation and refuses
-   a changed manifest. It reads back that exact server version and exercises
+   a changed manifest. It checks that the exact server version is active and exercises
    the public npm package. If the read-back fails, check the registry before
    retrying. An identical active version can be retried with `--skip-existing`.
 

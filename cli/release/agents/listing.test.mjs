@@ -40,7 +40,8 @@ async function publicListing(lookup = fetch) {
       continue
     }
     assert.equal(response.status, 200)
-    const { server } = await response.json()
+    const { server, _meta } = await response.json()
+    assert.equal(_meta?.['io.modelcontextprotocol.registry/official']?.status, 'active', 'registry status')
     for (const key of ['name', 'version', 'description', 'title', 'icons', 'websiteUrl', 'packages', 'repository']) {
       assert.deepEqual(server[key], listing[key], key)
     }
@@ -50,11 +51,13 @@ async function publicListing(lookup = fetch) {
 
 test('read-back checks the approved listing version even when latest differs', async () => {
   const expected = 'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.skrapeit%2Fskrape/versions/'
-  const read = server => publicListing(async url => {
+  const read = (server, status = 'active') => publicListing(async url => {
     assert.equal(url, expected + listing.version)
-    return Response.json({ server })
+    return Response.json({ server, _meta: { 'io.modelcontextprotocol.registry/official': { status, isLatest: false } } })
   })
   assert.deepEqual(await read(listing), listing)
+  await assert.rejects(read(listing, 'deleted'), /registry status/)
+  await assert.rejects(publicListing(async () => Response.json({ server: listing })), /registry status/)
   await assert.rejects(read({ ...listing, version: 'latest' }), /version/)
   await assert.rejects(read({ ...listing, packages: [] }), /packages/)
   await assert.rejects(publicListing(async () => new Response(null, { status: 403 })), /403/)

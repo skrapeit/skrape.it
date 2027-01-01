@@ -42,8 +42,8 @@ For the four-shop example, ask the agent to call `run_job` with
 `explain_result` with the returned `summary.run` as `run` and `"D"` as
 `source`. Shop D displays two prices. The agent should flag the ambiguity.
 
-The [MCP Registry proposal](https://github.com/skrapeit/skrape.it/issues/434)
-for `io.github.skrapeit/skrape` binds a local job with an optional plan.
+In the [MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.skrapeit%2Fskrape),
+select `io.github.skrapeit/skrape` to bind a local job with an optional plan.
 Leave the plan and parameters empty for the four shops. Restart after
 changing a recipe or manifest. Remove the entry and restart to revoke access.
 
