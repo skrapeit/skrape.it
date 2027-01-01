@@ -19,6 +19,9 @@ jobs:
             /gradlew
             /gradle/wrapper/
             /gradle/libs.versions.toml
+            /build-logic/
+            /cli/release/build.gradle.kts
+            /cli/release/agents/release.json
             /tools/signing-check/
             /tools/automation/
       - uses: actions/setup-java@v6
