@@ -53,7 +53,7 @@ For layout-dependent pages, [use Chromium](docs/2.0/browser.md#when-to-use-chrom
 Already have a rendered tab? [Hand over its HTML](cli/handoff/README.md).
 
 - [Click through a cinema schedule](docs/2.0/recipes/javascript.md) and check which shows are available.
-- [Compare four shops](docs/cli/compare.md) and see why the lowest number can be the wrong answer.
+- [Try the Agent Challenge](https://skrape.it/#challenge). Pick the cheapest verifiable offer, then [replay all four shops](docs/cli/compare.md).
 - [Test a response with Ktor or Spring](docs/2.0/recipes/webtests.md) without a live website.
 - [Inspect the browser measurements](docs/2.0/performance.md) including slower cases and reproduction steps.
 
