@@ -52,7 +52,9 @@ jobs:
           distribution: liberica
       - uses: gradle/actions/setup-gradle@v6
       - name: Test automation and check links and benchmark tables
-        run: ./gradlew -p tools/automation test checkReports
+        run: |
+          ./gradlew -p build-logic :publishing:check
+          ./gradlew -p tools/automation test checkReports
       - name: Identify documentation and report changes in the PR merge tree
         id: scope
         if: github.event_name == 'pull_request'

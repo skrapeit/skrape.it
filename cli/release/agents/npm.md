@@ -1,8 +1,12 @@
 # skrape
 
 Extract HTML with CSS selectors, run scripted pages and serve a local MCP client.
-This candidate wraps the native CLI for Apple Silicon macOS and x86-64 glibc Linux.
-It needs the matching optional platform package. No postinstall download is required.
+The Developer Preview runs the native CLI on Apple Silicon macOS and x86-64
+glibc Linux. Use Node.js 22.14 or newer and keep optional dependencies
+enabled. No Java installation, postinstall script or browser download is required.
+
+Run once with `npx @skrapeit/cli --help` or install with
+`npm install --global @skrapeit/cli` to use the commands below.
 
 ```sh
 printf '<h1>Offer</h1>' | skrape extract - --css h1 --one

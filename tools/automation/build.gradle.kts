@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlinJvm)
+    id("skrapeit.publishing.central")
 }
 
 dependencies {
@@ -41,8 +42,6 @@ fun command(name: String, entry: String) = tasks.register<JavaExec>(name) {
     maxHeapSize = "768m"
 }
 
-command("prepareCentral", "CentralBundleKt")
-command("verifyChallenge", "SignaturesKt")
 command("checkReports", "ReportsKt")
 command("ciScope", "ScopeKt")
 command("iosSmoke", "IosSmokeKt")
@@ -59,12 +58,6 @@ command("checkCliDom", "CliDomKt")
 val prepareCliProbes = command("prepareCliProbes", "ProbesKt")
 // Signing starts from a clean checkout. CI may already have staged the native modules in an earlier step.
 prepareCliProbes.configure { mustRunAfter(stageNative) }
-command("checkCliDownload", "QualifyCliKt")
-command("stageCliDistribution", "DistributionKt")
-command("checkCliBrew", "BrewTestKt")
-command("stageCliDraft", "CliDraftKt")
-command("verifyCliDraft", "CliDraftKt").configure { args("verify") }
-command("rehearseMacDisk", "MacDiskKt")
 command("signMacPreview", "MacDiskKt").configure {
     args("sign")
     dependsOn(stageNative, prepareCliProbes)
@@ -72,13 +65,3 @@ command("signMacPreview", "MacDiskKt").configure {
 command("buildStagedCli", "BuildCliKt")
 command("buildCli", "BuildCliKt").configure { dependsOn(stageNative) }
 command("stagePilots", "PilotsKt")
-command("stageCliAgents", "AgentPackagesKt")
-command("packagePreview", "PreviewKt")
-command("verifyPreview", "PreviewKt").configure { args("verify") }
-
-// Run privileged operations with just the compiled classes and runtime jars.
-tasks.register<Sync>("installTools") {
-    from(sourceSets.main.get().output)
-    into("lib") { from(configurations.runtimeClasspath) }
-    into(layout.buildDirectory.dir("runtime"))
-}

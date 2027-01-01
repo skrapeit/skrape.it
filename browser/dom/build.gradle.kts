@@ -7,7 +7,7 @@ import java.security.MessageDigest
 import java.util.HexFormat
 
 plugins {
-    id("kotlin-multiplatform-library-convention")
+    id("skrapeit.kotlin-multiplatform")
     id("desktop-contract-targets")
 }
 

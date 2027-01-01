@@ -1,6 +1,6 @@
 plugins {
     id("kotlin-jvm-convention")
-    id("maven-publish-convention")
+    id("skrapeit.publishing.maven")
 }
 
 kotlin {

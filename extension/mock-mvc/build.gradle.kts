@@ -1,5 +1,5 @@
 plugins {
-    id("kotlin-library-convention")
+    id("skrapeit.kotlin-library")
 }
 
 dependencies {

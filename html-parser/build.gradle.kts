@@ -1,7 +1,7 @@
 import java.time.Duration
 
 plugins {
-    id("kotlin-multiplatform-library-convention")
+    id("skrapeit.kotlin-multiplatform")
     id("standalone-parser-targets")
 }
 

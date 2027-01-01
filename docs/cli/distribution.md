@@ -31,14 +31,25 @@ use sample files from `$(brew --prefix skrape)/libexec`. You can run
 
 ## npm and npx
 
-The Node launcher is under test. There is no public npm package for this
-preview. [Install skrape with Homebrew](#homebrew) or use the [Linux archive](#linux-archive).
-Both work without Node.js.
+The [npm preview](https://www.npmjs.com/package/@skrapeit/cli) runs the same native
+executable as Homebrew. It needs Node.js 22.14 or newer and the optional package
+matching your platform. Check for the released version before installation.
+A `0.0.0-stage` placeholder contains no CLI.
 
-The [distribution tests](../../cli/release/agents/README.md) run the same native
-CLI through npm, npx and pnpm. The launcher checks the platform and executable
-before use. When testing with pnpm, copy sample jobs to your workspace first.
-The CLI rejects job files hard-linked to a shared package store.
+```sh
+npm view @skrapeit/cli@0.2.0 version
+npx @skrapeit/cli@0.2.0 --version
+```
+
+For a persistent `skrape` command use `npm install --global @skrapeit/cli@0.2.0`.
+In a project, use `pnpm add -D -E @skrapeit/cli@0.2.0` and `pnpm exec skrape --help`.
+Keep your lockfile. For an existing pnpm dependency use
+`pnpm update --save-exact @skrapeit/cli@0.2.0` with the desired version.
+Remove a global installation with `npm uninstall --global @skrapeit/cli`.
+
+The launcher checks the platform and executable digest. Keep optional
+dependencies enabled. Copy sample jobs into your workspace because the
+CLI rejects hard-linked job files in shared package stores.
 For agents, [connect the installed CLI over stdio](local-mcp.md).
 
 ## Linux archive

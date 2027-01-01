@@ -18,8 +18,8 @@ should choose among approved operations.
   document for inspection, a job for repeatable comparisons or a session for
   reviewed interactions. The CLI starts when the client connects.
 
-The [npm launcher](distribution.md#npm-and-npx) and desktop bundles are under
-test. The examples below use the installed `skrape` command.
+Use [Homebrew or a global npm install](distribution.md#npm-and-npx) for the
+`skrape` command below. Desktop bundles are under test.
 
 ## Bind one saved page
 

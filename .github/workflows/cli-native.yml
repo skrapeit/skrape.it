@@ -8,7 +8,7 @@ on:
       - "dsl/**"
       - "html-parser/**"
       - "gradle/**"
-      - "buildSrc/**"
+      - "build-logic/**"
       - "*.gradle.kts"
       - "!cli/README.md"
       - "!cli/*/README.md"

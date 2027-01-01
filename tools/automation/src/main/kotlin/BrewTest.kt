@@ -1,14 +1,12 @@
 import java.io.File
 import java.nio.file.Files
 
-private const val FORMULA = "skrape-it/tap/skrape"
-
 // The only permitted Homebrew prefix is a disposable checkout under the build
 // directory. Never unlink a machine's existing installation or touch its taps.
-private class TestTap(val work: File) {
+private class TestTap(val work: File, private val channel: Tap) {
     private val prefix = File("cli/build/brew-test").canonicalFile
     private val brew = prefix.resolve("bin/brew")
-    private val tap = prefix.resolve("Library/Taps/skrape-it/homebrew-tap")
+    private val tap = prefix.resolve("Library/Taps/${channel.directory}")
     private val formula = tap.resolve("Formula/skrape.rb")
     val binary = prefix.resolve("bin/skrape")
 
@@ -23,14 +21,14 @@ private class TestTap(val work: File) {
 
     fun install(recipe: String, action: String, expected: String): File {
         formula.writeText(recipe)
-        runTool(brew.path, action, FORMULA, directory = work)
+        runTool(brew.path, action, channel.formula, directory = work)
         check(binary.canExecute() && binary.readBytes().digest() == expected)
         return binary
     }
 
     fun remove() {
         // An upgrade can leave the old keg in place. Only this test owns both kegs.
-        runTool(brew.path, "uninstall", "--force", FORMULA, directory = work)
+        runTool(brew.path, "uninstall", "--force", channel.formula, directory = work)
         check(!Files.exists(binary.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS))
     }
 
@@ -44,7 +42,8 @@ private class TestTap(val work: File) {
     }
 }
 
-fun main() {
+fun main(args: Array<String>) {
+    val channel = Tap(args[0], args[1])
     val cli = hostCli()
     val release = File(env("CLI_DISTRIBUTION")).canonicalFile
     verifyDistribution(release, env("CLI_DISTRIBUTION_DIGEST"))
@@ -56,8 +55,8 @@ fun main() {
     val previous = File(env("CLI_PROBES"), "previous").readBytes()
     temporary("brew") { temp ->
         val work = temp.canonicalFile
-        val tap = TestTap(work)
-        val old = BrewPackage("0.1.0", "0".repeat(40))
+        val tap = TestTap(work, channel)
+        val old = BrewPackage("0.1.0", "0".repeat(40), channel)
         val fixture = old.bottle(cli.target, work, mapOf("skrape" to previous))
         val recipe = old.formula(work.toURI().toASCIIString().removeSuffix("/"), mapOf(cli.target to fixture))
         val install = Install(work)

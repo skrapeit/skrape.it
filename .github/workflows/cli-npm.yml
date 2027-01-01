@@ -1,0 +1,60 @@
+name: Stage CLI packages for npm
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact CLI version from cli/release/agents/release.json
+        type: string
+        required: true
+      step:
+        description: Approve the two staged native packages on npm before staging the launcher
+        type: choice
+        options: [verify, platforms, launcher]
+        required: true
+
+permissions: {}
+concurrency: cli-npm
+
+jobs:
+  qualify:
+    if: github.repository == 'skrapeit/skrape.it' && github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/cli-agents.yml
+    permissions:
+      contents: read
+      attestations: read
+
+  stage:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: cli/release/agents
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26.3.0"
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: agent-rehearsal
+          path: approved
+      - name: Check the approved commit and the inventory consumed on both hosts
+        working-directory: approved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ needs.qualify.outputs.digest }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" = "$GITHUB_SHA"
+          test "$(sha256sum SHA256SUMS | cut -d' ' -f1)" = "$EXPECTED"
+          sha256sum --check SHA256SUMS
+      # Grant the npm trusted publisher only stage-publish. Public approval requires npm 2FA.
+      - name: Verify published bytes or request approval for unpublished packages
+        env:
+          VERSION: ${{ inputs.version }}
+          STEP: ${{ inputs.step }}
+        run: node cli/release/agents/publish.mjs "$STEP" approved "$VERSION"
