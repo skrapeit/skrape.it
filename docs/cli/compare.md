@@ -1,8 +1,11 @@
 # Compare four shops with the CLI
 
-Compare offers for the same product and destination using four saved pages.
-[Install the CLI](first-job.md#install).
-The example runs offline and writes its evidence to your working directory.
+Use a job to collect the same fields from different page layouts.
+Check whether each row represents a comparable offer before ranking prices.
+
+**Example.** Find the cheapest new black Nova X1 with 256 GB, delivered to
+Germany. The four shops are fictional. [Try the Agent Challenge](https://skrape.it/#challenge). [Install the CLI](first-job.md#install)
+to run the saved pages offline. The job writes its evidence to your working directory.
 
 ## Check the job
 
@@ -44,10 +47,15 @@ values. Check the variant, currency, shipping and number of prices before rankin
 | --- | --- | --- |
 | A | €499 delivered | Lowest confirmed total |
 | B | €489 plus €12.90 shipping | €501.90 delivered |
-| C | Different model | Exclude |
-| D | Two prices | Inspect both matches before accepting a price |
+| C | €399 for 128 GB | Exclude the smaller variant |
+| D | €469 and €519 plus €4.90 shipping | Inspect both matches before accepting a price |
 
-Use `explain` to inspect the competing fields in D. Rerunning `replay` reads the
+**Result.** A wins at €499. Shop B’s advertised price is lower, but delivery
+changes the order. The CLI extracts the fields. You or your agent apply the
+comparison rules.
+
+Use `explain` to inspect `D/1/prices/1` and `D/1/prices/2`. Both elements
+matched `strong.ask`. Choosing the first would hide the conflicting value. Rerunning `replay` reads the
 retained inputs without contacting any shop. When a layout changes, keep the old
 fixture and [test the revised rule](../../cli/README.md#validate-and-regression-test-local-fixtures)
 against both versions.

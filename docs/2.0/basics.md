@@ -19,6 +19,13 @@ or many elements. Decide which counts are valid before you use their values.
 | Extraction rule | How to turn matches into text, links, numbers or structured rows |
 | Assertion | What must be true before you accept the result |
 
+## Example of a selector
+
+In `<article><h1>First light</h1></article>`, `article h1` matches the
+heading. Reading its text returns `First light`. A second heading **outside**
+the article would not match. A second one **inside** it would give two results.
+[Try this example](first-value.md) in Kotlin or a terminal.
+
 ## Read your first page
 
 1. **Get the document.** Use a saved response if you have one. For a URL, check

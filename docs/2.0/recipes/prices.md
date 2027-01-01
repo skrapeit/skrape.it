@@ -1,6 +1,8 @@
 # Monitor a price with Kotlin
 
-A pair of headphones costs €129. You want one notification when it drops below €100.
+Detect a price drop by comparing two observations of the same item.
+
+**Example.** A pair of headphones costs €129. You want one notification when it drops below €100.
 Checking the price every morning should never send the same alert twice in a row.
 
 ## Compare two saved pages

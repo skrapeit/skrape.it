@@ -2,7 +2,7 @@
 
 The `parser` subproject resolves only `skrapeit-html-parser`. It compiles against all 17 publications independently of the HTTP stack. Run `:parser:assemble :parser:macosArm64Test :parser:wasmJsNodeTest :parser:wasmWasiWasmtimeTest` on Apple Silicon using the same staged version as below.
 
-[Follow the 1.x to 2.0 migration guide](../../docs/2.0/migration.md). The JVM tests execute a script against the local fixture with HtmlUnit and the bundled DOM renderer.
+The JVM tests execute a script against the local fixture with HtmlUnit and the bundled DOM renderer.
 
 This standalone project uses `it.skrape:skrapeit` in `commonMain` for parsing and HTTP calls.
 The main artifact pulls in `skrapeit-fetcher-base` and `skrapeit-fetcher-async`.

@@ -198,7 +198,7 @@ Keep the client, server and worker compatible when moving between builds.
    capability check and one POST produced one DOM fetch and one click.
 3. Restore the full dependency set and matching workers together. Move clients
    back before retiring the new route. Resolve uncertain submissions before
-   resuming work. See the [migration guide](migration.md#rehearse-a-browser-upgrade) and [1.x archive](https://github.com/skrapeit/skrapeit-docs).
+   resuming work.
 
 Before promoting a preview, repeat the checks on its release build and each
 claimed host. Each milestone can ship independently. The [release checklist](https://github.com/skrapeit/skrape.it/issues/394)

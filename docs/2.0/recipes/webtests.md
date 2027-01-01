@@ -1,7 +1,8 @@
 # Test HTML responses in Spring Boot and Ktor
 
-A release can return HTTP 200 and still show an empty listing. Test the contract
-a visitor relies on. Tomorrow’s page should offer the 18:30 show and hide sold-out
+Test the visible content of a response inside your existing server test suite.
+
+**Example.** A release can return HTTP 200 and still show an empty listing. Tomorrow’s page should offer the 18:30 show and hide sold-out
 times from the available list.
 
 ## Start with the HTML contract

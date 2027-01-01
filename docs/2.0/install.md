@@ -1,52 +1,13 @@
 # Installation
 
-Use **2.0.0-rc.3** for the released modules. For development builds, keep all
-`it.skrape` dependencies on the same [snapshot](../releases/snapshot.md).
-Start with `skrapeit` for HTTP, `skrapeit-html-parser` for strings, or a browser
-adapter for JavaScript.
-[Choose a recipe](recipes.md) · [Run the JVM project](README.md) · [Gradle setup](#gradle) · [Maven setup](#maven)
+For Kotlin projects, start with `it.skrape:skrapeit:2.0.0-rc.3`. It includes
+the HTML and XML parser, HTTP client and assertions. For saved markup alone,
+use `skrapeit-html-parser`. Add a [browser](browser.md) only if the page needs it.
 
-## Packages and targets
+Working in a shell or setting up an agent? [Install the CLI](../cli/first-job.md#install)
+or [connect a local MCP client](../cli/local-mcp.md). Both work without Gradle.
 
-**A published target and a browser runtime answer different questions.**
-The table covers Kotlin dependencies. The [native CLI](../cli/README.md) is a
-separate executable. Its [desktop HTTP and DOM modules](../decisions/0008-native-online.md)
-are built from source and are outside the RC.3 Maven matrix. The experimental
-[portable renderer](../../browser/dom/portable/README.md) covers 17 targets
-for trusted offline fixtures.
-
-The table lists Gradle artifacts. **JVM** requires Java 17+, **Android** API 26+,
-**iOS** covers `iosArm64` and `iosSimulatorArm64`, and **JS** runs on Node and in browsers.
-The [standalone parser and DSL](../../html-parser/README.md#platforms) add 12 more targets.
-The optional [Markdown converter](markdown.md) uses the same targets in development builds.
-
-| Artifact in `it.skrape` | KMP targets | Use it for |
-| --- | --- | --- |
-| [`skrapeit`](fetch.md) | JVM, Android, iOS, JS | Parsing, HTTP, assertions and response extraction in one dependency |
-| [`skrapeit-html-parser`](parse.md) | All 17 | HTML and XML strings, CSS, typed extractors and [link previews in development builds](extractors.md#read-a-link-preview) |
-| `skrapeit-dsl` | All 17 | Shared DSL markers and exception types, pulled in automatically |
-| [`skrapeit-markdown`](markdown.md) | All 17 | Convert a document or selected element to Markdown (unreleased after rc.3) |
-| [`skrapeit-fetcher-base`](custom.md) | JVM, Android, iOS, JS | Requests, responses and your own `Fetcher<T>` |
-| [`skrapeit-fetcher-async`](fetch.md) | JVM, Android, iOS, JS | Suspending HTTP through Ktor |
-| [`skrapeit-assertions`](parse.md) | JVM, Android, iOS, JS | DOM and HTTP matchers |
-| [`skrapeit-assertions-kotlinx-html`](parse.md#match-markup-with-kotlinxhtml) | JVM, Android, iOS, JS | Compare expected markup with kotlinx.html |
-| [`skrapeit-browser`](browser.md) | JVM, Android, iOS, JS | Actions, snapshots and the `BrowserBackend` contract |
-| [`skrapeit-browser-dom`](../../browser/dom/README.md) | JVM, Android, iOS, JS | Bundled skrape{it} Browser on [supported JVM hosts](../../browser/dom/README.md#supported-hosts). Supply renderer and transport elsewhere |
-| [`skrapeit-browser-webview`](../../browser/webview/README.md) | JVM, Android, iOS, JS | Shared API with on-device engines on Android and iOS only |
-| [`skrapeit-browser-remote`](../../browser/remote/README.md) | JVM, Android, iOS, JS | Client on all four platforms, server on JVM |
-| [`skrapeit-browser-htmlunit`](../../browser/htmlunit/README.md) | JVM | Run scripts in-process |
-| [`skrapeit-browser-playwright`](../../browser/playwright/README.md) | JVM | Managed Chromium |
-| [`skrapeit-browser-cdp`](../../browser/cdp/README.md) | JVM | Drive your Chromium Headless Shell |
-| [`skrapeit-browser-blood`](../../browser/blood/README.md) | JVM | Managed Blood Browser on Linux ARM64 (snapshot preview after rc.3) |
-| [`skrapeit-browser-lightpanda`](../../browser/lightpanda/README.md) | JVM | Lightpanda on Linux and macOS |
-| [`skrapeit-browser-moli`](../../browser/moli/README.md) | JVM | Render with an optional CSS wait |
-| [`skrapeit-extension-ktor`](../../extension/ktor/README.md) | JVM | `expectHtml` on a Ktor client response |
-| [`skrapeit-extension-mock-mvc`](../../extension/mock-mvc/README.md) | JVM | `andExpectHtml` on a Spring test result |
-
-The 17 targets are `jvm`, `android`, `js`, `iosArm64`, `iosSimulatorArm64`, `iosX64`,
-`macosArm64`, `linuxX64`, `linuxArm64`, `mingwX64`, `tvosArm64`, `tvosSimulatorArm64`,
-`watchosArm64`, `watchosDeviceArm64`, `watchosSimulatorArm64`, `wasmJs` and `wasmWasi`.
-[Check the publication matrix](../../tools/verification/src/main/kotlin/it/skrape/verification/Publication.kt).
+[Gradle](#gradle) · [Maven](#maven) · [All Kotlin packages](#packages-and-targets) · [Try your first value](first-value.md#in-kotlin)
 
 ## Gradle
 
@@ -91,7 +52,49 @@ or [try an offline page](../../browser/dom/README.md#run-javascript-offline).
 Each adapter includes the shared browser API and parser. For browser-only extraction, the
 adapter is the only skrape{it} dependency you need.
 
-### Kotlin/JS with Yarn
+## Packages and targets
+
+**A published target and a browser runtime answer different questions.**
+The table covers Kotlin dependencies. The [native CLI](../cli/README.md) is a
+separate executable. Its [desktop HTTP and DOM modules](../decisions/0008-native-online.md)
+are built from source and are outside the RC.3 Maven matrix. The experimental
+[portable renderer](../../browser/dom/portable/README.md) covers 17 targets
+for trusted offline fixtures.
+
+The table lists Gradle artifacts. **JVM** requires Java 17+, **Android** API 26+,
+**iOS** covers `iosArm64` and `iosSimulatorArm64`, and **JS** runs on Node and in browsers.
+The [standalone parser and DSL](../../html-parser/README.md#platforms) add 12 more targets.
+The optional [Markdown converter](markdown.md) uses the same targets in development builds.
+
+| Artifact in `it.skrape` | KMP targets | Use it for |
+| --- | --- | --- |
+| [`skrapeit`](fetch.md) | JVM, Android, iOS, JS | Parsing, HTTP, assertions and response extraction in one dependency |
+| [`skrapeit-html-parser`](parse.md) | All 17 | HTML and XML strings, CSS, typed extractors and [link previews in development builds](extractors.md#read-a-link-preview) |
+| `skrapeit-dsl` | All 17 | Shared DSL markers and exception types, pulled in automatically |
+| [`skrapeit-markdown`](markdown.md) | All 17 | Convert a document or selected element to Markdown (unreleased after rc.3) |
+| [`skrapeit-fetcher-base`](custom.md) | JVM, Android, iOS, JS | Requests, responses and your own `Fetcher<T>` |
+| [`skrapeit-fetcher-async`](fetch.md) | JVM, Android, iOS, JS | Suspending HTTP through Ktor |
+| [`skrapeit-assertions`](parse.md) | JVM, Android, iOS, JS | DOM and HTTP matchers |
+| [`skrapeit-assertions-kotlinx-html`](parse.md#match-markup-with-kotlinxhtml) | JVM, Android, iOS, JS | Compare expected markup with kotlinx.html |
+| [`skrapeit-browser`](browser.md) | JVM, Android, iOS, JS | Actions, snapshots and the `BrowserBackend` contract |
+| [`skrapeit-browser-dom`](../../browser/dom/README.md) | JVM, Android, iOS, JS | Bundled skrape{it} Browser on [supported JVM hosts](../../browser/dom/README.md#supported-hosts). Supply renderer and transport elsewhere |
+| [`skrapeit-browser-webview`](../../browser/webview/README.md) | JVM, Android, iOS, JS | Shared API with on-device engines on Android and iOS only |
+| [`skrapeit-browser-remote`](../../browser/remote/README.md) | JVM, Android, iOS, JS | Client on all four platforms, server on JVM |
+| [`skrapeit-browser-htmlunit`](../../browser/htmlunit/README.md) | JVM | Run scripts in-process |
+| [`skrapeit-browser-playwright`](../../browser/playwright/README.md) | JVM | Managed Chromium |
+| [`skrapeit-browser-cdp`](../../browser/cdp/README.md) | JVM | Drive your Chromium Headless Shell |
+| [`skrapeit-browser-blood`](../../browser/blood/README.md) | JVM | Managed Blood Browser on Linux ARM64 (snapshot preview after rc.3) |
+| [`skrapeit-browser-lightpanda`](../../browser/lightpanda/README.md) | JVM | Lightpanda on Linux and macOS |
+| [`skrapeit-browser-moli`](../../browser/moli/README.md) | JVM | Render with an optional CSS wait |
+| [`skrapeit-extension-ktor`](../../extension/ktor/README.md) | JVM | `expectHtml` on a Ktor client response |
+| [`skrapeit-extension-mock-mvc`](../../extension/mock-mvc/README.md) | JVM | `andExpectHtml` on a Spring test result |
+
+The 17 targets are `jvm`, `android`, `js`, `iosArm64`, `iosSimulatorArm64`, `iosX64`,
+`macosArm64`, `linuxX64`, `linuxArm64`, `mingwX64`, `tvosArm64`, `tvosSimulatorArm64`,
+`watchosArm64`, `watchosDeviceArm64`, `watchosSimulatorArm64`, `wasmJs` and `wasmWasi`.
+[Check the publication matrix](../../tools/verification/src/main/kotlin/it/skrape/verification/Publication.kt).
+
+## Kotlin/JS with Yarn
 
 When using the HTTP client, pin `ws` in the root `build.gradle.kts`.
 Ktor 3.6.2 and 3.6.3 request an older copy in their own npm workspace.
@@ -120,7 +123,7 @@ can still appear in the entry heading. Commit the reviewed lockfile.
 ## Maven
 
 JVM consumers use `-jvm` for multiplatform artifacts, including `skrapeit-jvm` and
-`skrapeit-html-parser-jvm`. JVM-only adapters keep the names in the table.
+`skrapeit-html-parser-jvm`. JVM-only adapters keep the names in the package table.
 
 ```xml
 <dependencies>

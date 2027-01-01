@@ -4,6 +4,10 @@ A session keeps a DOM and JavaScript state alive between commands. Use it when t
 next step depends on the current page. For a known sequence, run one
 [plan](browser.md). For predictable reads across several inputs, use a job.
 
+**One terminal is enough.** Give each page a name in a single shell.
+Each open page has its own session. For simultaneous jobs, you can also run
+separate CLI processes from the same terminal.
+
 ## One terminal, several pages
 
 | Command | Lifetime | When to use it |

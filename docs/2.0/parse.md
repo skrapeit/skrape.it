@@ -4,6 +4,11 @@ Use [`skrapeit-html-parser`](../../html-parser/README.md) for decoded HTML and X
 CSS selectors and [extractors](extractors.md). For assertions like `toBe`, add
 `skrapeit-assertions` or use [`skrapeit`](install.md), which includes both modules.
 
+## Example of a link check
+
+A page can contain a relative URL. Give the parser the original page address
+so it can resolve the link. This check also verifies the link text.
+
 ```kotlin
 import it.skrape.core.htmlDocument
 import it.skrape.matchers.toBe
@@ -19,7 +24,7 @@ val link = htmlDocument(
 }
 ```
 
-`htmlDocument` takes a decoded string. For XML, use
+The result in `link` is `"https://example.org/news"`. `htmlDocument` takes a decoded string. For XML, use
 `xmlDocument("<Feed><Item /></Feed>")` from `it.skrape.core` to apply XML parsing rules.
 Use your platform's I/O to read and decode files or streams before parsing.
 

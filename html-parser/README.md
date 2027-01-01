@@ -35,7 +35,7 @@ val versions = xmlDocument("<Feed><Release version='2'/></Feed>") {
 check(versions.single() == "2")
 ```
 
-The caller handles transport and character decoding. Neither entry point fetches subresources or executes scripts. Use [the browser integrations](../docs/2.0/browser.md) for pages that need JavaScript. For an existing application, review [the migration notes](../docs/2.0/migration.md#html-recovery-and-xml-character-conversion) before comparing output.
+The caller handles transport and character decoding. Neither entry point fetches subresources or executes scripts. Use [the browser integrations](../docs/2.0/browser.md) for pages that need JavaScript.
 
 ## Platforms
 

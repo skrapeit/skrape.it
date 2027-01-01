@@ -18,24 +18,29 @@ Homebrew adds the tap automatically. Run `skrape --version` to check the install
 
 ## Extract a value
 
-Read the headline on skrape.it. The flag `--allow-network` grants network
-access for this command.
+The simplest input is a string. The dash reads from the pipe, `--css`
+selects a field and `--one` requires one match.
 
-```sh
-skrape extract --url https://skrape.it/ --allow-network --css h1 --one
-```
-
-You can also pipe HTML into `skrape` offline. The selector below reads the
-price inside `main` and skips the accessory.
+**Offline example.** Read the product price inside `main`. Ignore the accessory.
 
 ```sh
 printf '%s' '<aside>Case €9.99</aside><main><b>€499</b></main>' |
   skrape extract - --css 'main b' --one
 ```
 
-Look for `{"value":"€499"}` in `results[0].rows`. With `--one` a
-missing or ambiguous price is an error. For several fields use a
-[recipe](../2.0/clients.md#native-cli).
+Look for `{"value":"€499"}` in `results[0].rows`. A missing or ambiguous
+price is an error. For several fields use a [recipe](../2.0/clients.md#native-cli).
+
+## Read a URL
+
+**Live example.** Read the headline on skrape.it. The flag `--allow-network`
+grants network access for this command.
+
+```sh
+skrape extract --url https://skrape.it/ --allow-network --css h1 --one
+```
+
+If the page fills the field after a click, [run a browser plan](browser.md).
 
 ## Compare four shops
 

@@ -1,8 +1,10 @@
 # How skrape{it} works
 
-skrape{it} separates how you obtain a document from how you read it.
-The same selector can run on a test fixture, an HTTP response or a browser snapshot.
-Choose the execution environment first, then the least expensive way to obtain the data.
+Every extraction has two parts. **Get the document**, then **read the fields**.
+You can change how a page loads while keeping the rule that reads it. That
+lets you test a rule on a saved document and reuse it after a browser click.
+
+[Compare the interfaces](#what-the-clients-share) · [Compare other tools](#if-you-already-use-other-tools) · [See the timings](performance.md)
 
 ## Choose the lightest way to get the page
 
@@ -42,21 +44,6 @@ evidence. The browser produces a snapshot before extraction. Saving that
 snapshot lets you check a different selector without repeating a click.
 [Compare the three interfaces on one offer](clients.md).
 
-## Module boundaries
-
-| Part | Owns | Depends on |
-| --- | --- | --- |
-| `html-parser` | HTML, XML and CSS queries | `dsl` |
-| `fetcher-base` and `fetcher-async` | Request contracts and HTTP transport | DSL and the selected platform client |
-| `browser` and its providers | Actions, observation and snapshots | Fetcher contracts and parser |
-| `cli/engine` | Recipes, projections and diagnostics | Public parser API and JSON |
-| `cli/app` | Commands, files, permissions, sessions and MCP | Engine and the providers selected at link time |
-
-The CLI has a separate Gradle build. The local variant resolves the parser
-from the checkout. The combined variant links [privately staged Native modules](../../cli/dom/README.md#build-against-a-pinned-library).
-No library module depends on the CLI. Keep the executable used to save a
-run if you need to repeat it after an upgrade.
-
 ## What comes with skrape{it} Browser?
 
 The [JVM artifact](../../browser/dom/README.md#supported-hosts) bundles
@@ -80,12 +67,22 @@ run the same tests. [See the Android and iOS example](recipes/mobile.md).
 
 ## If you already use other tools
 
-| Tool | Where skrape{it} fits |
-| --- | --- |
-| [jsoup](https://jsoup.org/) or [Ksoup](https://github.com/fleeksoft/ksoup) | Start with familiar CSS selection. Add a reusable Kotlin extractor, an assertion or an isolated script step when the task needs it. |
-| [Playwright](https://playwright.dev/java/docs/browsers) | Keep your browser for full browser automation. The skrape{it} Playwright adapter runs Chromium behind the same Kotlin action and extraction APIs. |
-| Lightpanda, Moli or Obscura | Keep the rendered capture and apply a [repeatable rule](../../cli/handoff/README.md) to it. |
-| Spring MockMvc or Ktor | [Assert on HTML](recipes/webtests.md) alongside the HTTP status. |
+| If you use… | Keep it for… | What skrape{it} adds |
+| --- | --- | --- |
+| [jsoup](https://jsoup.org/) | Parsing, editing and querying markup on the JVM | Kotlin blocks that map a row directly to a type, reusable across local HTML, HTTP and browser snapshots |
+| [Ksoup](https://github.com/fleeksoft/ksoup) | HTML and XML processing in Kotlin Multiplatform | A common workflow for typed extraction, assertions and optional browser actions, plus a native CLI for scripts |
+| [Playwright](https://playwright.dev/java/docs/browsers) | Cross-browser testing, layout and full browser automation | Use the [Chromium adapter](../../browser/playwright/README.md) with the same extraction rules, or use domBrowser for supported interactions without a separate Chromium installation |
+| Lightpanda, Moli or a browser an agent already controls | Producing a rendered document | [Hand over a capture](../../cli/handoff/README.md), check expected matches and replay a saved extraction without repeating the interaction |
+| Spring MockMvc or Ktor | Exercising your application’s routes | [Assert what the page contains](recipes/webtests.md) alongside the HTTP status |
+
+The library uses its own [parser](../../html-parser/README.md). Check selectors
+against representative markup when switching parsers, especially for malformed HTML.
+
+## Useful combinations
+
+- **Kotlin + a test fixture.** Define the return type once and test missing or duplicate fields without a network request.
+- **CLI + an existing browser.** Capture a page after a user action, then inspect the HTML repeatedly without navigating again.
+- **CLI + local MCP.** Validate a job in a terminal. Give an assistant access to that same job and ask it to explain the fields behind a result.
 
 ## Bring your own pieces
 
@@ -99,3 +96,13 @@ another machine, the [remote backend](../../browser/remote/README.md)
 sends a plan to a server and returns HTML for local extraction. A scheduled
 feed instead returns previously extracted rows. Check their timestamp
 before using them for a time-sensitive comparison.
+
+## Module boundaries
+
+The Kotlin modules supply the parser, HTTP transport and optional browser
+adapters. The [CLI engine](../../cli/engine) evaluates recipes using the
+public parser API. The [application](../../cli/app) owns commands,
+permissions, sessions and MCP. The library has no CLI dependency.
+
+The combined CLI links [privately staged Native modules](../../cli/dom/README.md#build-against-a-pinned-library).
+Keep the executable used to save a run if you need to repeat it after an upgrade.

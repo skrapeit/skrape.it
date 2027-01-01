@@ -1,8 +1,18 @@
 # Run skrape as a local MCP server
 
-Give an agent the smallest set of tools it needs. Each entry starts
-[skrape](first-job.md) over stdio with the files, actions or public origins
-you approve. Use separate server names to offer several modes in one client.
+The Model Context Protocol (MCP) lets an assistant call tools. Your client
+starts the skrape CLI as a local process and exchanges messages over standard
+input and output (stdio). No hosted account is needed.
+
+## Start with one task
+
+1. [Prepare a sample job](compare.md#check-the-job) or choose a saved HTML file.
+2. [Configure your client](#configure-your-client) with the absolute path and the access it needs.
+3. Ask the assistant to run the job and explain one field. Compare the returned matches with the input.
+
+A **job** fixes the sources and rules up front. A **page** lets the assistant
+explore a specific input. Choose one mode per server entry. Use separate names
+to offer several modes in the same client.
 
 | Start with | Tools | Choose it for |
 | --- | --- | --- |

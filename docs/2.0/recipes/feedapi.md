@@ -1,6 +1,8 @@
 # Turn a website into a JSON API
 
-You run a city guide. The local events calendar publishes a web page. Your app
+A scheduled feed separates collection from delivery. This hosted recipe requires an existing Cloud account to save and deploy.
+
+**Example.** You run a city guide. The local events calendar publishes a web page. Your app
 needs an event name, city and date. Extract the calendar once a day and give your
 app a private URL that serves the latest successful result.
 

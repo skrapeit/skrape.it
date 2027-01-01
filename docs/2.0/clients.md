@@ -1,6 +1,10 @@
-# Choose Kotlin, CLI or MCP
+# One rule across Kotlin, CLI and MCP
 
-A shop sells a phone and a case. Both prices use the same CSS class. The
+Use the same CSS selector across all three interfaces. Kotlin maps the result
+to a type. The CLI and MCP share a JSON recipe. [Choose a client](introduction.md)
+if you only need one path.
+
+**Example.** A shop sells a phone and a case. Both prices use the same CSS class. The
 [example page](../../cli/contracts/v1/examples/a.html) puts the case first.
 
 ```html

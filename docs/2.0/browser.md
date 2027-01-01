@@ -6,6 +6,11 @@ For JavaScript and DOM interactions, try
 is `domBrowser()`. The bundled worker runs JavaScript and updates the DOM
 in an isolated local process. It needs no separate Chromium installation.
 
+**Start small.** [Run one click offline](recipes/javascript.md), then
+[wait for the state you need](#wait-for-the-result-of-an-action).
+If the page depends on native browser features, [use Chromium](#when-to-use-chromium).
+For measured trade-offs, [compare the engines](performance.md).
+
 ## Choose how to drive the page
 
 - **Kotlin** — [click and wait](#wait-for-the-result-of-an-action), then

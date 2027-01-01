@@ -155,4 +155,4 @@ legacy requests. A digest check alone does not establish feature support.
   Compile its legacy calls against the previous artifacts and run the same
   classes against the candidate without recompiling. Compile the current
   consumer separately against the candidate. It can use newer APIs.
-  Follow the [upgrade and rollback checks](../2.0/migration.md#rehearse-a-browser-upgrade).
+  Follow the [upgrade and rollback checks](../2.0/browser-support.md#upgrade-and-restore).

@@ -226,7 +226,7 @@ On GitHub, run **CI** on `master` with both `candidate_version` and the full
 `candidate_commit` SHA. Leave both blank for an ordinary snapshot check. Manual CI
 does not publish or tag anything. The run named `Rehearse <version> at <sha>` stages a single
 repository for all [consumer jobs](#publication-checks-in-ci). Review the test results,
-the staging summary and [migration guide](docs/2.0/migration.md). An earlier
+the staging summary and [release notes](docs/releases/2.0.0.md). An earlier
 [rc.1 report](https://github.com/skrapeit/skrape.it/issues/315) illustrates the review.
 
 ### Check the signing key without publishing

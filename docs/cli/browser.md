@@ -1,5 +1,9 @@
 # Read an interactive page with the CLI
 
+Use a plan when you know which actions should happen before reading the page.
+A plan is a saved sequence of steps such as click and wait. The extraction rule
+then reads the changed HTML. For decisions between steps, use [sessions](sessions.md).
+
 | You have | Use | Check |
 | --- | --- | --- |
 | HTML from a file, response or tab | `skrape extract` from a file or stdin | Is the target row present? |
