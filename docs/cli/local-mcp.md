@@ -14,6 +14,9 @@ you approve. Use separate server names to offer several modes in one client.
 
 ## Configure your client
 
+Choose [Claude Code](#claude-code), [Claude Desktop](#claude-desktop)
+or [Codex and OpenCode](#codex-and-opencode). The same job works in all four.
+
 Use absolute paths on the machine that starts the server. With
 [skrape installed](first-job.md#install), use `skrape` as the command.
 With [npx](distribution.md#npm-and-npx), put `--yes` and
@@ -37,15 +40,64 @@ reviewed. Check the files and recipes it names. Use the absolute path to
 }
 ```
 
-For the four-shop example, ask the agent to call `run_job` with
-`{"job":"nova-x1","jobVersion":1}`. Expect four sources. Ask it to call
-`explain_result` with the returned `summary.run` as `run` and `"D"` as
-`source`. Shop D displays two prices. The agent should flag the ambiguity.
+Try this prompt with the four-shop example.
+
+> Run the saved nova-x1 job, version 1. Compare delivered prices for the
+> black 256 GB model in Germany. Explain which offers you excluded and
+> show the evidence for shop D. Use only the saved inputs.
+
+Expect four sources. A wins at €499 delivered. B costs €501.90 with shipping.
+C is a different variant and D has conflicting prices. To verify the evidence,
+call `run_job` with `{"job":"nova-x1","jobVersion":1}`, then `explain_result`
+with the returned `summary.run` as `run` and `"D"` as `source`.
 
 In the [MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.skrapeit%2Fskrape),
 select `io.github.skrapeit/skrape` to bind a local job with an optional plan.
 Leave the plan and parameters empty for the four shops. Restart after
 changing a recipe or manifest. Remove the entry and restart to revoke access.
+
+## Claude Code
+
+Open the project where you want to use skrape. With the
+[four-shop sample](compare.md#check-the-job) in `shops/` and `skrape`
+installed, run these commands from the project root.
+
+```sh
+claude mcp add --transport stdio --scope local skrape -- skrape mcp --job "$PWD/shops/job.json"
+claude mcp get skrape
+```
+
+For npx, replace the `skrape` **after** `--` with `npx --yes @skrapeit/cli@0.2.0`.
+The first `skrape` is the server name. [Local scope](https://code.claude.com/docs/en/mcp)
+keeps this registration private to you in this project. It does not create
+a shared `.mcp.json`.
+
+Check for `Connected`, start Claude Code in this project and open `/mcp`.
+Try the [comparison prompt](#run-a-local-job) and review tool calls before
+approving them. To disconnect, run `claude mcp remove --scope local skrape`
+in the same project and check `claude mcp list`. For other modes, use the
+name from the registration command in both `get` and `remove`. For example,
+to disconnect live sessions, run `claude mcp remove --scope local skrape_live`.
+
+## Claude Desktop
+
+On Apple Silicon, open **Settings → Developer → Edit Config** in
+[Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
+The macOS configuration file is
+`~/Library/Application Support/Claude/claude_desktop_config.json`.
+
+1. Copy the [local job JSON](#run-a-local-job). If `mcpServers` already
+   exists, merge just the `skrape` entry. Preserve your other servers.
+2. Set the absolute path to `job.json`. If Desktop cannot find `npx` or
+   `skrape`, set `command` to the path printed by `command -v npx` or
+   `command -v skrape`. Keep each argument separate.
+3. Quit Claude Desktop completely and reopen it. Check the tools menu for
+   `run_job` and `explain_result`, then try the [comparison prompt](#run-a-local-job).
+4. To disconnect, remove only the entry you added (`skrape` for this job)
+   and restart the app.
+
+The server runs on your Mac. Tool results enter the conversation, so use
+only inputs you are comfortable sharing with Claude.
 
 ## Bind one saved page
 

@@ -32,10 +32,11 @@ CLI releases have their own tags and leave the Kotlin version unchanged.
 
 - [#433](https://github.com/skrapeit/skrape.it/issues/433) shipped
   [npm, npx and pnpm](distribution.md#npm-and-npx) for both supported platforms.
-- [#434](https://github.com/skrapeit/skrape.it/issues/434) covers skill discovery,
-  [installed MCP clients](local-mcp.md#codex-and-opencode) and
-  [MCP Registry qualification](../../cli/release/agents/README.md#review-an-mcp-registry-version).
-  Signed desktop bundles remain a separate channel.
+- [#434](https://github.com/skrapeit/skrape.it/issues/434) delivered the
+  [npm-backed MCP Registry entry](https://registry.modelcontextprotocol.io/?q=io.github.skrapeit%2Fskrape).
+  [Set up a client](local-mcp.md#configure-your-client) or
+  [review the release checks](../../cli/release/agents/README.md#review-an-mcp-registry-version).
+  Independent agent evaluation and signed desktop bundles remain separate work.
 
 ## How to measure agent value
 
