@@ -133,8 +133,7 @@ before making support claims.
   [ABI and consumer checks](../../CONTRIBUTE.md#reviewing-public-api-changes), including
   `./gradlew checkKotlinAbi`, source compatibility and staged Gradle, Maven and KMP consumers.
 - Update the [engine guide](../2.0/browser.md), [extractor guide](../2.0/extractors.md), package list and
-  [migration guide](../2.0/migration.md) with the implementation. Preserve the
-  [1.x archive](https://github.com/skrapeit/skrapeit-docs). Keep experimental coordinates out of released
+  [release notes](../releases/2.0.0.md) with the implementation. Keep experimental coordinates out of released
   installation instructions.
 - Require explicit backend selection. Never replay a form submission after timeout, cancellation or an
   unavailable capability. Exercise failure paths and count requests. A shared hosted service needs a

@@ -1,6 +1,6 @@
 ---
 name: skrapeit
-description: Use the skrape{it} Kotlin library to parse HTML or XML, extract data with CSS selectors, write HTML assertions in Kotlin tests, choose a browser backend, or migrate from skrape{it} 1.x to 2.x.
+description: Use the skrape{it} Kotlin library to parse HTML or XML, extract data with CSS selectors, write HTML assertions in Kotlin tests, or choose a browser backend.
 license: MIT
 ---
 
@@ -8,9 +8,7 @@ license: MIT
 
 1. Read the consumer's Gradle version catalog, build file or Maven POM. Determine the
    resolved skrape{it} version, target and source set. Keep every skrape{it} module on
-   the same version. Follow the [1.x archive](https://github.com/skrapeit/skrapeit-docs)
-   for 1.x, the [2.0 migration guide](https://docs.skrape.it/migration) for an upgrade,
-   and [Installation](https://docs.skrape.it/install) for new dependencies. Check the
+   the same version. See [Installation](https://docs.skrape.it/install) for new dependencies. Check the
    release status before choosing a stable version, preview or snapshot.
 2. Choose the smallest entry point for the input. [Parse strings](https://docs.skrape.it/parse)
    for local HTML or XML. Use the shared [suspending HTTP API](https://docs.skrape.it/fetch)

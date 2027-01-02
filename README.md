@@ -1,70 +1,60 @@
-<img width="96" align="right" src="skrape.png" alt="skrape{it}"/>
+<img width="92" align="right" src="skrape.png" alt=""/>
 
 # skrape{it}
 
-Extract structured data from HTML in Kotlin, a shell or an AI agent.
-Read a saved document or an HTTP response directly. When a page needs
-JavaScript, use **domBrowser** or supply a snapshot from your browser.
+**Turn web pages into Kotlin objects, JSON or answers an agent can verify.**
 
-| Use | Start here |
-| --- | --- |
-| Kotlin Multiplatform | [Install](docs/2.0/install.md) · [Kotlin DSL](docs/2.0/dsl.md) · [Typed extractors](docs/2.0/extractors.md) · [Test an HTML response](docs/2.0/recipes/webtests.md) |
-| Native CLI | [Get started](docs/cli/README.md) · [Command reference](cli/README.md) |
-| Local MCP server | [Connect an agent](docs/cli/local-mcp.md) · [Extraction skill](skills/skrape-cli/SKILL.md) |
-| Interactive pages | [Run a DOM plan](docs/cli/browser.md) · [Keep several pages open](cli/dom/session.md) |
+Read a saved page, fetch a URL or click through a JavaScript app. Keep the
+same extraction rule as the input changes. Test it on yesterday’s HTML before
+trusting today’s results.
 
-The [Kotlin 2.0 guides](docs/2.0/architecture.md) use [RC.3 on Maven Central](https://central.sonatype.com/artifact/it.skrape/skrapeit/2.0.0-rc.3).
-The [CLI 0.2.0 Developer Preview](https://github.com/skrapeit/skrape.it/releases/tag/cli-v0.2.0)
-includes HTTP, domBrowser, sessions and local MCP. Install it on Apple Silicon
-or glibc Linux x64 with Homebrew, or [download the Linux archive](docs/cli/distribution.md#linux-archive).
-No JVM, browser or account is required.
+[Website](https://skrape.it) · [First steps](https://docs.skrape.it/) · [Recipes](https://docs.skrape.it/recipes) · [Compare tools](https://docs.skrape.it/architecture#if-you-already-use-other-tools)
 
-```sh
-brew install skrape-it/tap/skrape
-skrape capabilities --require session
-```
+| Where you work | What you get | Start here |
+| --- | --- | --- |
+| Kotlin app or test | Typed extractors, HTTP and assertions. Share rules between backends and mobile apps. | [Kotlin Multiplatform](docs/2.0/install.md) · [DSL](docs/2.0/dsl.md) |
+| Terminal or CI | A native executable that returns JSON, records evidence and replays saved inputs offline. | [CLI](docs/cli/first-job.md) |
+| AI assistant | A local MCP server with tools restricted to the files, actions or origins you choose. | [Claude, Codex or OpenCode](docs/cli/local-mcp.md) |
 
-## Pick the phone price, skip the accessory
+## Try a page you already have
 
-```sh
-printf '%s' '<aside class="now">9.99</aside><main data-offer="phone"><b class="now">499.00</b></main>' |
-  skrape extract - --css 'main[data-offer=phone] .now' --one
-```
-
-The result contains `{"value":"499.00"}`. If two prices match, the command
-reports the conflict. [Compare Kotlin, CLI and MCP on one offer](docs/2.0/clients.md).
-
-In Kotlin the same rule works on a saved document and a fetched page.
+**Example.** Read a title from a saved article. In a Kotlin project with
+[`it.skrape:skrapeit:2.0.0-rc.3`](docs/2.0/install.md), run this without a network request.
 
 ```kotlin
-import it.skrape.core.extract
-import it.skrape.core.extractor
 import it.skrape.core.htmlDocument
-import it.skrape.fetcher.skrape
 
-val phonePrice = extractor { findSingle("main[data-offer=phone] .now") { text } }
-
-fun fromFile(html: String) = htmlDocument(html).extract(phonePrice)
-suspend fun fromWebsite(url: String) = skrape(url, phonePrice)
-```
-
-## When does a browser help?
-
-The [standalone parser](html-parser/README.md) reads HTML and XML.
-[domBrowser](browser/dom/README.md) executes supported JavaScript in an
-isolated worker. It can click, fill and wait for a specific change. A cinema
-page might already show screenings, so check the selected day too.
-
-```kotlin
-val tomorrow = page.snapshot {
-    click("#tomorrow")
-    waitFor("#shows[data-day=tomorrow]")
+fun main() {
+    val title = htmlDocument("<article><h1>First light</h1></article>") {
+        findSingle("article h1") { text }
+    }
+    println(title) // First light
 }
 ```
 
-[Run the cinema example](docs/2.0/recipes/javascript.md). When a page
-depends on layout, graphics or broader browser APIs, use
-[Chromium](docs/2.0/browser.md#when-to-use-chromium).
-Already have a rendered tab? [Pass a capture](cli/handoff/README.md).
+Prefer the terminal? Install the [0.2.0 Developer Preview](https://github.com/skrapeit/skrape.it/releases/tag/cli-v0.2.0)
+on Apple Silicon or Linux x64 with glibc. No JVM or separate browser required.
 
-[Docs](https://docs.skrape.it/) · [Examples](examples/README.md) · [Architecture](docs/2.0/architecture.md) · [Migration and 1.x archive](docs/2.0/migration.md) · [Contribute](CONTRIBUTE.md) · [MIT](LICENSE) · [Discussions](https://github.com/skrapeit/skrape.it/discussions) · [Sponsor](https://www.paypal.me/skrapeit)
+```sh
+brew install skrape-it/tap/skrape
+printf '%s' '<article><h1>First light</h1></article>' | skrape extract - --css 'article h1' --one
+```
+
+The first row contains `{"value":"First light"}`. Both examples require exactly
+one heading. Duplicate it and the ambiguity becomes a visible failure.
+[Try npx or the Linux archive](docs/cli/distribution.md) · [Map a list to Kotlin objects](docs/2.0/extractors.md).
+
+## When a page needs a click
+
+**domBrowser** runs supported JavaScript in a local worker bundled with the
+CLI and the [JVM browser module](browser/dom/README.md#supported-hosts).
+Click, fill a form or wait for a change, then extract from the resulting HTML.
+For layout-dependent pages, [use Chromium](docs/2.0/browser.md#when-to-use-chromium).
+Already have a rendered tab? [Hand over its HTML](cli/handoff/README.md).
+
+- [Click through a cinema schedule](docs/2.0/recipes/javascript.md) and check which shows are available.
+- [Try the Agent Challenge](https://skrape.it/#challenge). Pick the cheapest verifiable offer, then [replay all four shops](docs/cli/compare.md).
+- [Test a response with Ktor or Spring](docs/2.0/recipes/webtests.md) without a live website.
+- [Inspect the browser measurements](docs/2.0/performance.md) including slower cases and reproduction steps.
+
+[Examples](examples/README.md) · [Architecture](docs/2.0/architecture.md) · [Contribute](CONTRIBUTE.md) · [MIT](LICENSE) · [Discussions](https://github.com/skrapeit/skrape.it/discussions) · [Sponsor](https://www.paypal.me/skrapeit)

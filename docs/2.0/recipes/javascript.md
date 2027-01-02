@@ -1,6 +1,8 @@
 # Scrape a JavaScript page with skrape{it} Browser
 
-A cinema shows today’s screenings at 14:00 and 17:15. Click **Tomorrow** and two new times appear.
+Use this pattern when a click changes part of a page. Wait for the new state before extracting it.
+
+**Example.** A cinema shows today’s screenings at 14:00 and 17:15. Click **Tomorrow** and two new times appear.
 One is sold out. Your app should return just `[18:30]`.
 
 ## Run the cinema example offline

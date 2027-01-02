@@ -1,8 +1,17 @@
 # Fetch and extract
 
-[Install `skrapeit`](install.md). Use `skrape(pageUrl, read)` for a simple GET and `extract(read)` for a configured request.
-The [extractor guide](extractors.md) shows how to share a mapping across sources.
-If you are upgrading from rc.1, [check the changed response names](migration.md#dsl-changes-after-rc1).
+Use HTTP when the server sends the data in its first response. For a saved
+page, [parse it directly](parse.md). For content created by JavaScript,
+[choose a browser](browser.md).
+
+[Install the library](install.md). Pass a URL and an [extractor](extractors.md)
+to `skrape(pageUrl, read)` for a GET. Use a request block to check status,
+set headers or change the method.
+
+## Example of a checked response
+
+The first function reads the title after checking the status. The second
+builds an article with a required heading and an optional author.
 
 ```kotlin
 import it.skrape.core.htmlDocument
@@ -45,7 +54,7 @@ checks both cases against a local server.
 
 Import `it.skrape.fetcher.extract` to return an HTML value
 directly with `extract { "h1" { text } }` or `extract(readArticle)`. Use `response` for the
-status, headers or raw body. The [migration guide](migration.md#switch-to-extract) also shows how to populate a mutable model.
+status, headers or raw body.
 
 In the HTTP DSL, finish configuring the request before reading the response. The first
 `response` or `extract` block sends the request. Later blocks in the same `skrape` call share
@@ -166,7 +175,7 @@ more specific `it.skrape.SkrapeTimeoutException` first when handling deadlines s
 If you previously caught Ktor's `HttpRequestTimeoutException`, catch `SkrapeTimeoutException`
 instead. Existing catches for missing elements, browser failures and browser timeouts still work.
 Exceptions from selection and response callbacks propagate. Custom fetchers, browser engines
-and client plugins can report their own exceptions. See the [migration table](migration.md).
+and client plugins can report their own exceptions.
 
 ## Redirects and headers
 

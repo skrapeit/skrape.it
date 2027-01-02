@@ -4,7 +4,7 @@ An extractor maps a document or an element to a value. Start with the
 [Kotlin DSL](dsl.md) for selectors, receivers and match counts. This chapter
 covers composing those rules into typed results and reusing them across inputs.
 
-The examples use the [Hacker News recipe](README.md). Each headline can have
+**Running example.** The [Hacker News recipe](README.md) maps stories into Kotlin objects. Each headline can have
 a second link that filters by site. Discussions may have only a relative link.
 
 [Run the JVM project](README.md) with `2.0.0-rc.3` or use the [parser alone](install.md)

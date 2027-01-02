@@ -1,6 +1,8 @@
 # Give an AI assistant a structured data source
 
-A visitor asks, “Which events are in Berlin?” Your assistant only needs a small table of
+Use this hosted recipe when an assistant should read previously collected rows. To work with local files, [connect the CLI over MCP](../../cli/local-mcp.md).
+
+**Example.** A visitor asks, “Which events are in Berlin?” Your assistant only needs a small table of
 events and the time it was collected. Let it read a saved calendar so each question
 can use the same source.
 

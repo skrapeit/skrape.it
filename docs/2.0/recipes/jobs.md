@@ -1,6 +1,8 @@
 # Build a job aggregator in Kotlin
 
-Two career pages list open positions. One puts each role in a card and the other
+Use one rule per layout, map the results to the same fields and remove duplicates by a stable identifier.
+
+**Example.** Two career pages list open positions. One puts each role in a card and the other
 uses a list. A role syndicated on both pages should appear once, with a working link.
 
 ## Map two layouts to one type

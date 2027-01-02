@@ -1,8 +1,8 @@
 # Native CLI
 
-`skrape` reads HTML and returns structured data. It works in a pipeline, in a
-test suite or as a local [MCP server](local-mcp.md). Kotlin and the CLI use
-the same parser and CSS selectors. The CLI and MCP share a JSON rule format.
+Use `skrape` to turn HTML into JSON from a terminal, script or CI job.
+Start with a CSS selector. When you need several fields or sites, save the
+rules as data. A [local MCP client](local-mcp.md) can run the same job.
 
 The **0.2.0 Developer Preview** includes HTTP, domBrowser, sessions and
 local MCP in one executable. It runs on Apple Silicon and glibc Linux x64
@@ -13,6 +13,15 @@ brew install skrape-it/tap/skrape
 ```
 
 [Run your first command](first-job.md#extract-a-value) · [Linux archive and host requirements](distribution.md)
+
+## From one field to a repeatable job
+
+1. **Explore.** [Read a single value](first-job.md#extract-a-value) from a saved page or URL.
+2. **Make it repeatable.** Describe one row and its fields in a [recipe](#choose-the-rule). A job pairs each source with a recipe.
+3. **Check the result.** [Save and replay](#save-evidence-and-replay) a run so you can explain a value later.
+
+If a script creates the field, add a [browser action](browser.md) before extraction.
+For a sequence that changes as you go, use a [session](sessions.md).
 
 ## Choose a command
 

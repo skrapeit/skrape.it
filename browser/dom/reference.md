@@ -1,5 +1,8 @@
 # skrape{it} Browser reference
 
+Use this reference to check supported page APIs, network access and limits.
+For a first interaction, start with the [offline click example](../../docs/2.0/recipes/javascript.md).
+
 [Get started](README.md) · [Network policies](#browser-resource-policy) · [Engine support](#what-runs) · [Build and test](#adapters-and-testing)
 
 ## How a document runs

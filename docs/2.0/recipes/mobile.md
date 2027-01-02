@@ -1,6 +1,8 @@
 # Share a web scraper between Android and iOS
 
-The Android and iPhone versions of a cinema app must agree about tomorrow’s available
+Share the extraction rule in common Kotlin code and let each device supply its own web engine.
+
+**Example.** The Android and iPhone versions of a cinema app must agree about tomorrow’s available
 shows. The devices already have browsers. Kotlin Multiplatform lets them share the
 clicks, the wait and the extraction rules.
 

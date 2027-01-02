@@ -1,6 +1,10 @@
 # Web scraping recipes
 
-Start with the result you want. Each recipe shows the input, the extraction and a way to check the output.
+Each recipe applies one technique to a concrete example. Choose by the task
+you want to solve, then substitute your own page and fields.
+
+For a first run without a website, [extract one value](first-value.md).
+For a complete local job, [compare four saved pages](../cli/compare.md).
 
 [New to scraping?](basics.md) · [How it works](architecture.md) · [Install the release candidate](install.md)
 
@@ -26,8 +30,8 @@ Start with the result you want. Each recipe shows the input, the extraction and 
 
 | Build | What you’ll learn |
 | --- | --- |
-| [A private JSON API](recipes/feedapi.md) | Publish an event calendar that refreshes on a schedule. |
-| [A source for an AI assistant](recipes/aidata.md) | Give an agent a read-only feed and check when the data was refreshed. |
+| [A private JSON API (Cloud)](recipes/feedapi.md) | Publish an event calendar that refreshes on a schedule. |
+| [A source for an AI assistant (Cloud)](recipes/aidata.md) | Give an agent a read-only feed and check when the data was refreshed. |
 | [An Android and iOS scraper](recipes/mobile.md) | Share one extractor and use each device’s browser. |
 | [A test for an HTML response](recipes/webtests.md) | Check what users see in Ktor and Spring MockMvc. |
 

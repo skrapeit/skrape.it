@@ -1,8 +1,11 @@
 # Kotlin DSL
 
-A skrape{it} block returns its last expression. A string can select elements, a
-tag can narrow the search and a lambda can turn each match into a Kotlin value.
-The useful question at each pair of braces is **what does `this` refer to here?**
+The DSL lets you select part of a page and return a Kotlin value in the
+same block. Start with [one heading](first-value.md#in-kotlin). Here you’ll
+collect a list, handle missing fields and reuse the rule on another page.
+
+**Running example.** An index contains two articles and a footer. We want
+the two article titles. The footer link should stay out of the result.
 
 Use [`skrapeit-html-parser`](install.md) for the document DSL. The main
 `skrapeit` dependency includes it and adds HTTP and assertions. You can paste
@@ -41,7 +44,7 @@ val page = htmlDocument(
 val titles = page.extract { "article h2 a" { eachText } }
 ```
 
-`eachText` yields a `List<String>`. The selector block returns that list, and
+The result is `listOf("Alpha", "Beta")`. `eachText` yields a `List<String>`. The selector block returns that list, and
 `extract` passes it to `titles`. No output variable or mutable builder is needed.
 If you only read the document once, use `htmlDocument(markup) { … }` directly.
 
